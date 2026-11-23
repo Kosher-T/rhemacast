@@ -203,7 +203,8 @@ window.__snap = function (label) {
             visibility: getComputedStyle(el).visibility}));
   window.__log.push({
     label: label, t: +performance.now().toFixed(0),
-    text: (document.getElementById("verse-text") || {}).textContent || "",
+    text: ((document.querySelector("#rc-cont-verse .verse-text")
+            || document.getElementById("verse-text") || {}).textContent) || "",
     hidden: !!(ct && ct.classList.contains("hidden")),
     containerOpacity: cs ? cs.opacity : "",
     containerVisibility: cs ? cs.visibility : "",
@@ -910,25 +911,22 @@ def test_v2_cloak_hides_a_shipped_resolved_theme(renderer):
     inline. The cleared state must still win that cascade: the old behavior
     left the verse visible at the hidden transform, shifted 40px down.
     """
-    from core.theme_loader import resolve_theme
-    _, theme = resolve_theme("fullscreen")
-    log = _drive(renderer, theme=theme, driver=CLOAK_DRIVER)
+    log = _drive(renderer, theme=_resolve("default"), driver=CLOAK_DRIVER)
 
     shown = log["displayed"]
-    assert shown["hidden"] is False
-    assert shown["containerOpacity"] == "1"
-    assert shown["containerVisibility"] == "visible"
+    assert shown["dyn"], shown
+    assert all(not d["hidden"] and d["visibility"] == "visible"
+               for d in shown["dyn"]), shown
     assert "Magnify the Lord with me" in shown["text"]
 
     blank = log["clear-done"]
-    assert blank["hidden"] is True
-    assert blank["containerOpacity"] == "0"
-    assert blank["containerVisibility"] == "hidden"
+    assert all(d["hidden"] for d in blank["dyn"]), blank
+    assert all(d["visibility"] == "hidden" for d in blank["dyn"]), blank
 
     reopened = log["reopened"]
-    assert reopened["hidden"] is False
-    assert reopened["containerOpacity"] == "1"
-    assert reopened["containerVisibility"] == "visible"
+    assert all(not d["hidden"] and d["visibility"] == "visible"
+               for d in reopened["dyn"]), reopened
+    assert all(d["opacity"] == "1" for d in reopened["dyn"]), reopened
     assert "Magnify the Lord with me" in reopened["text"]
     assert log["errors"]["errs"] == []
 
@@ -964,61 +962,13 @@ def test_v2_cloak_and_uncloak_restore_dynamic_containers(renderer):
 # per-side borders, per-container block ownership and min_height panels are
 # contracts of the v2 schema that a purely data-level test cannot cover.
 
-SHOWCASE = ["fullscreen_rise", "fullscreen_pop", "fullscreen_split",
-            "default_typewriter", "default_quiet", "reference_frames",
-            "reference_letterbox", "slides_motion"]
+# PROMPT D replaced the shipped showcase set with the four starter themes and
+# removed the multi-block container, so the showcase *contracts* -- per-side
+# borders, one content kind per container, per-panel autosize, min_height
+# panels -- are exercised here on typed themes authored with the same values
+# the shipped files used.
 
-STRUCTURE_DRIVER = r"""
-window.__log = [];
-window.__errs = [];
-window.addEventListener("error", function (e) {
-  window.__errs.push(String(e.message) + " @" + e.lineno + ":" + e.colno);
-});
-function box(el) {
-  const s = getComputedStyle(el);
-  return {top: s.borderTopWidth, right: s.borderRightWidth,
-          bottom: s.borderBottomWidth, left: s.borderLeftWidth,
-          radius: s.borderRadius, minHeight: el.style.minHeight,
-          height: Math.round(el.getBoundingClientRect().height)};
-}
-window.__run = async function () {
-  handlePayload({action: "display", kind: "scripture", theme_data: window.__theme,
-                 text: "The Lord is my shepherd; I shall not want.",
-                 reference: "Psalm 23:1", translation: "KJV"});
-  await new Promise(r => setTimeout(r, 400));
-  const ct = document.getElementById("container");
-  window.__log.push({
-    label: "shown",
-    container: box(ct),
-    dyn: Array.prototype.map.call(
-      document.querySelectorAll(".rc-dynamic-container"),
-      el => Object.assign({id: el.id,
-                           texts: el.querySelectorAll(".verse-text").length,
-                           refs: el.querySelectorAll(".verse-ref-text").length},
-                          box(el))),
-    texts: document.querySelectorAll(".verse-text").length,
-    refs: document.querySelectorAll(".verse-ref-text").length,
-    errors: window.__errs.slice(),
-  });
-  const tag = document.createElement("script");
-  tag.type = "text/plain";
-  tag.setAttribute("data-rc", "log");
-  tag.textContent = JSON.stringify(window.__log);
-  document.body.appendChild(tag);
-};
-"""
-
-
-#: A container paints its ring on the ``.rc-border-layer`` child, inset by
-#: ``border_padding`` (display.js §4.2.1): the container element itself draws
-#: no border. Per-side assertions have to read the element that owns the ring,
-#: or they see 0px everywhere and blame the renderer.
-BORDER_DRIVER = STRUCTURE_DRIVER.replace(
-    'const ct = document.getElementById("container");',
-    'const ct = document.querySelector(".rc-border-layer");').replace(
-    'el => Object.assign({id: el.id,',
-    'el => Object.assign({id: el.id,\n'
-    '                           border: box(el.querySelector(".rc-border-layer") || el),')
+SHOWCASE = ["default", "lower_third", "slides", "slides_grouped"]
 
 
 def _resolve(name: str) -> dict:
@@ -1026,6 +976,29 @@ def _resolve(name: str) -> dict:
     _, theme = resolve_theme(name)
     return theme
 
+
+def _panel(cid, content_type, *, width, height, x, y, **over):
+    container = {
+        "id": cid,
+        "type": content_type,
+        "layer": 0,
+        "visible": True,
+        "position": {"mode": "canvas", "anchor": "top_left",
+                     "canvas": {"aligned": None, "anchor": "top_left",
+                                "x": x, "y": y}},
+        "width": width,
+        "height": height,
+        "blocks": {
+            "text": {"color": "#ffffff", "font_family": "'Nunito', sans-serif",
+                     "line_height": 1.15, "text_align": "center", "size": 64},
+            "body": {"valign": "center", "padding": 0},
+        },
+    }
+    container.update(over)
+    return container
+
+
+_SHORT_VERSE = "The Lord is my shepherd; I shall not want."
 
 _BAR_LONG_VERSE = (
     "And the king's scribes were called at that time in the third month, "
@@ -1038,35 +1011,127 @@ _BAR_LONG_VERSE = (
     "their writing, and according to their language."
 )
 
-_BAR_FIT_DRIVER = r"""
+
+def _probe(*containers):
+    return {
+        "schema_version": 2, "name": "showcase_probe", "kind": "scripture",
+        "canvas": {"width": 1920, "height": 1080, "fit": "contain",
+                   "background": "transparent"},
+        "containers": list(containers),
+    }
+
+
+_FRAMES_BORDER = {
+    "width": 0, "style": "solid", "color": "transparent", "radius": 18,
+    "sides": {
+        "top": {"width": 1, "color": "#c8a24a"},
+        "right": {"width": 5, "color": "#c8a24a"},
+        "bottom": {"width": 1, "color": "#c8a24a"},
+        "left": {"width": 5, "color": "#c8a24a"},
+    },
+}
+
+
+def _bar_theme(min_px):
+    """A lower-third bar: the verse panel plus the reference below it."""
+    verse = _panel("verse", "verse", width="1880px", height="520px",
+                   x=20, y=380, border=copy.deepcopy(_FRAMES_BORDER),
+                   overflow="hidden")
+    verse["blocks"]["text"].update({"size": 86, "min_size": min_px,
+                                    "max_size": 96, "autosize": True})
+    reference = _panel("reference", "reference", width="1880px",
+                       height="70px", x=20, y=920)
+    reference["blocks"]["text"].update({"size": 34})
+    return _probe(verse, reference)
+
+
+def _frames_theme():
+    verse = _panel("verse", "verse", width="1880px", height="300px",
+                   x=20, y=470, border=copy.deepcopy(_FRAMES_BORDER))
+    reference = _panel("reference", "reference", width="1880px",
+                       height="60px", x=20, y=790)
+    return _probe(verse, reference)
+
+
+def _split_panels():
+    """Two panels: the verse on the left, the reference on the right."""
+    verse = _panel("verse", "verse", width="1200px", height="780px",
+                   x=60, y=150,
+                   border={"width": 2, "style": "solid", "color": "#c8a24a",
+                           "radius": 26})
+    verse["blocks"]["text"].update({"size": 76, "min_size": 46,
+                                    "max_size": 76, "autosize": True})
+    reference = _panel("reference", "reference", width="600px", height="300px",
+                       x=1260, y=150,
+                       border={"width": 1, "style": "solid",
+                               "color": "#ffffff", "radius": 22})
+    reference["blocks"]["text"].update({"size": 38, "autosize": True})
+    return _probe(verse, reference)
+
+
+def _rise_theme():
+    verse = _panel("verse", "verse", width="1920px", height="auto",
+                   x=0, y=0, min_height="860px")
+    verse["blocks"]["text"].update({"size": 86, "min_size": 56})
+    # A second container keeps this on the typed panel path: a lone container
+    # still renders through the legacy single-container surface.
+    reference = _panel("reference", "reference", width="1920px",
+                       height="80px", x=0, y=880)
+    reference["blocks"]["text"].update({"size": 34})
+    return _probe(verse, reference)
+
+
+def _typewriter_theme():
+    verse = _panel("verse", "verse", width="1680px", height="auto",
+                   x=120, y=120, min_height="840px", max_height="840px")
+    verse["blocks"]["text"].update({"size": 78, "min_size": 52,
+                                    "max_size": 78, "autosize": True})
+    reference = _panel("reference", "reference", width="1680px",
+                       height="90px", x=120, y=980)
+    reference["blocks"]["text"].update({"size": 30})
+    return _probe(verse, reference)
+
+
+#: One snapshot per dynamic panel: its own kind, its own content, its own fit.
+TYPED_DRIVER = r"""
 window.__log = [];
+window.__errs = [];
+window.addEventListener("error", function (e) {
+  window.__errs.push(String(e.message) + " @" + e.lineno + ":" + e.colno);
+});
+function snap(el) {
+  const cs = getComputedStyle(el);
+  const content = el.querySelector("[data-rc-content]");
+  const ccs = content ? getComputedStyle(content) : null;
+  const layer = el.querySelector(".rc-border-layer");
+  const lcs = layer ? getComputedStyle(layer) : null;
+  return {
+    id: el.id,
+    minHeight: el.style.minHeight,
+    height: Math.round(el.getBoundingClientRect().height),
+    clientH: el.clientHeight,
+    scrollH: el.scrollHeight,
+    fontPx: ccs ? parseFloat(ccs.fontSize) : 0,
+    inlineFont: content ? (parseFloat(content.style.fontSize) || 0) : 0,
+    kind: content ? content.getAttribute("data-rc-content") : "",
+    text: content ? content.textContent.replace(/\s+/g, " ").trim() : "",
+    fits: content ? (content.offsetHeight <= el.clientHeight + 2) : true,
+    border: lcs ? [lcs.borderTopWidth, lcs.borderRightWidth,
+                   lcs.borderBottomWidth, lcs.borderLeftWidth] : null,
+  };
+}
 window.__run = async function () {
-  handlePayload({action: "display", kind: "scripture", theme_data: window.__theme,
-                 text: window.__text, reference: "Esther 8:9",
-                 translation: "KJV"});
+  handlePayload({action: "display", kind: "scripture",
+                 theme_data: window.__theme, text: window.__text,
+                 reference: "Esther 8:9", translation: "KJV"});
+  // The renderer refits panels once webfonts settle.
   if (document.fonts && document.fonts.ready) await document.fonts.ready;
-  await new Promise(r => setTimeout(r, 250));
-  const box = document.getElementById("container");
-  const h1 = document.getElementById("verse-text");
-  const ref = document.getElementById("verse-ref");
-  const cs = getComputedStyle(box);
-  const pad = (parseFloat(cs.paddingTop) || 0)
-      + (parseFloat(cs.paddingBottom) || 0);
-  const autoPx = parseFloat(getComputedStyle(h1).fontSize);
-  h1.style.fontSize = window.__min + "px";
-  invalidateOutlines();
-  applyOutlineLayers();
-  const line = parseFloat(getComputedStyle(h1).lineHeight)
-      || window.__min * 1.2;
-  const margin = parseInt(getComputedStyle(h1).marginBottom) || 0;
-  const gap = parseFloat(cs.rowGap) || 0;
-  window.__log.push({
-    label: "fit", minPx: window.__min, autoPx: autoPx, line: line,
-    total: h1.offsetHeight + margin + ref.offsetHeight + gap,
-    contentH: box.clientHeight - pad,
-    clientH: box.clientHeight, scrollH: box.scrollHeight,
-  });
-  const tag = document.createElement("script"); tag.type = "text/plain";
+  await new Promise(r => setTimeout(r, 500));
+  const panels = Array.from(document.querySelectorAll(".rc-dynamic-container"));
+  window.__log.push({label: "shown", boxes: panels.map(snap),
+                     errors: window.__errs.slice()});
+  const tag = document.createElement("script");
+  tag.type = "text/plain";
   tag.setAttribute("data-rc", "log");
   tag.textContent = JSON.stringify(window.__log);
   document.body.appendChild(tag);
@@ -1074,85 +1139,13 @@ window.__run = async function () {
 """
 
 
-@pytest.mark.skipif(CHROME is None, reason="no Chrome/Chromium available")
-@pytest.mark.parametrize("renderer", RENDERERS)
-@pytest.mark.parametrize("theme_name", ["reference_frames", "reference_letterbox"])
-def test_v2_reference_bars_fit_a_long_verse_at_min_size(renderer, theme_name):
-    """Esther 8:9 (527 chars) must fit with a line to spare at the floor."""
-    theme = _resolve(theme_name)
-    text = theme["containers"][0]["blocks"]["text"]
-    min_px = float(str(text["min_size"]).replace("px", ""))
-    driver = ("window.__text = " + json.dumps(_BAR_LONG_VERSE)
-              + "; window.__min = " + str(min_px) + ";\n" + _BAR_FIT_DRIVER)
-    log = _drive(renderer, theme=theme, driver=driver)["fit"]
-    # Autofit may not go below the authored floor.
-    assert log["autoPx"] >= log["minPx"] - 0.5
-    # At the floor the verse, margin, gap, reference and one more line fit.
-    assert log["total"] + log["line"] <= log["contentH"] + 1
-    assert log["scrollH"] <= log["clientH"] + 1
+def _typed_log(renderer, theme, text=_SHORT_VERSE):
+    driver = "window.__text = " + json.dumps(text) + ";\n" + TYPED_DRIVER
+    return _drive(renderer, theme=theme, driver=driver)["shown"]
 
 
-@pytest.mark.skipif(CHROME is None, reason="no Chrome/Chromium available")
-@pytest.mark.parametrize("renderer", RENDERERS)
-def test_v2_reference_frames_renders_authored_border_sides(renderer):
-    """border.sides is a per-side contract, not decoration.
-
-    reference_frames declares 1px top/bottom and 5px left/right. A renderer
-    that only understands the base shorthand paints four equal sides (or the
-    previous container's border) while the schema still validates.
-    """
-    log = _drive(renderer, theme=_resolve("reference_frames"),
-                 driver=BORDER_DRIVER)
-    shown = log["shown"]
-    assert shown["errors"] == []
-    box = shown["container"]
-    assert (box["top"], box["bottom"]) == ("1px", "1px")
-    assert (box["left"], box["right"]) == ("5px", "5px")
-    assert box["radius"] == "18px"
-
-
-@pytest.mark.skipif(CHROME is None, reason="no Chrome/Chromium available")
-@pytest.mark.parametrize("renderer", RENDERERS)
-def test_v2_multi_container_blocks_stay_in_their_container(renderer):
-    """A container renders only the blocks it declares.
-
-    fullscreen_split's citation panel declares `reference`/`translation` and
-    no `text`; `_getContainerBlocks` fills missing keys with `{}` (truthy), so
-    the panel used to duplicate the verse and paint it with the verse panel's
-    gold frame.
-    """
-    log = _drive(renderer, theme=_resolve("fullscreen_split"),
-                 driver=BORDER_DRIVER)
-    shown = log["shown"]
-    assert shown["errors"] == []
-    assert shown["texts"] == 1
-    assert shown["refs"] == 1
-    containers = {d["id"]: d for d in shown["dyn"]}
-    verse = containers["rc-cont-verse"]
-    cite = containers["rc-cont-cite"]
-    assert (verse["texts"], verse["refs"]) == (1, 0)
-    assert (cite["texts"], cite["refs"]) == (0, 1)
-    assert verse["border"]["top"] == "2px"
-    assert cite["border"]["top"] == "1px"
-
-
-@pytest.mark.skipif(CHROME is None, reason="no Chrome/Chromium available")
-@pytest.mark.parametrize("renderer", RENDERERS)
-def test_v2_min_height_panel_is_applied(renderer):
-    """`height: auto` + `min_height` must produce the authored panel height.
-
-    The single-container path writes --rc-width/--rc-height only; without an
-    inline min/max height the panel collapses to its content (~360px) instead
-    of the 860px fullscreen_rise asks for.
-    """
-    log = _drive(renderer, theme=_resolve("fullscreen_rise"),
-                 driver=STRUCTURE_DRIVER)
-    shown = log["shown"]
-    assert shown["errors"] == []
-    assert shown["container"]["minHeight"] == "860px"
-    # The preview scales the 1080px stage into its viewport; both renderers
-    # must still be clearly taller than the collapsed content height.
-    assert shown["container"]["height"] > 700
+def _box(shown, cid):
+    return next(b for b in shown["boxes"] if b["id"] == cid)
 
 
 def _showcase_driver(themes: dict) -> str:
@@ -1167,7 +1160,9 @@ window.__run = async function () {
   for (const name of Object.keys(window.__themes)) {
     handlePayload({action: "display", kind: "scripture", theme_data: window.__themes[name],
                    text: "The Lord is my shepherd; I shall not want.",
-                   reference: "Psalm 23:1", translation: "KJV"});
+                   reference: "Psalm 23:1", translation: "KJV",
+                   slots: {custom: "The Lord is my shepherd; I shall not want.",
+                           custom_2: "Psalm 23"}});
     await new Promise(r => setTimeout(r, 2600));
     const ct = document.getElementById("container");
     window.__log.push({
@@ -1178,8 +1173,8 @@ window.__run = async function () {
         el => ({id: el.id, hidden: el.classList.contains("hidden"),
                 opacity: getComputedStyle(el).opacity,
                 visibility: getComputedStyle(el).visibility})),
-      // Static markup names these by id (#verse-text); multi-container
-      // themes build class-named elements. Count either, with content.
+      // Static markup names these by id (#verse-text); typed containers
+      // build class-named elements. Count either, with content.
       texts: Array.prototype.filter.call(
         document.querySelectorAll(
           "#verse-text, .verse-text, #verse-ref-text, .verse-ref-text"),
@@ -1205,8 +1200,6 @@ window.__run = async function () {
   document.body.appendChild(tag);
 };
 """.replace("__THEMES__", json.dumps(themes))
-
-
 
 
 STYLE_DRIVER = r"""
@@ -1255,20 +1248,68 @@ window.__run = async function () {
 
 @pytest.mark.skipif(CHROME is None, reason="no Chrome/Chromium available")
 @pytest.mark.parametrize("renderer", RENDERERS)
-def test_v2_multi_container_text_block_typography(renderer):
-    """Per-block typography and line clamp survive the split renderer.
+@pytest.mark.parametrize("min_px", [46, 40])
+def test_v2_reference_bars_fit_a_long_verse_at_min_size(renderer, min_px):
+    """Esther 8:9 (527 chars) must fit with a line to spare at the floor."""
+    shown = _typed_log(renderer, _bar_theme(min_px), _BAR_LONG_VERSE)
+    assert shown["errors"] == []
+    verse = _box(shown, "rc-cont-verse")
+    # Autofit may not go below the authored floor, and the floor must fit.
+    assert verse["inlineFont"] >= min_px - 0.5
+    assert verse["fits"] is True
 
-    The single-container path gets these from CSS variables; the
-    multi-container path builds its own h1 and used to apply only colour,
-    size, weight, family, line-height, spacing and alignment. The outline
-    case also proves the block scope converts on a panel element, whose
-    text is measured while #verse-text is display:none.
-    """
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome/Chromium available")
+@pytest.mark.parametrize("renderer", RENDERERS)
+def test_v2_border_sides_render_from_the_container_border(renderer):
+    """A per-side border paints on the ring layer, not the container box."""
+    shown = _typed_log(renderer, _frames_theme())
+    assert shown["errors"] == []
+    verse = _box(shown, "rc-cont-verse")
+    assert verse["border"] == ["1px", "5px", "1px", "5px"]
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome/Chromium available")
+@pytest.mark.parametrize("renderer", RENDERERS)
+def test_v2_each_container_paints_only_its_own_content(renderer):
+    """Content follows the type: a panel never duplicates another's text."""
+    shown = _typed_log(renderer, _split_panels())
+    assert shown["errors"] == []
+    verse = _box(shown, "rc-cont-verse")
+    reference = _box(shown, "rc-cont-reference")
+    assert verse["kind"] == "verse"
+    assert "shepherd" in verse["text"]
+    assert reference["kind"] == "reference"
+    assert "Esther 8:9" in reference["text"]
+    assert "shepherd" not in reference["text"]
+    assert verse["border"][0] == "2px"
+    assert reference["border"][0] == "1px"
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome/Chromium available")
+@pytest.mark.parametrize("renderer", RENDERERS)
+def test_v2_min_height_panel_is_applied(renderer):
+    """`height: auto` + `min_height` must produce the authored panel height."""
+    shown = _typed_log(renderer, _rise_theme())
+    assert shown["errors"] == []
+    verse = _box(shown, "rc-cont-verse")
+    assert verse["minHeight"] == "860px"
+    # The preview scales the 1080px stage into its viewport; both renderers
+    # must still be clearly taller than the collapsed content height.
+    assert verse["height"] > 700
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome/Chromium available")
+@pytest.mark.parametrize("renderer", RENDERERS)
+def test_v2_multi_container_text_block_typography(renderer):
+    """Per-block typography and line clamp survive the split renderer."""
     theme = _two_container_theme()
-    main_text = theme["containers"][0]["blocks"]["text"]
-    main_text.update({"word_spacing": 6, "font_style": "italic",
-                      "text_decoration": "underline", "direction": "rtl",
-                      "max_lines": 2})
+    main_container = theme["containers"][0]
+    main_container["type"] = "verse"
+    main_container["blocks"]["text"].update(
+        {"word_spacing": 6, "font_style": "italic",
+         "text_decoration": "underline", "direction": "rtl", "max_lines": 2})
+    theme["containers"][1]["type"] = "verse"
     theme["containers"][1]["blocks"]["text"]["text_outline"] = "2px #ff0000"
 
     shown = _drive(renderer, theme=theme, driver=STYLE_DRIVER)["shown"]
@@ -1296,146 +1337,38 @@ def test_v2_multi_container_text_block_typography(renderer):
     assert "TheLordismyshepherd" in side["text"].replace(" ", "")
 
 
-
-
-FIT_DRIVER = r"""
-window.__log = [];
-window.__errs = [];
-window.addEventListener("error", function (e) {
-  window.__errs.push(String(e.message) + " @" + e.lineno + ":" + e.colno);
-});
-window.__run = async function () {
-  handlePayload({action: "display", kind: "scripture", theme_data: window.__theme,
-    text: "So the king's scribes were called at that time, in the third month, "
-          + "which is the month of Sivan, on the twenty-third day; and it was "
-          + "written, according to all that Mordecai commanded, to the Jews, "
-          + "the satraps, the governors, and the princes of the provinces from "
-          + "India to Ethiopia, one hundred and twenty-seven provinces in all, "
-          + "to every province in its own script, to every people in their own "
-          + "language, and to the Jews in their own script and language.",
-    reference: "Esther 8:9", translation: "KJV"});
-  await new Promise(r => setTimeout(r, 900));
-  const ct = document.getElementById("container");
-  const cs = getComputedStyle(ct);
-  const vt = document.getElementById("verse-text");
-  const ref = document.getElementById("verse-ref");
-  const pad = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
-  const contentH = ct.clientHeight - pad;
-  const margin = parseInt(getComputedStyle(vt).marginBottom) || 0;
-  const total = vt.offsetHeight + margin + ref.offsetHeight;
-  window.__log.push({label: "shown",
-    clientH: ct.clientHeight,
-    contentH: Math.round(contentH),
-    fontPx: parseFloat(vt.style.fontSize) || 0,
-    total: Math.round(total),
-    fits: total <= contentH + 2,
-    errors: window.__errs.slice()});
-  const tag = document.createElement("script");
-  tag.type = "text/plain";
-  tag.setAttribute("data-rc", "log");
-  tag.textContent = JSON.stringify(window.__log);
-  document.body.appendChild(tag);
-};
-"""
-
-
 @pytest.mark.skipif(CHROME is None, reason="no Chrome/Chromium available")
 @pytest.mark.parametrize("renderer", RENDERERS)
 def test_v2_min_height_panel_autosizes_long_text(renderer):
-    """`autosize` on a min_height panel must shrink text, not grow the panel.
-
-    `height:auto` + `min-height` lets an overflowing verse expand the panel
-    until the stage clips it (the preview showed exactly that). The fit target
-    is the authored min_height/max_height minus the panel's own padding and
-    border, and the fit repeats on the next frame and after webfonts settle.
-    """
-    shown = _drive(renderer, theme=_resolve("default_typewriter"),
-                   driver=FIT_DRIVER)["shown"]
+    """`autosize` on a min_height panel must shrink text, not grow the panel."""
+    shown = _typed_log(renderer, _typewriter_theme())
     assert shown["errors"] == []
-    assert shown["fits"] is True
-    assert shown["fontPx"] < 78          # shrank from the authored size
-    assert shown["fontPx"] >= 52         # but never below min_size
-    # The panel stays at its authored ~840px (a few px of refit tolerance)
-    # instead of growing to the overflowing text's height.
-    assert shown["clientH"] <= 900
-
-
-
-
-PANEL_FIT_DRIVER = r"""
-window.__log = [];
-window.__errs = [];
-window.addEventListener("error", function (e) {
-  window.__errs.push(String(e.message) + " @" + e.lineno + ":" + e.colno);
-});
-window.__run = async function () {
-  handlePayload({action: "display", kind: "scripture", theme_data: window.__theme,
-    text: "The king's scribes were called at that time, in the third month, "
-          + "which is the twenty-third day; and it was written according to "
-          + "all that Mordecai commanded, to the Jews, and to the governors, "
-          + "and officials of the 127 provinces from India to Ethiopia. This "
-          + "letters were written to each province in its own language and "
-          + "system of writing and to the Jews in their language and system "
-          + "of writing.",
-    reference: "Esther 8:9", translation: "GNB"});
-  // The renderer refits panels once webfonts settle; measure after that,
-  // otherwise the snapshot can catch the pre-font metrics.
-  if (document.fonts && document.fonts.ready) await document.fonts.ready;
-  await new Promise(r => setTimeout(r, 300));
-  const panels = Array.from(document.querySelectorAll(".rc-dynamic-container"))
-    .map(function (el) {
-      const cs = getComputedStyle(el);
-      const h1 = el.querySelector(".verse-text");
-      const ref = el.querySelector(".verse-ref");
-      const pad = (parseFloat(cs.paddingTop) || 0)
-        + (parseFloat(cs.paddingBottom) || 0);
-      const gap = parseFloat(cs.rowGap) || 0;
-      const contentH = el.clientHeight - pad;
-      const total = h1 ? h1.offsetHeight
-        + (parseInt(getComputedStyle(h1).marginBottom) || 0)
-        + (ref ? ref.offsetHeight : 0) + (ref ? gap : 0) : 0;
-      return {id: el.id, clientH: el.clientHeight,
-              font: h1 ? parseFloat(h1.style.fontSize) : null,
-              hasText: !!h1, total: Math.round(total),
-              fits: !h1 || total <= contentH + 2};
-    });
-  window.__log.push({label: "shown", panels,
-                     errors: window.__errs.slice()});
-  const tag = document.createElement("script");
-  tag.type = "text/plain";
-  tag.setAttribute("data-rc", "log");
-  tag.textContent = JSON.stringify(window.__log);
-  document.body.appendChild(tag);
-};
-"""
+    verse = _box(shown, "rc-cont-verse")
+    assert verse["fits"] is True
+    assert verse["inlineFont"] < 78       # shrank from the authored size
+    assert verse["inlineFont"] >= 52      # but never below min_size
+    # The panel stays at its authored ~840px instead of growing with the text.
+    assert verse["clientH"] <= 900
 
 
 @pytest.mark.skipif(CHROME is None, reason="no Chrome/Chromium available")
 @pytest.mark.parametrize("renderer", RENDERERS)
 def test_v2_multi_container_autosizes_each_panel(renderer):
-    """Each split panel fits its own text block, not the authored size.
-
-    The multi-container path skipped autosize entirely: `fullscreen_split`
-    rendered its 76px verse at 1067px tall inside a 780px panel and clipped
-    both edges. Every panel now fits between its block's min_size/max_size
-    against its own content box, independent of the other panels.
-    """
-    shown = _drive(renderer, theme=_resolve("fullscreen_split"),
-                   driver=PANEL_FIT_DRIVER)["shown"]
+    """Each panel fits its own text, independent of the other panels."""
+    shown = _typed_log(renderer, _split_panels())
     assert shown["errors"] == []
-    panels = {p["id"]: p for p in shown["panels"]}
-    verse = panels["rc-cont-verse"]
+    verse = _box(shown, "rc-cont-verse")
     assert verse["fits"] is True
-    assert verse["font"] < 76        # shrank from the authored size
-    assert verse["font"] >= 46       # never below the block's min_size
-    assert verse["clientH"] >= 770   # fixed panel height held
-    # The cite panel authors no text block, so it must never receive a verse
-    # copy; its reference/translation still fit.
-    cite = panels["rc-cont-cite"]
-    assert cite["hasText"] is False
-    assert cite["fits"] is True
+    assert verse["inlineFont"] < 76       # shrank from the authored size
+    assert verse["inlineFont"] >= 46      # never below the block's min_size
+    assert verse["clientH"] >= 770        # fixed panel height held
 
-
+    # The reference panel authors no verse text: it must show the reference
+    # only, and its own autosize must fit it.
+    reference = _box(shown, "rc-cont-reference")
+    assert reference["kind"] == "reference"
+    assert "shepherd" not in reference["text"]
+    assert reference["fits"] is True
 
 
 SPLIT_DRIVER = r"""

@@ -61,14 +61,16 @@ def test_minimal_theme_fills_documented_defaults():
     assert container["overflow"] == "hidden"
 
 
-def test_body_is_synthesized_and_an_absent_block_is_not_rendered():
+def test_one_text_block_is_always_synthesized():
     resolved, _ = normalize_theme(
         {"schema_version": 2, "containers": [{"id": "main"}]}, name="probe")
     blocks = resolved["containers"][0]["blocks"]
 
-    # The content stack is structural, so it always exists; a content block
-    # only exists when the theme declares it (spec §4.7).
-    assert list(blocks) == ["body"]
+    # One text block plus the layout block, always present: the style stays in
+    # the file while the container's type is none, so switching back restores
+    # it (docs/theme_file_reference.md §4.2.1).
+    assert list(blocks) == ["body", "text"]
+    assert resolved["containers"][0]["type"] == "none"
     assert blocks["body"] == {
         "visible": True, "valign": "center", "gap": 0,
         "padding": 0, "padding_top": 0, "padding_right": 0,
@@ -79,9 +81,7 @@ def test_body_is_synthesized_and_an_absent_block_is_not_rendered():
 def test_block_default_sets_are_stable():
     resolved, report = normalize_theme({
         "schema_version": 2,
-        "containers": [{"id": "main", "blocks": {
-            "text": {}, "reference": {}, "translation": {}, "verse_num": {},
-        }}],
+        "containers": [{"id": "main", "blocks": {"text": {}}}],
     }, name="probe")
     assert report.ok and report.warnings == []
     blocks = resolved["containers"][0]["blocks"]
@@ -92,42 +92,33 @@ def test_block_default_sets_are_stable():
     assert blocks["text"]["autosize"] is True
     assert blocks["text"]["text_shadow"] == "0 4px 12px rgba(0,0,0,0.4)"
 
-    assert blocks["reference"]["position"] == "below_verse"
-    assert blocks["reference"]["color"] == "#94a3b8"
-    assert blocks["reference"]["font_family"] == "'DM Sans', sans-serif"
-    assert blocks["reference"]["text_transform"] == "uppercase"
-
-    assert blocks["translation"]["position"] == "right_of_reference"
-    assert blocks["translation"]["color"] == "#64748b"
-
-    assert blocks["verse_num"]["mode"] == "inline"
-    assert blocks["verse_num"]["size"] == "0.6em"
-    assert blocks["verse_num"]["color"] == "inherit"
-
-
-def test_translation_inherits_the_reference_typography():
-    resolved, _ = normalize_theme({
+    # Verse numbers are a partial sub-style of the verse text.
+    styled, style_report = normalize_theme({
         "schema_version": 2,
         "containers": [{"id": "main", "blocks": {
-            "reference": {
-                "size": 33, "font_family": "'A', sans-serif", "weight": 650,
-                "line_height": 1.4, "letter_spacing": "0.2em",
-                "text_transform": "lowercase",
-            },
-            "translation": {},
+            "text": {"verse_num": {"size": "0.5em", "opacity": 0.5}}}}],
+    }, name="probe")
+    assert style_report.ok
+    assert styled["containers"][0]["blocks"]["text"]["verse_num"] == {
+        "size": "0.5em", "opacity": 0.5}
+
+
+
+
+def test_old_multi_block_containers_fail_with_a_clear_message():
+    resolved, report = normalize_theme({
+        "schema_version": 2,
+        "containers": [{"id": "main", "blocks": {
+            "reference": {"size": 33}, "translation": {},
         }}],
     }, name="probe")
-    translation = resolved["containers"][0]["blocks"]["translation"]
 
-    assert translation["size"] == 33
-    assert translation["font_family"] == "'A', sans-serif"
-    assert translation["weight"] == 650
-    assert translation["line_height"] == 1.4
-    assert translation["letter_spacing"] == "0.2em"
-    assert translation["text_transform"] == "lowercase"
-    # Its own defaults survive where the anchor has no opinion.
-    assert translation["color"] == "#64748b"
-    assert translation["margin_left"] == 8
+    assert not report.ok
+    assert any("old multi-block container format" in e
+               for e in report.errors)
+    # Graceful: the safe fallback theme, never a crash or a half-built theme.
+    assert resolved["containers"][0]["type"] == "verse"
+    assert resolved["containers"][0]["id"] == "main"
 
 
 def test_out_of_range_numbers_clamp_before_falling_back():
@@ -328,27 +319,31 @@ def test_theme_kind_disagreeing_with_its_folder_is_overridden():
     assert any("disagrees with its folder" in e for e in report.warnings)
 
 
-def test_freeform_aliases_reference_to_title():
+def test_container_type_and_slot_round_trip():
     resolved, _ = normalize_theme({
         "schema_version": 2,
-        "containers": [{"id": "main", "blocks": {"reference": {"size": 30}}}],
-    }, kind="freeform", name="song")
-    blocks = resolved["containers"][0]["blocks"]
-    assert "reference" not in blocks
-    assert blocks["title"]["size"] == 30
-    # The title block keeps reference typography defaults.
-    assert blocks["title"]["font_family"] == "'DM Sans', sans-serif"
+        "containers": [{"id": "a", "type": "custom", "slot": "custom_2",
+                        "show_verse_numbers": False}],
+    }, name="probe")
+    container = resolved["containers"][0]
+
+    assert container["type"] == "custom"
+    assert container["slot"] == "custom_2"
+    assert container["show_verse_numbers"] is False
+    assert container["group_background"] is False
+    assert container["group_padding"] is False
 
 
-def test_freeform_hides_every_container_after_the_first():
+def test_freeform_keeps_every_container_visible():
     resolved, report = normalize_theme({
         "schema_version": 2,
-        "containers": [{"id": "one"}, {"id": "two", "visible": True}],
+        "containers": [{"id": "one", "type": "custom"},
+                        {"id": "two", "type": "custom", "visible": True}],
     }, kind="freeform", name="song")
 
-    assert resolved["containers"][0]["visible"] is True
-    assert resolved["containers"][1]["visible"] is False
-    assert any("only the first visible container" in e for e in report.warnings)
+    assert [c["visible"] for c in resolved["containers"]] == [True, True]
+    assert not [w for w in report.warnings
+                if "only the first visible container" in w]
 
 
 def test_scripture_keeps_every_container_visible():
@@ -392,25 +387,20 @@ def test_types_are_coerced_or_defaulted_with_a_warning():
     assert any("opacity is not numeric" in e for e in report.warnings)
 
 
-def test_safe_theme_matches_the_shipped_fullscreen_look():
-    from core.theme_loader import get_theme, get_theme_kind
-
-    fullscreen, report = normalize_theme(
-        get_theme("fullscreen"), kind=get_theme_kind("fullscreen"),
-        name="fullscreen")
-    assert report.ok
+def test_safe_theme_is_one_typed_verse_container():
     safe_container = SAFE_THEME["containers"][0]
-    shipped = fullscreen["containers"][0]
 
-    assert safe_container["position"] == shipped["position"] == {
-        "anchor": "top_left", "x": 60, "y": 40,
-    }
+    assert safe_container["type"] == "verse"
+    assert list(safe_container["blocks"]) == ["body", "text"]
+    assert safe_container["blocks"]["text"]["verse_num"]["weight"] == 700
     assert (safe_container["width"], safe_container["height"]) == (1800, 1000)
     assert (safe_container["min_width"], safe_container["max_width"]) == (1800, 1800)
+    # The safe theme must survive its own gate untouched.
+    resolved, report = normalize_theme(copy.deepcopy(SAFE_THEME),
+                                       name="SAFE_THEME")
+    assert report.ok
+    assert resolved["containers"][0]["type"] == "verse"
 
-    for block_id in ("text", "reference", "translation", "verse_num"):
-        assert safe_container["blocks"][block_id] == shipped["blocks"][block_id], block_id
-    assert safe_container["blocks"]["body"] == shipped["blocks"]["body"]
 
 
 def test_safe_theme_is_itself_valid_and_reports_nothing():

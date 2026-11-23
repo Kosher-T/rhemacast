@@ -52,6 +52,10 @@ decision 6.
 | `position.mode` | Parameter | Which placement model the container uses; it stands alone. |
 | `position.canvas` / `position.edge` | Parameters under Position | Two answers to the same question (where does the pin go), so they are two rows of one heading rather than two headings. Only the active mode's rows are shown; both payloads stay stored. |
 | `container id` | **Parameter** (Identity) | The container's one name; edited through the selector's Rename. |
+| `type` | **Parameter** (Identity) | What the container shows, so it sits with the container's identity; one pill group, no dropdown. |
+| `slot` | Subparameter of Type | It only names a slot for `custom`; it has no meaning for the other four types. |
+| `show_verse_numbers` | Subparameter of Type | It only applies to `verse`; the number's look lives on the Text tab. |
+| `group_background`, `group_padding`, `group_padding_px` | Parameter + subparameters under Position | They describe a group, and the group is a property of how the box is placed. Shown only on a group's root. |
 | `label` | Not a control | It only repeated the id; the field is kept in the document, the row is gone (§3). |
 
 The trap is grouping by *topic* instead of by *dependency*. "Border padding"
@@ -178,6 +182,10 @@ Measured rule (pinned by tests):
 
 ```
 Identity      Container (selector) + Rename   [parameter: identity control]
+              Type                             [parameter: five-pill group; one row]
+              └ Slot                           [subparameter; custom only]
+              └ Verse numbers                  [subparameter switch; verse only]
+              └ This container shows no text.  [note; replaces the text rows at none]
               · Kind note                      [note; describes Kind, not Label]
 Visibility    Visible                          [parameter, inline]
               Layer                            [parameter, inline]
@@ -192,6 +200,8 @@ Size          Width                            [parameter, chevron, inline]
 Position      Mode                             [parameter, stacked: Canvas / Edge]
               Tie not applied: …               [note; only on a dangling tie]
               Aligned as a group with …        [note; only on a group's root]
+              Share background across group    [parameter switch; group root only]
+              └ Padding / Pad px               [subparameters; when sharing]
               Tie to                           [parameter, stacked: Canvas / an id]
               Align                            [parameter, inline: 3×3 pin grid]
               Point                            [parameter, stacked: the nine points;
@@ -266,6 +276,8 @@ changed.
 | Min height | **Min** | Size ▸ Height ▸ subparameter |
 | Max height | **Max** | Size ▸ Height ▸ subparameter |
 | **Label** | **removed** (row only) | Identity; the stored `label` field survives — see decision 4 |
+| — | **Type** (+ Slot / Verse numbers) | New in round 7, directly under Rename; the five content types replace the multi-block container |
+| — | **Share background across group** | New in round 7, under the group note in Position |
 | Radius | **Radius**, moved | From the Shape heading to Border ▸ subparameter, after Pad |
 | — | **Position** heading | New in round 4, between Size and Fill (`position.mode` / `canvas` / `edge`) |
 | Corner radius (in the Border popup) | **removed** | Duplicate of Radius; it wrote `border.radius`, which the container's `border_radius` overrides — see decision 1 |

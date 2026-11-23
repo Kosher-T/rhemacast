@@ -1,0 +1,139 @@
+{
+    "schema_version": 2,
+    "name": "slides_grouped",
+    "label": "Slides grouped",
+    "description": "Two custom slots (heading and line) grouped under one shared translucent mat.",
+    "author": "RhemaCast",
+    "kind": "freeform",
+    "canvas": {
+        "width": 1920,
+        "height": 1080,
+        "background": "transparent"
+    },
+    "slide": {
+        "show_title": false
+    },
+    "motion": {
+        "deck_steps": "instant"
+    },
+    "containers": [
+        {
+            "id": "custom",
+            "label": "Heading",
+            "kind": "freeform",
+            "type": "custom",
+            "slot": "custom_2",
+            "layer": 0,
+            "visible": true,
+            "position": {
+                "mode": "canvas",
+                "anchor": "center",
+                "canvas": {
+                    "aligned": null,
+                    "anchor": "center",
+                    "x": 960,
+                    "y": 470
+                }
+            },
+            "width": 1120,
+            "height": 150,
+            "min_width": 0,
+            "max_width": null,
+            "min_height": 0,
+            "max_height": null,
+            "container_background": "transparent",
+            "background": "rgba(0, 0, 0, 0.55)",
+            "border": "none",
+            "border_padding": 0,
+            "border_radius": 24,
+            "box_shadow": "none",
+            "border_shadow": "0 20px 60px rgba(0, 0, 0, 0.5)",
+            "backdrop_filter": "none",
+            "group_background": true,
+            "group_padding": true,
+            "group_padding_px": 44,
+            "opacity": 1.0,
+            "overflow": "visible",
+            "blocks": {
+                "text": {
+                    "color": "#ffffff",
+                    "font_family": "'Nunito', sans-serif",
+                    "size": "54px",
+                    "min_size": "32px",
+                    "max_size": "60px",
+                    "weight": 700,
+                    "line_height": "1.1",
+                    "letter_spacing": "-0.01em",
+                    "text_transform": "none",
+                    "text_align": "center",
+                    "text_outline": "none",
+                    "text_shadow": "none",
+                    "autosize": true
+                },
+                "body": {
+                    "valign": "center",
+                    "padding": 0
+                }
+            }
+        },
+        {
+            "id": "custom_2",
+            "label": "Line",
+            "kind": "freeform",
+            "type": "custom",
+            "slot": "custom",
+            "layer": 0,
+            "visible": true,
+            "position": {
+                "mode": "edge",
+                "anchor": "top",
+                "edge": {
+                    "anchor": "top",
+                    "edge": "top",
+                    "d": 16,
+                    "unit": "px",
+                    "target": "custom",
+                    "targetPoint": "bottom",
+                    "axis": "y",
+                    "groupAlign": true
+                }
+            },
+            "width": 1120,
+            "height": 120,
+            "container_background": "transparent",
+            "background": "transparent",
+            "border": "none",
+            "border_padding": 0,
+            "border_radius": 0,
+            "box_shadow": "none",
+            "border_shadow": "none",
+            "backdrop_filter": "none",
+            "group_background": false,
+            "group_padding": false,
+            "group_padding_px": 24,
+            "opacity": 1.0,
+            "overflow": "visible",
+            "blocks": {
+                "text": {
+                    "color": "#e6e6e6",
+                    "font_family": "'Nunito', sans-serif",
+                    "size": "30px",
+                    "min_size": "20px",
+                    "max_size": "36px",
+                    "weight": 500,
+                    "line_height": "1.2",
+                    "letter_spacing": "0.01em",
+                    "text_transform": "none",
+                    "text_align": "center",
+                    "text_outline": "none",
+                    "text_shadow": "none",
+                    "autosize": true
+                },
+                "body": {
+                    "valign": "center",
+                    "padding": 0
+                }
+            }
+        }
+    ]
+}

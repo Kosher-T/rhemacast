@@ -1,0 +1,191 @@
+{
+    "schema_version": 2,
+    "name": "lower_third",
+    "label": "Lower third",
+    "description": "Bottom-left lower third: one shared translucent mat behind verse, reference and translation.",
+    "author": "RhemaCast",
+    "kind": "scripture",
+    "canvas": {
+        "width": 1920,
+        "height": 1080,
+        "background": "transparent"
+    },
+    "containers": [
+        {
+            "id": "verse",
+            "label": "Verse",
+            "kind": "scripture",
+            "type": "verse",
+            "show_verse_numbers": true,
+            "layer": 0,
+            "visible": true,
+            "position": {
+                "mode": "canvas",
+                "anchor": "bottom_left",
+                "canvas": {
+                    "aligned": null,
+                    "anchor": "bottom_left",
+                    "x": 100,
+                    "y": 980
+                }
+            },
+            "width": 1480,
+            "height": 300,
+            "min_width": 0,
+            "max_width": null,
+            "min_height": 0,
+            "max_height": null,
+            "container_background": "transparent",
+            "background": "rgba(10, 14, 20, 0.72)",
+            "border": "none",
+            "border_padding": 0,
+            "border_radius": 18,
+            "box_shadow": "none",
+            "border_shadow": "0 18px 50px rgba(0, 0, 0, 0.45)",
+            "backdrop_filter": "none",
+            "group_background": true,
+            "group_padding": true,
+            "group_padding_px": 36,
+            "opacity": 1.0,
+            "overflow": "visible",
+            "blocks": {
+                "text": {
+                    "color": "#ffffff",
+                    "font_family": "'Nunito', sans-serif",
+                    "size": "40px",
+                    "min_size": "28px",
+                    "max_size": "46px",
+                    "weight": 600,
+                    "line_height": "1.15",
+                    "letter_spacing": "-0.01em",
+                    "text_transform": "none",
+                    "text_align": "left",
+                    "text_outline": "none",
+                    "text_shadow": "none",
+                    "autosize": true,
+                    "verse_num": {
+                        "mode": "inline",
+                        "size": "0.6em",
+                        "weight": 700,
+                        "opacity": 0.65,
+                        "vertical_align": "top",
+                        "margin_right": "0.2em",
+                        "line_height": 1,
+                        "color": "#c9d4e4",
+                        "font_family": "'Nunito', sans-serif"
+                    }
+                },
+                "body": {
+                    "valign": "bottom",
+                    "padding": 0
+                }
+            }
+        },
+        {
+            "id": "reference",
+            "label": "Reference",
+            "kind": "scripture",
+            "type": "reference",
+            "layer": 0,
+            "visible": true,
+            "position": {
+                "mode": "edge",
+                "anchor": "top",
+                "edge": {
+                    "anchor": "top",
+                    "edge": "top",
+                    "d": 12,
+                    "unit": "px",
+                    "target": "verse",
+                    "targetPoint": "bottom",
+                    "axis": "y",
+                    "groupAlign": true
+                }
+            },
+            "width": 700,
+            "height": 44,
+            "container_background": "transparent",
+            "background": "transparent",
+            "border": "none",
+            "border_padding": 0,
+            "border_radius": 0,
+            "box_shadow": "none",
+            "border_shadow": "none",
+            "backdrop_filter": "none",
+            "group_background": false,
+            "group_padding": false,
+            "group_padding_px": 24,
+            "opacity": 1.0,
+            "overflow": "visible",
+            "blocks": {
+                "text": {
+                    "color": "#d8e0ec",
+                    "font_family": "'Nunito', sans-serif",
+                    "size": "26px",
+                    "weight": 700,
+                    "text_transform": "uppercase",
+                    "letter_spacing": "0.12em",
+                    "text_align": "left",
+                    "autosize": false
+                },
+                "body": {
+                    "valign": "center",
+                    "padding": 0
+                }
+            }
+        },
+        {
+            "id": "translation",
+            "label": "Translation",
+            "kind": "scripture",
+            "type": "translation",
+            "layer": 0,
+            "visible": true,
+            "position": {
+                "mode": "edge",
+                "anchor": "left",
+                "edge": {
+                    "anchor": "left",
+                    "edge": "left",
+                    "d": 12,
+                    "unit": "px",
+                    "target": "reference",
+                    "targetPoint": "right",
+                    "axis": "x",
+                    "groupAlign": true
+                }
+            },
+            "width": 240,
+            "height": 40,
+            "container_background": "transparent",
+            "background": "transparent",
+            "border": "none",
+            "border_padding": 0,
+            "border_radius": 0,
+            "box_shadow": "none",
+            "border_shadow": "none",
+            "backdrop_filter": "none",
+            "group_background": false,
+            "group_padding": false,
+            "group_padding_px": 24,
+            "opacity": 1.0,
+            "overflow": "visible",
+            "blocks": {
+                "text": {
+                    "color": "#93a3ba",
+                    "font_family": "'Nunito', sans-serif",
+                    "size": "22px",
+                    "weight": 500,
+                    "text_transform": "uppercase",
+                    "letter_spacing": "0.12em",
+                    "text_align": "left",
+                    "autosize": false
+                },
+                "body": {
+                    "valign": "center",
+                    "padding": 0
+                }
+            }
+        }
+    ]
+}

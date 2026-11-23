@@ -1,65 +1,80 @@
 {
-  "name": "slides",
-  "label": "Slides",
-  "description": "Song slides: no title line, all-caps centered lyrics (25-35px autosize) with black outline, no drop shadow",
-  "author": "RhemaCast",
-  "containers": [
-    {
-      "id": "main",
-      "layer": 0,
-      "visible": true,
-      "position": {
-        "anchor": "top_left",
-        "x": 38.5,
-        "y": 0.0
-      },
-      "background": "transparent",
-      "border": "none",
-      "border_radius": "0",
-      "box_shadow": "none",
-      "backdrop_filter": "none",
-      "width": "1843px",
-      "height": "1080px",
-      "min_width": "1843px",
-      "max_width": "1843px",
-      "min_height": 0,
-      "max_height": null,
-      "blocks": {
-        "text": {
-          "color": "#ffffff",
-          "font_family": "'Nunito', sans-serif",
-          "size": "62px",
-          "min_size": "40px",
-          "max_size": "62px",
-          "weight": 800,
-          "text_outline": "6px #000000",
-          "text_shadow": "none",
-          "line_height": "1.08",
-          "text_transform": "uppercase",
-          "text_align": "center",
-          "letter_spacing": "0.02em",
-          "margin_bottom": "20px",
-          "autosize": true
-        },
-        "body": {
-          "valign": "center",
-          "padding": 0.0
+    "schema_version": 2,
+    "name": "slides",
+    "label": "Slides",
+    "description": "Song slides: one centred custom container showing the operator's default text slot.",
+    "author": "RhemaCast",
+    "kind": "freeform",
+    "canvas": {
+        "width": 1920,
+        "height": 1080,
+        "background": "transparent"
+    },
+    "slide": {
+        "show_title": false
+    },
+    "motion": {
+        "deck_steps": "instant"
+    },
+    "containers": [
+        {
+            "id": "custom",
+            "label": "Lyrics",
+            "kind": "freeform",
+            "type": "custom",
+            "slot": "custom",
+            "layer": 0,
+            "visible": true,
+            "position": {
+                "mode": "canvas",
+                "anchor": "center",
+                "canvas": {
+                    "aligned": "center",
+                    "anchor": "center",
+                    "x": 0,
+                    "y": 0
+                }
+            },
+            "width": 1600,
+            "height": 700,
+            "min_width": 0,
+            "max_width": null,
+            "min_height": 0,
+            "max_height": null,
+            "container_background": "transparent",
+            "background": "transparent",
+            "border": "none",
+            "border_padding": 0,
+            "border_radius": 0,
+            "box_shadow": "none",
+            "border_shadow": "none",
+            "backdrop_filter": "none",
+            "group_background": false,
+            "group_padding": false,
+            "group_padding_px": 24,
+            "opacity": 1.0,
+            "overflow": "visible",
+            "blocks": {
+                "text": {
+                    "color": "#ffffff",
+                    "font_family": "'Nunito', sans-serif",
+                    "size": "68px",
+                    "min_size": "40px",
+                    "max_size": "80px",
+                    "weight": 800,
+                    "line_height": "1.08",
+                    "letter_spacing": "0.02em",
+                    "text_transform": "uppercase",
+                    "text_align": "center",
+                    "text_outline": "6px #000000",
+                    "text_shadow": "none",
+                    "autosize": true
+                },
+                "body": {
+                    "valign": "center",
+                    "padding": 0
+                }
+            }
         }
-      }
-    }
-  ],
-  "slide": {
-    "show_title": false
-  },
-  "schema_version": 2,
-  "kind": "freeform",
-  "motion": {
-    "deck_steps": "instant"
-  },
-  "canvas": {
-    "width": 1920,
-    "height": 1080,
-    "background": "transparent",
-    "fit": "none"
-  }
+    ]
 }

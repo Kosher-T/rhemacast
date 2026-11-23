@@ -488,6 +488,10 @@ class PresentationTab(QWidget):
             "chapter": str(chapter),
             "verse": str(verse),
             "content": content,
+            # Named operator text slots: custom containers read these. The
+            # default slot is the body line, the second the heading line.
+            "slots": {"custom": text,
+                      "custom_2": (f"{book} {chapter}:{verse}" if book else ref)},
             # Display kind for motion pairing (scripture->scripture plays
             # transitions; everything else plays OUT then IN). Unknown
             # content is "other".

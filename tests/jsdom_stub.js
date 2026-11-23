@@ -46,6 +46,12 @@ function makeEl(id) {
       newChild.parentElement = this;
       return newChild;
     },
+    removeChild(c) {
+      const idx = this.children.indexOf(c);
+      if (idx !== -1) this.children.splice(idx, 1);
+      c.parentElement = null;
+      return c;
+    },
     insertAdjacentHTML(_pos, html) { this.innerHTML += html; },
     addEventListener() {},
     removeEventListener() {},

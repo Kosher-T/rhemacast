@@ -50,14 +50,17 @@ def _scripture_theme():
                    "background": "transparent", "fit": "contain"},
         "containers": [{
             "id": "main", "kind": "freeform", "visible": True,
+            "type": "verse",
             "position": {"anchor": "center", "x": 0, "y": 0},
             "width": 1200, "height": 600,
             "blocks": {
                 "body": {"visible": False},
-                "text": {"visible": True, "size": 40},
-                "verse_num": {
-                    "visible": True, "mode": "inline",
-                    "position": "below_verse", "size": "0.6em",
+                "text": {
+                    "visible": True, "size": 40,
+                    "verse_num": {
+                        "visible": True, "mode": "inline",
+                        "size": "0.6em",
+                    },
                 },
             },
         }],
@@ -71,8 +74,9 @@ def _freeform_theme(show_title=None):
         "kind": "freeform",
         "canvas": {"width": 1920, "height": 1080},
         "containers": [{
-            "id": "main", "visible": True,
-            "blocks": {"title": {"visible": True}, "text": {"visible": True}},
+            "id": "main", "visible": True, "type": "custom",
+            "slot": "custom",
+            "blocks": {"text": {"visible": True}},
         }],
     }
     if show_title is not None:
@@ -95,15 +99,17 @@ def test_hidden_controls_keep_their_values_through_edit_and_reload(qapp):
     editor._pages.set_value("blocks")
     editor._on_block("body")
     assert "containers.0.blocks.body.visible" not in editor.field_paths()
-    editor._on_block("verse_num")
-    assert "containers.0.blocks.verse_num.position" not in editor.field_paths()
+    # Verse numbers are a sub-style of the text block now; no block of their
+    # own is offered.
+    assert "containers.0.blocks.verse_num" not in editor.field_paths()
 
     editor.set_field("canvas.width", 1600)
     before = editor.get_theme()
     assert before["containers"][0]["kind"] == "freeform"
     assert "label" not in before["containers"][0]
     assert before["containers"][0]["blocks"]["body"]["visible"] is False
-    assert before["containers"][0]["blocks"]["verse_num"]["position"] == "below_verse"
+    assert before["containers"][0]["blocks"]["text"]["verse_num"]["mode"] \
+        == "inline"
 
     resolved, report = normalize_theme(copy.deepcopy(before), kind="scripture")
     assert not report.errors, report.errors
@@ -113,7 +119,8 @@ def test_hidden_controls_keep_their_values_through_edit_and_reload(qapp):
     # shows it, so it must not be rewritten as a side effect either.
     assert after["containers"][0]["label"] == after["containers"][0]["id"]
     assert after["containers"][0]["blocks"]["body"]["visible"] is False
-    assert after["containers"][0]["blocks"]["verse_num"]["position"] == "below_verse"
+    assert after["containers"][0]["blocks"]["text"]["verse_num"]["mode"] \
+        == "inline"
     assert after["canvas"]["width"] == 1600
 
 

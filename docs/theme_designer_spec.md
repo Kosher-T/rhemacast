@@ -79,12 +79,47 @@ matrix**; do not maintain a second hand-written list here.
 
 ### Container Properties
 Each container has:
-- Position (x, y offsets from canvas anchor)
+- A **type** — what it shows: Verse, Reference, Translation, Custom or None
+  (see below)
+- Position (x, y offsets from canvas anchor, or a tie)
 - Dimensions (width, height — **fixed, never flex**)
 - Container background (the full rectangle, square corners) and border fill
   (inside the border shape), border, border padding, border-radius,
   backdrop-filter, box-shadow
-- Padding (content inset via `body.padding`)
+- One text style (`blocks.text`) and the layout of that text (`blocks.body`)
+- For a group root, an optional shared background across the group
+
+### Content types (round 7)
+
+A container carries exactly **one** passenger. The Type row sits under
+IDENTITY, directly below Container + Rename, as one small pill group with all
+five options visible at once — no dropdown, no popover:
+
+| Pill | Container shows | Extra rows beneath |
+|---|---|---|
+| **Verse** | the verse text | *Verse numbers* switch (default on) |
+| **Reference** | the citation line | — |
+| **Translation** | the translation name | — |
+| **Custom** | one named operator text slot | *Slot* text field (default `custom`) |
+| **None** | nothing (a pad or a frame) | a note: *This container shows no text.* |
+
+- Choosing a type writes `containers[i].type` as **one** document revision. It
+  never touches the text style or the position, so switching to None and back
+  restores everything.
+- Content is never chosen by container id; two containers may share a type and
+  then show the same text.
+- At **None** the Text tab keeps its stored values but replaces the controls
+  with the note, because they would change nothing.
+- The verse number is a sub-style of the verse text: the *Verse numbers* switch
+  turns it on or off, and the Text tab's **Verse number** group holds its size,
+  weight, opacity, colour, vertical align, mode and spacing
+  (`blocks.text.verse_num`).
+- A member of a shared-background group shows `Background comes from <root>`
+  instead of Fill/Border/Effects controls that would paint nothing.
+- Custom slots: the payload carries `slots: {custom, custom_2, …}`. Nothing in
+  the operator UI changed; the slides tab sends its line as `custom` and the
+  presentation tab sends the verse as `custom` and the citation as `custom_2`.
+  Two custom containers pointing at different slots show different texts.
 
 The Container page arranges these in tiers — group headings, parameter rows,
 and subparameters tucked under the parameter they refine. The rules, the
@@ -229,16 +264,27 @@ All 37 CSS custom properties map 1:1 to JSON keys:
 }
 ```
 
-### New keys for container positions (future)
+### Container shape (current, round 7)
 ```json
 {
-  "containers": {
-    "text":      { "x": "50%", "y": "45%", "width": "1200px", "height": "400px" },
-    "reference": { "x": "50%", "y": "75%", "width": "800px",  "height": "120px" },
-    "translation": { "follows": "reference" }
-  }
+  "containers": [
+    { "id": "verse", "type": "verse", "width": "1200px", "height": "400px",
+      "position": {"mode": "canvas", "anchor": "center",
+                   "canvas": {"aligned": "center", "anchor": "center",
+                              "x": 960, "y": 486}},
+      "blocks": {"text": {"size": 76}, "body": {"valign": "center"}} },
+    { "id": "reference", "type": "reference", "width": "600px", "height": "80px",
+      "position": {"mode": "edge", "anchor": "top",
+                   "edge": {"anchor": "top", "edge": "top", "d": 16,
+                            "unit": "px", "target": "verse",
+                            "targetPoint": "bottom", "axis": "y",
+                            "groupAlign": true}} },
+    { "id": "translation", "type": "translation", "width": "600px", "height": "50px" }
+  ]
 }
 ```
+Reference and translation are ordinary containers now: no `position: below_verse`
+or `right_of_reference`, just ties.
 
 ### New keys for animations
 ```json
@@ -257,6 +303,12 @@ All 37 CSS custom properties map 1:1 to JSON keys:
 
 These are embedded directly in the designer widgets, not fetched from the Bible database.
 All KJV. Viewports match Live/Preview screen definition (16:9, 320–840px width).
+
+Every content type has sample text, so the preview shows what each container of
+a theme actually shows: the verse (with its verse number), the reference
+(`PSALM 100:4`), the translation (`KJV`), and two named slots
+(`slots.custom`, `slots.custom_2`) for custom containers. A theme with a
+`translation` container previews `KJV` instead of an empty box.
 
 | Position | Verse | KJV Text |
 |----------|-------|----------|
@@ -444,7 +496,12 @@ outline stroke only, so Fill, Pad, Radius and Border shadow stay editable.
 |---|---|---|
 | `id` | editable | The container's one name, renamed through the selector's **Rename** action (validated `^[a-z][a-z0-9_-]{0,31}$`, trimmed, unique; a refusal shows its reason inline). A rename rewrites every reference in one atomic revision. New containers derive it from the typed name. |
 | `label` | preserve-only | No row. The stored field keeps its value (the canvas badge reads it) and follows a rename only when it was empty or equal to the old id. |
-| `kind` | preserve-only | Authoring metadata; the renderer does not filter by it, so the control is hidden and the value is kept. |
+| `kind` | preserve-only | Authoring metadata; the renderer does not filter by it, so the control is hidden and the value is kept. Never reused for the content type. |
+| `type` | editable | IDENTITY ▸ **Type**, five pills (Verse / Reference / Translation / Custom / None). One revision per change; style and position untouched. Default `none`. |
+| `slot` | editable | IDENTITY ▸ Type ▸ **Slot**, only for `custom`. Text field, 1–32 characters `[A-Za-z0-9_-]`. Two containers sharing a slot share text. |
+| `show_verse_numbers` | editable | IDENTITY ▸ Type ▸ **Verse numbers**, only for `verse`. Default on. The look is on the Text tab (Verse number group). |
+| `group_background` | editable | Position ▸ **Share background across group**, only on a group root. Default off; stored even with no members. |
+| `group_padding` / `group_padding_px` | editable | Position ▸ Share background ▸ **Padding** switch and px field (0–200, default 24). The expanded box is what gets aligned. |
 | `layer` | editable | Container page and workspace. |
 | `visible` | editable | Container page and workspace. |
 | `position` | editable | Container page, **Position** heading (rounds 4–6): mode switch, tie target / target point / direction, 3×3 align grid, pin point, pin X/Y, edge distance, group switch; plus the workspace anchor + X/Y fields and the canvas drag/resize. See §9.7.1–9.7.2. |
@@ -570,69 +627,34 @@ In the workspace, a container that has the pin model shows the **pin** in its X/
 
 ### 9.11 Blocks
 
+A container has one text block plus the body layout; see
+`docs/theme_file_reference.md` §6. Every row below is per container: switching
+container switches the style being edited.
+
 | Key | Status | Where / note |
 |---|---|---|
-| `blocks.body.visible` | preserve-only | Accepted and preserved; the renderer does not read it and the container `visible` switch is the supported control. |
 | `blocks.body.valign` | editable | Body tab, chips. |
 | `blocks.body.gap` | editable | Body tab. |
 | `blocks.body.padding` | editable | Body tab, linked four-side field. |
-| `blocks.body.padding_top` | editable | Body tab, four-side field. |
-| `blocks.body.padding_right` | editable | Body tab. |
-| `blocks.body.padding_bottom` | editable | Body tab. |
-| `blocks.body.padding_left` | editable | Body tab. |
+| `blocks.body.padding_top` / `_right` / `_bottom` / `_left` | editable | Body tab, four-side field. |
+| `blocks.body.visible` | preserve-only | Accepted and preserved; the renderer does not read it and the container `visible` switch is the supported control. |
 | `blocks.body.animation` | needs control | No body animation UI. |
-| shared `visible` | editable | Every content block tab. |
-| shared `color` | editable | Every content block tab, palette aware. |
-| shared `font_family` | editable | Every content block tab, text field. |
-| shared `size` | editable | Every content block tab, length field. |
-| shared `min_size` | editable | Text/reference/title tabs. |
-| shared `max_size` | editable | Text/reference/title tabs. |
-| shared `weight` | editable | Every content block tab. |
-| shared `line_height` | editable | Every content block tab. |
-| shared `letter_spacing` | editable | Every content block tab. |
-| shared `word_spacing` | editable | Text/reference/title tabs. |
-| shared `text_shadow` | editable | Text/reference/title tabs, shadow editor (literal shadows only; no shared reference, and a hand-authored shared reference paints no shadow on a block). |
-| shared `text_outline` | editable | Text/reference/title tabs, free-text field. |
-| shared `text_transform` | editable | Every content block tab, chips. |
-| shared `text_align` | editable | Every content block tab, chips. |
-| shared `font_style` | editable | Every content block tab, chips. |
-| shared `text_decoration` | editable | Text/reference/title tabs, dropdown. |
-| shared `opacity` | editable | Every content block tab. |
-| shared `max_lines` | editable | Text/reference/title tabs, nullable integer. |
-| shared `direction` | editable | Text/reference/title tabs, chips. |
-| shared `margin_top` | editable | Margins four-side field. |
-| shared `margin_right` | editable | Margins four-side field. |
-| shared `margin_bottom` | editable | Margins four-side field. |
-| shared `margin_left` | editable | Margins four-side field. |
-| shared `padding` | editable | Padding four-side field (linked). |
-| shared `padding_top` | editable | Padding four-side field. |
-| shared `padding_right` | editable | Padding four-side field. |
-| shared `padding_bottom` | editable | Padding four-side field. |
-| shared `padding_left` | editable | Padding four-side field. |
-| shared `animation` (non-split) | needs control | Only `split` is exposed for text-bearing blocks. |
+| `blocks.text` typography (`visible`, `color`, `font_family`, `size`, `min_size`, `max_size`, `weight`, `line_height`, `letter_spacing`, `word_spacing`, `text_shadow`, `text_outline`, `text_transform`, `text_align`, `font_style`, `text_decoration`, `opacity`, `max_lines`, `direction`, margins, padding) | editable | **Text** tab. Shown for Verse, Reference, Translation and Custom. At None the stored values are kept and the controls are replaced by *This container shows no text.* |
 | `blocks.text.autosize` | editable | Text tab. |
-| `blocks.text.margin_bottom` | editable | Text tab, Margins group. |
-| `blocks.text.text_shadow` | editable | Text tab, shadow editor. |
-| `blocks.reference.position` / `blocks.title.position` | editable | Reference/title tab. |
-| `blocks.reference.color` / `blocks.title.color` | editable | Reference/title tab. |
-| `blocks.reference.font_family` / `blocks.title.font_family` | editable | Reference/title tab. |
-| `blocks.reference.size` / `blocks.title.size` | editable | Reference/title tab. |
-| `blocks.reference.weight` / `blocks.title.weight` | editable | Reference/title tab. |
-| `blocks.reference.letter_spacing` / `blocks.title.letter_spacing` | editable | Reference/title tab. |
-| `blocks.reference.text_transform` / `blocks.title.text_transform` | editable | Reference/title tab. |
-| `blocks.translation.position` | editable | Translation tab. |
-| `blocks.translation.color` | editable | Translation tab. |
-| `blocks.translation.margin_left` | editable | Translation tab. |
-| `blocks.verse_num.mode` | editable | Verse # tab. |
-| `blocks.verse_num.position` | preserve-only | Unsupported by the renderer; the control is hidden with a note and the stored value is kept. |
-| `blocks.verse_num.vertical_align` | editable | Verse # tab. |
-| `blocks.verse_num.margin_right` | editable | Verse # tab. |
-| `blocks.verse_num.size` | editable | Verse # tab. |
-| `blocks.verse_num.weight` | editable | Verse # tab. |
-| `blocks.verse_num.opacity` | editable | Verse # tab. |
-| `blocks.verse_num.line_height` | editable | Verse # tab. |
-| `blocks.verse_num.color` | editable | Verse # tab. |
-| `blocks.verse_num.font_family` | editable | Verse # tab. |
+| `blocks.text.margin_bottom` | editable | Text tab, Margins group (default 24). |
+| `blocks.text.animation` (split) | editable | Text tab; split units for text-bearing blocks. |
+| `blocks.text.verse_num.mode` | editable | Text tab ▸ **Verse number**, verse containers only. |
+| `blocks.text.verse_num.vertical_align` | editable | Same group. |
+| `blocks.text.verse_num.margin_right` | editable | Same group. |
+| `blocks.text.verse_num.size` | editable | Same group. |
+| `blocks.text.verse_num.weight` | editable | Same group. |
+| `blocks.text.verse_num.opacity` | editable | Same group. |
+| `blocks.text.verse_num.line_height` | editable | Same group. |
+| `blocks.text.verse_num.color` | editable | Same group. |
+| `blocks.text.verse_num.font_family` | editable | Same group. |
+| `blocks.text.verse_num.visible` | editable | Same group, beside the container's *Verse numbers* switch. |
+| `blocks.text.verse_num.position` | preserve-only | Unsupported by the renderer; the control is hidden with a note and the stored value is kept. |
+| old `blocks.reference` / `blocks.translation` / `blocks.verse_num` / `blocks.title` | rejected | The old multi-block container is not supported (`report.error(...)`); the theme resolves to `SAFE_THEME` when nothing survives. There is no field to edit and no migration. |
 
 ### 9.12 Shared files (`themes/_shared/`)
 

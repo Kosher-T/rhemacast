@@ -539,7 +539,65 @@ function _tiePosition(edge, target, width, height) {
              width: width, height: height };
 }
 
-function _resolveScene(containers, canvasW, canvasH) {
+// ─── Container content types (round 7) ───────────────────────────────────
+// What a container shows is its `type`. The id is a name only: no rendering
+// path reads it to decide content (docs/theme_file_reference.md §4.2.1).
+const _RC_CONTENT_TYPES = ["verse", "reference", "translation", "custom", "none"];
+
+function _contentType(c) {
+    const value = (c && c.type != null) ? String(c.type) : "none";
+    return _RC_CONTENT_TYPES.indexOf(value) >= 0 ? value : "none";
+}
+
+function _payloadReference(data) {
+    if (!data) return "";
+    return data.reference || (data.book && data.chapter && data.verse
+        ? data.book + " " + data.chapter + ":" + data.verse : "");
+}
+
+function _slotKey(c) {
+    const slot = (c && c.slot != null) ? String(c.slot).trim() : "";
+    return slot || "custom";
+}
+
+function _slotText(data, slot) {
+    const slots = (data && data.slots && typeof data.slots === "object")
+        ? data.slots : {};
+    if (slots[slot] != null) return String(slots[slot]);
+    // A slides payload carries one body line, so the default slot reads it:
+    // existing slide content keeps rendering with no operator change.
+    if (slot === "custom" && data && data.text) return String(data.text);
+    return "";
+}
+
+function _contentFor(c, data, refText) {
+    const type = _contentType(c);
+    if (type === "verse") return (data && data.text) || "";
+    if (type === "reference") return refText || "";
+    if (type === "translation") return (data && data.translation) || "";
+    if (type === "custom") return _slotText(data, _slotKey(c));
+    return "";
+}
+
+// Empty content paints nothing at all (no orphan box or border) and leaves the
+// group's bounding box. `none` is a decision, not an absence: it paints its
+// box and joins the group like any visible container.
+function _contentIsEmpty(c, data, refText) {
+    if (!c || _contentType(c) === "none") return false;
+    return !String(_contentFor(c, data, refText) || "").trim();
+}
+
+// Group padding expands the union box on every side. The expanded box is what
+// gets aligned, so the visible mat is what centres (the resolver below grows
+// the box it places and insets the members by the same amount).
+function _groupPaddingFor(c) {
+    if (!c || c.group_background !== true || c.group_padding !== true) return 0;
+    const value = _resolveLength(c.group_padding_px, 0);
+    return (value == null || value < 0) ? 0 : value;
+}
+
+function _resolveScene(containers, canvasW, canvasH, hidden) {
+    const empty = (hidden && typeof hidden === "object") ? hidden : {};
     const rects = {};
     const errors = {};
     const byId = {};
@@ -616,17 +674,25 @@ function _resolveScene(containers, canvasW, canvasH) {
         const node = byId[root];
         const edge = ties[root];
         const memberIds = groups[root];
+        const pad = _groupPaddingFor(node);
         if (memberIds.length === 1 && (!edge || errors[root])) {
-            const p = _computePosition(node.position, sizes[root].w,
-                                       sizes[root].h, canvasW, canvasH);
+            const size = sizes[root];
+            const p = _computePosition(node.position, size.w + pad * 2,
+                                       size.h + pad * 2, canvasW, canvasH);
             // Only the origin: the paint code keeps its own size handling, so
             // an `auto` box still autosizes (docs/theme_file_reference.md).
-            rects[root] = {left: p.left, top: p.top};
+            rects[root] = {left: p.left + pad, top: p.top + pad,
+                           width: size.w, height: size.h};
             delete placing[root];
             placed[root] = true;
             return;
         }
-        const members = memberIds.map(localRect);
+        // A container with no content paints nothing, so it does not grow the
+        // group's box: the group re-centres around what is visible. It still
+        // resolves a rectangle, so a tie to it holds.
+        const painted = memberIds.filter(id => !empty[id]);
+        const boxIds = painted.length ? painted : memberIds;
+        const members = boxIds.map(localRect);
         let minX = Infinity;
         let minY = Infinity;
         let maxX = -Infinity;
@@ -637,8 +703,8 @@ function _resolveScene(containers, canvasW, canvasH) {
             maxX = Math.max(maxX, r.left + r.width);
             maxY = Math.max(maxY, r.top + r.height);
         });
-        const boxW = maxX - minX;
-        const boxH = maxY - minY;
+        const boxW = maxX - minX + pad * 2;
+        const boxH = maxY - minY + pad * 2;
         let origin;
         if (edge && !errors[root]) {
             place(roots[String(edge.target)]);
@@ -650,15 +716,17 @@ function _resolveScene(containers, canvasW, canvasH) {
                                        canvasW, canvasH);
             origin = {left: p.left, top: p.top};
         }
-        memberIds.forEach((id, i) => {
-            rects[id] = {left: origin.left + members[i].left - minX,
-                         top: origin.top + members[i].top - minY};
+        memberIds.forEach(id => {
+            const r = localRect(id);
+            rects[id] = {left: origin.left + r.left - minX + pad,
+                         top: origin.top + r.top - minY + pad,
+                         width: r.width, height: r.height};
         });
         delete placing[root];
         placed[root] = true;
     };
     ids.forEach(id => place(roots[id]));
-    return { rects: rects, errors: errors };
+    return {rects: rects, errors: errors, groups: groups, byId: byId};
 }
 
 function _isNewContainers(ct) {
@@ -718,6 +786,7 @@ function _authoredBlock(c, name) {
 
 let _currentTheme = null;
 let _currentContainers = [];
+let _currentAllContainers = [];
 
 // The one converter from a stored `canvas.background` value to a CSS paint.
 // The Designer preview and the OBS renderer both come through here, so
@@ -804,6 +873,7 @@ function applyTheme(theme, slideFormat) {
     _sceneRects = scene.rects;
     _sceneErrors = scene.errors;
     _currentContainers = containers;
+    _currentAllContainers = allContainers;
 
     const cont = themeContainer(theme);
     const blocks = _getContainerBlocks(cont);
@@ -1788,24 +1858,164 @@ function _runSplitAnimation(el, anim, phase, anims) {
     return true;
 }
 
+// Live shared-group mats, rebuilt on every render.
+let _groupMats = [];
+
 function _autoFitPanels() {
-    if (!_currentContainers || _currentContainers.length < 2) return;
+    if (!_currentContainers || !_currentContainers.length) return;
     _invalidatePanelOutlines();
     _currentContainers.forEach(function (c) {
         const el = document.getElementById("rc-cont-" + c.id);
-        if (el) _fitPanelText(el, c);
+        if (el && el.style.display !== "none") _fitPanelText(el, c);
     });
     _applyMultiBlockOutlines();
+}
+
+// A member of a shared-background group keeps its paint in the file but paints
+// none of it: the root's mat, over the union box, owns the look.
+function _unpaintedContainer(c) {
+    return Object.assign({}, c, {
+        container_background: "transparent",
+        background: "transparent",
+        border: "none",
+        border_shadow: "none",
+        box_shadow: "none",
+        backdrop_filter: "none",
+    });
+}
+
+function _makeContentEl(c, type, content, refText) {
+    const t = _authoredBlock(c, "text") || {};
+    const el = document.createElement(type === "verse" ? "h1" : "p");
+    // One class for every content type: autosize, split animation and the
+    // outline pass all target it, whatever the container carries.
+    el.className = "verse-text";
+    el.setAttribute("data-rc-content", type);
+    if (type === "verse") {
+        let html = renderInlineColors(content);
+        const vn = (t.verse_num && typeof t.verse_num === "object")
+            ? t.verse_num : {};
+        const num = (c.show_verse_numbers === false || vn.visible === false)
+            ? "" : extractVerseNumber(refText);
+        if (num && (vn.mode || "inline") === "inline") {
+            html = '<span class="verse-num"' + _verseNumAttrs(vn, "#cccccc")
+                + '>' + num + '</span> ' + html;
+        }
+        el.innerHTML = html;
+    } else {
+        el.textContent = content;
+    }
+    if (t.color) el.style.color = t.color;
+    if (t.size != null) el.style.fontSize = typeof t.size === "number" ? (t.size + "px") : t.size;
+    if (t.weight != null) el.style.fontWeight = String(t.weight);
+    if (t.font_family) el.style.fontFamily = t.font_family;
+    if (t.line_height != null) el.style.lineHeight = String(t.line_height);
+    if (t.letter_spacing != null) el.style.letterSpacing = typeof t.letter_spacing === "number" ? (t.letter_spacing + "px") : t.letter_spacing;
+    if (t.text_align) el.style.textAlign = t.text_align;
+    if (t.text_transform) el.style.textTransform = t.text_transform;
+    const tShadow = _textShadowCss(t.text_shadow);
+    if (tShadow && tShadow !== "none") el.style.textShadow = tShadow;
+    if (t.word_spacing != null) el.style.wordSpacing = typeof t.word_spacing === "number" ? (t.word_spacing + "px") : t.word_spacing;
+    if (t.font_style) el.style.fontStyle = t.font_style;
+    if (t.text_decoration && t.text_decoration !== "none") el.style.textDecoration = t.text_decoration;
+    if (t.direction) {
+        el.style.direction = t.direction;
+        if (t.direction === "rtl") el.style.unicodeBidi = "embed";
+    }
+    if (t.max_lines != null) {
+        // §4.3: clamp rendered lines. -webkit-box is the only cross-Chromium
+        // line clamp and OBS's renderer anyway.
+        el.style.display = "-webkit-box";
+        el.style.webkitBoxOrient = "vertical";
+        el.style.webkitLineClamp = String(t.max_lines);
+        el.style.overflow = "hidden";
+    }
+    return el;
+}
+
+// The shared mat: the smallest rectangle covering every visible member of the
+// group (root included), grown by the optional group padding, painted once
+// beneath them with the root's own Container bg / Border / Shadow / Backdrop.
+function _paintGroupMat(root, memberIds, scene, canvasW) {
+    const rects = scene.rects || {};
+    const byId = scene.byId || {};
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    let layer = null;
+    memberIds.forEach(id => {
+        const rect = rects[id];
+        if (!rect) return;
+        minX = Math.min(minX, rect.left);
+        minY = Math.min(minY, rect.top);
+        maxX = Math.max(maxX, rect.left + rect.width);
+        maxY = Math.max(maxY, rect.top + rect.height);
+        const value = Number((byId[id] || {}).layer);
+        if (!isNaN(value)) layer = (layer == null) ? value : Math.min(layer, value);
+    });
+    if (minX === Infinity) return null;
+    const pad = _groupPaddingFor(root);
+    const el = document.createElement("div");
+    el.id = "rc-group-" + root.id;
+    el.className = "rc-group-mat rc-container";
+    el.setAttribute("aria-hidden", "true");
+    el.style.position = "absolute";
+    el.style.left = (minX - pad) + "px";
+    el.style.top = (minY - pad) + "px";
+    el.style.width = (maxX - minX + pad * 2) + "px";
+    el.style.height = (maxY - minY + pad * 2) + "px";
+    // Directly below its group: half a layer under the lowest member, so it
+    // stays under every member and above anything layered before the group.
+    el.style.zIndex = String((layer == null ? 0 : layer) - 0.5);
+    const stage = document.getElementById("stage") || document.body;
+    stage.appendChild(el);
+    _groupMats.push(el);
+    _applyContainerPaint(el, root, canvasW);
+    const shadow = el.__rcBorderShadow;
+    if (shadow) shadow.style.zIndex = el.style.zIndex;
+    return el;
 }
 
 function _renderMultiContainers(data) {
     const stg = document.getElementById("stage") || document.body;
     if (container) container.style.display = "none";
     _syncBorderShadowVisibility();
-    const refText = data.reference || (data.book && data.chapter && data.verse
-        ? data.book + " " + data.chapter + ":" + data.verse : "");
+    const refText = _payloadReference(data);
     const canvasW = (_currentTheme && _currentTheme.canvas && _currentTheme.canvas.width) || 1920;
     const canvasH = (_currentTheme && _currentTheme.canvas && _currentTheme.canvas.height) || 1080;
+
+    // Mats are rebuilt from scratch every render: deleting a member, deleting
+    // the root, or a tie falling back to the canvas can never leave a stale
+    // mat behind.
+    _groupMats.forEach(function (mat) {
+        if (mat && mat.parentElement) mat.parentElement.removeChild(mat);
+    });
+    _groupMats = [];
+
+    const all = (_currentAllContainers && _currentAllContainers.length)
+        ? _currentAllContainers : _currentContainers;
+    const empty = {};
+    all.forEach(c => {
+        if (c.visible === false || _contentIsEmpty(c, data, refText)) {
+            empty[String(c.id)] = true;
+        }
+    });
+    const scene = _resolveScene(all, canvasW, canvasH, empty);
+    _sceneRects = scene.rects;
+    _sceneErrors = scene.errors;
+
+    const sharedRoot = {};
+    const roots = scene.groups || {};
+    Object.keys(roots).forEach(rootId => {
+        const root = (scene.byId || {})[rootId];
+        // The toggle lives on the root and nowhere else.
+        if (!root || root.group_background !== true) return;
+        const members = (roots[rootId] || []).filter(id => !empty[id]);
+        if (!members.length) return;
+        _paintGroupMat(root, members, scene, canvasW);
+        members.forEach(id => { sharedRoot[id] = rootId; });
+    });
 
     _currentContainers.forEach(c => {
         let el = document.getElementById("rc-cont-" + c.id);
@@ -1851,8 +2061,20 @@ function _renderMultiContainers(data) {
         if (c.opacity != null) el.style.opacity = c.opacity;
         if (c.overflow) el.style.overflow = c.overflow;
 
-        const blocks = _getContainerBlocks(c);
-        const b = blocks.body;
+        // Rebuild from scratch: the border layer is recreated first and the
+        // content follows it, so every re-render starts from one known DOM.
+        el.innerHTML = "";
+
+        const type = _contentType(c);
+        const content = _contentFor(c, data, refText);
+        if (type !== "none" && !String(content || "").trim()) {
+            // Empty content paints nothing at all: no box, no border, no
+            // shadow. It is not in the group box either (see `empty` above).
+            el.style.display = "none";
+            return;
+        }
+
+        const b = _authoredBlock(c, "body") || {};
         el.style.display = "flex";
         el.style.flexDirection = "column";
         const valign = b.valign || "center";
@@ -1864,131 +2086,12 @@ function _renderMultiContainers(data) {
         const pl = (b.padding_left != null ? b.padding_left : b.padding) || 0;
         el.style.padding = `${pt}px ${pr}px ${pb}px ${pl}px`;
 
-        // Rebuild from scratch: the border layer is recreated first and the
-        // blocks follow it, so every re-render starts from one known DOM.
-        el.innerHTML = "";
-        _applyContainerPaint(el, c, canvasW);
-
-        const t = _authoredBlock(c, "text");
-        const r = _authoredBlock(c, "reference");
-        const tr = _authoredBlock(c, "translation");
-        const vn = _authoredBlock(c, "verse_num");
-
-        const textHasContent = !!(data.text && t && t.visible !== false);
-        const refHasContent = !!(refText && r && r.visible !== false);
-        const transHasContent = !!(data.translation && tr && tr.visible !== false);
-
-        function makeTextEl() {
-            const h1 = document.createElement("h1");
-            h1.className = "verse-text";
-            let html = renderInlineColors(data.text);
-            const vnNum = extractVerseNumber(refText);
-            if (vnNum && vn && vn.visible !== false && (vn.mode || "inline") === "inline") {
-                html = '<span class="verse-num"' + _verseNumAttrs(vn, "#cccccc") + '>' + vnNum + '</span> ' + html;
-            }
-            h1.innerHTML = html;
-            if (t.color) h1.style.color = t.color;
-            if (t.size != null) h1.style.fontSize = typeof t.size === "number" ? (t.size + "px") : t.size;
-            if (t.weight != null) h1.style.fontWeight = String(t.weight);
-            if (t.font_family) h1.style.fontFamily = t.font_family;
-            if (t.line_height != null) h1.style.lineHeight = String(t.line_height);
-            if (t.letter_spacing != null) h1.style.letterSpacing = typeof t.letter_spacing === "number" ? (t.letter_spacing + "px") : t.letter_spacing;
-            if (t.text_align) h1.style.textAlign = t.text_align;
-            if (t.text_transform) h1.style.textTransform = t.text_transform;
-            const tShadow = _textShadowCss(t.text_shadow);
-            if (tShadow && tShadow !== "none") h1.style.textShadow = tShadow;
-            if (t.word_spacing != null) h1.style.wordSpacing = typeof t.word_spacing === "number" ? (t.word_spacing + "px") : t.word_spacing;
-            if (t.font_style) h1.style.fontStyle = t.font_style;
-            if (t.text_decoration && t.text_decoration !== "none") h1.style.textDecoration = t.text_decoration;
-            if (t.direction) {
-                h1.style.direction = t.direction;
-                if (t.direction === "rtl") h1.style.unicodeBidi = "embed";
-            }
-            if (t.max_lines != null) {
-                // §4.3: clamp rendered lines. -webkit-box is the only
-                // cross-Chromium line clamp and is OBS's renderer anyway.
-                h1.style.display = "-webkit-box";
-                h1.style.webkitBoxOrient = "vertical";
-                h1.style.webkitLineClamp = String(t.max_lines);
-                h1.style.overflow = "hidden";
-            }
-            return h1;
-        }
-
-        function makeRefEl() {
-            const p = document.createElement("p");
-            p.className = "verse-ref";
-            const sRef = document.createElement("span");
-            sRef.className = "verse-ref-text";
-            sRef.textContent = refText;
-            if (r.color) sRef.style.color = r.color;
-            if (r.size != null) sRef.style.fontSize = typeof r.size === "number" ? (r.size + "px") : r.size;
-            if (r.weight != null) sRef.style.fontWeight = String(r.weight);
-            if (r.font_family) sRef.style.fontFamily = r.font_family;
-            if (r.text_transform) sRef.style.textTransform = r.text_transform;
-            if (r.letter_spacing != null) sRef.style.letterSpacing = typeof r.letter_spacing === "number" ? (r.letter_spacing + "px") : r.letter_spacing;
-            p.appendChild(sRef);
-
-            if (transHasContent) {
-                const sTr = document.createElement("span");
-                sTr.className = "verse-ref-translation";
-                sTr.textContent = data.translation;
-                if (tr.color) sTr.style.color = tr.color;
-                if (tr.size != null) sTr.style.fontSize = typeof tr.size === "number" ? (tr.size + "px") : tr.size;
-                if (tr.weight != null) sTr.style.fontWeight = String(tr.weight);
-                if (tr.font_family) sTr.style.fontFamily = tr.font_family;
-                if (tr.letter_spacing != null) sTr.style.letterSpacing = typeof tr.letter_spacing === "number" ? (tr.letter_spacing + "px") : tr.letter_spacing;
-                if (tr.line_height != null) sTr.style.lineHeight = String(tr.line_height);
-                if (tr.text_transform) sTr.style.textTransform = tr.text_transform;
-                if (tr.margin_left != null) sTr.style.marginLeft = typeof tr.margin_left === "number" ? (tr.margin_left + "px") : tr.margin_left;
-                if (tr.position === "left_of_reference" && typeof p.insertBefore === "function") {
-                    p.insertBefore(sTr, sRef);
-                } else if (tr.position === "above_reference") {
-                    p.style.display = "flex";
-                    p.style.flexDirection = "column-reverse";
-                    p.style.alignItems = "center";
-                    if (typeof p.appendChild === "function") p.appendChild(sTr);
-                } else if (tr.position === "below_reference") {
-                    p.style.display = "flex";
-                    p.style.flexDirection = "column";
-                    p.style.alignItems = "center";
-                    if (typeof p.appendChild === "function") p.appendChild(sTr);
-                } else {
-                    if (typeof p.appendChild === "function") p.appendChild(sTr);
-                }
-            }
-            return p;
-        }
-
-        if (textHasContent && refHasContent) {
-            if (r.position === "above_verse") {
-                el.appendChild(makeRefEl());
-                el.appendChild(makeTextEl());
-            } else {
-                el.appendChild(makeTextEl());
-                el.appendChild(makeRefEl());
-            }
-        } else if (textHasContent) {
-            el.appendChild(makeTextEl());
-        } else if (refHasContent) {
-            el.appendChild(makeRefEl());
-        } else if (transHasContent) {
-            const p = document.createElement("p");
-            const sTr = document.createElement("span");
-            sTr.textContent = data.translation;
-            if (tr.color) sTr.style.color = tr.color;
-            if (tr.size != null) sTr.style.fontSize = typeof tr.size === "number" ? (tr.size + "px") : tr.size;
-            if (tr.weight != null) sTr.style.fontWeight = String(tr.weight);
-            if (tr.font_family) sTr.style.fontFamily = tr.font_family;
-            if (tr.letter_spacing != null) sTr.style.letterSpacing = typeof tr.letter_spacing === "number" ? (tr.letter_spacing + "px") : tr.letter_spacing;
-            if (tr.line_height != null) sTr.style.lineHeight = String(tr.line_height);
-            if (tr.text_transform) sTr.style.textTransform = tr.text_transform;
-            sTr.style.marginLeft = "8px";
-            p.appendChild(sTr);
-            el.appendChild(p);
-        }
+        _applyContainerPaint(el, sharedRoot[c.id] ? _unpaintedContainer(c) : c, canvasW);
+        if (type === "none") return;  // an intentional pad or frame: box only
+        el.appendChild(_makeContentEl(c, type, content, refText));
     });
     _autoFitPanels();
+    _syncBorderShadowVisibility();
 }
 
 function _applyMultiBlockOutlines() {

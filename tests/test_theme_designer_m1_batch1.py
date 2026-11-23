@@ -154,12 +154,8 @@ def _edit_one_field_per_group(tab, raw):
             elif block_id == "text":
                 props.set_field(f"{base}.size", 43)
                 props.set_field(f"{base}.line_height", 1.25)
-            elif block_id in ("reference", "title"):
-                props.set_field(f"{base}.color", "#a1b2c3")
-            elif block_id == "translation":
-                props.set_field(f"{base}.margin_left", 9)
-            elif block_id == "verse_num":
-                props.set_field(f"{base}.opacity", 0.8)
+                if str(container.get("type")) == "verse":
+                    props.set_field(f"{base}.verse_num.opacity", 0.8)
 
     # Split group, on the first text-bearing block that exists.
     split_done = False
@@ -230,7 +226,7 @@ def _edit_one_field_per_group(tab, raw):
 
 def test_block_selection_drives_animation_panel(designer):
     """Left Blocks tabs and container selection both steer the right panel."""
-    designer.set_theme("fullscreen_rise")
+    designer.set_theme("default")
     props = designer._properties_panel
     panel = designer._animations_panel
 
@@ -238,10 +234,14 @@ def test_block_selection_drives_animation_panel(designer):
     assert props._page() == "blocks"
     bar = props.findChild(BlockTabBar)
     assert bar is not None
-    bar.set_current("reference", emit=True)
-    assert panel._block == "reference"
+    # A container has one text block plus its layout block: those are the
+    # only two tabs the bar may offer.
+    bar.set_current("body", emit=True)
+    assert panel._block == "body"
     assert panel._animation_path() == (
-        "containers", 0, "blocks", "reference", "animation")
+        "containers", 0, "blocks", "body", "animation")
+    bar.set_current("text", emit=True)
+    assert panel._block == "text"
 
     for index, container_id in enumerate(designer._container_ids()):
         designer._on_container_selected(container_id)
@@ -261,6 +261,7 @@ def test_every_shipped_theme_survives_designer_edit_save_reload(
     assert raw is not None, name
     before_warnings = _resolve(raw, kind, name)[1].warnings
     source_keys = set(_leaves(raw))
+    original_pin_x = _leaves(raw).get("containers[0].position.canvas.x")
 
     designer.set_theme(name)
     # A legacy canvas.fit key on disk is ignored on read, so it is not an
@@ -285,7 +286,9 @@ def test_every_shipped_theme_survives_designer_edit_save_reload(
     assert saved_leaves["canvas.background"] == "#123456"
     # The retired canvas.fit key is gone from the file after Save.
     assert "canvas.fit" not in saved_leaves
-    assert saved_leaves["containers[0].position.x"] == 37
+    # The workspace pin field writes the pin-model payload, not a legacy x;
+    # the value is the pin for the moved box, not the raw drag number.
+    assert saved_leaves["containers[0].position.canvas.x"] != original_pin_x
     assert any(key.startswith("containers[") and key.endswith(".animation.split.by")
                and value == "word" for key, value in saved_leaves.items())
 
@@ -304,7 +307,7 @@ def test_designer_opens_every_pane_every_block_tab_and_saves(designer, qapp):
     from ui.theme_kit import BlockTabBar
 
     designer.show()
-    designer.set_theme("default_quiet")
+    designer.set_theme("default")
     qapp.processEvents()
 
     # Left panel: all three property pages.
@@ -343,7 +346,7 @@ def test_designer_opens_every_pane_every_block_tab_and_saves(designer, qapp):
 
     designer._on_save()
     theme_loader.reload_themes()
-    saved = theme_loader.get_theme("default_quiet")
+    saved = theme_loader.get_theme("default")
     assert saved is not None
     assert set(_leaves(saved)) == set(_leaves(designer._working_theme))
     assert not designer.is_dirty()

@@ -547,6 +547,25 @@ def _group_align(edge: dict) -> bool:
     return edge.get("groupAlign") is True
 
 
+def group_padding(container: dict) -> float:
+    """The root's group padding in pixels (0 unless sharing and padded).
+
+    Mirrors ``_groupPaddingFor`` in both JS renderers: the padded box is what
+    gets aligned, so the visible mat is what centres.
+    """
+    if not isinstance(container, dict):
+        return 0.0
+    if container.get("group_background") is not True \
+            or container.get("group_padding") is not True:
+        return 0.0
+    value = container.get("group_padding_px")
+    if isinstance(value, bool) or value is None:
+        return 0.0
+    if isinstance(value, (int, float)):
+        return max(0.0, float(value))
+    return max(0.0, resolve_length(value, 0.0, 0.0))
+
+
 def _tie_reasons(by_id: dict[str, dict], ties: dict[str, Optional[dict]]
                  ) -> dict[str, str]:
     """Why each tie cannot be applied: a missing target or a loop."""
@@ -686,16 +705,17 @@ def group_bounds(containers: list, canvas_size: tuple[float, float],
         return rect
 
     rects = [local_rect(node) for node in members]
-    min_x = min(float(rect["x"]) for rect in rects)
-    min_y = min(float(rect["y"]) for rect in rects)
+    pad = group_padding(by_id[cid])
+    min_x = min(float(rect["x"]) for rect in rects) - pad
+    min_y = min(float(rect["y"]) for rect in rects) - pad
     return {
         "members": members,
         "x": min_x,
         "y": min_y,
         "width": max(float(rect["x"]) + float(rect["width"])
-                     for rect in rects) - min_x,
+                     for rect in rects) - min_x + pad,
         "height": max(float(rect["y"]) + float(rect["height"])
-                      for rect in rects) - min_y,
+                      for rect in rects) - min_y + pad,
     }
 
 
@@ -746,10 +766,21 @@ def resolve_scene(containers: list, canvas_size: tuple[float, float],
         container = by_id[root]
         edge = ties.get(root)
         member_ids = groups[root]
+        pad = group_padding(container)
         if len(member_ids) == 1 and (edge is None or root in reasons):
             # The lone container is its own group: exactly its own arithmetic,
-            # legacy files included.
-            rects[root] = _canvas_rect(container, canvas)
+            # legacy files included. A padded shared mat is placed by its
+            # padded box, so the container sits `pad` inside that box.
+            if pad and position_model(container.get("position")) is not None:
+                width, height = container_size(container, canvas)
+                box_x, box_y = resolve_origin(
+                    container.get("position"), width + pad * 2,
+                    height + pad * 2, canvas)
+                rects[root] = {"x": box_x + pad, "y": box_y + pad,
+                               "width": width, "height": height,
+                               "fill": False}
+            else:
+                rects[root] = _canvas_rect(container, canvas)
             placing.discard(root)
             placed.add(root)
             return
@@ -758,9 +789,9 @@ def resolve_scene(containers: list, canvas_size: tuple[float, float],
         min_x = min(float(rect["x"]) for rect in members)
         min_y = min(float(rect["y"]) for rect in members)
         box_width = max(float(rect["x"]) + float(rect["width"])
-                        for rect in members) - min_x
+                        for rect in members) - min_x + pad * 2
         box_height = max(float(rect["y"]) + float(rect["height"])
-                         for rect in members) - min_y
+                         for rect in members) - min_y + pad * 2
 
         if edge is not None and root not in reasons:
             place(roots[str(edge.get("target"))])
@@ -776,8 +807,8 @@ def resolve_scene(containers: list, canvas_size: tuple[float, float],
 
         for cid, rect in zip(member_ids, members):
             rects[cid] = {
-                "x": box_x + float(rect["x"]) - min_x,
-                "y": box_y + float(rect["y"]) - min_y,
+                "x": box_x + float(rect["x"]) - min_x + pad,
+                "y": box_y + float(rect["y"]) - min_y + pad,
                 "width": float(rect["width"]),
                 "height": float(rect["height"]),
                 "fill": False,

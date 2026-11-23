@@ -286,6 +286,13 @@ def test_every_control_is_still_reachable(qapp):
         "containers.0.position.mode",
         "containers.0.position.canvas",
         "containers.0.position.edge",
+        # Round 7: what rides in the container, and the shared group mat.
+        "containers.0.type",
+        "containers.0.slot",
+        "containers.0.show_verse_numbers",
+        "containers.0.group_background",
+        "containers.0.group_padding",
+        "containers.0.group_padding_px",
     }
     editor.close()
 

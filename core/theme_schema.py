@@ -60,6 +60,14 @@ TRANSLATION_POSITIONS = (
     "left_of_reference", "right_of_reference",
 )
 VERSE_MODES = ("inline", "block")
+#: What rides in a container. Ids are rejected by the validator below.
+CONTENT_TYPES = ("verse", "reference", "translation", "custom", "none")
+CONTENT_TYPE_DEFAULT = "none"
+#: Custom containers name the operator text slot they show.
+SLOT_DEFAULT = "custom"
+SLOT_MAX_LENGTH = 32
+#: Shared group background: off by default, padding starts at 24 px.
+GROUP_PADDING_DEFAULT = 24
 SCRIPTURE = "scripture"
 FREEFORM = "freeform"
 
@@ -178,12 +186,17 @@ FILTER_FUNCS = {
     "hue-rotate": (-1080, 1080), "opacity": (0, 1),
 }
 
+#: One text block plus the container's layout block. Content types replaced
+#: the old per-content blocks (reference/translation/verse_num/title): what a
+#: container shows is its `type`, never its id.
 BLOCK_IDS = {
-    SCRIPTURE: ("body", "text", "reference", "translation", "verse_num"),
-    FREEFORM: ("body", "title", "text", "translation", "verse_num"),
+    SCRIPTURE: ("body", "text"),
+    FREEFORM: ("body", "text"),
 }
-# `reference` is accepted as an alias for `title` in freeform themes.
-BLOCK_ALIASES = {FREEFORM: {"reference": "title"}}
+BLOCK_ALIASES: dict = {}
+#: Blocks the old multi-block container schema used. A file that carries one
+#: is old-format: it is rejected with a clear message, never migrated.
+LEGACY_BLOCKS = ("reference", "translation", "verse_num", "title")
 
 INHERITABLE_TRANSLATION_FIELDS = (
     "font_family", "size", "weight", "line_height", "letter_spacing",
@@ -1533,6 +1546,65 @@ def _validate_position(raw: Any, *, path: str, report: ThemeReport) -> dict:
     return out
 
 
+def _validate_verse_num_style(raw: Any, *, path: str,
+                              report: ThemeReport) -> dict:
+    """The verse display's sub-style on the verse container's text block.
+
+    Stored partial: only the keys an author sets are written, so a verse
+    container does not carry a second full typography block. The renderer
+    fills the rest from its own defaults.
+    """
+    if not isinstance(raw, dict):
+        report.warn(path, "verse_num must be an object", type(raw).__name__)
+        raw = {}
+    out: dict = {}
+    if "visible" in raw:
+        out["visible"] = coerce_bool(raw["visible"], True,
+                                     path=f"{path}.visible", report=report)
+    if "mode" in raw:
+        out["mode"] = coerce_enum(raw["mode"], VERSE_MODES, "inline",
+                                  path=f"{path}.mode", report=report)
+    if "size" in raw:
+        out["size"] = coerce_length(raw["size"], "0.6em",
+                                    path=f"{path}.size", report=report,
+                                    minimum=1, maximum=400, em=True,
+                                    label="size")
+    if "weight" in raw:
+        out["weight"] = coerce_number(raw["weight"], 700, 100, 900,
+                                      path=f"{path}.weight", report=report,
+                                      integer=True, label="weight")
+    if "opacity" in raw:
+        out["opacity"] = coerce_number(raw["opacity"], 0.7, 0, 1,
+                                       path=f"{path}.opacity",
+                                       report=report, label="opacity")
+    if "line_height" in raw:
+        out["line_height"] = coerce_number(
+            raw["line_height"], 1, 0.5, 3,
+            path=f"{path}.line_height", report=report, label="line_height")
+    if "color" in raw:
+        out["color"] = _coerce_color(raw["color"], "inherit",
+                                     path=f"{path}.color", report=report)
+    if "font_family" in raw:
+        out["font_family"] = _coerce_family(
+            raw["font_family"], "inherit", path=f"{path}.font_family",
+            report=report)
+    if "vertical_align" in raw:
+        out["vertical_align"] = coerce_enum(
+            raw["vertical_align"], VERTICAL_ALIGNS, "top",
+            path=f"{path}.vertical_align", report=report)
+    if "margin_right" in raw:
+        out["margin_right"] = coerce_length(
+            raw["margin_right"], "0.15em",
+            path=f"{path}.margin_right", report=report,
+            minimum=0, maximum=40, em=True, label="margin_right")
+    extra = set(raw) - {"visible", "mode", "size", "weight", "opacity",
+                        "line_height", "color", "font_family",
+                        "vertical_align", "margin_right"}
+    if extra:
+        report.note(path, "ignoring unknown verse number keys", sorted(extra))
+    return out
+
+
 def _validate_block(block_id: str, raw: Any, *, path: str,
                     report: ThemeReport, inherit_from: Optional[dict] = None) -> dict:
     if block_id == "body":
@@ -1697,6 +1769,11 @@ def _validate_block(block_id: str, raw: Any, *, path: str,
         if "autosize" in raw:
             put("autosize", coerce_bool(raw["autosize"], True,
                                         path=f"{path}.autosize", report=report))
+        # Verse numbers are a sub-style of the verse text, not a block of
+        # their own (docs/theme_file_reference.md §4.2).
+        if "verse_num" in raw:
+            put("verse_num", _validate_verse_num_style(
+                raw["verse_num"], path=f"{path}.verse_num", report=report))
     if block_id in ("reference", "title"):
         if "position" in raw:
             put("position", coerce_enum(
@@ -1836,6 +1913,31 @@ def _validate_container(raw: Any, index: int, *, theme_kind: str,
         "overflow": coerce_enum(raw.get("overflow", "hidden"),
                                 OVERFLOWS, "hidden",
                                 path=f"{path}.overflow", report=report),
+        # What rides in the container. `kind` stays authoring metadata (the
+        # theme-level kind lives on the theme), so the content type gets its
+        # own key; rendering never looks at the id.
+        "type": coerce_enum(raw.get("type", CONTENT_TYPE_DEFAULT),
+                            CONTENT_TYPES, CONTENT_TYPE_DEFAULT,
+                            path=f"{path}.type", report=report),
+        "slot": clean_text(raw.get("slot", SLOT_DEFAULT), SLOT_MAX_LENGTH,
+                           path=f"{path}.slot", report=report,
+                           default=SLOT_DEFAULT),
+        "show_verse_numbers": coerce_bool(
+            raw.get("show_verse_numbers", True), True,
+            path=f"{path}.show_verse_numbers", report=report),
+        # Shared group background (docs/theme_file_reference.md §5.1.3).
+        # Stored even while off, so the operator's choices survive a toggle.
+        "group_background": coerce_bool(
+            raw.get("group_background", False), False,
+            path=f"{path}.group_background", report=report),
+        "group_padding": coerce_bool(
+            raw.get("group_padding", False), False,
+            path=f"{path}.group_padding", report=report),
+        "group_padding_px": coerce_length(
+            raw.get("group_padding_px", GROUP_PADDING_DEFAULT),
+            GROUP_PADDING_DEFAULT, path=f"{path}.group_padding_px",
+            report=report, minimum=0, maximum=400,
+            label="group_padding_px"),
     }
     if "animation" in raw:
         anim = normalize_animation_assignment(
@@ -1863,6 +1965,8 @@ def _validate_container(raw: Any, index: int, *, theme_kind: str,
         "container_background", "background", "border", "border_padding",
         "border_radius", "box_shadow", "border_shadow",
         "backdrop_filter", "opacity", "overflow", "animation", "blocks",
+        "type", "slot", "show_verse_numbers", "group_background",
+        "group_padding", "group_padding_px",
         "display", "flex_direction", "justify_content", "align_items",
     }
     unknown = {key for key in raw
@@ -1878,6 +1982,16 @@ def _validate_container(raw: Any, index: int, *, theme_kind: str,
         report.warn(f"{path}.blocks", "blocks must be an object",
                     type(raw_blocks).__name__)
         raw_blocks = {}
+    legacy = sorted(set(raw_blocks) & set(LEGACY_BLOCKS))
+    if legacy:
+        # No migration: one container per content type replaced the blocks.
+        # Failing the container (not the process) leaves the loader's safe
+        # fallback in place and puts the reason in the report.
+        report.error(
+            f"{path}.blocks",
+            "old multi-block container format is not supported; give each "
+            "container one type instead", legacy)
+        return None
     allowed = BLOCK_IDS[theme_kind]
     aliases = BLOCK_ALIASES.get(theme_kind, {})
     blocks: dict = {}
@@ -1910,6 +2024,10 @@ def _validate_container(raw: Any, index: int, *, theme_kind: str,
             report=report, inherit_from=inherit)
     if "body" not in out_blocks:
         out_blocks["body"] = _body_defaults()
+    if "text" not in out_blocks:
+        # Always present: the style stays in the file while the type is none,
+        # so switching back restores it.
+        out_blocks["text"] = _text_defaults()
     out["blocks"] = out_blocks
     return out
 
@@ -2120,14 +2238,8 @@ def _validate_top(raw: dict, *, kind: str, name: str,
                 f"containers[{index}].blocks.body.animation.split",
                 "split applies to text blocks only")
 
-    if kind == FREEFORM:
-        # Freeform is single-container for now: later containers must be hidden.
-        for index, container in enumerate(containers[1:], start=1):
-            if container.get("visible", True):
-                report.warn(f"containers[{index}].visible",
-                            "freeform themes render only the first visible container",
-                            True, False)
-                container["visible"] = False
+    # Freeform themes may place several containers (a heading and a line, a
+    # shared mat behind both); nothing here limits a theme to one.
 
     local_animations = _validate_animation_library(
         raw.get("animations"), path="animations", report=report)
@@ -2222,36 +2334,17 @@ def _safe_theme() -> dict:
         "text_transform": "none",
         "text_align": "center",
         "margin_bottom": 24,
-    })
-    reference = _reference_defaults()
-    reference.update({
-        "color": "#D4AF37",
-        "font_family": "'Nunito', sans-serif",
-        "size": 48,
-        "weight": 800,
-        "line_height": 1.2,
-        "letter_spacing": "0.1em",
-        "text_transform": "uppercase",
-        "text_align": "center",
-        "text_shadow": "none",
-    })
-    translation = _translation_defaults()
-    translation.update({
-        "color": "#AAFF00",
-        "margin_left": 8,
-        # Inherited from the reference line at resolve time; explicit here
-        # so SAFE_THEME renders without a cascade.
-        "font_family": reference["font_family"],
-        "size": reference["size"],
-        "weight": reference["weight"],
-        "line_height": reference["line_height"],
-        "letter_spacing": reference["letter_spacing"],
-        "text_transform": reference["text_transform"],
-    })
-    verse_num = _verse_num_defaults()
-    verse_num.update({
-        "color": "#D4AF37",
-        "font_family": "'Nunito', sans-serif",
+        "verse_num": {
+            "mode": "inline",
+            "size": "0.6em",
+            "weight": 700,
+            "opacity": 0.7,
+            "vertical_align": "top",
+            "margin_right": "0.15em",
+            "line_height": 1,
+            "color": "#D4AF37",
+            "font_family": "'Nunito', sans-serif",
+        },
     })
     body = _body_defaults()
     return {
@@ -2270,6 +2363,9 @@ def _safe_theme() -> dict:
             "id": "main",
             "label": "Verse",
             "kind": "scripture",
+            "type": "verse",
+            "slot": SLOT_DEFAULT,
+            "show_verse_numbers": True,
             "layer": 10,
             "visible": True,
             "position": {"anchor": "top_left", "x": 60, "y": 40},
@@ -2287,14 +2383,14 @@ def _safe_theme() -> dict:
             "box_shadow": "none",
             "border_shadow": "none",
             "backdrop_filter": "none",
+            "group_background": False,
+            "group_padding": False,
+            "group_padding_px": GROUP_PADDING_DEFAULT,
             "opacity": 1.0,
             "overflow": "hidden",
             "blocks": {
                 "body": body,
                 "text": text,
-                "reference": reference,
-                "translation": translation,
-                "verse_num": verse_num,
             },
         }],
         "animations": {},

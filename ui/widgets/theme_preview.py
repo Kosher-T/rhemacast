@@ -151,6 +151,12 @@ class ThemePreview(QWidget):
             "book": verse.get("book", ""),
             "chapter": verse.get("chapter", ""),
             "verse": verse.get("verse", ""),
+            # Sample content for every container type: the verse and its
+            # citation are above; custom containers read these named slots.
+            "slots": {
+                "custom": verse["text"],
+                "custom_2": verse.get("title") or verse["reference"],
+            },
             "theme_data": resolved,
         }
 

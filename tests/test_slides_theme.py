@@ -23,8 +23,9 @@ def _load(name: str) -> dict:
 
 
 def test_theme_kinds_split():
-    assert get_theme_kind("slides") == "freeform"
-    for name in ("default", "fullscreen", "fullscreen_2", "reference", "reference_2"):
+    for name in ("slides", "slides_grouped"):
+        assert get_theme_kind(name) == "freeform", name
+    for name in ("default", "lower_third"):
         assert get_theme_kind(name) == "scripture", name
 
 
@@ -39,23 +40,36 @@ def _px(value: str) -> int:
 
 
 def _text_of(name: str) -> dict:
-    """The active container's text block (all themes nest content now)."""
-    return theme_container(_load(name)).get("text", {})
+    """The active container's single text block."""
+    return (theme_container(_load(name)).get("blocks") or {}).get("text", {})
 
 
-def test_single_container_holds_everything():
-    """Every shipped theme nests all content blocks in exactly one container
+def test_one_text_block_per_container():
+    """Every shipped theme gives each container one type and one text block
     with explicit stage geometry (x/y/width/height in px)."""
     import glob
-    for f in sorted(glob.glob(str(THEMES_DIR / "*" / "*.json"))):
+    files = []
+    for kind in ("scripture", "freeform"):
+        files += sorted(glob.glob(str(THEMES_DIR / kind / "*.json")))
+    assert files
+    for f in files:
         d = json.loads(Path(f).read_text(encoding="utf-8"))
         containers = d.get("containers")
-        assert isinstance(containers, dict) and len(containers) == 1, f
-        name, cont = next(iter(containers.items()))
-        for key in ("x", "y", "width", "height"):
-            assert key in cont, (f, key)
-        assert 0 <= cont["x"] <= 1920 and 0 <= cont["y"] <= 1080, (f, cont)
-        assert theme_container(d) == cont, f
+        assert isinstance(containers, list) and containers, f
+        for cont in containers:
+            assert cont.get("type") in ("verse", "reference", "translation",
+                                         "custom", "none"), (f, cont.get("type"))
+            blocks = cont.get("blocks") or {}
+            assert list(blocks) == ["text", "body"], (f, blocks.keys())
+            assert "width" in cont and "height" in cont, (f, cont["id"])
+            pos = cont["position"]
+            if pos.get("mode") == "edge":
+                assert pos["edge"].get("target"), (f, cont["id"])
+            else:
+                canvas = pos.get("canvas") or {}
+                assert {"x", "y"} <= set(canvas), (f, cont["id"])
+        # The nested container helper still finds the first one.
+        assert theme_container(d)["id"] == containers[0]["id"], f
 
 
 def test_slides_lyric_params():
@@ -83,11 +97,14 @@ def test_slides_hides_title():
 
 
 def test_scripture_themes_declare_new_keys_neutral():
-    for name in ("default", "fullscreen", "fullscreen_2", "reference", "reference_2"):
+    for name in ("default", "lower_third"):
         t = _text_of(name)
         assert t["text_transform"] == "none", name
-        assert t["text_align"] == "center", name
         assert slide_title_visible(_load(name)) is True, name
+    # Only the standard theme centres: lower_third is a left-aligned lower
+    # third by design, so alignment is a per-theme choice, not a rule.
+    assert _text_of("default")["text_align"] == "center"
+    assert _text_of("lower_third")["text_align"] == "left"
 
 
 def test_slide_title_visible_defaults():

@@ -49,7 +49,7 @@ Theme Designer.
 | `kind` | enum | folder kind | `scripture` or `freeform`. The folder (or loader argument) is authoritative; a disagreeing value only warns. New themes must use the matching folder. |
 | `canvas` | object | see §2 | Design surface and background. |
 | `motion` | object | see §3.4 | Out/In ordering, transition ordering, overlap offset and sustain-while-cloaked policy. Unknown keys are noted and dropped. |
-| `containers` | array | `[{"id":"main"}]` | 1–16 containers. An object map is repaired to an array. More than 16 are truncated. Duplicate IDs get an `_index` suffix. |
+| `containers` | array | `[{"id":"main","type":"none"}]` | 1–16 containers. An object map is repaired to an array. More than 16 are truncated. Duplicate IDs get an `_index` suffix. |
 | `animations` | object | `{}` | Named animation definition library; see §3. Definitions are validated here and referenced by name from slots. |
 | `slide` | object | absent | Freeform presentation switches; see §1.2. |
 | `sort_order` | number | absent | Authoring-only ordering hint for pickers and the Theme Designer dropdown. Numeric strings are accepted; anything else is ignored. Lower values lead, and themes that define it sort ahead of themes that do not — those fall back to A→Z by resolved `label` (case-insensitive), then by ID. Read from the raw document and **not** part of the resolved theme, so it survives a designer save without affecting rendering. |
@@ -315,9 +315,12 @@ border visible. A container with no border width skips the track.
 |---|---|---|---|
 | `id` | string | `container{index}` | `^[a-z][a-z0-9_-]{0,31}$` (`theme_schema.valid_container_id`, `CONTAINER_ID_MAX_LENGTH = 32`). Must be unique; on load duplicates get `_index` and an invalid id is repaired to `container{index}`. This is the only stored reference to a container: nothing else in the document names it. |
 | `label` | string | `id` | Max 80. Designer-facing layer name; the canvas badge and its accessible name read it (`ContainerBox.title()`). |
-| `kind` | enum | theme kind | `scripture`, `freeform`, or `any`. Which blocks are legal is decided by the **theme** kind. |
-| `layer` | integer | `index * 10` | 0–100. Paint/render order. |
-| `visible` | boolean | `true` | Hidden containers are not painted. Freeform renders only its first visible container; later visible containers are forced hidden. |
+| `type` | enum | `none` | What rides in the container: `verse`, `reference`, `translation`, `custom`, `none`. See §5.5. Easy to extend (image, video are reserved future values); never read the `id` to decide content. |
+| `slot` | string | `custom` | Only for `type: "custom"`. Named operator text slot; `^[a-zA-Z0-9_-]{1,32}$`. Two custom containers with the same slot share text. See §5.5. |
+| `show_verse_numbers` | boolean | `true` | Only for `type: "verse"`. The number itself is styled by `blocks.text.verse_num` (§6.4). |
+| `kind` | enum | theme kind | `scripture`, `freeform`, or `any`. **Authoring metadata only** (Designer grouping): it does not choose content, and the renderer never reads it. Kept in the file so round-trips do not lose it. |
+| `layer` | integer | `index * 10` | 0–100. Paint/render order. The shared group mat paints just below the lowest member (`.5` under it). |
+| `visible` | boolean | `true` | Hidden containers are not painted and are excluded from their group's box. Their type, text style and position stay in the file. |
 | `position` | object | `{anchor:"center"}` | Anchor, offsets, and the optional pin model. See §5.1. |
 | `width` | length | `"auto"` | px, `%`, or `"auto"`. |
 | `height` | length | `"auto"` | px, `%`, or `"auto"`. |
@@ -336,7 +339,14 @@ border visible. A container with no border width skips the track.
 | `opacity` | number | `1` | 0–1 for the whole container. |
 | `overflow` | enum | `hidden` | `hidden` or `visible`. |
 | `animation` | assignment | absent | Container-level phases; see §4. A container split is dropped. |
-| `blocks` | object | `{}` | Map of block ID → block object; see §6. Missing `body` is injected with defaults. |
+| `group_background` | boolean | `false` | Draw the whole group as one container: the root's own Container bg / Border / Shadow / Backdrop are painted once over the union box, beneath every member. See §5.6. |
+| `group_padding` | boolean | `false` | Expand that union box by `group_padding_px` on all sides. The expanded box is what gets aligned. Stored even while off. |
+| `group_padding_px` | length | `24` | 0–200 px. Only used when `group_padding` is on. |
+| `blocks` | object | `{}` | Exactly one text block plus the body layout: `{"text": {...}, "body": {...}}`. See §6. Missing `body` and `text` are injected with defaults; any other block id is an old-format error. |
+
+`type` is the only field that decides what a container shows. `kind`
+(container) and `kind` (theme) are authoring metadata and are deliberately not
+reused for it.
 
 Container `padding`, `display`, `flex_direction`, `justify_content`, and
 `align_items` are not v2 parameters. Padding belongs on `blocks.body`; the
@@ -611,20 +621,102 @@ main control). Any other function already in the stored list is preserved
 verbatim when the blur changes, so `blur(12px) saturate(1.2)` becomes
 `blur(20px) saturate(1.2)` and never silently loses its saturation.
 
+### 5.5 Content types and slots (round 7)
+
+A container carries **one** passenger. `type` says which:
+
+| `type` | Shows | Content source | Empty when |
+|---|---|---|---|
+| `verse` | the verse, with an optional leading verse number | payload `text` (+ number parsed from `reference`) | `text` is blank |
+| `reference` | the citation line | payload `reference` | `reference` is blank |
+| `translation` | the translation name/label | payload `translation` | `translation` is blank |
+| `custom` | one named operator text slot | payload `slots[slot]`, falling back to `slots.custom`, then payload `text` for the default slot | that slot is blank |
+| `none` | nothing — a pad or a frame | — | never (it is intentional) |
+
+Rules:
+
+- Content is chosen by `type`, **never** by `id`. Two containers may share a
+  type and then show the same content; two `custom` containers with the same
+  `slot` likewise.
+- A type with no container in the theme simply does not appear. The Theme
+  Designer warns (`"This theme has no container for reference."`) for `verse`,
+  `reference` and `translation`; it never warns about `none`.
+- **Empty content paints nothing at all** — no box, no ring, no stray padding —
+  but it still resolves a rectangle so a tie to it holds, and it is excluded
+  from its group's bounding box, so the group re-centres around what is
+  visible. `type: "none"` is the opposite: intentional, painted, and counted
+  in the group box.
+- `type: "none"` keeps `blocks.text` in the file untouched; switching back
+  restores the style. The Designer hides the text controls behind a note while
+  the type is `none`.
+- The stored resolution order is **container text style, then a per-content
+  override layer** (user edits). The override layer is not built yet; the seam
+  is `_contentFor()` → style lookup in the renderers, so adding it later cannot
+  change a single container's file.
+- The broadcast payload carries one content map:
+
+  ```json
+  {"text": "…", "reference": "PSALM 100:4", "translation": "KJV",
+   "slots": {"custom": "…", "custom_2": "…"}}
+  ```
+
+  `PresentationTab._build_payload` and `SlidesTab._build_payload` fill `slots`;
+  the slides/presentation UI did not change. `custom` doubles as the default
+  slot, which is what keeps freeform themes that only send `text` working.
+
+Resolution lives in one place per renderer: `_resolveScene` +
+`_renderMultiContainers` in `display/display.js` and the byte-identical copy in
+`ui/widgets/display_view.py`; `container_geometry.resolve_scene` mirrors the
+geometry for the Designer.
+
+### 5.6 Shared group background (round 7)
+
+A group (a root plus every member joined to it by a valid `groupAlign` tie) can
+be drawn as one container — a picture mat behind several photos.
+
+- The switch is `group_background` on the **root**, default `false`, stored even
+  when the root has no members.
+- When on, the root's own `container_background` / `background` / `border` /
+  `border_padding` / `border_radius` / `box_shadow` / `border_shadow` /
+  `backdrop_filter` are painted **once**, over the union box (the smallest
+  rectangle covering every painted member, root included). Any fill type the
+  paint path supports works, gradients included.
+- Members keep their own paint in the file and paint none of it. The Designer
+  shows `Background comes from <root>` instead of dead controls.
+- `group_padding` (off by default) grows the union box by `group_padding_px` on
+  every side. The **expanded** box is the one the root's position rule aligns,
+  so the visible mat is what centres; members are inset by the same amount.
+- Layering: the mat is inserted directly below its group at
+  `min(member layers) − 0.5`, so it stays under every member and above anything
+  layered before the group.
+- The mat is rebuilt from scratch on every render. Deleting a member, deleting
+  the root, or a tie falling back to the canvas therefore can never leave a
+  stale mat behind; a lone root paints its own box.
+
 ## 6. Blocks
 
-Allowed blocks depend on the **theme** kind:
+A container has **exactly one text block**: `text`, plus the `body` layout
+block. There is no multi-block container any more — reference, translation and
+verse number are content **types** (§5.5), each with its own container.
 
-| Kind | Allowed blocks |
-|---|---|
-| `scripture` | `body`, `text`, `reference`, `translation`, `verse_num` |
-| `freeform` | `body`, `title`, `text`, `translation`, `verse_num`; `reference` is accepted as an alias for `title` |
+| Block | Required | Notes |
+|---|---|---|
+| `text` | injected with defaults | The container's single text style. Used by every type; kept while `type: "none"`. |
+| `body` | injected with defaults | Layout of the text inside the container: valign, gap, padding. |
 
-Blocks are validated in render order: `verse_num`, `title`, `reference`,
-`translation`, `text`, `body`. This matters because `translation` inherits
-typography from its anchor block. Unknown blocks warn and are ignored;
-duplicate canonical blocks keep the first. Missing `body` is added with
-defaults.
+Order is `text`, then `body`. `reference`, `translation`, `verse_num` and
+`title` as block ids are the **old multi-block format** and are rejected:
+
+```
+report.error("old multi-block container format is not supported; "
+             "give each container one type instead")
+```
+
+The container is dropped; if no container survives, the theme resolves to
+`SAFE_THEME`. There is no migration and no `schema_version` bump — the
+discriminator is per container, and bumping the version would invalidate every
+valid v2 file. An unknown block id warns and is dropped from the resolved
+theme.
 
 ### 6.1 `body`
 
@@ -642,10 +734,7 @@ defaults.
 
 Typography or layout keys on `body` are inert and warned.
 
-### 6.2 Shared block properties
-
-These apply to `text`, `reference`/`title`, `translation`, and `verse_num`
-unless a block-specific table below overrides the default.
+### 6.2 `text` properties
 
 | Property | Type | Default | Rules |
 |---|---|---|---|
@@ -659,7 +748,7 @@ unless a block-specific table below overrides the default.
 | `line_height` | number | `1.2` | 0.5–3. Unitless multiplier. |
 | `letter_spacing` | length | `-0.01em` | px or `em`, −20–40. |
 | `word_spacing` | length | `0` | px or `em`, −20–40. |
-| `text_shadow` | string / object | `none` | Same parser as box shadow. Shared references are not expanded on block text shadows; use a literal shadow. |
+| `text_shadow` | string / object | `0 4px 12px rgba(0,0,0,0.4)` | Same parser as box shadow. Shared references are not expanded on block text shadows; use a literal shadow. |
 | `text_outline` | string | `none` | `"none"`, `"off"`, or a width (`px` or `em`) followed by a color. Color supports `@palette`. |
 | `text_transform` | enum | `none` | `none`, `uppercase`, `lowercase`, `capitalize`. |
 | `text_align` | enum | `center` | `left`, `center`, `right`, `justify`. |
@@ -668,60 +757,21 @@ unless a block-specific table below overrides the default.
 | `opacity` | number | `1` | 0–1. |
 | `max_lines` | integer / null | `null` | 1–20. Renderer clamp; split falls back to whole-block when set. |
 | `direction` | enum | `ltr` | `ltr`, `rtl`. |
-| `margin_top` | length | `0` | px or `em`, −400–400. |
-| `margin_right` | length | `0` | px or `em`, −400–400. |
-| `margin_bottom` | length | `0` | px or `em`, −400–400. |
-| `margin_left` | length | `0` | px or `em`, −400–400. |
-| `padding` | length | `0` | 0–400 px; all sides. |
-| `padding_top` | length | inherits `padding` | 0–400 px. |
-| `padding_right` | length | inherits `padding` | 0–400 px. |
-| `padding_bottom` | length | inherits `padding` | 0–400 px. |
-| `padding_left` | length | inherits `padding` | 0–400 px. |
-| `animation` | assignment | absent | Text-bearing blocks accept `split`; see §4.1. |
-
-### 6.3 `text`
-
-`text` uses the shared defaults plus:
-
-| Property | Type | Default | Rules |
-|---|---|---|---|
+| `margin_top` / `_right` / `_bottom` / `_left` | length | `24` for `margin_bottom`, else `0` | px or `em`, −400–400. |
+| `padding*` | length | `0` | 0–400 px; `padding` covers all sides. |
 | `autosize` | boolean | `true` | Shrinks/grows between `min_size` and `max_size` to fit the body content box. |
-| `margin_bottom` | length | `24` | px or `em`. |
-| `text_shadow` | string / object | `0 4px 12px rgba(0,0,0,0.4)` |  |
+| `verse_num` | object | absent | Verse-number sub-style; see §6.3. Only painted by `type: "verse"`. |
+| `animation` | assignment | absent | Accepts `split`; see §4.1. |
 
 `min_size` is the floor autofit may not cross. A long verse still clips if the
 container cannot fit that floor; size the container for the tested worst case.
 
-### 6.4 `reference` / `title`
+### 6.3 `text.verse_num` (sub-style)
 
-`title` is freeform-only and uses the same shape and defaults as `reference`;
-in freeform, `reference` is an alias for `title`.
-
-| Property | Type | Default | Rules |
-|---|---|---|---|
-| `position` | enum | `below_verse` | `above_verse` or `below_verse`. |
-| `color` | color | `#94a3b8` |  |
-| `font_family` | string | `'DM Sans', sans-serif` |  |
-| `size` | length | `24` |  |
-| `weight` | integer | `500` |  |
-| `letter_spacing` | length | `0.1em` |  |
-| `text_transform` | enum | `uppercase` |  |
-
-### 6.5 `translation`
-
-| Property | Type | Default | Rules |
-|---|---|---|---|
-| `position` | enum | `right_of_reference` | `above_verse`, `below_verse`, `above_reference`, `below_reference`, `left_of_reference`, `right_of_reference`. |
-| `color` | color | `#64748b` |  |
-| `margin_left` | length | `8` | px or `em`. |
-
-Typography inheritance: when `position` is one of the four `*_reference`
-values, `font_family`, `size`, `weight`, `line_height`, `letter_spacing`,
-`text_transform`, and `font_style` inherit from `reference`/`title`. For
-`above_verse` / `below_verse`, they inherit from `text`. Explicit block values
-always win. Color, shadows, opacity, and margins are not inherited.
-
-### 6.6 `verse_num`
+The verse number is a sub-style of the verse text, never its own container. It
+is painted only when the container is `type: "verse"` and
+`show_verse_numbers` is not `false`. A partial object is legal: every key it
+omits keeps the default.
 
 | Property | Type | Default | Rules |
 |---|---|---|---|
@@ -735,39 +785,36 @@ always win. Color, shadows, opacity, and margins are not inherited.
 | `line_height` | number | `1` |  |
 | `color` | color | `inherit` |  |
 | `font_family` | string | `inherit` |  |
+| `visible` | boolean | `true` | An extra off-switch beside `show_verse_numbers`. |
 
-### 6.7 Block default matrix
+### 6.4 Default matrix
 
-Values are the resolved defaults; **inherited** means the translation block takes that value from `reference`/`title` at its default position.
+| Property | `text` | `text.verse_num` |
+|---|---|---|
+| `color` | `#f8fafc` | `inherit` |
+| `font_family` | `'Nunito', sans-serif` | `inherit` |
+| `size` | `40` | `0.6em` |
+| `min_size` / `max_size` | `4` / `300` | — |
+| `weight` | `700` | `700` |
+| `line_height` | `1.2` | `1` |
+| `letter_spacing` | `-0.01em` | `-0.01em` |
+| `text_shadow` | `0 4px 12px rgba(0,0,0,0.4)` | `none` |
+| `text_transform` | `none` | `none` |
+| `text_align` | `center` | `center` |
+| `opacity` | `1` | `0.7` |
+| `margin_bottom` | `24` | `0` |
+| `autosize` | `true` | — |
+| `mode` | — | `inline` |
+| `vertical_align` | — | `top` |
+| `margin_right` | — | `0.15em` |
 
-| Property | `text` | `reference` / `title` | `translation` | `verse_num` |
-|---|---|---|---|---|
-| `color` | `#f8fafc` | `#94a3b8` | `#64748b` (or inherited) | `inherit` |
-| `font_family` | `'Nunito', sans-serif` | `'DM Sans', sans-serif` | inherited | `inherit` |
-| `size` | `40` | `24` | inherited | `0.6em` |
-| `min_size` | `4` | `4` | `4` | `4` |
-| `max_size` | `300` | `300` | `300` | `300` |
-| `weight` | `700` | `500` | inherited | `700` |
-| `line_height` | `1.2` | `1.2` | inherited | `1` |
-| `letter_spacing` | `-0.01em` | `0.1em` | inherited | `-0.01em` |
-| `word_spacing` | `0` | `0` | `0` | `0` |
-| `text_shadow` | `0 4px 12px rgba(0,0,0,0.4)` | `none` | `none` | `none` |
-| `text_outline` | `none` | `none` | `none` | `none` |
-| `text_transform` | `none` | `uppercase` | inherited | `none` |
-| `text_align` | `center` | `center` | `center` | `center` |
-| `font_style` | `normal` | `normal` | inherited | `normal` |
-| `text_decoration` | `none` | `none` | `none` | `none` |
-| `opacity` | `1` | `1` | `1` | `0.7` |
-| `max_lines` | `null` | `null` | `null` | `null` |
-| `direction` | `ltr` | `ltr` | `ltr` | `ltr` |
-| `margin_bottom` | `24` | `0` | `0` | `0` |
-| `margin_left` | `0` | `0` | `8` | `0` |
-| `padding` | `0` | `0` | `0` | `0` |
-| `position` | — | `below_verse` | `right_of_reference` | `above_verse` |
-| `mode` | — | — | — | `inline` |
-| `vertical_align` | — | — | — | `top` |
-| `margin_right` | — | — | — | `0.15em` |
-| `autosize` | `true` | — | — | — |
+The bundled starter set (round 7): `scripture/default` (verse root, reference
+tied below, translation tied below that, group-aligned, no shared mat),
+`scripture/lower_third` (grouped with a shared translucent mat and padding),
+`freeform/slides` (one centred custom container, `slot: "custom"`), and
+`freeform/slides_grouped` (two custom slots under one mat). The pre-round-7
+default is kept beside the new one as `themes/scripture/default.json.bak`; the
+loader only scans `*.json`, so it is never listed or loaded.
 
 ## 7. Shared files (`themes/_shared/`)
 
@@ -832,12 +879,24 @@ Current limits: name 64, label 120, description 500, author 120, container
 label 80, animation label 80, 16 containers, 2–8 keyframes, 12 shadows per
 shadow value.
 
-### 8.1 V1 files
+### 8.1 V1 files and the old multi-block format
 
 A missing/`1` `schema_version` is migrated automatically. New themes must be
 written in the v2 shape in §1–§7. The migration supports legacy flat
 top-level/block shapes; see `docs/theme_schema_v2.md` §7 for the full v1
 mapping. Do not add new code paths that write v1.
+
+Round 7 changed the **container** shape inside v2: a container that still
+carries `reference` / `translation` / `verse_num` / `title` blocks is not
+supported and is rejected with the error in §6. There is no migration for it,
+by design — every v2 file written before round 7 must be rewritten with one
+typed container per content. `schema_version` stays `2`: the discriminator is
+the container's `blocks`, so a version bump would invalidate every valid file
+for no gain.
+
+`themes/scripture/default.json.bak` is the pre-round-7 default kept for
+reference. It is not a theme: the loader scans `*.json` only, so it is never
+listed, loaded, or offered in a picker.
 
 ## 9. Lite and Theme Designer checklist
 
@@ -856,7 +915,13 @@ mapping. Do not add new code paths that write v1.
 - Use shared references for borders/shadows and `@palette` tokens for colors.
   Do not use `{ "shared": ... }` for block `text_shadow`; it is not expanded
   there.
-- Freeform: only the first visible container renders; `slide.show_title`
-  controls the title toggle; `reference` is an alias for `title`.
+- Give every container exactly one `type` and one `text` block. Do not
+  reintroduce `reference` / `translation` / `verse_num` blocks; make another
+  container instead. Freeform and scripture behave the same here — every
+  visible container renders, whatever the theme kind.
+- A content type with no container shows nothing: warn the author for `verse`,
+  `reference` and `translation`, never for `none`, and never decide content
+  from a container `id`.
+- `slide.show_title` controls the freeform title toggle.
 - Verify any new property against `display/display.js` **and**
   `ui/widgets/display_view.py`; both renderers must agree.

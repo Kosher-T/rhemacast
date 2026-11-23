@@ -51,20 +51,19 @@ def _containers(count: int) -> list[dict]:
 def _theme(count: int = 2) -> dict:
     containers = _containers(count)
     containers[0].update({
+        "type": "verse",
         "blocks": {
             "body": {"padding": 4, "unknown_body_key": "keep"},
             "text": {
                 "size": 40,
                 "unknown_block_key": {"keep": True},
+                "verse_num": {"visible": True},
                 "animation": {
                     "entry": "fade_in",
                     "split": {"by": "line", "stagger_ms": 70,
                               "future_split": {"keep": 1}},
                 },
             },
-            "reference": {"position": "below_verse"},
-            "translation": {"position": "right_of_reference"},
-            "verse_num": {"visible": True},
         },
     })
     return {
@@ -385,11 +384,13 @@ def test_absent_float_rows_show_schema_defaults(qapp):
 
 
 def test_split_editor_only_mounts_for_text_blocks(qapp):
-    for block in ("text", "reference", "translation"):
+    # One text block per container: it owns the split, the layout block does
+    # not (docs/theme_file_reference.md §4.2.1).
+    for block in ("text",):
         editor = _property(qapp, block)
         assert editor.findChildren(SplitEditor)
         editor.close()
-    for block in ("body", "verse_num"):
+    for block in ("body",):
         editor = _property(qapp, block)
         assert not editor.findChildren(SplitEditor)
         editor.close()

@@ -323,6 +323,9 @@ class SlidesTab(QWidget):
             "chapter": str(chapter or ""),
             "verse": str(verse or ""),
             "content": "slide" if is_slide else "verse",
+            # Named operator text slots: custom containers read these. The
+            # default slot is the body line, the second the heading line.
+            "slots": {"custom": text, "custom_2": reference},
             "kind": "freeform" if is_slide else "scripture",
             "theme": theme_name,
             "theme_data": theme_data,

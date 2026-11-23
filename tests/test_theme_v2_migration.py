@@ -377,9 +377,7 @@ def test_reachable_v2_output_is_stable_under_a_second_migration():
     assert twice["containers"] == once["containers"]
 
 
-@pytest.mark.parametrize("name", [
-    "fullscreen", "default", "reference_2", "reference", "fullscreen_2",
-])
+@pytest.mark.parametrize("name", ["default", "lower_third"])
 def test_shipped_scripture_themes_migrate_without_warnings(name):
     from core.theme_loader import get_theme, get_theme_kind
 
@@ -391,13 +389,14 @@ def test_shipped_scripture_themes_migrate_without_warnings(name):
     assert report.errors == []
 
 
-def test_shipped_freeform_theme_migrates_without_warnings():
+@pytest.mark.parametrize("name", ["slides", "slides_grouped"])
+def test_shipped_freeform_theme_migrates_without_warnings(name):
     from core.theme_loader import get_theme, get_theme_kind
 
-    raw = get_theme("slides")
+    raw = get_theme(name)
     assert raw is not None
-    _, report = normalize_theme(copy.deepcopy(raw), kind=get_theme_kind("slides"),
-                                name="slides")
+    _, report = normalize_theme(copy.deepcopy(raw), kind=get_theme_kind(name),
+                                name=name)
     assert report.warnings == [], report.warnings
     assert report.errors == []
 
