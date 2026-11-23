@@ -383,7 +383,8 @@ class ContainerWorkspace(QWidget):
                       rect: dict[str, Any]) -> None:
         for container in self._containers():
             if str(container.get("id", "")) == container_id:
-                geometry.apply_rect(container, rect, self._canvas())
+                geometry.apply_rect(container, rect, self._canvas(),
+                                    self._containers())
                 return
 
     def _on_canvas_preview(self, container_id: str,

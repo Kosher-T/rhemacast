@@ -1041,7 +1041,9 @@ class ThemePropertyEditor(QWidget):
             "top_left", variant="field")
         axis = SegmentedToggle([ChoiceOption("x", "X"), ChoiceOption("y", "Y")],
                                "x")
+        group = Switch(False)
         marker = self._note_label("")
+        group_note = self._note_label("")
 
         rows: dict[str, PropertyRow] = {}
 
@@ -1056,6 +1058,9 @@ class ThemePropertyEditor(QWidget):
                 self._page_rows.append(row)
             rows[key] = row
 
+        # The group note is section-level, like the tie marker: a read-only
+        # sentence with no row chrome, shown only on the group's root.
+        section.add_widget(group_note)
         add("Mode", mode, full=True, key="mode")
         # A note, not a control: it has no row chrome and never takes width
         # from the fields (docs/PANEL_ORGANIZATION.md §2).
@@ -1069,11 +1074,13 @@ class ThemePropertyEditor(QWidget):
         add("Target point", target_point, full=True, key="target_point")
         add("Direction", axis, key="direction")
         add("Distance", distance, key="distance")
+        add("Group", group, full=True, key="group")
 
         self._position = {"mode": mode, "grid": grid, "point": point,
                           "edge": edge, "x": x_field, "y": y_field,
                           "distance": distance, "tie": tie,
                           "target_point": target_point, "axis": axis,
+                          "group": group, "group_note": group_note,
                           "marker": marker, "rows": rows}
         mode.changed.connect(self._on_position_mode)
         grid.changed.connect(self._on_position_align)
@@ -1082,6 +1089,7 @@ class ThemePropertyEditor(QWidget):
         tie.changed.connect(self._on_position_tie)
         target_point.changed.connect(self._on_position_target_point)
         axis.changed.connect(self._on_position_axis)
+        group.changed.connect(self._on_position_group_align)
         x_field.changed.connect(lambda value: self._on_position_xy("x", value))
         y_field.changed.connect(lambda value: self._on_position_xy("y", value))
         distance.changed.connect(self._on_position_distance)
@@ -1142,6 +1150,9 @@ class ThemePropertyEditor(QWidget):
         edge.setdefault("target", schema.POSITION_TARGET_DEFAULT)
         target = str(edge.get("target") or schema.POSITION_TARGET_DEFAULT)
         tied = mode == "edge" and target != schema.POSITION_TARGET_DEFAULT
+        members = geometry.group_members(containers, container_id)
+        group_others = (members[1:]
+                        if members and members[0] == container_id else [])
         return {"mode": mode, "canvas": canvas, "edge": edge, "rect": rect,
                 "width": float(rect["width"]),
                 "height": float(rect["height"]),
@@ -1150,6 +1161,8 @@ class ThemePropertyEditor(QWidget):
                 "targetPoint": (edge.get("targetPoint")
                                 or edge.get("anchor") or "top_left"),
                 "axis": str(edge.get("axis") or "x"),
+                "group_align": bool(edge.get("groupAlign")),
+                "group_others": group_others,
                 "tie_error": errors.get(container_id, "")}
 
     def _write_position(self, *, canvas: Optional[dict] = None,
@@ -1222,13 +1235,42 @@ class ThemePropertyEditor(QWidget):
             "Tie not applied: " + state["tie_error"] if state["tie_error"]
             else "")
         ui["marker"].setVisible(bool(state["tie_error"]))
+        # One container names the tie; the switch belongs to a container
+        # target only, and its sentence names that target.
+        ui["group"].set_value(bool(state["group_align"]))
+        ui["group"].setText(
+            f"Align as one group with {state['target']}"
+            if state["tied"] else "Align as one group")
+        ui["group_note"].setText(
+            "Aligned as a group with " + ", ".join(state["group_others"]))
+        ui["group_note"].setVisible(bool(state["group_others"]))
         rows["tie"].setVisible(not on_canvas and state["count"] > 1)
+        rows["group"].setVisible(tied)
         rows["point"].set_label("My point" if tied else "Point")
         rows["target_point"].setVisible(tied)
         rows["direction"].setVisible(tied)
         rows["edge"].setVisible(not on_canvas and not tied)
         rows["distance"].set_label(
             "d" if tied else ("X" if pinned in ("left", "right") else "Y"))
+
+    def _position_pin(self, state: dict, anchor: str = "") -> tuple[float, float]:
+        """The pin this container's position rule actually moves.
+
+        A root places its group's bounding box, not its own box, so a
+        "keep it where it is" edit has to read the box's pin. Every other
+        container — and every lone one — pins its own rectangle (round 6).
+        """
+        ax, ay = geometry.fractions(
+            anchor or (state["edge"] if state["mode"] == "edge"
+                       else state["canvas"]).get("anchor") or "top_left")
+        rect = state["rect"]
+        box = geometry.group_bounds(state["containers"],
+                                    self._canvas_extents(), state["id"])
+        if box is None:
+            return (float(rect["x"]) + ax * state["width"],
+                    float(rect["y"]) + ay * state["height"])
+        return (float(rect["x"]) + box["x"] + ax * box["width"],
+                float(rect["y"]) + box["y"] + ay * box["height"])
 
     def _on_position_mode(self, mode: str) -> None:
         """Switch modes without moving the pin.
@@ -1246,9 +1288,7 @@ class ThemePropertyEditor(QWidget):
         edge = dict(state["edge"])
         anchor = (canvas.get("anchor") if mode == "edge"
                   else edge.get("anchor")) or "top_left"
-        ax, ay = geometry.fractions(anchor)
-        pin_x = float(state["rect"]["x"]) + ax * state["width"]
-        pin_y = float(state["rect"]["y"]) + ay * state["height"]
+        pin_x, pin_y = self._position_pin(state, anchor)
         if mode == "edge":
             if str(edge.get("target") or schema.POSITION_TARGET_DEFAULT) \
                     != schema.POSITION_TARGET_DEFAULT:
@@ -1328,8 +1368,7 @@ class ThemePropertyEditor(QWidget):
             self._sync_position()
             return
         anchor = str(edge.get("anchor") or "top_left")
-        ax, _ay = geometry.fractions(anchor)
-        pin_x = float(state["rect"]["x"]) + ax * state["width"]
+        pin_x, _pin_y = self._position_pin(state, anchor)
         tx, _ty = geometry.fractions(anchor)
         point_x = float(target_rect["x"]) + tx * float(target_rect["width"])
         edge.update({"target": target, "targetPoint": anchor, "axis": "x",
@@ -1364,6 +1403,24 @@ class ThemePropertyEditor(QWidget):
         edge = dict(self._position_state()["edge"])
         number, unit = _distance_parts(self._position["distance"].value())
         edge["d"], edge["unit"] = number, unit
+        self._write_position(edge=edge, mode="edge")
+
+    def _on_position_group_align(self, checked: bool) -> None:
+        """Link this tie into its target's group (round 6).
+
+        The switch is the whole edit: the edge payload keeps the flag next to
+        ``target``, so pointing the tie back at a container restores it. The
+        group may move when it is ticked — the bounding box is then placed by
+        the root — and that is the expected result, not a jump to compensate.
+        """
+        if self._loading or self._position is None:
+            return
+        state = self._position_state()
+        if not state["tied"]:
+            self._sync_position()
+            return
+        edge = dict(state["edge"])
+        edge["groupAlign"] = bool(checked)
         self._write_position(edge=edge, mode="edge")
 
     def _preview_position(self, *_args) -> None:

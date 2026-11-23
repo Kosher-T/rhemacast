@@ -314,7 +314,12 @@ class ThemeDocument(QObject):
 
     def _freeze_tied_position(self, container: dict,
                               scene: dict[str, dict]) -> None:
-        """Turn a tied container into a free canvas pin at its rect."""
+        """Turn a tied container into a free canvas pin at its rect.
+
+        A container that roots a group (its members follow it with
+        ``groupAlign`` on) writes the pin its *group* would have, so severing
+        the tie keeps the whole group where it renders (round 6).
+        """
         rect = scene.get(str(container.get("id", "")))
         position = container.get("position")
         if rect is None or not isinstance(position, dict):
@@ -322,10 +327,19 @@ class ThemeDocument(QObject):
         edge = geometry.tie_edge(position)
         anchor = (edge or {}).get("anchor") or "top_left"
         ax, ay = geometry.fractions(anchor)
+        box = geometry.group_bounds(self.containers(), self._canvas_size(),
+                                    str(container.get("id", "")),
+                                    as_root=True)
+        if box is None:
+            pin_x = float(rect["x"]) + ax * float(rect["width"])
+            pin_y = float(rect["y"]) + ay * float(rect["height"])
+        else:
+            pin_x = float(rect["x"]) + box["x"] + ax * box["width"]
+            pin_y = float(rect["y"]) + box["y"] + ay * box["height"]
         canvas = dict(position.get("canvas") or {})
         canvas.update({"aligned": None, "anchor": anchor,
-                       "x": geometry._clean(rect["x"] + ax * rect["width"]),
-                       "y": geometry._clean(rect["y"] + ay * rect["height"])})
+                       "x": geometry._clean(pin_x),
+                       "y": geometry._clean(pin_y)})
         position["mode"] = "canvas"
         position["canvas"] = canvas
         if isinstance(position.get("edge"), dict):

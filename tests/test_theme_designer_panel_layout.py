@@ -207,7 +207,8 @@ def test_the_stacked_set_is_the_wide_controls(qapp):
     # Dropdowns, paint boxes and compound editors need the whole width.
     assert stacked == {"Container", "Overflow", "Container bg", "Border",
                        "Fill", "Shadow", "Border shadow", "Backdrop",
-                       "Mode", "Tie to", "Point", "Edge", "Target point"}
+                       "Mode", "Tie to", "Point", "Edge", "Target point",
+                       "Group"}
     editor.close()
 
 

@@ -441,15 +441,20 @@ goes; resizing then grows the box around the pin. The nine points are
 | `canvas.anchor` | point | `top_left` | Which point of the box is the pin. |
 | `canvas.x` | number | `0` | px, −10000–10000, may be negative or beyond the canvas. The pin's x when `aligned` is null. |
 | `canvas.y` | number | `0` | Same, vertically. |
-| `edge` | object | absent | `{anchor, edge, d, unit, target}`. |
+| `edge` | object | absent | `{anchor, edge, d, unit, target}`, plus the tie keys `targetPoint`, `axis` and `groupAlign` when it targets a container. |
 | `edge.anchor` | point | `top_left` | Which point of the box is the pin; it decides the axis the distance does **not** govern. |
-| `edge.edge` | enum | `left` | `top`, `bottom`, `left`, `right`. Which canvas edge `d` is measured from. |
-| `edge.d` | number | `0` | −10000–10000. Positive is inward from the edge, negative is outward (overlap allowed). |
-| `edge.unit` | enum | `px` | `px` or `percent`. A percent is of the tied axis: canvas **width** for `left`/`right`, canvas **height** for `top`/`bottom`. |
-| `edge.target` | string | `canvas` | Reserved. Only `canvas` is meaningful today; another container's id is preserved for a later release, and no picker exists for it. |
+| `edge.edge` | enum | `left` | `top`, `bottom`, `left`, `right`. Which canvas edge `d` is measured from. Ignored by a tie (`target` = a container). |
+| `edge.d` | number | `0` | −10000–10000. Positive is inward from the edge, negative is outward (overlap allowed). In a tie it is a signed shift along `axis`. |
+| `edge.unit` | enum | `px` | `px` or `percent`. A percent is of the tied axis: canvas **width** for `left`/`right`, canvas **height** for `top`/`bottom`; in a tie it is of the **target's** width or height. |
+| `edge.target` | string | `canvas` | `canvas` or another container's id. A container id makes this a **tie** (§5.1.2). An unknown id renders the canvas fallback and is kept as written. |
+| `edge.targetPoint` | point | = `anchor` | Tie only. Which point of the **target** the tie anchors to (the nine points). Written when the tie is created; absent on a canvas edge, where it is unused. |
+| `edge.axis` | enum | `x` | Tie only. Which axis `d` is spent along: `x` or `y`. The other axis follows `anchor` exactly as an edge does. |
+| `edge.groupAlign` | boolean | `false` | Tie only, and inert while `target` is `canvas`. `true` links this container into its target's group so the pair is placed as one box (§5.1.2). Kept with the tie, so pointing it back at a container restores the behaviour. |
 
 Resolution, in floats (rounded once at paint), with canvas `W×H`, the box's
-rendered `w×h` **after Min/Max**, and the anchor's fractions `ax, ay`:
+rendered `w×h` **after Min/Max**, and the anchor's fractions `ax, ay`. These
+rows are the canvas-targeted edge; a container target uses the tie rule in
+§5.1.2 instead:
 
 | State | Pin | Origin |
 |---|---|---|
@@ -476,6 +481,72 @@ container paints today (pin `top_left`, `aligned` null, `x`/`y` = that
 rectangle's origin) and stores the model on the first position edit, so a
 legacy container keeps its old anchor behaviour — including tracking a
 container resize — until the operator places it.
+
+#### 5.1.2 Ties and groups (rounds 5–6)
+
+A container-targeted edge is a **tie**: the box keeps its own size but takes
+its origin from another container's rendered rectangle.
+
+With the tie's `anchor` fractions `ax, ay`, the target's `targetPoint` fractions
+`tx, ty`, `d` as a signed shift, and the box's rendered `w×h` **after
+Min/Max**:
+
+```
+point = (target.x + tx·target.width, target.y + ty·target.height)
+origin = point − (ax·w, ay·h) + (d, 0)    when axis = x
+origin = point − (ax·w, ay·h) + (0, d)    when axis = y
+```
+
+`d` is measured on the target: a percent `d` is that fraction of the target's
+width (`axis: x`) or height (`axis: y`), not of the canvas. The rule is
+translation invariant — moving the target by `Δ` moves the tied box by the same
+`Δ`, which is what makes a chain work.
+
+A tie that cannot resolve renders the canvas fallback (the `edge` rows above,
+with `d` as the left/top distance) and reports `missing target` or `tie loop`;
+the document is never rewritten to repair it. The Designer shows the reason in
+a note under the rows.
+
+**Groups.** `groupAlign` joins a container to its target's group. A group is one
+root plus every container reachable through **valid** ties whose `groupAlign` is
+`true`; the root is the container at the top of the chain. A tie with the flag
+off, or one that fell back to the canvas, starts a new group instead, so every
+container belongs to exactly one group and deleting a link can split a chain
+into two.
+
+A group is resolved in two phases, once per container list:
+
+1. **Local layout.** Each member is placed relative to the root alone, using the
+   tie rule above with the root at `(0, 0)`; a member's offset therefore depends
+   only on sizes, `targetPoint`, `axis` and `d`.
+2. **Place the box.** The group's bounding box is the union of every member's
+   local rectangle (`local origin` + rendered size). The **root's** own position
+   rule (aligned pin, free `x`/`y`, or a canvas edge tie) is applied to that
+   box, and each member's final origin is `box origin + local offset`.
+
+Consequences worth knowing:
+
+- Centring the root centres the **pair**, not the root's own rectangle.
+- Gap and order survive a member resize; a negative `d` is legal and simply
+  makes the union box smaller than the sum of the members.
+- Min/Max are applied before the box is measured.
+- Hidden and zero-opacity members are still boxes and still count.
+- Nothing is clamped, and floats are rounded once, at paint.
+- The root's pin in the Designer is the **box** pin, so an edit that says "keep
+  the pin where it is" cannot shift the group.
+
+The resolver is `container_geometry.resolve_scene` in Python, `_resolveScene` in
+`display/display.js`, and the same function in the mirror in
+`ui/widgets/display_view.py`.
+
+**Compatibility and lifecycle.** `groupAlign` is additive, defaults to `false`,
+is written only when it is set, and needs no `schema_version` bump; a file from
+before round 6 loads and renders exactly as it did. Renaming a container
+follows every reference, as before. Deleting a tie's target converts that tie to
+the canvas at the position it last rendered, keeping `groupAlign` in the payload
+(now inert); deleting a group's root converts each surviving member to the
+canvas at its last rendered position, and no group re-forms on its own. Each of
+those is one document revision.
 
 ### 5.2 `border`
 

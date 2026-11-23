@@ -1424,11 +1424,13 @@ def _validate_canvas_position(raw: Any, *, path: str,
 
 def _validate_edge_position(raw: Any, *, path: str,
                             report: ThemeReport) -> dict:
-    """The ``edge`` mode payload: a distance in from one canvas edge.
+    """The ``edge`` mode payload: a distance in from one edge.
 
-    ``target`` is reserved for a later prompt that ties a container to another
-    container's edge; only ``canvas`` is meaningful today, any other string is
-    preserved so a newer file survives a round trip here.
+    ``target`` is the canvas (``canvas``) or another container's id (the tie,
+    round 5); ``targetPoint``/``axis`` belong to the tie and ``groupAlign``
+    links it into its target's group (round 6). All three are written only
+    when they are stored, so a plain canvas-targeted edge keeps the exact
+    payload it always had.
     """
     if not isinstance(raw, dict):
         report.warn(path, "edge position must be an object",
@@ -1458,8 +1460,16 @@ def _validate_edge_position(raw: Any, *, path: str,
     if raw.get("axis") is not None:
         out["axis"] = coerce_enum(raw.get("axis"), ("x", "y"), "x",
                                   path=f"{path}.axis", report=report)
+    # `groupAlign` is the container-tie group switch (round 6). It is kept
+    # whenever it is stored, including while `target` is `canvas`, so pointing
+    # the tie at a container again restores the operator's choice. A file that
+    # never used it does not gain the key here.
+    if raw.get("groupAlign") is not None:
+        out["groupAlign"] = coerce_bool(
+            raw.get("groupAlign"), False, path=f"{path}.groupAlign",
+            report=report)
     extra = set(raw) - {"anchor", "edge", "d", "unit", "target",
-                        "targetPoint", "axis"}
+                        "targetPoint", "axis", "groupAlign"}
     if extra:
         report.note(path, "ignoring unknown edge position keys",
                     sorted(extra))

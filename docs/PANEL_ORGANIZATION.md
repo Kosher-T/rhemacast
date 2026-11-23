@@ -190,11 +190,19 @@ Size          Width                            [parameter, chevron, inline]
               └ Max                            [subparameter]
               Overflow                         [parameter, stacked]
 Position      Mode                             [parameter, stacked: Canvas / Edge]
+              Tie not applied: …               [note; only on a dangling tie]
+              Aligned as a group with …        [note; only on a group's root]
+              Tie to                           [parameter, stacked: Canvas / an id]
               Align                            [parameter, inline: 3×3 pin grid]
-              Point                            [parameter, stacked: the nine points]
-              Edge                             [parameter, stacked, edge mode only]
+              Point                            [parameter, stacked: the nine points;
+                                                "My point" on a tie]
+              Edge                             [parameter, stacked; canvas target only]
               X / Y                            [parameters, inline; X or Y is the
                                                 edge distance in edge mode]
+              Target point                     [parameter, stacked; tie only]
+              Direction                        [parameter, inline: X / Y; tie only]
+              Distance                         [parameter, inline: d; tie only]
+              Group                            [parameter, stacked switch; tie only]
 Fill          Container bg                     [parameter, stacked paint]
 Border        Border (style)                   [parameter, chevron, stacked,
                                                 default expanded]
@@ -234,6 +242,15 @@ selection) whenever the pin is free: editing X, Y, the point, or dragging on
 the canvas clears the alignment, and clicking a cell is what sets it again.
 While aligned, X and Y show the derived canvas point and follow a canvas
 resize.
+
+**Position (rounds 5–6).** A container-targeted edge is a tie: the box keeps its
+size and takes its origin from the target. `Tie to` picks the target,
+`Target point` picks the point on it, `Direction` says which axis the distance
+is spent along, and `Group` joins the container to the target's group so the
+whole group is placed as one bounding box. The rows are hidden when they cannot
+apply and keep their values, the resolver is still the single one in both
+languages, and the reasoning is decision 10 below
+(`docs/theme_designer_spec.md` §9.7.2 holds the rule set).
 
 ### Old → new names
 
@@ -466,6 +483,37 @@ popover before the style could be set.
   width, plus an always-present colour) into `sides`. Base fields now write
   the base only; the side row owns the selected side and stores just the keys
   it actually changes, so an untouched side keeps following the base.
+
+**10. A tie is one name and one switch; the group is a read-only sentence.**
+*Resolved (rounds 5–6).*
+
+The Position heading grew from one pin to a pin plus an optional relationship
+with another container. The rows follow the same tier rules as the rest of the
+panel rather than inventing a second layout:
+
+- **A row whose value only matters in one state is hidden in the other**, and
+  the value is kept (decision 6's mirror rule). `Tie to` appears in Edge mode
+  only and only when there is someone to tie to; `Target point`, `Direction`
+  and `Group` appear only on a tie; `Edge` disappears once the target is a
+  container, because a tie measures from the target, not the canvas.
+- **Stacked vs inline is decided by content width, not by importance.**
+  `Tie to` and `Target point` hold variable-width names and get the full
+  column; `Direction` is two words and `Distance` is one field, so they stay
+  inline; `Group` is a switch whose label is the whole sentence, so it takes
+  the row.
+- **A refusal is shown, not hidden.** A container whose tie would close a loop
+  stays in the `Tie to` list, greyed, with its reason on the row — the
+  operator's question is "why can't I pick this", and hiding the entry never
+  answers it.
+- **The switch names its target.** `Align as one group with <id>` is the only
+  text; there is no separate heading to keep in sync. The root then carries a
+  section-level sentence, `Aligned as a group with b, c`, listing the other
+  members. It is a note, not a row: no chrome, no focus, never editable.
+- **Ticking may move the group, and nothing compensates for it.** The flag is
+  the whole edit, in one revision (decision 4's "one undo"). The group is
+  placed by its bounding box from then on, so the movement *is* the result;
+  seeding or compensating would only make the first drag behave differently
+  from every later one.
 
 ---
 

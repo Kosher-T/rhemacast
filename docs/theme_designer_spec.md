@@ -447,7 +447,7 @@ outline stroke only, so Fill, Pad, Radius and Border shadow stay editable.
 | `kind` | preserve-only | Authoring metadata; the renderer does not filter by it, so the control is hidden and the value is kept. |
 | `layer` | editable | Container page and workspace. |
 | `visible` | editable | Container page and workspace. |
-| `position` | editable | Container page, **Position** heading (round 4): mode switch, 3×3 align grid, pin point, pin X/Y, edge distance; plus the workspace anchor + X/Y fields and the canvas drag/resize. See §9.7.1. |
+| `position` | editable | Container page, **Position** heading (rounds 4–6): mode switch, tie target / target point / direction, 3×3 align grid, pin point, pin X/Y, edge distance, group switch; plus the workspace anchor + X/Y fields and the canvas drag/resize. See §9.7.1–9.7.2. |
 | `width` | editable | Workspace geometry field, canvas resize, and Container page (Size ▸ Width). |
 | `height` | editable | Workspace geometry field, canvas resize, and Container page (Size ▸ Height). |
 | `min_width` | editable | Container page, Size ▸ Width ▸ Min (subparameter). |
@@ -469,29 +469,61 @@ outline stroke only, so Fill, Pad, Radius and Border shadow stay editable.
 | legacy `padding` / `display` / `flex_direction` / `justify_content` / `align_items` | preserve-only | Not v2 parameters; the editor never writes them and the validator ignores them. |
 | `position.mode` | editable | `canvas` or `edge`; only the active payload drives rendering. |
 | `position.canvas` | editable | `{aligned, anchor, x, y}` — the pin sits on an aligned canvas point (and follows a canvas resize) or on a free `x`/`y`. |
-| `position.edge` | editable | `{anchor, edge, d, unit, target}` — one axis is a distance in from a canvas edge, the other follows the anchor. `target` is reserved and preserve-only. |
+| `position.edge` | editable | `{anchor, edge, d, unit, target}` plus the tie keys `targetPoint`/`axis`/`groupAlign` — one axis is a distance in from a canvas edge or from a target container, the other follows the anchor. A container `target` is a tie (§9.7.2). |
 | legacy container `x` / `y` | preserve-only | v1 shape; migration moves them into `position`. |
 
-### 9.7.1 The Position heading (round 4)
+### 9.7.1 The Position heading (rounds 4–6)
 
 The heading sits between Size and Fill and holds one pin per container:
 
 | Row | Control | Rule |
 |---|---|---|
 | Mode | `SegmentedToggle` Canvas / Edge, full width | Only the active mode's rows are shown. The other payload stays in the file. |
+| Tie to | compact dropdown Canvas / another container's id, full width | Edge mode with more than one container. A container id makes this a **tie** (§9.7.2). A target that would close a loop is listed but not selectable, with its reason on the row. |
 | Align | 3×3 `AnchorPicker` (no Fill row), inline | Clicking a cell sets `canvas.aligned`, `canvas.anchor` and `canvas.x/y` to that canvas point. The grid is **dormant** (no selection) whenever `aligned` is null. |
-| Point | compact dropdown of the nine points, full width | The pin point: sets `canvas.anchor` (or `edge.anchor` in edge mode) and clears `aligned`. |
+| Point | compact dropdown of the nine points, full width | The pin point: sets `canvas.anchor` (or `edge.anchor` in edge mode) and clears `aligned`. On a tie it reads **My point** — the point of *this* box. |
+| Edge | compact dropdown Top / Bottom / Left / Right, full width | Edge mode with a canvas target only. Switches which canvas edge `d` measures from. |
 | X / Y | two number fields, inline | The pin's coordinates. Editing either clears `aligned`. Shown as the **derived** canvas point while aligned, so they follow a canvas resize. Both stay enabled in every state. |
-| Edge | compact dropdown Top / Bottom / Left / Right, full width | Edge mode only. Switches which canvas edge `d` measures from. |
-| X or Y (distance) | one number field with a px / % unit toggle, inline | Edge mode only; the row is labelled for the tied axis. Negative values are allowed. |
+| Target point | compact dropdown of the nine points, full width | Tie only. Which point of the **target** the tie attaches to. |
+| Direction | `SegmentedToggle` X / Y, inline | Tie only. Which axis `d` is spent along; the other axis follows the box's own point. |
+| Distance | one number field with a px / % unit toggle, inline | Edge mode only; the row is labelled for the tied axis (`X`, `Y` or `d`). Negative values are allowed. In a tie, a percent is of the target. |
+| Group | `Switch`, full width | Tie only. **Align as one group with `<target>`**: joins this container to the target's group (§9.7.2). |
+
+A dangling tie (missing target, or a loop) shows a one-line note under Mode —
+*Tie not applied: …* — and the container paints its canvas fallback. The note is
+read-only text with no row chrome, and the file is not rewritten to repair it.
+
+A grouped root shows a second read-only sentence in the section header —
+*Aligned as a group with b, c* — listing the other members by id. It is absent
+on every other container.
 
 Rules the panel follows:
 
 - **Linking.** A grid click is the only thing that sets `aligned`. Editing X, Y, the pin point, or dragging/resizing on the canvas clears it, and the grid goes dormant until the next click.
-- **Mode switch.** No teleport on the tied axis: Canvas → Edge keeps the anchor, uses `left` and sets `d` to the current pin x; Edge → Canvas keeps the anchor, sets `x`/`y` to the current pin and clears `aligned`. The untied axis can move, because in edge mode it follows the anchor.
-- **One edit, one change.** Every edit — including the mode switch — writes the whole `position` object at one path, so the document advances one revision and emits one change.
+- **Mode switch.** No teleport on the tied axis: Canvas → Edge keeps the anchor, uses `left` and sets `d` to the current pin x; Edge → Canvas keeps the anchor, sets `x`/`y` to the current pin and clears `aligned`. The untied axis can move, because in edge mode it follows the anchor. On a grouped root both directions measure the **group box's** pin, so switching modes never shifts the group.
+- **Tie seeding.** Canvas → container keeps the box's point as both `anchor` and `targetPoint`, uses `axis: x`, and sets `d` to the gap between the two so the box does not jump along x. Container → Canvas keeps the whole `edge` payload, including `targetPoint`, `axis` and `groupAlign`, so pointing it back at a container restores the tie.
+- **Group switch.** Ticking or unticking is the whole edit: one revision, one change, no compensation for the movement it causes — the group is now placed by its box, and that is the visible result. The flag is stored with the tie and stays inert while the target is the canvas.
+- **One edit, one change.** Every edit — including the mode switch, the tie target and the group switch — writes the whole `position` object at one path, so the document advances one revision and emits one change.
 - **Legacy.** A container with no payload shows its current rectangle as a top-left pin; the first edit stores the model. Nothing is written on load.
-- The resolver is `container_geometry.resolve_origin` (Python) and `_modelPosition` in both JS renderers; the panel only seeds and displays it.
+- The resolver is `container_geometry.resolve_scene` (Python) and `_resolveScene` in both JS renderers; the panel only seeds and displays it.
+
+### 9.7.2 Ties and groups (rounds 5–6)
+
+A tie is an `edge` payload whose `target` is another container's id. It keeps
+this box's size and takes its origin from the target's rendered rectangle:
+`d` (px, or a percent of the target's width/height) is a signed shift along
+`axis`, applied on top of the target's `targetPoint` and this box's own point.
+`d` may be negative, and nothing is clamped.
+
+`groupAlign` goes one step further: the container joins its target's **group**,
+and the group is placed as one box. A group is one root plus every container
+reachable through valid ties whose `groupAlign` is `true`; a tie with it off, or
+one that fell back to the canvas, roots its own group. Resolution runs in two
+phases — each member is laid out relative to the root at `(0, 0)`, then the
+root's own position rule places the union box, and each member follows by its
+local offset. Centring the root therefore centres the pair, and the gap and the
+order inside the box survive a member resize. The full rule set, including the
+delete behaviour, is in `docs/theme_file_reference.md` §5.1.2.
 
 ### 9.8 `position`
 
@@ -502,7 +534,7 @@ Rules the panel follows:
 | `y` | editable | Workspace Y field / canvas drag. |
 | `mode` | editable | Container page, Position ▸ Mode (§9.7.1). |
 | `canvas` | editable | Container page, Position ▸ Align / Point / X / Y. |
-| `edge` | editable | Container page, Position ▸ Edge / distance. `edge.target` is reserved (always `canvas` today). |
+| `edge` | editable | Container page, Position ▸ Target point / Direction / distance / Group. `edge.target` is `canvas` or another container's id (`docs/theme_file_reference.md` §5.1.1–5.1.2). |
 | legacy corner booleans (`top_left`, `top_right`, `bottom_left`, `bottom_right`) | preserve-only | Accepted by the validators for v1 files; migration owns them. |
 
 In the workspace, a container that has the pin model shows the **pin** in its X/Y fields and edits the model (the anchor combo pins the same way the grid does; Fill drops the model back to the legacy stretch keyword).

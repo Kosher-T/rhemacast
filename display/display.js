@@ -574,26 +574,90 @@ function _resolveScene(containers, canvasW, canvasH) {
             });
         }
     });
-    const resolve = id => {
-        if (rects[id]) return rects[id];
+    // Groups (round 6): a valid tie with `groupAlign` on joins its target's
+    // group; the top of that chain is the group's root, which places the box.
+    const roots = {};
+    const rootOf = id => {
+        if (roots[id] != null) return roots[id];
+        const edge = ties[id];
+        let root = id;
+        if (edge && !errors[id] && edge.groupAlign === true) {
+            root = rootOf(String(edge.target));
+        }
+        roots[id] = root;
+        return root;
+    };
+    ids.forEach(rootOf);
+    const groups = {};
+    ids.forEach(id => {
+        const root = roots[id];
+        (groups[root] = groups[root] || []).push(id);
+    });
+    const local = {};
+    const localRect = id => {
+        if (local[id]) return local[id];
         const size = sizes[id];
         const edge = ties[id];
         let rect;
-        if (edge && !errors[id]) {
-            const tied = _tiePosition(edge, resolve(String(edge.target)),
-                                      size.w, size.h);
-            // Only the origin: the paint code keeps its own size handling, so
-            // an `auto` box still autosizes (docs/theme_file_reference.md).
-            rect = {left: tied.left, top: tied.top};
+        if (roots[id] === id) {
+            rect = {left: 0, top: 0, width: size.w, height: size.h};
         } else {
-            const p = _computePosition(byId[id].position, size.w, size.h,
-                                       canvasW, canvasH);
-            rect = {left: p.left, top: p.top};
+            rect = _tiePosition(edge, localRect(String(edge.target)),
+                                size.w, size.h);
         }
-        rects[id] = rect;
+        local[id] = rect;
         return rect;
     };
-    ids.forEach(resolve);
+    const placed = {};
+    const placing = {};
+    const place = root => {
+        if (placed[root] || placing[root]) return;
+        placing[root] = true;
+        const node = byId[root];
+        const edge = ties[root];
+        const memberIds = groups[root];
+        if (memberIds.length === 1 && (!edge || errors[root])) {
+            const p = _computePosition(node.position, sizes[root].w,
+                                       sizes[root].h, canvasW, canvasH);
+            // Only the origin: the paint code keeps its own size handling, so
+            // an `auto` box still autosizes (docs/theme_file_reference.md).
+            rects[root] = {left: p.left, top: p.top};
+            delete placing[root];
+            placed[root] = true;
+            return;
+        }
+        const members = memberIds.map(localRect);
+        let minX = Infinity;
+        let minY = Infinity;
+        let maxX = -Infinity;
+        let maxY = -Infinity;
+        members.forEach(r => {
+            minX = Math.min(minX, r.left);
+            minY = Math.min(minY, r.top);
+            maxX = Math.max(maxX, r.left + r.width);
+            maxY = Math.max(maxY, r.top + r.height);
+        });
+        const boxW = maxX - minX;
+        const boxH = maxY - minY;
+        let origin;
+        if (edge && !errors[root]) {
+            place(roots[String(edge.target)]);
+            const tied = _tiePosition(edge, rects[String(edge.target)],
+                                      boxW, boxH);
+            origin = {left: tied.left, top: tied.top};
+        } else {
+            const p = _computePosition(node.position, boxW, boxH,
+                                       canvasW, canvasH);
+            origin = {left: p.left, top: p.top};
+        }
+        memberIds.forEach((id, i) => {
+            rects[id] = {left: origin.left + members[i].left - minX,
+                         top: origin.top + members[i].top - minY};
+        });
+        delete placing[root];
+        placed[root] = true;
+    };
+    ids.forEach(id => place(roots[id]));
     return { rects: rects, errors: errors };
 }
 
