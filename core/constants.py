@@ -229,7 +229,10 @@ DESIGNER_RIGHT_MAX_WIDTH = 520
 # The preview is never part of the give-way calculation: when the window is
 # too small the side columns shrink first, and the tab's minimum size stops
 # the window before the preview can go under this width.
-DESIGNER_PREVIEW_MIN_WIDTH = 360
+#: Floor of the Stage's zoom. The preview floor leaves the Stage's canvas a
+#: usable width beside its 240 px side bar (containers list + text style).
+DESIGNER_PREVIEW_MIN_WIDTH = 460
+DESIGNER_STAGE_MIN_SCALE = 0.05
 
 # Custom-painted drag handle. Wide enough to grab, narrow enough that it does
 # not read as a column of its own.

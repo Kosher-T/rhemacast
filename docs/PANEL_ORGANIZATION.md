@@ -54,7 +54,7 @@ decision 6.
 | `container id` | **Parameter** (Identity) | The container's one name; edited through the selector's Rename. |
 | `type` | **Parameter** (Identity) | What the container shows, so it sits with the container's identity; one pill group, no dropdown. |
 | `slot` | Subparameter of Type | It only names a slot for `custom`; it has no meaning for the other four types. |
-| `show_verse_numbers` | Subparameter of Type | It only applies to `verse`; the number's look lives on the Text tab. |
+| `show_verse_numbers` | Subparameter of Type | It only applies to `verse`; the number's look lives in the Stage bar's text panel (Verse numbers). |
 | `group_background`, `group_padding`, `group_padding_px` | Parameter + subparameters under Position | They describe a group, and the group is a property of how the box is placed. Shown only on a group's root. |
 | `label` | Not a control | It only repeated the id; the field is kept in the document, the row is gone (§3). |
 
@@ -184,7 +184,7 @@ Measured rule (pinned by tests):
 Identity      Container (selector) + Rename   [parameter: identity control]
               Type                             [parameter: five-pill group; one row]
               └ Slot                           [subparameter; custom only]
-              └ Verse numbers                  [subparameter switch; verse only]
+              └ Verse numbers                  [subparameter switch, inline; verse only]
               └ This container shows no text.  [note; replaces the text rows at none]
               · Kind note                      [note; describes Kind, not Label]
 Visibility    Visible                          [parameter, inline]
@@ -200,7 +200,7 @@ Size          Width                            [parameter, chevron, inline]
 Position      Mode                             [parameter, stacked: Canvas / Edge]
               Tie not applied: …               [note; only on a dangling tie]
               Aligned as a group with …        [note; only on a group's root]
-              Share background across group    [parameter switch; group root only]
+              Share background across group    [parameter switch, inline; group root only]
               └ Padding / Pad px               [subparameters; when sharing]
               Tie to                           [parameter, stacked: Canvas / an id]
               Align                            [parameter, inline: 3×3 pin grid]
@@ -225,6 +225,18 @@ Effects       Shadow                           [parameter, stacked; the containe
                                                 is None]
               Backdrop                         [parameter, stacked, blur px]
 ```
+
+**Selection rebinds, it does not rebuild.** The container page, the Stage text
+page and the animation panel are built once. Selecting another container keeps
+their rows and sections, repoints the bindings at the new container and loads
+the new values with change signals suppressed, so no document write or undo step
+is created. Type-specific rows (Slot, Verse nums, the none note) and the
+group-background rows are built for every container and only shown for the one
+that owns them. A panel rebuilds only when its row structure genuinely differs
+(a shared-background member replaces its paint rows with a note, and a
+shared-background root's rows cannot be reused by a member). Closed bodies are
+lazy: the Split editor and each animation card's body are created on first
+expand; reopened state is preserved across selections.
 
 There is no Shape heading any more (round 3). Radius shapes the border layer,
 which Border owns, so it lives there, after Pad, and keeps its stored key
@@ -528,6 +540,45 @@ panel rather than inventing a second layout:
   from every later one.
 
 ---
+
+## 3.1 The Stage surface layout (round 8)
+
+The centre column is one **Stage**: the real renderer with a transparent
+editing layer. The sidebar keeps the same tier rules; only its pages and the
+bar beside the Stage changed.
+
+```
+┌──────────────┬───────────────────────────────┬──────────────┐
+│ sidebar      │ Stage (real DisplayView)      │ Animations / │
+│ Canvas       │  outlines · ring · 9 points   │ JSON         │
+│ Container    │  tie ropes · zoom / Fit       │              │
+│              ├───────────────────────────────┤              │
+│              │ [containers list]             │              │
+│              │ [text style of the selection] │              │
+└──────────────┴───────────────────────────────┴──────────────┘
+```
+
+- **Sidebar pages**: Canvas and Container only. The Blocks page and its
+  Body/Text sub-tabs are removed; every text parameter is in the Stage bar.
+- **Stage bar** (256 px, right of the canvas): the containers list (the only
+  add/duplicate/delete/reorder/visibility surface), then the selected
+  container's text style. The text style is the same `ThemePropertyEditor`
+  mounted in `text_only=True`: Tier-1 `PropertySection` headings, the same
+  `PropertyRow` grid, the same remembered open state under
+  `ui.designer.panel.*`.
+- **Body folded in**: `blocks.body.valign` and `gap` are rows of **Layout**,
+  and `blocks.body.padding` is the same four-side control it always was.
+  Stored paths do not move, so no migration is needed. Nothing else reads
+  Body: the renderer reads it to place the container's own text, and nothing
+  in the whole-view chrome does.
+- **Geometry removed**: Anchor, X, Y, Width, Height, Layer and Visible are all
+  in the sidebar's Container page (Position / Size / Visibility). The bar does
+  not repeat them.
+- **Scrolling**: the strip is fixed-height (five rows max); the text panel is
+  the scroller and fills the rest. At the smallest window
+  (`DESIGNER_PREVIEW_MIN_WIDTH` = 460) the canvas keeps ~200 px beside the
+  256 px bar. 256 px is the width at which the four-side Padding/Margins rows
+  fit their scroll viewport without a horizontal bar.
 
 ## 4. Refining another panel
 

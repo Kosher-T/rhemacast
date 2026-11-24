@@ -368,158 +368,177 @@ class AnimationPhaseCard(QFrame):
         body.setContentsMargins(2, 2, 2, 2)
         body.setSpacing(tokens.SPACE_4)
 
-        self.selector = CompactDropdown(self._selector_options(), None,
-                                        searchable=True, parent=self.body)
-        self.selector.changed.connect(self._on_selector)
-        self.selector_row = PropertyRow(
-            "Animation", self.selector, label_width=self._label_width)
-        body.addWidget(self.selector_row)
+        self._body_built = False
+        self._pending_editor: Optional[QWidget] = None
+        self._editor_builder: Optional[Any] = None
+        self._pending_warning = ""
 
-        self.duration = NumberField(
-            self._value("duration_ms"),
-            minimum=duration_range[0], maximum=duration_range[1],
-            integer=True, step=50, coarse_step=500,
-            suffix="ms", label=f"{title} duration")
-        self.duration_row = PropertyRow(
-            "Duration", self.duration, label_width=self._label_width)
-        self.duration_row.reset_requested.connect(
-            lambda: self._clear_override("duration_ms"))
-        body.addWidget(self.duration_row)
+        def build_body() -> None:
+            """Create the collapsed body on first expand (Prompt J)."""
+            if self._body_built:
+                return
+            self.selector = CompactDropdown(self._selector_options(), None,
+                                            searchable=True, parent=self.body)
+            self.selector.changed.connect(self._on_selector)
+            self.selector_row = PropertyRow(
+                "Animation", self.selector, label_width=self._label_width)
+            body.addWidget(self.selector_row)
 
-        self.delay = NumberField(
-            self._value("delay_ms"),
-            minimum=delay_range[0], maximum=delay_range[1],
-            integer=True, step=10, coarse_step=100,
-            suffix="ms", label=f"{title} delay")
-        self.delay_row = PropertyRow(
-            "Delay", self.delay, label_width=self._label_width)
-        self.delay_row.reset_requested.connect(
-            lambda: self._clear_override("delay_ms"))
-        body.addWidget(self.delay_row)
+            self.duration = NumberField(
+                self._value("duration_ms"),
+                minimum=duration_range[0], maximum=duration_range[1],
+                integer=True, step=50, coarse_step=500,
+                suffix="ms", label=f"{title} duration")
+            self.duration_row = PropertyRow(
+                "Duration", self.duration, label_width=self._label_width)
+            self.duration_row.reset_requested.connect(
+                lambda: self._clear_override("duration_ms"))
+            body.addWidget(self.duration_row)
 
-        self.easing = EasingPicker(
-            self._value("easing") or "ease-out",
-            presets=easing_presets, parent=self.body)
-        self.easing_row = PropertyRow(
-            "Easing", self.easing, label_width=self._label_width)
-        self.easing_row.reset_requested.connect(
-            lambda: self._clear_override("easing"))
-        body.addWidget(self.easing_row)
+            self.delay = NumberField(
+                self._value("delay_ms"),
+                minimum=delay_range[0], maximum=delay_range[1],
+                integer=True, step=10, coarse_step=100,
+                suffix="ms", label=f"{title} delay")
+            self.delay_row = PropertyRow(
+                "Delay", self.delay, label_width=self._label_width)
+            self.delay_row.reset_requested.connect(
+                lambda: self._clear_override("delay_ms"))
+            body.addWidget(self.delay_row)
 
-        short = {"center": "C", "top": "T", "bottom": "B",
-                 "left": "L", "right": "R", "top left": "TL",
-                 "top right": "TR", "bottom left": "BL",
-                 "bottom right": "BR"}
-        origin_options = [ChoiceOption(
-            origin, short.get(origin, str(origin).replace("_", " ")[:2]),
-            tooltip=str(origin).replace("_", " ").title())
-            for origin in self._origin_options]
-        self.origin = ChipSelect(origin_options, self._value("origin"),
-                                 parent=self.body)
-        self.origin.set_accessible_label(f"{title} origin")
-        self.origin_row = PropertyRow(
-            "Origin", self.origin, label_width=self._label_width)
-        self.origin_row.reset_requested.connect(
-            lambda: self._clear_override("origin"))
-        body.addWidget(self.origin_row)
+            self.easing = EasingPicker(
+                self._value("easing") or "ease-out",
+                presets=easing_presets, parent=self.body)
+            self.easing_row = PropertyRow(
+                "Easing", self.easing, label_width=self._label_width)
+            self.easing_row.reset_requested.connect(
+                lambda: self._clear_override("easing"))
+            body.addWidget(self.easing_row)
 
-        self.typewriter_host = QWidget(self.body)
-        tw = QVBoxLayout(self.typewriter_host)
-        tw.setContentsMargins(0, 2, 0, 0)
-        tw.setSpacing(tokens.SPACE_4)
-        tw.addWidget(InlineMessage("Typewriter", role="info"))
-        self.tw_readonly = InlineMessage("", role="muted")
-        tw.addWidget(self.tw_readonly)
-        self.tw_reveal = ChipSelect(
-            [ChoiceOption("default", "Default", muted=True),
-             ChoiceOption("char", "Char"), ChoiceOption("word", "Word")],
-            "default", parent=self.typewriter_host)
-        self.tw_reveal.changed.connect(
-            lambda value: self._write_typewriter(
-                "reveal", None if value == "default" else value))
-        tw.addWidget(PropertyRow("Reveal", self.tw_reveal,
-                                 label_width=self._label_width))
-        self.tw_cursor = ChipSelect(
-            [ChoiceOption("default", "Default", muted=True),
-             ChoiceOption("none", "None"), ChoiceOption("custom", "Custom")],
-            "default", parent=self.typewriter_host)
-        self.tw_cursor.changed.connect(self._on_cursor_changed)
-        tw.addWidget(PropertyRow("Cursor", self.tw_cursor,
-                                 label_width=self._label_width))
-        self.tw_char = QLineEdit(self.typewriter_host)
-        self.tw_char.setMaxLength(2)
-        self.tw_char.setFixedHeight(tokens.CONTROL_HEIGHT)
-        self.tw_char.setPlaceholderText("▌")
-        self.tw_char.setAccessibleName("Cursor character")
-        self.tw_char.setStyleSheet(
-            f"QLineEdit {{ background: {tokens.BG_FIELD};"
-            f" color: {tokens.TEXT_PRIMARY};"
-            f" border: 1px solid {tokens.BORDER_POPOVER};"
-            f" border-radius: {tokens.RADIUS_SM}px;"
-            f" padding: 0 {tokens.SPACE_8}px;"
-            f" font-size: {tokens.TYPE_CAPTION}px; }}"
-            f"QLineEdit:focus {{ border-color: {tokens.ACCENT}; }}")
-        self.tw_char.editingFinished.connect(
-            lambda: self._set_cursor_field("char", self.tw_char.text()))
-        self.tw_char_row = PropertyRow("Char", self.tw_char,
-                                    label_width=self._label_width)
-        tw.addWidget(self.tw_char_row)
-        self.tw_color = ColorField(
-            "currentColor", palette=self._palette,
-            keywords=("currentColor",), nullable=True, parent=self.typewriter_host)
-        self.tw_color.changed.connect(
-            lambda value: self._set_cursor_field("color", value))
-        self.tw_color_row = PropertyRow("Color", self.tw_color,
-                                    label_width=self._label_width)
-        tw.addWidget(self.tw_color_row)
-        self.tw_blink = NumberField(
-            None, minimum=0, maximum=2000, integer=True, step=50,
-            suffix="ms", nullable=True, placeholder="Default",
-            label="Cursor blink")
-        self.tw_blink.changed.connect(
-            lambda value: self._set_cursor_field("blink_ms", value))
-        self.tw_blink_row = PropertyRow("Blink", self.tw_blink,
-                                    label_width=self._label_width)
-        tw.addWidget(self.tw_blink_row)
-        self.tw_hide = NumberField(
-            None, minimum=0, maximum=5000, integer=True, step=100,
-            suffix="ms", nullable=True, placeholder="Default",
-            label="Cursor hide after")
-        self.tw_hide.changed.connect(
-            lambda value: self._set_cursor_field("hide_after_ms", value))
-        self.tw_hide_row = PropertyRow("Hide", self.tw_hide,
-                                    label_width=self._label_width)
-        tw.addWidget(self.tw_hide_row)
-        self.tw_convert = IconButton(
-            text="Edit as inline", tooltip="Copy into an inline animation",
-            accessible_name="Edit typewriter as inline animation",
-            parent=self.typewriter_host)
-        tw.addWidget(self.tw_convert, 0, Qt.AlignmentFlag.AlignLeft)
-        self.tw_convert.clicked.connect(self._convert_to_inline)
-        body.addWidget(self.typewriter_host)
+            short = {"center": "C", "top": "T", "bottom": "B",
+                     "left": "L", "right": "R", "top left": "TL",
+                     "top right": "TR", "bottom left": "BL",
+                     "bottom right": "BR"}
+            origin_options = [ChoiceOption(
+                origin, short.get(origin, str(origin).replace("_", " ")[:2]),
+                tooltip=str(origin).replace("_", " ").title())
+                for origin in self._origin_options]
+            self.origin = ChipSelect(origin_options, self._value("origin"),
+                                     parent=self.body)
+            self.origin.set_accessible_label(f"{title} origin")
+            self.origin_row = PropertyRow(
+                "Origin", self.origin, label_width=self._label_width)
+            self.origin_row.reset_requested.connect(
+                lambda: self._clear_override("origin"))
+            body.addWidget(self.origin_row)
 
-        self.note = InlineMessage("", role="muted")
-        self.note.hide()
-        body.addWidget(self.note)
+            self.typewriter_host = QWidget(self.body)
+            tw = QVBoxLayout(self.typewriter_host)
+            tw.setContentsMargins(0, 2, 0, 0)
+            tw.setSpacing(tokens.SPACE_4)
+            tw.addWidget(InlineMessage("Typewriter", role="info"))
+            self.tw_readonly = InlineMessage("", role="muted")
+            tw.addWidget(self.tw_readonly)
+            self.tw_reveal = ChipSelect(
+                [ChoiceOption("default", "Default", muted=True),
+                 ChoiceOption("char", "Char"), ChoiceOption("word", "Word")],
+                "default", parent=self.typewriter_host)
+            self.tw_reveal.changed.connect(
+                lambda value: self._write_typewriter(
+                    "reveal", None if value == "default" else value))
+            tw.addWidget(PropertyRow("Reveal", self.tw_reveal,
+                                     label_width=self._label_width))
+            self.tw_cursor = ChipSelect(
+                [ChoiceOption("default", "Default", muted=True),
+                 ChoiceOption("none", "None"), ChoiceOption("custom", "Custom")],
+                "default", parent=self.typewriter_host)
+            self.tw_cursor.changed.connect(self._on_cursor_changed)
+            tw.addWidget(PropertyRow("Cursor", self.tw_cursor,
+                                     label_width=self._label_width))
+            self.tw_char = QLineEdit(self.typewriter_host)
+            self.tw_char.setMaxLength(2)
+            self.tw_char.setFixedHeight(tokens.CONTROL_HEIGHT)
+            self.tw_char.setPlaceholderText("▌")
+            self.tw_char.setAccessibleName("Cursor character")
+            self.tw_char.setStyleSheet(
+                f"QLineEdit {{ background: {tokens.BG_FIELD};"
+                f" color: {tokens.TEXT_PRIMARY};"
+                f" border: 1px solid {tokens.BORDER_POPOVER};"
+                f" border-radius: {tokens.RADIUS_SM}px;"
+                f" padding: 0 {tokens.SPACE_8}px;"
+                f" font-size: {tokens.TYPE_CAPTION}px; }}"
+                f"QLineEdit:focus {{ border-color: {tokens.ACCENT}; }}")
+            self.tw_char.editingFinished.connect(
+                lambda: self._set_cursor_field("char", self.tw_char.text()))
+            self.tw_char_row = PropertyRow("Char", self.tw_char,
+                                        label_width=self._label_width)
+            tw.addWidget(self.tw_char_row)
+            self.tw_color = ColorField(
+                "currentColor", palette=self._palette,
+                keywords=("currentColor",), nullable=True, parent=self.typewriter_host)
+            self.tw_color.changed.connect(
+                lambda value: self._set_cursor_field("color", value))
+            self.tw_color_row = PropertyRow("Color", self.tw_color,
+                                        label_width=self._label_width)
+            tw.addWidget(self.tw_color_row)
+            self.tw_blink = NumberField(
+                None, minimum=0, maximum=2000, integer=True, step=50,
+                suffix="ms", nullable=True, placeholder="Default",
+                label="Cursor blink")
+            self.tw_blink.changed.connect(
+                lambda value: self._set_cursor_field("blink_ms", value))
+            self.tw_blink_row = PropertyRow("Blink", self.tw_blink,
+                                        label_width=self._label_width)
+            tw.addWidget(self.tw_blink_row)
+            self.tw_hide = NumberField(
+                None, minimum=0, maximum=5000, integer=True, step=100,
+                suffix="ms", nullable=True, placeholder="Default",
+                label="Cursor hide after")
+            self.tw_hide.changed.connect(
+                lambda value: self._set_cursor_field("hide_after_ms", value))
+            self.tw_hide_row = PropertyRow("Hide", self.tw_hide,
+                                        label_width=self._label_width)
+            tw.addWidget(self.tw_hide_row)
+            self.tw_convert = IconButton(
+                text="Edit as inline", tooltip="Copy into an inline animation",
+                accessible_name="Edit typewriter as inline animation",
+                parent=self.typewriter_host)
+            tw.addWidget(self.tw_convert, 0, Qt.AlignmentFlag.AlignLeft)
+            self.tw_convert.clicked.connect(self._convert_to_inline)
+            body.addWidget(self.typewriter_host)
+
+            self.note = InlineMessage("", role="muted")
+            self.note.hide()
+            body.addWidget(self.note)
+            self.duration.changed.connect(
+                lambda value: self._write_override("duration_ms", value))
+            self.duration.preview.connect(
+                lambda value: self._write_override("duration_ms", value,
+                                                   commit=False))
+            self.delay.changed.connect(
+                lambda value: self._write_override("delay_ms", value))
+            self.delay.preview.connect(
+                lambda value: self._write_override("delay_ms", value,
+                                                  commit=False))
+            self.easing.changed.connect(
+                lambda value: self._write_override("easing", value))
+            self.easing.preview.connect(
+                lambda value: self._write_override("easing", value,
+                                                   commit=False))
+            self.origin.changed.connect(
+                lambda value: self._write_override("origin", value))
+            self._body_built = True
+            self._sync()
+            if self._pending_warning:
+                self.set_warning(self._pending_warning)
+            if self._pending_editor is None and self._editor_builder is not None:
+                self._pending_editor = self._editor_builder()
+            if self._pending_editor is not None:
+                self.set_editor_widget(self._pending_editor)
+
+        self._build_body_impl = build_body
         outer.addWidget(self.body)
 
-        self.duration.changed.connect(
-            lambda value: self._write_override("duration_ms", value))
-        self.duration.preview.connect(
-            lambda value: self._write_override("duration_ms", value,
-                                               commit=False))
-        self.delay.changed.connect(
-            lambda value: self._write_override("delay_ms", value))
-        self.delay.preview.connect(
-            lambda value: self._write_override("delay_ms", value,
-                                              commit=False))
-        self.easing.changed.connect(
-            lambda value: self._write_override("easing", value))
-        self.easing.preview.connect(
-            lambda value: self._write_override("easing", value,
-                                               commit=False))
-        self.origin.changed.connect(
-            lambda value: self._write_override("origin", value))
         self.set_value(value)
         self._apply_expanded()
 
@@ -581,12 +600,19 @@ class AnimationPhaseCard(QFrame):
         self._sync_replay()
 
     def set_warning(self, text: str) -> None:
-        self.note.setText(str(text or ""))
+        self._pending_warning = str(text or "")
+        if not self._body_built:
+            return
+        self.note.setText(self._pending_warning)
         self.note.set_role("warning" if text else "muted")
         self.note.setVisible(bool(text))
 
     def set_editor_widget(self, widget: Optional[QWidget]) -> None:
         """Attach a caller-owned editor (ParamForm/Timeline) below the rows."""
+        if not self._body_built:
+            if widget is not self._pending_editor:
+                self._pending_editor = widget
+            return
         if widget is self._editor:
             return
         if self._editor is not None:
@@ -598,7 +624,14 @@ class AnimationPhaseCard(QFrame):
             self.body.layout().addWidget(widget)
 
     def editor_widget(self) -> Optional[QWidget]:
-        return self._editor
+        return self._editor if self._body_built else self._pending_editor
+
+    def set_editor_builder(self, builder: Optional[Any]) -> None:
+        """Build the caller-owned editor only when this card opens."""
+        self._editor_builder = builder
+
+    def body_built(self) -> bool:
+        return self._body_built
 
     def set_library(self, library: Iterable[AnimationDefinition],
                     builtins: Iterable[AnimationDefinition] = ()) -> None:
@@ -607,8 +640,9 @@ class AnimationPhaseCard(QFrame):
         self._definitions = {}
         for definition in self._library + self._builtins:
             self._definitions[definition.name] = definition
-        self.selector.set_options(self._selector_options(),
-                                  value=self._selector_value())
+        if self._body_built:
+            self.selector.set_options(self._selector_options(),
+                                      value=self._selector_value())
         self._sync()
 
     # ── state ───────────────────────────────────────────────────────────────
@@ -688,14 +722,6 @@ class AnimationPhaseCard(QFrame):
     def _sync(self) -> None:
         self._updating = True
         try:
-            self.selector.set_options(self._selector_options(),
-                                      value=self._selector_value())
-            self.duration.set_value(self._value("duration_ms", 0))
-            self.delay.set_value(self._value("delay_ms", 0))
-            self.easing.set_value(self._value("easing") or "ease-out")
-            self.origin.set_value(self._value("origin") or "center")
-            self._sync_changed()
-            self._sync_typewriter()
             self.switch.set_value(self._mode != "none")
             data = self.effective()
             self.header.set_summary(
@@ -704,10 +730,22 @@ class AnimationPhaseCard(QFrame):
                 delay=int(data.get("delay_ms", 0) or 0),
                 duration=int(data.get("duration_ms", 0) or 0))
             self._sync_replay()
+            if not self._body_built:
+                return
+            self.selector.set_options(self._selector_options(),
+                                      value=self._selector_value())
+            self.duration.set_value(self._value("duration_ms", 0))
+            self.delay.set_value(self._value("delay_ms", 0))
+            self.easing.set_value(self._value("easing") or "ease-out")
+            self.origin.set_value(self._value("origin") or "center")
+            self._sync_changed()
+            self._sync_typewriter()
         finally:
             self._updating = False
 
     def _sync_changed(self) -> None:
+        if not self._body_built:
+            return
         overridden = set(self._overrides) if self._mode == "overrides" else set()
         if self._mode == "inline":
             overridden = set(self._inline)
@@ -731,6 +769,8 @@ class AnimationPhaseCard(QFrame):
         self.replay_button.setVisible(self._replay_available)
 
     def _apply_expanded(self) -> None:
+        if self._expanded and not self._body_built:
+            self._build_body_impl()
         self.body.setVisible(self._expanded)
 
     # ── writing ─────────────────────────────────────────────────────────────
@@ -856,6 +896,8 @@ class AnimationPhaseCard(QFrame):
         return self._cursor_data(self.effective())
 
     def _sync_typewriter(self) -> None:
+        if not self._body_built:
+            return
         data = self.effective()
         is_typewriter = str(data.get("type", "")) == "typewriter"
         self.typewriter_host.setVisible(is_typewriter and self._typewriter_enabled)

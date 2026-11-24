@@ -367,67 +367,27 @@ class ThemeDesignerTab(QWidget):
         center_layout.setContentsMargins(0, 0, 0, 0)
         center_layout.setSpacing(0)
 
-        # View toggle bar
-        toggle_bar = QWidget()
-        toggle_bar.setFixedHeight(32)
-        toggle_bar.setStyleSheet(
-            "background: rgba(15,23,42,0.6); "
-            "border-bottom: 1px solid rgba(255,255,255,0.06);"
-        )
-        toggle_layout = QHBoxLayout(toggle_bar)
-        toggle_layout.setContentsMargins(8, 4, 8, 4)
-        toggle_layout.setSpacing(4)
-
-        self._btn_multi = QPushButton("Preview")
-        self._btn_multi.setCheckable(True)
-        self._btn_multi.setChecked(True)
-        self._btn_multi.setFixedHeight(24)
-        self._btn_multi.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._btn_multi.clicked.connect(lambda: self._switch_center_view("multi"))
-        toggle_layout.addWidget(self._btn_multi)
-
-        self._btn_editor = QPushButton("Editor")
-        self._btn_editor.setCheckable(True)
-        self._btn_editor.setChecked(False)
-        self._btn_editor.setFixedHeight(24)
-        self._btn_editor.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._btn_editor.clicked.connect(lambda: self._switch_center_view("editor"))
-        toggle_layout.addWidget(self._btn_editor)
-
-        toggle_layout.addStretch()
-        center_layout.addWidget(toggle_bar)
-
-        # Stacked: page 0 = multi-preview, page 1 = editor
-        self._center_stack = QStackedWidget()
-
-        # Page 0: one preview, driven by the Stage 1 sample injector.
-        preview_page = QWidget()
-        preview_page.setStyleSheet("background: transparent;")
-        preview_layout = QVBoxLayout(preview_page)
-        preview_layout.setContentsMargins(16, 12, 16, 12)
-        preview_layout.setSpacing(8)
+        # One centre view: the Stage. It is the real renderer with an
+        # interaction layer on top, so there is no floor plan to disagree
+        # with the photograph any more.
         self._preview = ThemePreview(
-            verse_key="medium", label="Preview",
-            min_width=320, max_width=820
+            verse_key="medium", label="",
+            min_width=320, max_width=1920, aspect=None
         )
-        preview_layout.addWidget(self._preview, 1)
+        self._workspace = ContainerWorkspace(renderer=self._preview)
+        self._workspace.preview_changed.connect(self._on_workspace_preview)
+        self._workspace.container_selected.connect(self._on_container_selected)
+        center_layout.setContentsMargins(8, 6, 8, 6)
+        center_layout.addWidget(self._workspace, 1)
+
+        # The sample content selector stays, under the Stage.
         self._samples = SampleInjector(
             [SampleState("shortest", "Shortest"),
              SampleState("medium", "Medium"),
              SampleState("longest", "Longest"),
              SampleState("freeform", "Freeform")], "medium")
         self._samples.changed.connect(self._on_sample_changed)
-        preview_layout.addWidget(self._samples, 0)
-        self._center_stack.addWidget(preview_page)
-
-        # Page 1: container canvas + layer strip + exact geometry
-        self._workspace = ContainerWorkspace()
-        self._workspace.preview_changed.connect(self._on_workspace_preview)
-        self._workspace.container_selected.connect(self._on_container_selected)
-        self._center_stack.addWidget(self._workspace)
-
-        self._center_stack.setCurrentIndex(0)
-        center_layout.addWidget(self._center_stack, 1)
+        center_layout.addWidget(self._samples, 0)
 
         self._right_handle = ColumnHandle("right", self._body)
         self._right_handle.drag_started.connect(self._on_handle_drag_started)
@@ -835,23 +795,6 @@ class ThemeDesignerTab(QWidget):
         )
         self._right_stack.setCurrentIndex(0 if is_anim else 1)
 
-    def _switch_center_view(self, view: str):
-        """Toggle between multi-preview and editor views."""
-        is_multi = view == "multi"
-        self._btn_multi.setChecked(is_multi)
-        self._btn_editor.setChecked(not is_multi)
-        self._btn_multi.setStyleSheet(
-            _TAB_BTN_ACTIVE if is_multi else _TAB_BTN_INACTIVE
-        )
-        self._btn_editor.setStyleSheet(
-            _TAB_BTN_ACTIVE if not is_multi else _TAB_BTN_INACTIVE
-        )
-        self._center_stack.setCurrentIndex(0 if is_multi else 1)
-        if not is_multi:
-            self._workspace.set_selected(self._selected_container_id)
-
-
-
     # ─── Public API ───────────────────────────────────────────────────────────
 
     def set_theme(self, name: str):
@@ -946,6 +889,8 @@ class ThemeDesignerTab(QWidget):
             if self._selected_container_id in ids else (ids[0] if ids else ""))
         if self._selected_container_id:
             self._on_container_selected(self._selected_container_id)
+        else:
+            self._on_container_selected("")
         self._preview_pending = None
         self._preview_paths = ()
         self._preview_reload = True
@@ -976,6 +921,12 @@ class ThemeDesignerTab(QWidget):
         self._apply_to_previews()
 
     def _on_container_selected(self, container_id: str):
+        if not container_id:
+            # Empty-canvas click: the Stage and the sidebar clear together.
+            self._selected_container_id = ""
+            self._properties_panel.show_empty()
+            self._workspace.set_selected("", allow_empty=True)
+            return
         ids = self._container_ids()
         if container_id not in ids:
             return

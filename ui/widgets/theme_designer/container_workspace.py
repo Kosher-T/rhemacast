@@ -1,8 +1,16 @@
-"""Stage 4 container workspace: canvas, layer strip and exact geometry.
+"""Stage workspace: the merged Stage plus its containers list and text style.
 
-The workspace owns a copy of the raw theme document and emits the whole
-document, so unknown keys survive every canvas or field edit. Selection is a
-view: the Designer tab owns the selected id and pushes it back here.
+The Stage replaces the old floor-plan canvas and the separate Preview tab. It
+renders the real display (``ThemePreview`` / ``DisplayView``) and owns only
+editing aids; this widget feeds it the resolved scene and turns its drag
+events into document writes through ``ThemeDocument.set_container_rect`` — the
+same path typing a position uses.
+
+Layout: the Stage fills the centre; the bar on its right holds the containers
+list (the only place to add, duplicate and delete) and the selected
+container's text style. The old Geometry panel is gone: Position and Size live
+in the sidebar's Container page, and keeping a second copy here would give the
+same value two editors.
 """
 
 from __future__ import annotations
@@ -11,20 +19,20 @@ import copy
 from typing import Any, Optional
 
 from PyQt6.QtCore import pyqtSignal
-from PyQt6.QtWidgets import (
-    QHBoxLayout, QScrollArea, QVBoxLayout, QWidget,
-)
+from PyQt6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 
 from core import theme_schema as schema
-from ui import dialogs, tokens
-from ui.theme_kit import (
-    ChoiceOption, CompactDropdown, ContainerBox, ContainerCanvas,
-    ContainerStrip, NumberField, PropertyRow, SectionLabel, Switch,
-)
+from ui import dialogs
+from ui.theme_kit import ContainerBox, ContainerStrip
 from ui.widgets.theme_designer import container_geometry as geometry
 from ui.widgets.theme_designer.document import ThemeDocument, container_id_from_name
+from ui.widgets.theme_designer.property_editor import ThemePropertyEditor
+from ui.widgets.theme_designer.stage_view import StageView
 
-_SIDE_WIDTH = 240
+#: The Stage bar: the containers list and the full text style. 256 px is
+#: the width at which the four-side Padding/Margins rows fit the scroll
+#: viewport without a horizontal bar (their minimum is 224 px).
+_SIDE_WIDTH = 256
 
 
 def _canvas_size(theme: dict) -> tuple[float, float]:
@@ -45,13 +53,13 @@ def _canvas_size(theme: dict) -> tuple[float, float]:
 
 
 class ContainerWorkspace(QWidget):
-    """Canvas + strip + anchor/length fields for the raw theme document."""
+    """Stage + layer strip + text style for the raw theme document."""
 
     theme_changed = pyqtSignal(dict)
     preview_changed = pyqtSignal(dict)
     container_selected = pyqtSignal(str)
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, *, renderer: Optional[QWidget] = None):
         super().__init__(parent)
         self._document: Optional[ThemeDocument] = None
         self._theme: dict = {}
@@ -62,8 +70,11 @@ class ContainerWorkspace(QWidget):
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
 
-        self.canvas = ContainerCanvas((1920, 1080), show_readout=True)
-        self.canvas.setMinimumWidth(220)
+        self.stage = StageView((1920, 1080), renderer=renderer)
+        self.stage.setMinimumWidth(220)
+        # The workspace has always exposed the editor surface as `canvas`;
+        # keep that name for callers that drive the exact same signals.
+        self.canvas = self.stage
         self.canvas.selected.connect(self._on_selected)
         self.canvas.changed.connect(self._on_canvas_changed)
         self.canvas.preview.connect(self._on_canvas_preview)
@@ -84,76 +95,12 @@ class ContainerWorkspace(QWidget):
         self.strip.reordered.connect(self._reorder)
         side_layout.addWidget(self.strip, 0)
 
-        self._scroll = QScrollArea(side)
-        self._scroll.setWidgetResizable(True)
-        self._scroll.setFrameShape(QScrollArea.Shape.NoFrame)
-        host = QWidget(self._scroll)
-        fields = QVBoxLayout(host)
-        fields.setContentsMargins(0, 0, 0, 0)
-        fields.setSpacing(4)
-        fields.addWidget(SectionLabel("Geometry"))
-
-        self.anchor_field = CompactDropdown(
-            [ChoiceOption(value, value.replace("_", " ").title())
-             for value in schema.ANCHORS], "center")
-        self.anchor_field.changed.connect(
-            lambda value: self._write("position.anchor", value))
-        self._anchor_row = PropertyRow("Anchor", self.anchor_field,
-                                       label_width=62)
-        fields.addWidget(self._anchor_row)
-
-        width_total, height_total = self._canvas()
-
-        def _convert(axis: str):
-            return lambda value, old, new: schema.convert_length(
-                value, old, new,
-                self._canvas()[0 if axis == "width" else 1])
-
-        # Bounds come from the schema helpers, never from this widget; the
-        # pixel maxima are re-read from the live canvas in `_sync_fields`.
-        self.x_field = NumberField(
-            0, units=["px", "%"],
-            unit_ranges=schema.offset_limits(width_total),
-            unit_converter=_convert("width"), label="X offset")
-        self.y_field = NumberField(
-            0, units=["px", "%"],
-            unit_ranges=schema.offset_limits(height_total),
-            unit_converter=_convert("height"), label="Y offset")
-        self.width_field = NumberField(
-            "auto", units=["px", "%"], keywords=("auto",),
-            unit_ranges=schema.size_limits(width_total),
-            placeholder="auto",
-            unit_converter=_convert("width"), label="Width")
-        self.height_field = NumberField(
-            "auto", units=["px", "%"], keywords=("auto",),
-            unit_ranges=schema.size_limits(height_total),
-            placeholder="auto",
-            unit_converter=_convert("height"), label="Height")
-        self.x_field.changed.connect(lambda value: self._write("position.x", value))
-        self.y_field.changed.connect(lambda value: self._write("position.y", value))
-        self.width_field.changed.connect(lambda value: self._write("width", value))
-        self.height_field.changed.connect(lambda value: self._write("height", value))
-        self._offset_rows = []
-        for label, field in (("X", self.x_field), ("Y", self.y_field),
-                             ("Width", self.width_field),
-                             ("Height", self.height_field)):
-            row = PropertyRow(label, field, label_width=62)
-            fields.addWidget(row)
-            self._offset_rows.append(row)
-
-        self.layer_field = NumberField(
-            0, integer=True, unit_ranges=schema.limits_for("layer"),
-            label="Layer")
-        self.layer_field.changed.connect(lambda value: self._write("layer", value))
-        fields.addWidget(PropertyRow("Layer", self.layer_field, label_width=62))
-
-        self.visible_switch = Switch(True)
-        self.visible_switch.changed.connect(self._on_visible_switch)
-        fields.addWidget(PropertyRow("Visible", self.visible_switch,
-                                     label_width=62))
-        fields.addStretch(1)
-        self._scroll.setWidget(host)
-        side_layout.addWidget(self._scroll, 1)
+        # The selected container's text style, permanently beside the Stage.
+        # It is the same editor class, mounted in text-only mode: schema rows,
+        # Min/Max rules and validation stay in one implementation.
+        self.text_panel = ThemePropertyEditor(text_only=True)
+        self.text_panel.setMinimumHeight(120)
+        side_layout.addWidget(self.text_panel, 1)
         root.addWidget(side, 0)
 
     # ── public API ──────────────────────────────────────────────────────────
@@ -172,6 +119,7 @@ class ContainerWorkspace(QWidget):
         self._document = document
         document.changed.connect(self._on_document_changed)
         document.replaced.connect(self._on_document_replaced)
+        self.text_panel.bind_document(document, selected_id or None)
         self._refresh_from_document(selected_id)
 
     def load_theme(self, theme: dict, selected_id: str = "") -> None:
@@ -214,8 +162,9 @@ class ContainerWorkspace(QWidget):
     def selected_id(self) -> str:
         return self._selected_id
 
-    def set_selected(self, container_id: str, *, emit: bool = False) -> None:
-        self._select(container_id, emit=emit)
+    def set_selected(self, container_id: str, *, emit: bool = False,
+                     allow_empty: bool = False) -> None:
+        self._select(container_id, emit=emit, allow_empty=allow_empty)
 
     def container_ids(self) -> list[str]:
         return self._ids()
@@ -267,10 +216,14 @@ class ContainerWorkspace(QWidget):
     # ── syncing ─────────────────────────────────────────────────────────────
     def _sync_all(self) -> None:
         self._sync_canvas()
-        self._sync_fields()
         if self._selected_id:
             self.canvas.set_selected(self._selected_id)
             self.strip.set_selected(self._selected_id)
+            self.text_panel.set_selected_container(self._selected_id)
+        else:
+            self.canvas.set_selected("")
+            self.strip.set_selected("")
+            self.text_panel.set_selected_container("")
 
     def _boxes(self) -> list[ContainerBox]:
         size = self._canvas()
@@ -297,73 +250,27 @@ class ContainerWorkspace(QWidget):
     def _sync_canvas(self) -> None:
         width, height = self._canvas()
         canvas_theme = self._theme.get("canvas")
-        background = "transparent"
-        if isinstance(canvas_theme, dict):
-            background = str(canvas_theme.get("background") or "transparent")
         self.canvas.set_canvas_size(width, height)
-        self.canvas.set_background(background)
+        containers = [c for c in self._containers()
+                      if isinstance(c, dict)]
+        errors: dict[str, str] = {}
+        geometry.resolve_scene(containers, (width, height), errors=errors)
         boxes = self._boxes()
-        self.canvas.set_boxes(boxes, self._selected_id)
+        self.canvas.set_scene(boxes, containers, self._selected_id, errors)
         ordered = sorted(boxes, key=lambda b: (b.layer, b.id), reverse=True)
         self.strip.set_boxes(ordered, self._selected_id)
 
-    def _sync_fields(self) -> None:
-        container = self._selected()
-        enabled = container is not None
-        self._syncing = True
-        try:
-            # px limits follow the live canvas; % is always 0–100.
-            width_total, height_total = self._canvas()
-            self.x_field.set_unit_ranges(schema.offset_limits(width_total))
-            self.y_field.set_unit_ranges(schema.offset_limits(height_total))
-            self.width_field.set_unit_ranges(schema.size_limits(width_total))
-            self.height_field.set_unit_ranges(schema.size_limits(height_total))
-            for widget in (self.anchor_field, self.x_field, self.y_field, self.width_field,
-                           self.height_field, self.layer_field, self.visible_switch):
-                widget.setEnabled(enabled)
-            if container is None:
-                return
-            model = geometry.position_model(container.get("position"))
-            # Only a legacy `fill` container has a geometry the fields cannot
-            # express; a pinned or tied one always has an editable pin.
-            fill = False
-            if model is not None:
-                # A pin-model container shows the pin, not the legacy offsets:
-                # x/y are where the pin goes (docs/PANEL_ORGANIZATION.md §3).
-                canvas = model.get("canvas") if isinstance(
-                    model.get("canvas"), dict) else {}
-                edge = model.get("edge") if isinstance(
-                    model.get("edge"), dict) else {}
-                on_edge = str(model.get("mode") or "canvas") == "edge"
-                anchor = (edge.get("anchor") if on_edge
-                          else canvas.get("anchor")) or "top_left"
-                ax, ay = geometry.fractions(anchor)
-                rect = geometry.container_rect(container, self._canvas(),
-                                              self._containers())
-                self.anchor_field.set_value(anchor)
-                self.x_field.set_value(
-                    geometry._clean(rect["x"] + ax * rect["width"])
-                    if on_edge else canvas.get("x", 0))
-                self.y_field.set_value(
-                    geometry._clean(rect["y"] + ay * rect["height"])
-                    if on_edge else canvas.get("y", 0))
-            else:
-                anchor = geometry._anchor(container)
-                fill = anchor == "fill"
-                self.anchor_field.set_value(anchor)
-                self.x_field.set_value(geometry.offset_value(container, "x"))
-                self.y_field.set_value(geometry.offset_value(container, "y"))
-            self.width_field.set_value(geometry.size_value(container, "width"))
-            self.height_field.set_value(geometry.size_value(container, "height"))
-            self.layer_field.set_value(int(container.get("layer") or 0))
-            self.visible_switch.set_value(bool(container.get("visible", True)))
-            for widget in (self.x_field, self.y_field, self.width_field, self.height_field):
-                widget.setEnabled(enabled and not fill)
-        finally:
-            self._syncing = False
-
-    def _select(self, container_id: str, *, emit: bool) -> None:
+    def _select(self, container_id: str, *, emit: bool,
+                allow_empty: bool = False) -> None:
         ids = self._ids()
+        if not container_id and allow_empty:
+            self._selected_id = ""
+            self.canvas.set_selected("")
+            self.strip.set_selected("")
+            self.text_panel.set_selected_container("")
+            if emit:
+                self.container_selected.emit("")
+            return
         if container_id not in ids:
             container_id = ids[0] if ids else ""
         if not container_id:
@@ -371,13 +278,13 @@ class ContainerWorkspace(QWidget):
         self._selected_id = container_id
         self.canvas.set_selected(container_id)
         self.strip.set_selected(container_id)
-        self._sync_fields()
+        self.text_panel.set_selected_container(container_id)
         if emit:
             self.container_selected.emit(container_id)
 
     # ── canvas events ───────────────────────────────────────────────────────
     def _on_selected(self, container_id: str) -> None:
-        self._select(container_id, emit=True)
+        self._select(container_id, emit=True, allow_empty=True)
 
     def _apply_canvas(self, container_id: str,
                       rect: dict[str, Any]) -> None:
@@ -389,7 +296,16 @@ class ContainerWorkspace(QWidget):
 
     def _on_canvas_preview(self, container_id: str,
                            rect: dict[str, Any]) -> None:
-        self._apply_canvas(container_id, rect)
+        if rect:
+            self._apply_canvas(container_id, rect)
+            # The overlay follows the live frame from the same resolved scene
+            # the renderer is about to show.
+            self._sync_canvas()
+        elif self._document is not None:
+            # End of a drag with no commit: drop the in-flight copy so the
+            # Stage never keeps a frame the document does not own.
+            self._theme = self._document.snapshot()
+            self._sync_canvas()
         self._emit_preview()
 
     def _on_canvas_changed(self, container_id: str,
@@ -401,7 +317,6 @@ class ContainerWorkspace(QWidget):
         else:
             self._apply_canvas(container_id, rect)
         self._sync_canvas()
-        self._sync_fields()
         self._emit()
 
     # ── exact fields ────────────────────────────────────────────────────────
@@ -419,7 +334,6 @@ class ContainerWorkspace(QWidget):
                 self._write_model_position(container, index, path, value)
                 self._theme = self._document.snapshot()
                 self._sync_canvas()
-                self._sync_fields()
                 self._emit()
                 return
             if path == "position.anchor":
@@ -442,7 +356,6 @@ class ContainerWorkspace(QWidget):
                                    bool(value), source=self)
             self._theme = self._document.snapshot()
             self._sync_canvas()
-            self._sync_fields()
             self._emit()
             return
         if path == "position.anchor":
@@ -468,7 +381,6 @@ class ContainerWorkspace(QWidget):
         elif path == "visible":
             container["visible"] = bool(value)
         self._sync_canvas()
-        self._sync_fields()
         self._emit()
 
     def _write_model_position(self, container: dict, index: int, path: str,
@@ -508,9 +420,6 @@ class ContainerWorkspace(QWidget):
         rect[axis] = geometry.resolve_length(value, total, 0.0)
         self._document.set_container_rect(self._selected_id, rect, source=self)
 
-    def _on_visible_switch(self, value: bool) -> None:
-        self._write("visible", bool(value))
-
     # ── structural operations ───────────────────────────────────────────────
     def add_container(self, name: Optional[str] = None) -> None:
         """Append a container. Programmatic: no prompt, no dialog."""
@@ -544,7 +453,7 @@ class ContainerWorkspace(QWidget):
         self.add_container(name)
 
     def _new_container_reason(self, name: str) -> str:
-        """Rejection reason for a new container name, or ``""``."""
+        """Rejection reason for a new container name, or ``\"\"``."""
         if self._document is None:
             return ""
         container_id = container_id_from_name(name)
@@ -589,7 +498,6 @@ class ContainerWorkspace(QWidget):
         else:
             self._containers()[index]["visible"] = bool(visible)
         self._sync_canvas()
-        self._sync_fields()
         self._emit()
 
     def _reorder(self, ids: list) -> None:
@@ -599,5 +507,4 @@ class ContainerWorkspace(QWidget):
             return
         self._theme = self._document.snapshot()
         self._sync_canvas()
-        self._sync_fields()
         self._emit()

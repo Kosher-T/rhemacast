@@ -189,7 +189,7 @@ def test_shipped_default_widths(tab):
 
 
 def test_tab_minimum_keeps_the_preview_alive(tab):
-    assert tab.minimumWidth() == TAB_MIN_WIDTH == 880
+    assert tab.minimumWidth() == TAB_MIN_WIDTH
 
 
 @pytest.mark.parametrize("value,expected", [
@@ -255,17 +255,23 @@ def test_right_drag_clamps_to_min_and_max(qapp, tab):
 def test_drag_stops_when_the_preview_reaches_its_minimum(qapp, tab):
     tab.resize(1000, 900)
     _settle(qapp)
-    assert _widths(tab) == (260, 420, 300)
+    initial = _widths(tab)
+    # At 1000 px the Stage's larger minimum already trims the side columns.
+    assert initial[1] >= DESIGNER_PREVIEW_MIN_WIDTH
+    assert initial[0] >= DESIGNER_LEFT_MIN_WIDTH
+    assert initial[2] >= DESIGNER_RIGHT_MIN_WIDTH
 
     _drag(tab, "left", 1000)
-    assert _widths(tab) == (320, DESIGNER_PREVIEW_MIN_WIDTH, 300)
+    assert _widths(tab)[1] == DESIGNER_PREVIEW_MIN_WIDTH
+    _assert_columns_fill(tab)
 
     # More pointer movement in the same direction cannot take the preview.
     _drag(tab, "left", 500)
-    assert _widths(tab) == (320, DESIGNER_PREVIEW_MIN_WIDTH, 300)
+    assert _widths(tab)[1] == DESIGNER_PREVIEW_MIN_WIDTH
 
     _drag(tab, "right", -1000)
-    assert _widths(tab) == (320, DESIGNER_PREVIEW_MIN_WIDTH, 300)
+    assert _widths(tab)[1] == DESIGNER_PREVIEW_MIN_WIDTH
+    _assert_columns_fill(tab)
 
 
 def test_right_drag_stops_at_preview_minimum(qapp, tab):
@@ -273,8 +279,8 @@ def test_right_drag_stops_at_preview_minimum(qapp, tab):
     _settle(qapp)
 
     _drag(tab, "right", -1000)
-    assert tab._right_col.width() == 360
     assert tab._center_col.width() == DESIGNER_PREVIEW_MIN_WIDTH
+    assert tab._right_col.width() >= DESIGNER_RIGHT_MIN_WIDTH
     _assert_columns_fill(tab)
 
 
@@ -411,28 +417,19 @@ def test_no_horizontal_scrollbars_at_minimum_widths(qapp, tab):
         panel._pages.set_value(page, emit=True)
         check(f"scripture {page}")
 
-    panel._pages.set_value("blocks", emit=True)
-    for block in schema.BLOCK_IDS[schema.SCRIPTURE]:
-        panel._on_block(block)
-        check(f"scripture blocks/{block}")
-
     tab.set_theme("slides")
     _settle(qapp, 6)
     for page in ("canvas", "container"):
         panel._pages.set_value(page, emit=True)
         check(f"freeform {page}")
-    panel._pages.set_value("blocks", emit=True)
-    for block in schema.BLOCK_IDS[schema.FREEFORM]:
-        panel._on_block(block)
-        check(f"freeform blocks/{block}")
 
     tab._switch_right_tab("animations")
     check("right animations")
     tab._switch_right_tab("json")
     check("right json")
 
-    # The loop really walked both theme kinds and every block.
-    assert len(checked) == 2 + 5 + 2 + 5 + 2
+    # Both theme kinds, both sidebar pages, both right tabs.
+    assert len(checked) == 2 + 2 + 2
 
 
 def test_json_header_reflows_at_minimum_width(qapp, tab):
@@ -537,7 +534,7 @@ def test_real_mouse_drag_and_double_click(qapp, tab):
 
 
 def test_handles_sit_between_columns_at_every_width(qapp, tab):
-    for width in (880, 1000, 1400, 2000):
+    for width in (TAB_MIN_WIDTH, 1000, 1400, 2000):
         tab.resize(width, 900)
         _settle(qapp)
         _assert_columns_fill(tab)

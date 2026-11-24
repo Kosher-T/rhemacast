@@ -204,6 +204,8 @@ class AnimationPanel(QWidget):
         self._property_section: Optional[PropertySection] = None
         self._property_controls: dict[str, QWidget] = {}
         self._split_editor: Optional[SplitEditor] = None
+        self._split_section: Optional[PropertySection] = None
+        self._split_builder: Optional[Any] = None
         self._motion_controls: dict[str, CompactDropdown] = {}
         self._motion_offset: Optional[NumberField] = None
         self._motion_note: Optional[InlineMessage] = None
@@ -334,6 +336,19 @@ class AnimationPanel(QWidget):
         if container_id == self._container_id:
             return
         self._container_id = container_id
+        if self._cards and not self._property_target:
+            # Prompt J: same rows, different values. Only the split editor
+            # can gain or lose a value; its structure is unchanged.
+            self._theme = (self._document.snapshot()
+                           if self._document is not None else self._theme)
+            self._sync_target()
+            self._sync_split_editor()
+            library, builtins = self._library()
+            for phase, card in self._cards.items():
+                card.set_library(library, builtins)
+                card.set_value(self._slot(phase))
+                self._refresh_editor(phase)
+            return
         self._rebuild()
 
     def set_block(self, block: str) -> None:
@@ -517,6 +532,8 @@ class AnimationPanel(QWidget):
         self._property_section = None
         self._property_controls = {}
         self._split_editor = None
+        self._split_section = None
+        self._split_builder = None
         self._sync_target()
         if self._block and self._block not in RENDERED_BLOCKS \
                 and self._block != "title":
@@ -798,17 +815,49 @@ class AnimationPanel(QWidget):
                 "Split applies to text, reference and translation.", "muted")
         animation = self._target_animation() or {}
         split = animation.get("split")
-        library, builtins = self._library()
-        editor = SplitEditor(
-            split if isinstance(split, dict) else None,
-            library=library, builtins=builtins, palette=self._palette,
-            defaults=schema.split_defaults(),
-            unit_labels=("First line", "Rest"), parent=self._host)
-        editor.changed.connect(self._on_split_changed)
-        self._split_editor = editor
-        section = PropertySection("Split", expanded=isinstance(split, dict))
-        section.add_widget(editor)
+        section = PropertySection("Split", expanded=False)
+        self._split_section = section
+        self._split_editor = None
+
+        def build() -> None:
+            """Create the SplitEditor on first expand (Prompt J)."""
+            if self._split_editor is not None:
+                return
+            current = (self._target_animation() or {}).get("split")
+            library, builtins = self._library()
+            editor = SplitEditor(
+                current if isinstance(current, dict) else None,
+                library=library, builtins=builtins, palette=self._palette,
+                defaults=schema.split_defaults(),
+                unit_labels=("First line", "Rest"), parent=self._host)
+            editor.changed.connect(self._on_split_changed)
+            section.add_widget(editor)
+            self._split_editor = editor
+
+        def on_expanded(_key: str, is_open: bool) -> None:
+            if is_open:
+                build()
+
+        section.expanded_changed.connect(on_expanded)
+        self._split_builder = build
+        if isinstance(split, dict):
+            section.set_expanded(True)
+            build()
         return section
+
+    def _sync_split_editor(self) -> None:
+        section = self._split_section
+        if section is None:
+            return
+        split = (self._target_animation() or {}).get("split")
+        section.set_expanded(isinstance(split, dict))
+        if isinstance(split, dict) and self._split_editor is None:
+            if self._split_builder is not None:
+                self._split_builder()
+            return
+        if self._split_editor is not None:
+            self._split_editor.set_value(split if isinstance(split, dict)
+                                         else None)
 
     def _on_split_changed(self, value: Any) -> None:
         if self._loading or self._document is None:
@@ -953,10 +1002,18 @@ class AnimationPanel(QWidget):
         card = self._cards.get(phase)
         if card is None:
             return
-        typ, target, reason = self._editor_target(phase)
-        if not typ:
+        card.set_editor_builder(
+            lambda p=phase, c=card: self._make_editor(p, c))
+        if not card.body_built():
+            # Prompt J: a closed card gets its editor on first expand.
             card.set_editor_widget(None)
             return
+        card.set_editor_widget(self._make_editor(phase, card))
+
+    def _make_editor(self, phase: str, card: QWidget) -> Optional[QWidget]:
+        typ, target, reason = self._editor_target(phase)
+        if not typ:
+            return None
         editor = QWidget(card)
         layout = QVBoxLayout(editor)
         layout.setContentsMargins(0, 2, 0, 0)
@@ -990,7 +1047,7 @@ class AnimationPanel(QWidget):
                 layout.addWidget(InlineMessage(
                     "Stored in theme animations; the rows above edit this slot.",
                     "muted"))
-        card.set_editor_widget(editor)
+        return editor
 
     @staticmethod
     def _editable_params(typ: str) -> list:

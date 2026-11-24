@@ -72,6 +72,8 @@ def _flush(qapp):
 
 
 def _form(card):
+    # Bodies (and their embedded editors) are built on first expand.
+    card.set_expanded(True)
     return card.findChild(ParamForm)
 
 
@@ -123,6 +125,7 @@ def test_inline_slot_edits_slot_in_place(qapp):
 def test_custom_definition_hosts_timeline_and_writes_frames(qapp):
     panel = _panel(qapp)
     card = panel.card("transition_out")
+    card.set_expanded(True)
     timeline = card.findChild(Timeline)
     assert timeline is not None
     frames = [

@@ -469,6 +469,12 @@ class _ContainerIdentity(QWidget):
         self._message.hide()
         layout.addWidget(self._message)
 
+    def set_current(self, current: str) -> None:
+        """Follow another selected container without emitting a pick."""
+        self._current = str(current)
+        if not self._editing:
+            self.picker.set_value(self._current)
+
     # ── edit mode ───────────────────────────────────────────────────────────
     def is_editing(self) -> bool:
         return self._editing
@@ -525,8 +531,14 @@ class ThemePropertyEditor(QWidget):
     #: Request only: the Animations panel target follows this block.
     block_selected = pyqtSignal(str)
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, *, text_only: bool = False):
         super().__init__(parent)
+        # The Stage's right bar mounts a second instance in text-only mode:
+        # one text style for the selected container, with the Body block
+        # folded in under Layout. The barrel keeps the same document and the
+        # same row builders, so the two panels cannot drift.
+        self._text_only = bool(text_only)
+        self._empty = False
         self._document: Optional[ThemeDocument] = None
         self._doc: dict = {}
         self._kind = schema.SCRIPTURE
@@ -546,12 +558,15 @@ class ThemePropertyEditor(QWidget):
         # Everything below reads ui.theme_kit.panel_layout, never these numbers.
         root.setContentsMargins(PANEL_PAD, 8, PANEL_PAD, 8)
         root.setSpacing(6)
-        self._pages = SegmentedToggle(
-            [ChoiceOption("canvas", "Canvas"),
-             ChoiceOption("container", "Container"),
-             ChoiceOption("blocks", "Blocks")], "canvas")
+        choices = [ChoiceOption("canvas", "Canvas"),
+                   ChoiceOption("container", "Container")]
+        self._pages = SegmentedToggle(choices, "canvas")
         self._pages.changed.connect(self._on_page)
         root.addWidget(self._pages)
+        if self._text_only:
+            # No page switch: this panel always shows the selected
+            # container's text style.
+            self._pages.hide()
 
         self._scroll = QScrollArea(self)
         self._scroll.setWidgetResizable(True)
@@ -617,6 +632,7 @@ class ThemePropertyEditor(QWidget):
         """Load a read-model snapshot without resetting the visible page."""
         first = (not self._loaded) if first is None else first
         current = self.container_id()
+        self._empty = False
         self._loading = True
         try:
             self._doc = copy.deepcopy(theme) if isinstance(theme, dict) else {}
@@ -660,7 +676,14 @@ class ThemePropertyEditor(QWidget):
         return [".".join(str(part) for part in path)
                 for path in self._current_paths()]
 
+    def show_empty(self) -> None:
+        """Show that the Stage has no selection (empty-canvas click)."""
+        self._empty = True
+        self._rebuild()
+
     def container_id(self) -> str:
+        if self._empty:
+            return ""
         containers = self._containers()
         if 0 <= self._container_index < len(containers):
             container = containers[self._container_index]
@@ -670,13 +693,30 @@ class ThemePropertyEditor(QWidget):
 
     def set_selected_container(self, container_id: str) -> None:
         """Follow the tab's single selection without emitting it back."""
+        if not container_id:
+            self.show_empty()
+            return
         for index, container in enumerate(self._containers()):
             if isinstance(container, dict) and \
                     str(container.get("id", "")) == container_id:
-                if index == self._container_index:
+                was_empty = self._empty
+                self._empty = False
+                if index == self._container_index and not was_empty:
+                    return
+                if self._text_only and not was_empty and self._text_prefixes:
+                    # Prompt J: the text page is built once; only the values
+                    # and the type-specific row visibility change.
+                    self._rebind_text(index)
+                    return
+                if (not was_empty and not self._text_only
+                        and self._page() == "container"
+                        and self._container_prefixes
+                        and self._container_structure(index)
+                        == self._container_structure(self._container_index)):
+                    self._rebind_container(index)
                     return
                 self._container_index = index
-                if self._page() in ("container", "blocks"):
+                if self._text_only or self._page() == "container":
                     self._rebuild()
                 return
 
@@ -684,17 +724,16 @@ class ThemePropertyEditor(QWidget):
         return self._block
 
     def set_selected_block(self, block: str) -> None:
-        """Follow the Animations panel target without emitting it back."""
+        """Follow the Animations panel target.
+
+        There is no Blocks page any more; the text style lives in the Stage's
+        bar. The target is still remembered for the animation panel's own
+        path, but it never moves this panel.
+        """
         allowed = list(schema.BLOCK_IDS.get(self._kind, ()))
         if block not in allowed:
             return
-        changed = block != self._block
         self._block = block
-        on_blocks = self._page() == "blocks"
-        if not on_blocks:
-            self._pages.set_value("blocks")
-        if changed or not on_blocks:
-            self._rebuild()
 
     # ── document access ─────────────────────────────────────────────────────
     def _container_ids(self) -> list[str]:
@@ -774,9 +813,11 @@ class ThemePropertyEditor(QWidget):
             return ("canvas",)
         if self._page() == "container":
             return ("containers", self._container_index)
-        return ("containers", self._container_index, "blocks", self._block)
+        return ("containers", self._container_index, "blocks", "text")
 
     def _page(self) -> str:
+        if self._text_only:
+            return "text"
         return self._pages.value() or "canvas"
 
     def _on_page(self, _value: str) -> None:
@@ -807,44 +848,227 @@ class ThemePropertyEditor(QWidget):
         self._size_fields: dict[str, NumberField] = {}
         self._size_rows: dict[str, PropertyRow] = {}
         self._identity: Optional[_ContainerIdentity] = None
+        self._type_pills = None
+        self._type_controls = {}
+        self._group_bg: Optional[dict] = None
+        #: Text page only: mutable bindings rebound on selection (Prompt J).
+        self._bound_paths: list[list] = []
+        self._bound_widgets: list[tuple[QWidget, dict, list]] = []
+        self._sides_fields: list[tuple[Any, Any, dict]] = []
+        self._text_prefixes: list[list] = []
+        self._container_prefixes: list[list] = []
+        self._type_pills: Optional[Any] = None
+        self._type_controls: dict[str, Any] = {}
+        self._text_verse_section: Optional[PropertySection] = None
+        self._text_none_note: Optional[QLabel] = None
+        self._text_split_section: Optional[PropertySection] = None
+        self._split_editor: Optional[SplitEditor] = None
+        self._split_prefix: Optional[list] = None
+        self._split_builder: Optional[Any] = None
         page = self._page()
-        if page == "canvas":
+        if self._empty:
+            self._layout.addWidget(self._note_label(
+                "No container selected. Click one on the Stage or in the "
+                "containers list."))
+        elif page == "canvas":
             self._add_specs(CANVAS_SPECS, ("canvas",))
             self._add_slide_options()
         elif page == "container":
-            prefix = ("containers", self._container_index)
+            prefix = ["containers", self._container_index]
+            self._container_prefixes = [prefix]
             self._add_container_layout(CONTAINER_LAYOUT, prefix)
             self._wire_size_fields(prefix)
             self._refresh_container_shadow_state()
         else:
-            self._add_block_bar()
-            prefix = ("containers", self._container_index, "blocks",
-                      self._block)
-            content_type = str(self._get(
-                ("containers", self._container_index, "type"))
-                or schema.CONTENT_TYPE_DEFAULT)
-            if self._block == "text" and content_type == "none":
-                # The stored style stays in the file; showing controls that
-                # change nothing is dead UI, so a note takes their place.
-                self._layout.addWidget(self._note_label(
-                    "This container shows no text. The stored text style is "
-                    "kept and returns when the type changes."))
-            else:
-                self._add_specs(block_specs(self._block), prefix)
-                if self._block in schema.SPLIT_BLOCKS:
-                    self._add_split_editor(prefix)
-            if self._block == "text" and content_type == "verse":
-                # Verse numbers are a sub-style of the verse text, so they
-                # live on the Text tab rather than on a block of their own.
-                section = PropertySection("Verse numbers", expanded=True)
-                for spec in VERSE_NUM_SPECS:
-                    self._add_container_item(section, spec, prefix)
-                self._layout.addWidget(section)
+            self._build_text_page()
         self._layout.addStretch(1)
         self._layout.activate()
         self._align_page_rows()
         self._refresh_size_markers()
         self._note.setText(self._content_warnings())
+
+    def _build_text_page(self) -> None:
+        """The Stage bar's text style for the selected container.
+
+        Built once for every content type, with the type-specific rows
+        hidden, so selecting another container only rebinds values (Prompt J).
+        The Body block has no place of its own: its layout values (align, gap,
+        padding) move under *Layout* here and keep their stored paths
+        (``blocks.body.*``), so no file migration is involved.
+        """
+        prefix = ["containers", self._container_index, "blocks", "text"]
+        self._text_prefixes.append(prefix)
+        self._text_none_note = self._note_label(
+            "This container shows no text. The stored text style is "
+            "kept and returns when the type changes.")
+        self._layout.addWidget(self._text_none_note)
+        self._add_specs(block_specs("text"), prefix)
+        if "text" in schema.SPLIT_BLOCKS:
+            self._add_split_editor(prefix)
+        self._add_text_layout_section()
+        # Verse numbers are a sub-style of the verse text. It is built for
+        # every content type and hidden when the type is not `verse`, so a
+        # verse -> translation selection needs no rebuild.
+        section = PropertySection("Verse numbers", expanded=True)
+        for spec in VERSE_NUM_SPECS:
+            self._add_container_item(section, spec, prefix)
+        self._layout.addWidget(section)
+        self._text_verse_section = section
+        self._sync_text_type_rows()
+
+    def _sync_text_type_rows(self) -> None:
+        """Show the rows that belong to the selected container's type.
+
+        The page is uniform on purpose (Prompt J): verse has a Verse numbers
+        section, `none` hides every style row, and every other type shows the
+        same rows. Keeping this in one place means selection never rebuilds.
+        """
+        content_type = str(self._get(
+            ("containers", self._container_index, "type"))
+            or schema.CONTENT_TYPE_DEFAULT)
+        is_none = content_type == "none"
+        if self._text_none_note is not None:
+            self._text_none_note.setVisible(is_none)
+        for index in range(self._layout.count()):
+            widget = self._layout.itemAt(index).widget()
+            if widget is None or widget is self._text_none_note:
+                continue
+            widget.setVisible(not is_none)
+        if self._text_verse_section is not None:
+            self._text_verse_section.setVisible(
+                not is_none and content_type == "verse")
+
+    def _rebind_text(self, index: int) -> None:
+        """Point the existing text rows at another container (no rebuild)."""
+        if not self._text_prefixes:
+            return
+        previous_index = self._container_index
+        self._loading = True
+        try:
+            self._container_index = int(index)
+            for prefix in self._text_prefixes:
+                prefix[1] = self._container_index
+            for path in self._bound_paths:
+                if len(path) > 1 and path[0] == "containers":
+                    path[1] = self._container_index
+            for widget, spec, path in self._bound_widgets:
+                self._set_widget_value(widget, spec, self._get(path))
+            for widget, prefix, spec in self._sides_fields:
+                self._reload_sides(widget, prefix, spec)
+            self._sync_text_type_rows()
+            self._sync_text_split()
+            self._note.setText(self._content_warnings())
+        finally:
+            self._loading = False
+        if previous_index != self._container_index:
+            self._align_page_rows()
+
+    def _container_structure(self, index: int) -> tuple[bool, bool]:
+        """Rows that are conditional on group membership, not values.
+
+        A shared-background member replaces its paint rows with a note and a
+        group root gains group-background rows, so those selections still
+        rebuild. Everything else in the container page is uniform.
+        """
+        containers = self._containers()
+        if not (0 <= index < len(containers)) or not isinstance(
+                containers[index], dict):
+            return (False, False)
+        cid = str(containers[index].get("id", ""))
+        # Group-background rows are built (hidden) for every container, so
+        # only a shared-background member's note substitutes for paint rows.
+        return (bool(self._shared_root_for(cid)), False)
+
+    def _rebind_container(self, index: int) -> None:
+        """Point the existing container rows at another container."""
+        previous = self._container_index
+        self._loading = True
+        try:
+            self._container_index = int(index)
+            for prefix in self._container_prefixes:
+                prefix[1] = self._container_index
+            for path in self._bound_paths:
+                if len(path) > 1 and path[0] == "containers":
+                    path[1] = self._container_index
+            for widget, spec, path in self._bound_widgets:
+                self._set_widget_value(widget, spec, self._get(path))
+            if self._identity is not None:
+                self._identity.set_current(self.container_id())
+            self._sync_type_block()
+            self._sync_position()
+            self._sync_group_background()
+            self._refresh_container_shadow_state()
+            self._refresh_size_markers()
+            self._note.setText(self._content_warnings())
+        finally:
+            self._loading = False
+        if previous != self._container_index:
+            self._align_page_rows()
+
+    def _set_widget_value(self, widget: QWidget, spec: dict,
+                          initial: Any) -> None:
+        """Load one bound widget without emitting a change."""
+        kind = spec["kind"]
+        if initial is None and kind == "float":
+            initial = self._float_default(spec)
+        if kind in ("int", "float"):
+            value = initial
+        elif kind in ("length", "length_null"):
+            value = _length_text(initial)
+        elif kind == "bool":
+            value = bool(initial)
+        elif kind == "enum":
+            options = spec.get("options") or []
+            value = initial if initial in options else (
+                options[0] if options else "")
+        elif kind in ("text", "font"):
+            value = str(initial or "")
+        elif kind in ("border", "shadow", "shadow_no_shared", "backdrop"):
+            value = initial or "none"
+        elif kind in ("color", "paint"):
+            value = str(initial or "")
+        else:
+            value = initial
+        if hasattr(widget, "set_value"):
+            try:
+                widget.set_value(value, emit=False)
+            except TypeError:
+                widget.set_value(value)
+        elif hasattr(widget, "setText"):
+            widget.setText(str(value))
+
+    def _sync_text_split(self) -> None:
+        """Keep the lazy Split editor aligned with the selected container."""
+        section = self._text_split_section
+        prefix = self._split_prefix
+        if section is None or prefix is None:
+            return
+        split = self._split_value(prefix)
+        section.set_expanded(isinstance(split, dict))
+        if isinstance(split, dict) and self._split_editor is None:
+            if self._split_builder is not None:
+                self._split_builder()
+            return
+        if self._split_editor is not None:
+            self._split_editor.set_value(split if isinstance(split, dict)
+                                        else None)
+
+    def _add_text_layout_section(self) -> None:
+        """Body's align/gap/padding, folded into the text style.
+
+        The rows read and write ``blocks.body.*`` exactly as before; only the
+        place they are shown changed. The text box is what they position, so
+        they belong with the text.
+        """
+        prefix = ["containers", self._container_index, "blocks", "body"]
+        self._text_prefixes.append(prefix)
+        section = PropertySection("Layout", expanded=True)
+        specs = [spec for spec in block_specs("body")
+                 if spec["kind"] != "note"]
+        self._add_specs(specs, prefix, section=section)
+        section.add_widget(self._note_label(
+            "Align places the text inside the container; padding insets it."))
+        self._layout.addWidget(section)
 
     def _align_page_rows(self) -> None:
         """Align the page's rows to the widest label, nesting included."""
@@ -867,22 +1091,49 @@ class ThemePropertyEditor(QWidget):
         super().showEvent(event)
         self._align_page_rows()
 
-    def _add_split_editor(self, prefix: tuple) -> None:
+    def _add_split_editor(self, prefix: list) -> None:
         block = self._get(prefix)
         animation = block.get("animation") if isinstance(block, dict) else None
         split = animation.get("split") if isinstance(animation, dict) else None
-        library, builtins = definitions_for(self._doc)
-        editor = SplitEditor(
-            split if isinstance(split, dict) else None,
-            library=library, builtins=builtins, palette=self._palette,
-            defaults=schema.split_defaults(),
-            unit_labels=("First line", "Rest"),
-        )
-        editor.changed.connect(
-            lambda value, p=prefix: self._write_split(p, value))
-        section = PropertySection("Split", expanded=isinstance(split, dict))
-        section.add_widget(editor)
+        expanded = isinstance(split, dict)
+        section = PropertySection("Split", expanded=expanded)
         self._layout.addWidget(section)
+        self._text_split_section = section
+        self._split_prefix = prefix
+
+        def build() -> None:
+            """Construct the editor on first expand (Prompt J lazy body)."""
+            if self._split_editor is not None:
+                return
+            self._split_built_for = self._container_index
+            value = self._split_value(prefix)
+            library, builtins = definitions_for(self._doc)
+            editor = SplitEditor(
+                value,
+                library=library, builtins=builtins, palette=self._palette,
+                defaults=schema.split_defaults(),
+                unit_labels=("First line", "Rest"),
+            )
+            editor.changed.connect(
+                lambda new, p=prefix: self._write_split(p, new))
+            section.add_widget(editor)
+            self._split_editor = editor
+
+        def on_expanded(_key: str, is_open: bool) -> None:
+            if is_open:
+                build()
+            self._on_group_toggled(_key, is_open)
+
+        section.expanded_changed.connect(on_expanded)
+        self._split_builder = build
+        if expanded:
+            build()
+
+    def _split_value(self, prefix: list) -> Any:
+        block = self._get(prefix)
+        animation = block.get("animation") if isinstance(block, dict) else None
+        split = animation.get("split") if isinstance(animation, dict) else None
+        return split if isinstance(split, dict) else None
 
     def _write_split(self, prefix: tuple, value: Any) -> None:
         block = (self._document.get(prefix) if self._document is not None
@@ -902,7 +1153,7 @@ class ThemePropertyEditor(QWidget):
                            if key not in ("by", "stagger_ms", "first", "rest",
                                           "look")}
             animation["split"] = {**unknown, **dict(value)}
-        self._write(prefix + ("animation",), animation or None)
+        self._write([*prefix, "animation"], animation or None)
         self._after_edit("split")
 
     # ── container page (tiered) ────────────────────────────────────────────
@@ -950,7 +1201,7 @@ class ThemePropertyEditor(QWidget):
                 "the group."))
             return
 
-        path = prefix + tuple(spec["path"])
+        path = self._joined_path(prefix, spec["path"])
         initial = self._get(path)
         if initial is None and kind == "float":
             initial = self._float_default(spec)
@@ -961,7 +1212,7 @@ class ThemePropertyEditor(QWidget):
                           full_width=self._stacked(spec, widget))
         self._bind(widget, path, spec)
         if isinstance(widget, NumberField):
-            self._field_widgets[path] = widget
+            self._field_widgets[tuple(path)] = widget
         leaf = str(spec["path"][-1])
         if leaf in _SIZE_LEAVES:
             self._size_rows[leaf] = row
@@ -990,7 +1241,7 @@ class ThemePropertyEditor(QWidget):
 
     def _add_container_sub(self, group: ParamGroup, spec: dict,
                            prefix: tuple) -> None:
-        path = prefix + tuple(spec["path"])
+        path = self._joined_path(prefix, spec["path"])
         widget = self._make(spec, self._get(path))
         if widget is None:
             return
@@ -1000,7 +1251,7 @@ class ThemePropertyEditor(QWidget):
         row.set_disclosure(False, reserve=True)
         self._bind(widget, path, spec)
         if isinstance(widget, NumberField):
-            self._field_widgets[path] = widget
+            self._field_widgets[tuple(path)] = widget
         leaf = str(spec["path"][-1])
         if leaf in _SIZE_LEAVES:
             self._size_rows[leaf] = row
@@ -1030,15 +1281,17 @@ class ThemePropertyEditor(QWidget):
                            full_width=True)
 
     # ── content type (round 7) ──────────────────────────────────────────────
-    def _add_type_block(self, section: PropertySection, prefix: tuple) -> None:
-        """The five type pills and the row that belongs to the chosen one.
+    def _add_type_block(self, section: PropertySection, prefix: list) -> None:
+        """The five type pills and every type-specific row, built once.
 
+        All three variants are built once and only the chosen one is shown,
+        so selecting another container never rebuilds this block (Prompt J).
         One small block: every option is visible, the chosen pill is lit and
         the others are dimmed. At the 240 px sidebar the five labels wrap to
         two rows inside the same block (ChipSelect's own flow layout); there
         is no dropdown and no popover.
         """
-        current = str(self._get(prefix + ("type",))
+        current = str(self._get(self._joined_path(prefix, ("type",)))
                       or schema.CONTENT_TYPE_DEFAULT)
         if current not in schema.CONTENT_TYPES:
             current = schema.CONTENT_TYPE_DEFAULT
@@ -1046,6 +1299,7 @@ class ThemePropertyEditor(QWidget):
             [ChoiceOption(value, value.title())
              for value in schema.CONTENT_TYPES], current)
         pills.set_accessible_label("Container type")
+        self._type_pills = pills
         row = PropertyRow("Type", pills, label_width=76, full_width=True)
         row.set_disclosure(False, reserve=True)
         section.add_row(row)
@@ -1056,45 +1310,69 @@ class ThemePropertyEditor(QWidget):
         holder_layout = QVBoxLayout(holder)
         holder_layout.setContentsMargins(0, 0, 0, 0)
         holder_layout.setSpacing(6)
-        self._fill_type_rows(holder_layout, prefix, current)
-        section.add_widget(holder)
+        slot_path = self._joined_path(prefix, ("slot",))
+        edit = TextInput(str(self._get(slot_path) or schema.SLOT_DEFAULT))
+        slot_row = PropertyRow("Slot", edit, label_width=76, full_width=True)
+        slot_row.set_disclosure(False, reserve=True)
+        holder_layout.addWidget(slot_row)
+        _connect(edit, lambda *_a: self._write_and_refresh(
+            slot_path, str(_widget_value(edit) or "").strip()
+            or schema.SLOT_DEFAULT, "slot"))
+        slot_note = self._note_label(
+            "The operator text slot this container shows. Two custom "
+            "containers can name different slots.")
+        holder_layout.addWidget(slot_note)
 
-    def _fill_type_rows(self, layout: QVBoxLayout, prefix: tuple,
-                        content_type: str) -> None:
-        """Custom names its slot, verse owns its number switch, none keeps a
-        note instead of dead controls."""
-        if content_type == "custom":
-            edit = TextInput(str(self._get(prefix + ("slot",))
-                                 or schema.SLOT_DEFAULT))
-            row = PropertyRow("Slot", edit, label_width=76, full_width=True)
-            row.set_disclosure(False, reserve=True)
-            layout.addWidget(row)
-            _connect(edit, lambda *_a: self._write_and_refresh(
-                prefix + ("slot",),
-                str(_widget_value(edit) or "").strip() or schema.SLOT_DEFAULT,
-                "slot"))
-            layout.addWidget(self._note_label(
-                "The operator text slot this container shows. Two custom "
-                "containers can name different slots."))
+        verse_path = self._joined_path(prefix, ("show_verse_numbers",))
+        stored = self._get(verse_path)
+        switch = Switch(True if stored is None else bool(stored))
+        verse_row = PropertyRow("Verse nums", switch, label_width=76)
+        verse_row.set_disclosure(False, reserve=True)
+        holder_layout.addWidget(verse_row)
+        _connect(switch, lambda *_a: self._write_and_refresh(
+            verse_path, bool(_widget_value(switch)), "show_verse_numbers"))
+        verse_note = self._note_label(
+            "Verse number styling is part of the verse text: Text tab, "
+            "Verse numbers section.")
+        holder_layout.addWidget(verse_note)
+
+        none_note = self._note_label(
+            "This container shows no text. Its background, border, "
+            "shadow, position and group still render.")
+        holder_layout.addWidget(none_note)
+        self._type_controls = {
+            "slot_row": slot_row, "slot_note": slot_note, "slot": edit,
+            "verse_row": verse_row, "verse_note": verse_note,
+            "verse": switch, "none_note": none_note,
+        }
+        section.add_widget(holder)
+        self._sync_type_block()
+
+    def _sync_type_block(self) -> None:
+        """Show the chosen type's rows and reload their values."""
+        controls = self._type_controls
+        if self._type_pills is None or not controls:
             return
-        if content_type == "verse":
-            stored = self._get(prefix + ("show_verse_numbers",))
-            switch = Switch(True if stored is None else bool(stored))
-            row = PropertyRow("Verse nums", switch, label_width=76,
-                              full_width=True)
-            row.set_disclosure(False, reserve=True)
-            layout.addWidget(row)
-            _connect(switch, lambda *_a: self._write_and_refresh(
-                prefix + ("show_verse_numbers",),
-                bool(_widget_value(switch)), "show_verse_numbers"))
-            layout.addWidget(self._note_label(
-                "Verse number styling is part of the verse text: Text tab, "
-                "Verse numbers section."))
-            return
-        if content_type == "none":
-            layout.addWidget(self._note_label(
-                "This container shows no text. Its background, border, "
-                "shadow, position and group still render."))
+        prefix = self._container_prefixes[0] if self._container_prefixes \
+            else ["containers", self._container_index]
+        current = str(self._get(self._joined_path(prefix, ("type",)))
+                      or schema.CONTENT_TYPE_DEFAULT)
+        if current not in schema.CONTENT_TYPES:
+            current = schema.CONTENT_TYPE_DEFAULT
+        self._type_pills.set_value(current)
+        is_custom = current == "custom"
+        is_verse = current == "verse"
+        controls["slot_row"].setVisible(is_custom)
+        controls["slot_note"].setVisible(is_custom)
+        controls["verse_row"].setVisible(is_verse)
+        controls["verse_note"].setVisible(is_verse)
+        controls["none_note"].setVisible(current == "none")
+        controls["slot"].setText(str(
+            self._get(self._joined_path(prefix, ("slot",)))
+            or schema.SLOT_DEFAULT))
+        stored = self._get(self._joined_path(
+            prefix, ("show_verse_numbers",)))
+        controls["verse"].set_value(True if stored is None else bool(stored))
 
     def _write_and_refresh(self, path: tuple, value: Any, key: str) -> None:
         """One document write, then the editor's usual validation refresh."""
@@ -1114,7 +1392,7 @@ class ThemePropertyEditor(QWidget):
             return
         self._write(path, value)
         self._after_edit("type")
-        self._rebuild()
+        self._sync_type_block()
 
     def _content_warnings(self) -> str:
         """Say when the theme carries no container for a content type.
@@ -1153,50 +1431,91 @@ class ThemePropertyEditor(QWidget):
         return ""
 
     def _add_group_background_rows(self, section: PropertySection) -> None:
-        """Root-only: share the group's look, with optional padding."""
-        prefix = self._prefix()
-        share = Switch(bool(self._get(prefix + ("group_background",))))
-        stored_pad = self._get(prefix + ("group_padding",))
+        """Share the group's look, with optional padding.
+
+        The rows exist on every container and are shown only on a group root
+        with members; that keeps selection a value rebind (Prompt J).
+        """
+        prefix = self._container_prefixes[0] if self._container_prefixes \
+            else list(self._prefix())
+        share = Switch(bool(self._get(
+            self._joined_path(prefix, ("group_background",)))))
+        stored_pad = self._get(
+            self._joined_path(prefix, ("group_padding",)))
         pad = Switch(False if stored_pad is None else bool(stored_pad))
-        value = self._get(prefix + ("group_padding_px",))
+        value = self._get(
+            self._joined_path(prefix, ("group_padding_px",)))
         pad_px = NumberField(
             schema.GROUP_PADDING_DEFAULT if value is None else value,
             integer=True, minimum=0, maximum=400, label="Group padding")
 
-        share_row = PropertyRow("Share background", share, label_width=76,
-                                full_width=True)
+        share_row = PropertyRow("Share background", share, label_width=76)
         pad_row = PropertyRow("Padding", pad, label_width=76, full_width=True)
         px_row = PropertyRow("Pad px", pad_px, label_width=76)
         for row in (share_row, pad_row, px_row):
             row.set_disclosure(False, reserve=True)
             section.add_row(row)
         self._page_rows.append(px_row)
+        self._group_bg = {
+            "prefix": prefix, "share": share, "pad": pad, "px": pad_px,
+            "share_row": share_row, "pad_row": pad_row, "px_row": px_row,
+        }
 
         def sync_visible() -> None:
-            on = bool(share.value())
+            members = geometry.group_members(self._containers(),
+                                             self.container_id())
+            root = bool(members and members[0] == self.container_id()
+                        and len(members) > 1)
+            share_row.setVisible(root)
+            on = root and bool(share.value())
             pad_row.setVisible(on)
             px_row.setVisible(on and bool(pad.value()))
 
         def on_share(checked: bool) -> None:
-            self._write_and_refresh(prefix + ("group_background",),
-                                    bool(checked), "group_background")
+            self._write_and_refresh(
+                self._joined_path(prefix, ("group_background",)),
+                bool(checked), "group_background")
             sync_visible()
 
         def on_pad(checked: bool) -> None:
-            self._write_and_refresh(prefix + ("group_padding",),
-                                    bool(checked), "group_padding")
+            self._write_and_refresh(
+                self._joined_path(prefix, ("group_padding",)),
+                bool(checked), "group_padding")
             sync_visible()
 
         def on_px(*_a) -> None:
             number = pad_px.numeric_value()
             self._write_and_refresh(
-                prefix + ("group_padding_px",),
+                self._joined_path(prefix, ("group_padding_px",)),
                 None if number is None else int(number), "group_padding_px")
 
         _connect(share, on_share)
         _connect(pad, on_pad)
         _connect(pad_px, on_px)
         sync_visible()
+        return sync_visible
+
+    def _sync_group_background(self) -> None:
+        controls = self._group_bg
+        if controls is None:
+            return
+        prefix = controls["prefix"]
+        controls["share"].set_value(bool(self._get(
+            self._joined_path(prefix, ("group_background",)))))
+        stored_pad = self._get(self._joined_path(prefix, ("group_padding",)))
+        controls["pad"].set_value(
+            False if stored_pad is None else bool(stored_pad))
+        value = self._get(self._joined_path(prefix, ("group_padding_px",)))
+        controls["px"].set_value(
+            schema.GROUP_PADDING_DEFAULT if value is None else value)
+        members = geometry.group_members(self._containers(),
+                                         self.container_id())
+        root = bool(members and members[0] == self.container_id()
+                    and len(members) > 1)
+        controls["share_row"].setVisible(root)
+        on = root and bool(controls["share"].value())
+        controls["pad_row"].setVisible(on)
+        controls["px_row"].setVisible(on and bool(controls["pad"].value()))
 
     def _note_label(self, text: str) -> QLabel:
         note = QLabel(str(text))
@@ -1289,10 +1608,9 @@ class ThemePropertyEditor(QWidget):
         section.add_widget(group_note)
         # Shared group background: the toggle lives on the root, directly
         # under that note, and only when there is a group to share with.
-        members = geometry.group_members(self._containers(),
-                                         self.container_id())
-        if members and members[0] == self.container_id() and len(members) > 1:
-            self._add_group_background_rows(section)
+        # Built for every container and hidden off the group root, so a
+        # selection never changes the Position section's row structure.
+        self._add_group_background_rows(section)
         add("Mode", mode, full=True, key="mode")
         # A note, not a control: it has no row chrome and never takes width
         # from the fields (docs/PANEL_ORGANIZATION.md §2).
@@ -1782,8 +2100,10 @@ class ThemePropertyEditor(QWidget):
             specs = CANVAS_SPECS
         elif self._page() == "container":
             specs = CONTAINER_SPECS
+        elif self._page() == "text":
+            specs = block_specs("text")
         else:
-            specs = block_specs(self._block)
+            specs = []
         paths: list[tuple] = []
         if self._page() == "container":
             # The Position section builds its rows itself; its three keys are
@@ -1806,12 +2126,15 @@ class ThemePropertyEditor(QWidget):
                              for side in ("top", "right", "bottom", "left"))
             else:
                 paths.append(prefix + tuple(spec["path"]))
-        if self._page() == "blocks" and self._block == "text":
+        if self._page() == "text":
             content_type = self._get(("containers", self._container_index,
                                       "type"))
             if content_type == "verse":
                 paths.extend(prefix + tuple(spec["path"])
                              for spec in VERSE_NUM_SPECS)
+            body = ("containers", self._container_index, "blocks", "body")
+            paths.extend(body + (key,) for key in ("valign", "gap",
+                                                   "padding"))
         return paths
 
     def _wire_size_fields(self, prefix: tuple) -> None:
@@ -1822,7 +2145,8 @@ class ThemePropertyEditor(QWidget):
         Min raises Max". Each edit decides what it moves (``_size_edits``).
         """
         for leaf in _SIZE_LEAVES:
-            widget = self._field_widgets.get(prefix + (leaf,))
+            widget = self._field_widgets.get(
+                tuple(self._joined_path(prefix, (leaf,))))
             if isinstance(widget, NumberField):
                 self._size_fields[leaf] = widget
         for leaf in ("width", "height"):
@@ -1871,12 +2195,14 @@ class ThemePropertyEditor(QWidget):
                 and low > high:
             # Raising Min raises Max instead of clamping Min back.
             self._set_size_widget(self._size_fields[high_leaf], low)
-            edits.append((prefix + (high_leaf,), _size_number(low)))
+            edits.append((self._joined_path(prefix, (high_leaf,)),
+                          _size_number(low)))
         elif leaf == high_leaf and low is not None and high is not None \
                 and high < low:
             # Lowering Max lowers Min.
             self._set_size_widget(self._size_fields[low_leaf], high)
-            edits.append((prefix + (low_leaf,), _size_number(high)))
+            edits.append((self._joined_path(prefix, (low_leaf,)),
+                          _size_number(high)))
         elif leaf == axis:
             rendered = self._rendered_size(axis)
             if rendered is not None and preferred is not None \
@@ -1920,15 +2246,17 @@ class ThemePropertyEditor(QWidget):
             else:
                 row.set_warning(f"Renders as {rendered:g}px")
 
-    def _add_specs(self, specs: list[dict], prefix: tuple) -> None:
+    def _add_specs(self, specs: list[dict], prefix: tuple,
+                   section: Optional[PropertySection] = None) -> None:
+        target = section if section is not None else self._layout
         for spec in specs:
             if spec["kind"] == "note":
-                self._layout.addWidget(self._note_label(spec.get("text", "")))
+                target.addWidget(self._note_label(spec.get("text", "")))
                 continue
             if spec["kind"] == "sides":
-                self._add_sides(spec, prefix)
+                self._add_sides(spec, prefix, section=section)
                 continue
-            path = prefix + tuple(spec["path"])
+            path = self._joined_path(prefix, spec["path"])
             initial = self._get(path)
             if initial is None and spec["kind"] == "float":
                 initial = self._float_default(spec)
@@ -1938,27 +2266,33 @@ class ThemePropertyEditor(QWidget):
             chips = isinstance(widget, ChipSelect)
             row = PropertyRow(spec["label"], widget, label_width=76,
                               full_width=spec.get("full", False) or chips)
-            self._layout.addWidget(row)
+            if section is not None:
+                row.set_disclosure(False, reserve=True)
+                section.add_row(row)
+            else:
+                target.addWidget(row)
             if not row._full_width:
                 self._page_rows.append(row)
             self._bind(widget, path, spec)
             if isinstance(widget, NumberField):
-                self._field_widgets[path] = widget
-            if path == ("canvas", "background"):
+                self._field_widgets[tuple(path)] = widget
+            if tuple(path) == ("canvas", "background"):
                 # The reset glyph restores the schema default through the same
                 # document write every other background edit uses.
                 row.reset_requested.connect(
                     lambda _checked=False, target=path, control=widget:
                     self._reset_paint(target, control))
 
-    def _add_sides(self, spec: dict, prefix: tuple) -> None:
+    def _add_sides(self, spec: dict, prefix: tuple,
+                   section: Optional[PropertySection] = None) -> None:
         base = str(spec["base"])
         template = str(spec.get("template", base + "_{side}"))
         values: dict = {}
-        for name, value in ((base, self._get(prefix + (base,))),
-                            *((side, self._get(prefix + (template.format(
-                                side=side),))) for side in
-                              ("top", "right", "bottom", "left"))):
+        for name, value in ((base, self._get(
+                                self._joined_path(prefix, (base,)))),
+                            *((side, self._get(self._joined_path(
+                                prefix, (template.format(side=side),))))
+                              for side in ("top", "right", "bottom", "left"))):
             values[name] = _length_text(value)
         widget = FourSideField(
             values, base_key=base, side_template=template,
@@ -1967,13 +2301,19 @@ class ThemePropertyEditor(QWidget):
             maximum=spec.get("maximum", 400))
         row = PropertyRow(spec["label"], widget, label_width=76,
                           full_width=True)
-        self._layout.addWidget(row)
+        if section is not None:
+            row.set_disclosure(False, reserve=True)
+            section.add_row(row)
+        else:
+            self._layout.addWidget(row)
+
+        self._sides_fields.append((widget, prefix, spec))
 
         def changed(*_args) -> None:
             if self._loading:
                 return
             out = widget.value() or {}
-            edits = [(prefix + (key,), _length_doc(value))
+            edits = [(self._joined_path(prefix, (key,)), _length_doc(value))
                      for key, value in out.items()]
             if self._document is not None:
                 self._document.set_many(edits, source=self)
@@ -1984,6 +2324,20 @@ class ThemePropertyEditor(QWidget):
             self._after_edit(base)
 
         _connect(widget, changed)
+
+    def _reload_sides(self, widget: Any, prefix: Any, spec: dict) -> None:
+        """Reload a FourSideField from another container without signalling."""
+        base = str(spec["base"])
+        template = str(spec.get("template", base + "_{side}"))
+        values = {base: _length_text(
+            self._get(self._joined_path(prefix, (base,))))}
+        for side in ("top", "right", "bottom", "left"):
+            values[side] = _length_text(self._get(
+                self._joined_path(prefix, (template.format(side=side),))))
+        try:
+            widget.set_value(values, emit=False)
+        except TypeError:
+            widget.set_value(values)
 
     # ── widgets ─────────────────────────────────────────────────────────────
     def _float_default(self, spec: dict) -> float:
@@ -1996,8 +2350,8 @@ class ThemePropertyEditor(QWidget):
         if isinstance(explicit, (int, float)) and not isinstance(explicit, bool):
             return float(explicit)
         key = spec["path"][-1] if spec["path"] else ""
-        if self._page() == "blocks":
-            value = schema.block_defaults(self._block).get(key)
+        if self._page() == "text":
+            value = schema.block_defaults("text").get(key)
             if isinstance(value, (int, float)) and not isinstance(value, bool):
                 return float(value)
         return 0.0
@@ -2084,7 +2438,20 @@ class ThemePropertyEditor(QWidget):
             return TextInput(str(initial or ""))
         return None
 
-    def _bind(self, widget: QWidget, path: tuple, spec: dict) -> None:
+    @staticmethod
+    def _joined_path(prefix: Any, relative: Any) -> Any:
+        """Keep text bindings mutable, every other page a tuple."""
+        if isinstance(prefix, list):
+            return [*prefix, *tuple(relative)]
+        return tuple(prefix) + tuple(relative)
+
+    def _bind(self, widget: QWidget, path: Any, spec: dict) -> None:
+        if isinstance(path, list):
+            # Prompt J: text-page bindings stay mutable so a selection can
+            # repoint them at another container index without rebuilding.
+            self._bound_paths.append(path)
+            self._bound_widgets.append((widget, spec, path))
+
         def changed(*_args) -> None:
             if self._loading:
                 return

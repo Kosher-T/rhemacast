@@ -71,10 +71,14 @@ class ThemePreview(QWidget):
     clicked = pyqtSignal()
 
     def __init__(self, verse_key: str = "popup", label: str = "",
-                 min_width: int = 320, max_width: int = 840, parent=None):
+                 min_width: int = 320, max_width: int = 840, parent=None,
+                 aspect: float | None = 16.0 / 9.0):
         super().__init__(parent)
         self._verse_key = verse_key
         self._theme_data: dict | None = None
+        # ``aspect=None`` is the Stage: the page already fits the theme's own
+        # canvas, so there is no fixed 16:9 wrapper to fight it.
+        self._aspect = aspect
 
         self.setStyleSheet("background: transparent; border: none;")
 
@@ -107,12 +111,16 @@ class ThemePreview(QWidget):
         frame_inner.setContentsMargins(0, 0, 0, 0)
         frame_inner.addWidget(self._view)
 
-        # AspectRatioWidget wraps the frame — same as LivePreviewPanel
-        self._ar = AspectRatioWidget(
-            self._frame, aspect_ratio=16.0 / 9.0,
-            min_width=min_width, max_width=max_width
-        )
-        layout.addWidget(self._ar, 1)
+        if aspect is None:
+            self._ar = None
+            layout.addWidget(self._frame, 1)
+        else:
+            # AspectRatioWidget wraps the frame — same as LivePreviewPanel
+            self._ar = AspectRatioWidget(
+                self._frame, aspect_ratio=aspect,
+                min_width=min_width, max_width=max_width
+            )
+            layout.addWidget(self._ar, 1)
 
     def _resolved_theme(self, theme_data: dict) -> dict:
         """Resolve a raw v2 theme for display without mutating the document."""

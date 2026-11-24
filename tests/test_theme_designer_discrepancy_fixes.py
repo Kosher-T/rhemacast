@@ -96,12 +96,16 @@ def test_hidden_controls_keep_their_values_through_edit_and_reload(qapp):
     assert "containers.0.label" not in container_paths
     assert "label" not in editor.get_theme()["containers"][0]
 
-    editor._pages.set_value("blocks")
-    editor._on_block("body")
-    assert "containers.0.blocks.body.visible" not in editor.field_paths()
+    from ui.widgets.theme_designer import ThemePropertyEditor
+    text = ThemePropertyEditor(text_only=True)
+    text.bind_document(editor._document, "main")
+    text.show()
+    text_paths = text.field_paths()
+    assert "containers.0.blocks.body.visible" not in text_paths
     # Verse numbers are a sub-style of the text block now; no block of their
     # own is offered.
-    assert "containers.0.blocks.verse_num" not in editor.field_paths()
+    assert "containers.0.blocks.verse_num" not in text_paths
+    text.close()
 
     editor.set_field("canvas.width", 1600)
     before = editor.get_theme()

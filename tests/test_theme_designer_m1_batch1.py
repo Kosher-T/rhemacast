@@ -178,10 +178,17 @@ def _edit_one_field_per_group(tab, raw):
             split_done = True
             break
 
-    # Geometry group: the workspace field emits exactly like an operator edit.
+    # Geometry group: a Stage drag emits exactly like an operator edit.
+    from ui.widgets.theme_designer import container_geometry as geometry
     first_id = tab._container_ids()[0]
     tab._on_container_selected(first_id)
-    tab._workspace.x_field.changed.emit(37)
+    container = next(c for c in containers
+                     if isinstance(c, dict)
+                     and str(c.get("id", "")) == first_id)
+    rect = geometry.container_rect(
+        container, (1920.0, 1080.0), containers)
+    tab._workspace.canvas.changed.emit(
+        first_id, dict(rect, x=rect["x"] + 37))
 
     # Animation group: add a phase the theme does not use, so no authored
     # slot is replaced. If all four exist, add a timing override instead.
@@ -224,24 +231,16 @@ def _edit_one_field_per_group(tab, raw):
         panel._on_split_changed({"by": "word", "stagger_ms": 90})
 
 
-def test_block_selection_drives_animation_panel(designer):
-    """Left Blocks tabs and container selection both steer the right panel."""
+def test_container_selection_drives_animation_panel(designer):
+    """There is no Blocks tab; the animation target follows selection."""
     designer.set_theme("default")
     props = designer._properties_panel
     panel = designer._animations_panel
 
-    props.set_selected_block("text")
-    assert props._page() == "blocks"
-    bar = props.findChild(BlockTabBar)
-    assert bar is not None
-    # A container has one text block plus its layout block: those are the
-    # only two tabs the bar may offer.
-    bar.set_current("body", emit=True)
-    assert panel._block == "body"
-    assert panel._animation_path() == (
-        "containers", 0, "blocks", "body", "animation")
-    bar.set_current("text", emit=True)
-    assert panel._block == "text"
+    # The sidebar offers Canvas and Container only.
+    assert [option.value for option in props._pages._options] == [
+        "canvas", "container"]
+    assert designer._workspace.findChild(BlockTabBar) is None
 
     for index, container_id in enumerate(designer._container_ids()):
         designer._on_container_selected(container_id)
@@ -250,6 +249,9 @@ def test_block_selection_drives_animation_panel(designer):
 
     panel._on_target_changed("body")
     assert props.selected_block() == "body"
+    # The target is remembered for the animation path without pulling the
+    # sidebar to a dead Blocks page.
+    assert props._page() in ("canvas", "container")
 
 
 @pytest.mark.parametrize(
@@ -303,46 +305,31 @@ def test_every_shipped_theme_survives_designer_edit_save_reload(
 
 # ── M1-26 ───────────────────────────────────────────────────────────────────
 
-def test_designer_opens_every_pane_every_block_tab_and_saves(designer, qapp):
+def test_designer_opens_every_pane_and_saves(designer, qapp):
     from ui.theme_kit import BlockTabBar
 
     designer.show()
     designer.set_theme("default")
     qapp.processEvents()
 
-    # Left panel: all three property pages.
+    # Left panel: Canvas and Container only (Blocks is gone).
     props = designer._properties_panel
-    for page in ("canvas", "container", "blocks"):
+    for page in ("canvas", "container"):
         props._pages.set_value(page, emit=True)
         qapp.processEvents()
         assert props._page() == page
         assert props._layout.count() >= 2
+    assert props.findChild(BlockTabBar) is None
 
-    # Every block tab the theme's kind offers.
-    allowed = list(schema.BLOCK_IDS["scripture"])
-    bar = props.findChild(BlockTabBar)
-    assert bar is not None
-    for block in allowed:
-        bar.set_current(block, emit=True)
-        qapp.processEvents()
-        assert props._block == block
-
-    # Centre stack: Preview and Editor (the real workspace).
-    for view, index in (("multi", 0), ("editor", 1)):
-        designer._switch_center_view(view)
-        qapp.processEvents()
-        assert designer._center_stack.currentIndex() == index
+    # One centre view: the Stage mounts the real workspace and the text bar.
+    assert designer._workspace.isVisible()
+    assert designer._workspace.text_panel.isVisibleTo(designer)
 
     # Right panel: Animations and JSON.
     for tab, index in (("animations", 0), ("json", 1)):
         designer._switch_right_tab(tab)
         qapp.processEvents()
         assert designer._right_stack.currentIndex() == index
-
-    # Editor view actually mounts the workspace; canvas becomes visible.
-    designer._switch_center_view("editor")
-    qapp.processEvents()
-    assert designer._workspace.isVisible()
 
     designer._on_save()
     theme_loader.reload_themes()
@@ -351,6 +338,103 @@ def test_designer_opens_every_pane_every_block_tab_and_saves(designer, qapp):
     assert set(_leaves(saved)) == set(_leaves(designer._working_theme))
     assert not designer.is_dirty()
     assert designer.can_unload()[0] is True
+
+
+def _click_container(designer, qapp, container_id):
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtTest import QTest
+
+    strip = designer._workspace.strip
+    row = next(row for row in strip.body.rows
+               if row.box().id == container_id)
+    QTest.mouseClick(row, Qt.MouseButton.LeftButton,
+                     pos=row.rect().center())
+    qapp.processEvents()
+
+
+def test_container_click_stays_under_the_generous_budget(designer, qapp):
+    """The click rebuilds nothing; a rebuild would blow this 400 ms budget."""
+    import time
+
+    designer.show()
+    designer.set_theme("default")
+    qapp.processEvents()
+    _click_container(designer, qapp, "verse")
+    start = time.perf_counter()
+    _click_container(designer, qapp, "translation")
+    elapsed = time.perf_counter() - start
+    assert designer._properties_panel.container_id() == "translation"
+    assert elapsed < 0.4, f"selection took {elapsed * 1000:.0f} ms"
+
+
+def test_selection_rebinds_values_without_an_extra_undo_step(designer, qapp):
+    designer.show()
+    designer.set_theme("default")
+    qapp.processEvents()
+    props = designer._properties_panel
+    props._pages.set_value("container", emit=True)
+    qapp.processEvents()
+    containers = designer._document.containers()
+    verse_index = next(i for i, c in enumerate(containers)
+                       if c.get("id") == "verse")
+    translation_index = next(i for i, c in enumerate(containers)
+                             if c.get("id") == "translation")
+
+    _click_container(designer, qapp, "verse")
+    props.set_field(f"containers.{verse_index}.opacity", 0.42)
+    props.set_field(f"containers.{verse_index}.blocks.text.size", 55)
+    qapp.processEvents()
+    revision = designer._document.revision
+    dirty = designer.is_dirty()
+
+    _click_container(designer, qapp, "translation")
+    assert props.container_id() == "translation"
+    assert designer._document.revision == revision
+    assert designer.is_dirty() == dirty
+
+    # No row may still show the previous container's values.
+    for editor in (props, designer._workspace.text_panel):
+        for widget, spec, path in editor._bound_widgets:
+            expected = editor._get(path)
+            shown = editor._doc_value(spec, widget)
+            if expected is not None:
+                same = shown == expected
+                if (not same and isinstance(expected, str)
+                        and expected.endswith("px")
+                        and isinstance(shown, (int, float))):
+                    same = float(expected[:-2]) == float(shown)
+                assert same, (tuple(path), shown, expected)
+            if tuple(path) == ("containers", translation_index, "opacity"):
+                assert widget.numeric_value() != 0.42
+            if tuple(path) == ("containers", translation_index,
+                               "blocks", "text", "size"):
+                assert widget.value() != "55px"
+    for phase, card in designer._animations_panel._cards.items():
+        assert card.value() == designer._animations_panel._slot(phase)
+
+
+def test_expand_state_survives_a_container_switch(designer, qapp):
+    from ui.theme_kit.param_group import ParamGroup
+
+    designer.show()
+    designer.set_theme("default")
+    qapp.processEvents()
+    props = designer._properties_panel
+    props._pages.set_value("container", emit=True)
+    qapp.processEvents()
+    _click_container(designer, qapp, "verse")
+    size = next(group for group in props.findChildren(ParamGroup)
+                if group.state_key == "size.width")
+    size.set_expanded(True)
+    closed = designer._animations_panel.card("transition_in")
+    assert not closed.body_built()
+    card = designer._animations_panel.card("transition_out")
+    card.set_expanded(True)
+    assert size.sub_rows()
+
+    _click_container(designer, qapp, "translation")
+    assert size.is_expanded() and size.sub_rows()
+    assert card.is_expanded() and card.body_built()
 
 
 def test_panels_share_the_tab_owned_document(designer):

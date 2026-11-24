@@ -28,6 +28,7 @@ from ui.theme_kit.panel_layout import (  # noqa: E402
 )
 from ui.theme_kit.param_group import SUB_INDENT  # noqa: E402
 from ui.theme_kit.property_row import PropertyRow, PropertySection  # noqa: E402
+from ui.theme_kit.switch import Switch  # noqa: E402
 from ui.widgets.theme_designer.document import (  # noqa: E402
     ThemeDocument,
     container_id_from_name,
@@ -86,6 +87,24 @@ def _editor(qapp, theme=None):
     editor.show()
     qapp.processEvents()
     return editor
+
+
+def _group_theme():
+    """A root with one tied member, for the root-only group switches."""
+    root = {"id": "root", "label": "Root", "type": "verse",
+            "visible": True, "layer": 0, "width": 600, "height": 200,
+            "border": "none", "blocks": {}}
+    member = {"id": "member", "label": "Member", "type": "translation",
+              "visible": True, "layer": 1, "width": 300, "height": 100,
+              "border": "none", "blocks": {},
+              "position": {"mode": "edge", "edge": {
+                  "anchor": "top_left", "edge": "left", "d": 40,
+                  "unit": "px", "target": "root",
+                  "targetPoint": "top_right", "axis": "x",
+                  "groupAlign": True}}}
+    return {"kind": "scripture",
+            "canvas": {"width": 1920, "height": 1080},
+            "containers": [root, member]}
 
 
 def _rows(editor):
@@ -201,9 +220,44 @@ def test_stacked_controls_start_at_their_label_left_edge(qapp):
     editor.close()
 
 
+def test_switch_rows_keep_the_label_and_switch_on_one_row(qapp):
+    """A switch sits beside its label, never under it (Prompt G)."""
+    editor = _editor(qapp, _group_theme())
+    _expand_all(editor, qapp)
+    for label in ("Verse nums", "Share background"):
+        row = _row(editor, label)
+        assert row.isVisibleTo(editor), label
+        assert not row._full_width, label
+        row.set_changed(True)
+        qapp.processEvents()
+        switch = row.control()
+        assert isinstance(switch, Switch), label
+
+        label_mid = row._label.mapTo(row, row._label.rect().center()).y()
+        switch_mid = switch.mapTo(row, switch.rect().center()).y()
+        assert abs(label_mid - switch_mid) <= 2, label
+
+        switch_left = switch.mapTo(row, switch.rect().topLeft()).x()
+        assert switch_left >= row._label.mapTo(
+            row, row._label.rect().topRight()).x(), label
+        assert row.width() - switch_left - switch.width() <= 2, label
+
+        # The reset glyph stays beside the label, on the label's own line.
+        reset = row._reset
+        reset_top = reset.mapTo(row, reset.rect().topLeft()).y()
+        assert reset.isVisible(), label
+        assert 0 <= reset_top, label
+        assert reset_top + reset.height() <= row._label_row.height(), label
+        assert reset.mapTo(row, reset.rect().topLeft()).x() < switch_left, label
+    editor.close()
+
+
 def test_the_stacked_set_is_the_wide_controls(qapp):
     editor = _editor(qapp)
-    stacked = {row.label() for row in _rows(editor) if row._full_width}
+    stacked = {row.label() for row in _rows(editor)
+               if row._full_width
+               and (row.label() not in ("Slot", "Padding")
+                    or row.isVisibleTo(editor))}
     # Dropdowns, paint boxes and compound editors need the whole width.
     assert stacked == {"Container", "Type", "Overflow", "Container bg",
                        "Border", "Fill", "Shadow", "Border shadow",

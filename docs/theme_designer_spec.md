@@ -17,20 +17,113 @@
 
 ### Full (Dedicated Tab)
 - **Trigger**: "THEME DESIGNER" tab in the main tab bar
-- **UI**: Three-column layout (Properties | Three Previews | Animations + JSON)
-- **Preview layout**: Triangle formation — one on top, two below
-  - **Top**: Matthew 3:11 (medium verse, centered)
-  - **Bottom left**: John 11:35 (shortest verse)
-  - **Bottom right**: Esther 8:9 (longest verse)
-- **Viewport definition**: Identical to Live/Preview screens:
-  - QFrame: `background: black`, `border: 1px solid rgba(255,255,255,0.08)`, `border-radius: 8px`
-  - AspectRatioWidget: `aspect_ratio=16/9`, `min_width=320`, `max_width=840`
-  - Contains DisplayView (QWebEngineView) rendering the same HTML/CSS/JS as OBS
-- All three previews are KJV, hot-reload simultaneously
+- **UI**: Three columns (Properties | Stage | Animations + JSON)
+- **Stage**: one merged view — the real renderer with an editing layer on
+  top. There is no separate Preview tab and no floor-plan editor (§1.1).
+- **Sample content selector**: the Shortest / Medium / Longest / Freeform row
+  under the Stage, unchanged.
 - **Everything in Light** plus:
   - Display start / between-slide / end animations
   - Direct JSON editor with syntax highlighting
   - Import/Export JSON
+
+### 1.1 The Stage
+
+The Stage replaces the old Preview and Editor tabs. It is one `DisplayView`
+page — the same HTML/CSS/JS as OBS — filling the centre column, with a
+transparent interaction overlay (`ui/widgets/theme_designer/stage_view.py`).
+The overlay paints editing aids only; it never paints content, never resolves
+its own layout and never appears in the display or an export.
+
+- **Mapping**: the renderer widget is sized to `canvas.width × zoom` by
+  `canvas.height × zoom` device-independent pixels. `display.js` then scales
+  the design canvas into that viewport by `min(w/cw, h/ch)`, which is exactly
+  the overlay's zoom. Preview and editor cannot disagree about a position.
+- **Geometry source**: `container_geometry.resolve_scene` — the same resolver
+  both JS renderers mirror. One pass per frame; the overlay consumes it, it
+  does not compute a second copy.
+- **Zoom / Fit**: kept in the footer. Fit is the largest uniform scale that
+  fits the viewport; zoom in/out steps by 1.25, and a zoom above the fit
+  scrolls the Stage. The zoom floor is `DESIGNER_STAGE_MIN_SCALE`.
+- **Minimum width**: `DESIGNER_PREVIEW_MIN_WIDTH` is 460 px, so at the
+  smallest supported window the Stage keeps ~200 px of canvas beside its
+  256 px bar.
+
+#### Outlines, selection and the nine points
+
+- Every container gets a 1 px grey outline, including invisible containers
+  and containers with no text. Hidden containers use a dashed, fainter line;
+  a `type: none` container uses the faint line too. Both stay selectable from
+  the Stage bar's containers list and the sidebar.
+- Click selects the top container at that point by `(layer, id)`. Clicking the
+  same spot again cycles to the next container beneath; clicking elsewhere
+  restarts at the top. Clicking empty canvas clears the selection everywhere.
+- Stage selection and the sidebar's Container selector are the same value:
+  one selection lives in `ThemeDesignerTab`, every panel follows it.
+- The selected container shows nine points: the eight corners/edge middles
+  are resize handles; the centre is the move grip; dragging anywhere else
+  inside the container also moves it. The current `position.anchor` is drawn
+  filled and slightly larger than the other points.
+- Points are a small visible dot (3 px) with an 8 px hit target, so they stay
+  comfortable at any zoom. The anchor dot is 4.5 px.
+
+#### Drag and resize rules
+
+- A move goes through `ThemeDocument.set_container_rect` →
+  `container_geometry.apply_rect`, exactly like typing X/Y.
+- **Canvas mode**: both axes move; `canvas.aligned` becomes `null` and the
+  grid goes dormant.
+- **Edge mode / ties**: the pointer is projected onto the tied axis and `d`
+  is rewritten; perpendicular motion changes nothing. For a container tie the
+  axis is `edge.axis`; for a canvas tie it is the pinned edge (left/right →
+  x, top/bottom → y). This is the least surprising rule: the untied axis is
+  already decided by the tie, so pretending to move it would show a frame the
+  renderer cannot commit. The same rule applies to both tie targets.
+- Dragging a group root moves the group's bounding box (the existing
+  `group_bounds` compensation in `apply_rect`). Dragging a member rewrites
+  that member's own `d` and leaves the root untouched.
+- A resize writes `width`/`height`, clamped to the container's Min/Max. A
+  left or top handle keeps the opposite edge fixed by keeping the origin in
+  the rectangle handed to `apply_rect`.
+- One press→release is one document revision (one undo step). Arrow keys stay
+  a nudge per key press (1 px, or 10 px with Shift).
+- Live frames: each mouse move emits `preview`, the workspace publishes the
+  in-flight theme through `PreviewManager`, and the pane updates on the shared
+  preview frame timer (`THEME_PREVIEW_FRAME_MS`, 16 ms). The final commit is
+  the same rectangle as the last frame the Stage showed.
+
+#### Tie ropes
+
+- A container tie draws a quadratic, slightly sagging rope between its own
+  anchor point and the target's `targetPoint`. A canvas tie draws a short
+  rope from the anchor to the canvas edge. Both ends carry a small dot; a tie
+  whose points coincide shows only the dots.
+- Ropes use the resolved scene, redraw on every drag/resize frame, and never
+  intercept clicks. Only the line and its two dots react to the pointer.
+- Colour: muted slate; ropes owned by, or pointing at, the selected container
+  are brighter. A `groupAlign` rope adds a small knot at its low point.
+- Hover (line or either dot) shows a fixed-size on-screen label at the rope's
+  midpoint: `x · d 24 px` for a container tie, `left · d 24 px` for a canvas
+  tie, `group · y · d 12 px` for a group. The stored `d` and unit are shown,
+  not the measured screen gap. A falling-back tie shows
+  `Tie not applied: <reason>`. The label is clamped inside the Stage and is
+  read-only; editing `d` from the rope is not part of this round.
+
+#### The Stage bar (left of the animations pane)
+
+- The **containers list** stays: it is the only place to add, duplicate,
+  delete, reorder and toggle visibility. The sidebar's Container selector
+  only picks and renames.
+- The **text style** of the selected container is permanent here (today's
+  Blocks → Text, mounted in `ThemePropertyEditor(text_only=True)`). Body's
+  align/gap/padding are folded in under **Layout**, still stored at
+  `blocks.body.*`. `type: none` shows the Prompt D note instead of controls;
+  `type: verse` also shows the Verse numbers sub-style.
+- **Geometry was removed**: Anchor/X/Y/Width/Height/Layer/Visible all live in
+  the sidebar's Container page. Keeping the bar copy would give every value
+  two editors.
+- The sidebar has **Canvas** and **Container** pages only. The Blocks tab and
+  its Body/Text sub-tabs are gone.
 
 ### Theme picker and external edits
 - **Option text is the theme's `label`**; the option value is the ID (filename stem) and never changes when a label is edited. Missing label falls back to the prettified stem (`default_typewriter` → `Default Typewriter`).
@@ -64,7 +157,8 @@ In Theme Schema v2 (`schema_version: 2`, see `docs/theme_schema_v2.md`), `contai
   }
 ]
 ```
-The Theme Designer currently targets the primary container (`main` or first container in the array) while preserving the full array structure.
+The Theme Designer edits every container through the Stage and the sidebar's
+Container page, and preserves the full array and all unknown keys.
 
 ### Round-Trip Guarantees
 The Theme Designer guarantees lossless editing of v2 themes:
@@ -142,7 +236,7 @@ All transform controls appear when a container is **selected/focused**.
 
 ### Numeric Field Contract
 
-Every numeric control in the Designer — Canvas, Container, Blocks, the right-panel Geometry panel and the animation forms — is the same `ui.theme_kit.NumberField` widget. It never carries its own range: bounds and steps come from `core/theme_schema.py`.
+Every numeric control in the Designer — Canvas, Container, the Stage bar's text panel and the animation forms — is the same `ui.theme_kit.NumberField` widget. It never carries its own range: bounds and steps come from `core/theme_schema.py`.
 
 **Ranges.** `schema.FIELD_LIMITS` holds `(minimum, maximum, step)` per unit for canvas-independent parameters (`layer`, `border_radius`, `opacity`, `size`, `weight`, `line_height`, letter/word spacing, block padding and margins, the border/shadow layer editors). Canvas-dependent lengths are computed from the live canvas instead: `schema.size_limits(total)` gives `px: 0…canvas` and `%: 0…100`, `schema.offset_limits(total)` gives `px: −10000…10000` and `%: −100…100`. Changing the canvas dimensions re-applies those bounds to the open fields.
 

@@ -18,10 +18,10 @@ import pytest  # noqa: E402
 from PyQt6.QtWidgets import QApplication, QLabel  # noqa: E402
 
 from core import theme_schema as schema  # noqa: E402
-from ui.theme_kit import BlockTabBar  # noqa: E402
 from ui.widgets.theme_designer.animation_panel import (  # noqa: E402
     BORDER_TARGET, RENDERED_BLOCKS, SHADOW_TARGET, AnimationPanel,
 )
+from ui.theme_kit import BlockTabBar  # noqa: E402
 from ui.widgets.theme_designer.document import ThemeDocument  # noqa: E402
 from ui.widgets.theme_designer.property_editor import (  # noqa: E402
     ThemePropertyEditor,
@@ -97,24 +97,23 @@ def _theme() -> dict:
 
 def _pair(qapp, theme=None):
     document = ThemeDocument(theme or _theme())
-    editor = ThemePropertyEditor()
+    # The Stage bar's text panel; there is no Blocks page any more.
+    editor = ThemePropertyEditor(text_only=True)
     panel = AnimationPanel()
     editor.bind_document(document)
     panel.bind_document(document)
     # The same two connections the tab makes.
     editor.block_selected.connect(panel.set_block)
     panel.block_selected.connect(editor.set_selected_block)
-    editor._pages.set_value("blocks")
-    editor._on_page("blocks")
     qapp.processEvents()
     return document, editor, panel
 
 
-def test_left_blocks_tab_drives_animation_panel(qapp):
+def test_the_animation_panel_owns_its_block_target(qapp):
+    """With no Blocks tab, the right panel chooses the block it animates."""
     document, editor, panel = _pair(qapp)
-    bar = editor.findChild(BlockTabBar)
-    assert bar is not None
-    bar.set_current("reference", emit=True)
+    assert editor.findChild(BlockTabBar) is None
+    panel._on_target_changed("reference")
     qapp.processEvents()
     assert panel._block == "reference"
     assert panel._animation_path() == (
@@ -122,14 +121,14 @@ def test_left_blocks_tab_drives_animation_panel(qapp):
     assert panel._slot("entry") == {"use": "fade_in"}
 
 
-def test_panel_target_drives_left_blocks_section(qapp):
+def test_panel_target_reaches_the_text_panel_without_a_page_switch(qapp):
     document, editor, panel = _pair(qapp)
+    before = editor._page()
     panel._on_target_changed("body")
     qapp.processEvents()
     assert editor.selected_block() == "body"
-    assert editor._page() == "blocks"
-    bar = editor.findChild(BlockTabBar)
-    assert bar is not None and bar.current() == "body"
+    assert editor._page() == before == "text"
+    assert editor.findChild(BlockTabBar) is None
 
 
 def test_every_rendered_block_offers_all_five_phases(qapp):

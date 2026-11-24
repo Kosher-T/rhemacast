@@ -8,7 +8,7 @@
     "canvas": {
         "width": 1920,
         "height": 1080,
-        "background": "transparent"
+        "background": "#f7f7f7"
     },
     "containers": [
         {
@@ -31,9 +31,7 @@
             },
             "width": 1600,
             "height": 520,
-            "min_width": 0,
             "max_width": null,
-            "min_height": 0,
             "max_height": null,
             "container_background": "transparent",
             "background": "transparent",

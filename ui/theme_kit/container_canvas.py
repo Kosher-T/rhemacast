@@ -23,6 +23,10 @@ from PyQt6.QtWidgets import (
 )
 
 from ui import tokens
+# The selection ring must read as the *theme* accent, not a fixed copy of it:
+# resolve the role on every paint so a different app theme (or a future live
+# switch) changes the ring with everything else.
+from ui.app_theme import color as theme_color
 from ui.theme_kit.base import (
     draw_chevron, elide, font, paint_focus_ring, qcolor,
 )
@@ -32,6 +36,10 @@ from ui.theme_kit.small import (
     Badge, EmptyState, IconButton, SectionLabel,
 )
 from ui.theme_kit.segmented import ToggleButton
+
+# The selected container's ring: 2 px keeps it readable at the canvas'
+# smallest zoom, and the stroke is centred on the container's own boundary.
+_SELECTION_RING_PX = 2.0
 
 _HANDLES = ("nw", "n", "ne", "e", "se", "s", "sw", "w")
 _HANDLE_CURSORS = {
@@ -333,13 +341,17 @@ class _Surface(QWidget):
                 fill.setAlpha(180)
             elif hovered:
                 fill = QColor(tokens.BG_CARD_HOVER)
-            painter.setPen(QPen(
-                QColor(tokens.ACCENT if selected else
-                       tokens.ACCENT_BORDER if hovered else
-                       tokens.BORDER_POPOVER),
-                1.4 if selected else 1.0,
-                Qt.PenStyle.SolidLine if box.visible
-                else Qt.PenStyle.DashLine))
+            if selected:
+                # The ring below is the selection: a second stroke on the same
+                # boundary would only blur it.
+                painter.setPen(Qt.PenStyle.NoPen)
+            else:
+                painter.setPen(QPen(
+                    QColor(tokens.ACCENT_BORDER if hovered
+                           else tokens.BORDER_POPOVER),
+                    1.0,
+                    Qt.PenStyle.SolidLine if box.visible
+                    else Qt.PenStyle.DashLine))
             painter.setBrush(fill)
             painter.drawRoundedRect(rect, 3, 3)
 
@@ -357,7 +369,7 @@ class _Surface(QWidget):
             painter.setBrush(QColor(tokens.BG_POPOVER))
             painter.drawRoundedRect(chip, 3, 3)
             painter.setPen(QColor(
-                tokens.ACCENT_TEXT if selected else
+                theme_color("accent_text") if selected else
                 tokens.TEXT_SECONDARY if box.visible else tokens.TEXT_MUTED))
             painter.drawText(
                 chip.adjusted(4, 0, -4, 0),
@@ -366,11 +378,31 @@ class _Surface(QWidget):
                 metrics.elidedText(text, Qt.TextElideMode.ElideRight,
                                    int(chip.width() - 8)))
 
+        if selected:
+            self._paint_selection_ring(painter, rect)
         if selected and not box.fill:
+            accent = QColor(theme_color("accent"))
             for handle, handle_rect in self._handle_rects(box).items():
-                painter.setPen(QPen(QColor(tokens.ACCENT), 1))
+                painter.setPen(QPen(accent, 1))
                 painter.setBrush(QColor(tokens.BG_PANEL))
                 painter.drawRect(handle_rect)
+
+    def _paint_selection_ring(self, painter: QPainter, rect: QRectF) -> None:
+        """Outline the container being edited, exactly on its own bounds.
+
+        The stroke is centred on the boundary (hence the half-width inset), so
+        its outer edge sits on the container's edge and it never grows the
+        shape it is describing. It is painted after the fill and the label
+        chip, so only the resize handles sit on top of it, and it follows a
+        resize or a move frame-by-frame because the canvas repaints from the
+        rects the workspace hands it.
+        """
+        pen = QPen(QColor(theme_color("accent")), _SELECTION_RING_PX)
+        pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
+        painter.setPen(pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        half = _SELECTION_RING_PX / 2.0
+        painter.drawRect(rect.adjusted(half, half, -half, -half))
 
     def _paint_readout(self, painter: QPainter, canvas: QRectF,
                        box: ContainerBox) -> None:

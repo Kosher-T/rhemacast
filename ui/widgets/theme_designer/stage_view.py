@@ -1,0 +1,920 @@
+"""The Theme Designer Stage: the real display, with an editing layer on top.
+
+The Stage shows exactly what the renderer paints — the same ``DisplayView``
+page the operator preview and OBS use — and draws only editing aids over it:
+a hairline outline per container, the selected container's accent ring and
+nine points, and the tie ropes. None of it is a theme property: the overlay is
+a separate QWidget and never writes to the document or the renderer.
+
+Interaction is the canvas contract the workspace already had:
+``selected(str)``, ``preview(str, rect)`` while the pointer is down and
+``changed(str, rect)`` once on release. The workspace turns those into the
+single ``ThemeDocument.set_container_rect`` write, so a drag is one undo step
+and every position mode, tie and group rule keeps going through
+``container_geometry.apply_rect``.
+
+Mapping: the page scales the design canvas uniformly into its viewport
+(``display.js`` ``_sizeStage``). Here the renderer widget is given a viewport
+of exactly ``canvas * zoom`` design-independent pixels, so the page's scale
+*is* the Stage's scale and the overlay cannot drift from the render.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from typing import Any, Iterable, Optional
+
+from PyQt6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, pyqtSignal
+from PyQt6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen
+from PyQt6.QtWidgets import (
+    QFrame, QHBoxLayout, QLabel, QScrollArea, QSizePolicy, QVBoxLayout,
+    QWidget,
+)
+
+from core import theme_schema as schema
+from core.constants import DESIGNER_STAGE_MIN_SCALE
+from ui import tokens
+from ui.app_theme import color as theme_color
+from ui.theme_kit import ContainerBox, IconButton
+from ui.theme_kit.base import font
+from ui.widgets.theme_designer import container_geometry as geometry
+
+_HANDLES = ("nw", "n", "ne", "e", "se", "s", "sw", "w")
+_HANDLE_CURSORS = {
+    "nw": Qt.CursorShape.SizeFDiagCursor,
+    "se": Qt.CursorShape.SizeFDiagCursor,
+    "ne": Qt.CursorShape.SizeBDiagCursor,
+    "sw": Qt.CursorShape.SizeBDiagCursor,
+    "n": Qt.CursorShape.SizeVerCursor,
+    "s": Qt.CursorShape.SizeVerCursor,
+    "e": Qt.CursorShape.SizeHorCursor,
+    "w": Qt.CursorShape.SizeHorCursor,
+}
+
+#: Screen-pixel sizes for the nine points: a small visible dot with a larger
+#: hit target, so they stay clickable when the canvas is zoomed far out.
+_DOT_RADIUS = 3.0
+_HIT_RADIUS = 8.0
+_ANCHOR_RADIUS = 4.5
+
+#: Editing-aid colours. They never reach the display renderer.
+_OUTLINE = (255, 255, 255, 58)
+_OUTLINE_FAINT = (255, 255, 255, 28)
+_ROPE = (148, 163, 184, 120)
+_ROPE_BRIGHT = (203, 213, 225, 210)
+_ROPE_FAINT = (148, 163, 184, 55)
+
+_SELECTION_RING_PX = 2.0
+
+
+@dataclass
+class StageRope:
+    """One tie rope: the two points it joins and the hover label it shows."""
+
+    owner: str
+    target: str
+    start: QPointF
+    end: QPointF
+    label: str
+    applied: bool = True
+    group: bool = False
+
+
+def _point(rect: dict, fractions: tuple[float, float]) -> QPointF:
+    return QPointF(float(rect["x"]) + fractions[0] * float(rect["width"]),
+                   float(rect["y"]) + fractions[1] * float(rect["height"]))
+
+
+def _distance_text(edge: dict) -> str:
+    value = edge.get("d")
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        number = f"{float(value):g}"
+    else:
+        number = str(value if value is not None else 0)
+    suffix = "%" if str(edge.get("unit") or "px") == "percent" else "px"
+    return f"{number} {suffix}"
+
+
+class _StageBackdrop(QWidget):
+    """Placeholder renderer for headless builds: a black canvas."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setStyleSheet("background: black;")
+        self.setSizePolicy(QSizePolicy.Policy.Ignored,
+                           QSizePolicy.Policy.Ignored)
+
+
+class StageSurface(QWidget):
+    """Transparent editing layer over the real renderer.
+
+    The widget is sized to the design canvas times zoom, so ``zoom`` is the
+    only mapping factor: a design point ``(x, y)`` paints at ``(x·z, y·z)``.
+    """
+
+    selected = pyqtSignal(str)
+    changed = pyqtSignal(str, object)
+    preview = pyqtSignal(str, object)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._canvas_w = 1920.0
+        self._canvas_h = 1080.0
+        self._zoom = 0.3
+        self._boxes: list[ContainerBox] = []
+        self._containers: list[dict] = []
+        self._errors: dict[str, str] = {}
+        self._selected = ""
+        self._ropes: list[StageRope] = []
+        self._hover_rope: Optional[StageRope] = None
+        self._hover_id = ""
+        self._drag: Optional[dict[str, Any]] = None
+        self._cycle: tuple[tuple[str, ...], QPointF, int] | None = None
+        self.setMouseTracking(True)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        self.setMouseTracking(True)
+
+    # ── controlled data ─────────────────────────────────────────────────────
+    def set_canvas_size(self, width: float, height: float) -> None:
+        self._canvas_w = max(1.0, float(width))
+        self._canvas_h = max(1.0, float(height))
+        self.updateGeometry()
+        self.update()
+
+    def set_zoom(self, zoom: float) -> None:
+        self._zoom = max(0.01, float(zoom))
+        self.update()
+
+    def zoom(self) -> float:
+        return self._zoom
+
+    def set_scene(self, boxes: Iterable[Any], containers: Iterable[dict],
+                  selected: str = "", errors: Optional[dict] = None) -> None:
+        self._boxes = [ContainerBox.from_any(box) for box in boxes]
+        self._containers = [c for c in containers or []
+                            if isinstance(c, dict)]
+        self._errors = dict(errors or {})
+        self._selected = str(selected or "")
+        if self._selected and not any(b.id == self._selected
+                                      for b in self._boxes):
+            self._selected = ""
+        self._ropes = self._build_ropes()
+        self.update()
+
+    def set_selected(self, box_id: str, *, emit: bool = False) -> None:
+        value = str(box_id or "")
+        if value == self._selected:
+            return
+        self._selected = value
+        self.update()
+        if emit:
+            self.selected.emit(value)
+
+    def selected_id(self) -> str:
+        return self._selected
+
+    # ── compatibility with the old canvas surface ───────────────────────────
+    def _box_rect(self, box: ContainerBox) -> QRectF:
+        if self._drag is not None and self._drag["id"] == box.id:
+            rect = self._drag.get("live")
+            if rect is not None:
+                return QRectF(rect.x() * self._zoom, rect.y() * self._zoom,
+                              rect.width() * self._zoom,
+                              rect.height() * self._zoom)
+        if box.fill:
+            return QRectF(0, 0, self._canvas_w * self._zoom,
+                          self._canvas_h * self._zoom)
+        return QRectF(box.x * self._zoom, box.y * self._zoom,
+                      box.width * self._zoom, box.height * self._zoom)
+
+    def _design_point(self, position: QPointF) -> QPointF:
+        return QPointF(position.x() / self._zoom,
+                       position.y() / self._zoom)
+
+    def _selected_box(self) -> Optional[ContainerBox]:
+        for box in self._boxes:
+            if box.id == self._selected:
+                return box
+        return None
+
+    def _stack_at(self, position: QPointF) -> list[ContainerBox]:
+        ordered = sorted(self._boxes, key=lambda b: (b.layer, b.id))
+        inside = [b for b in ordered if self._box_rect(b).contains(position)]
+        return list(reversed(inside))
+
+    def _box_at(self, position: QPointF) -> Optional[ContainerBox]:
+        stack = self._stack_at(position)
+        return stack[0] if stack else None
+
+    def _handle_rects(self, box: ContainerBox) -> dict[str, QRectF]:
+        rect = self._box_rect(box)
+        points = {
+            "nw": QPointF(rect.left(), rect.top()),
+            "n": QPointF(rect.center().x(), rect.top()),
+            "ne": QPointF(rect.right(), rect.top()),
+            "e": QPointF(rect.right(), rect.center().y()),
+            "se": QPointF(rect.right(), rect.bottom()),
+            "s": QPointF(rect.center().x(), rect.bottom()),
+            "sw": QPointF(rect.left(), rect.bottom()),
+            "w": QPointF(rect.left(), rect.center().y()),
+        }
+        r = _HIT_RADIUS
+        return {name: QRectF(p.x() - r, p.y() - r, 2 * r, 2 * r)
+                for name, p in points.items()}
+
+    # ── tie ropes ───────────────────────────────────────────────────────────
+    def _rects(self) -> dict[str, dict]:
+        return {box.id: {"x": box.x, "y": box.y, "width": box.width,
+                         "height": box.height, "fill": box.fill}
+                for box in self._boxes}
+
+    def _build_ropes(self) -> list[StageRope]:
+        rects = self._rects()
+        ropes: list[StageRope] = []
+        for container in self._containers:
+            cid = str(container.get("id", ""))
+            rect = rects.get(cid)
+            if rect is None:
+                continue
+            position = container.get("position")
+            position = position if isinstance(position, dict) else {}
+            tied = geometry.tie_edge(position)
+            if tied is not None:
+                target_id = str(tied.get("target"))
+                target = rects.get(target_id)
+                ax, ay = geometry.fractions(tied.get("anchor"))
+                start = _point(rect, (ax, ay))
+                reason = self._errors.get(cid)
+                if target is None:
+                    end = start
+                else:
+                    tx, ty = geometry.fractions(
+                        tied.get("targetPoint") or tied.get("anchor"))
+                    end = _point(target, (tx, ty))
+                axis = str(tied.get("axis") or "x")
+                label = (reason_label(reason) if reason else
+                         f"{axis} · d {_distance_text(tied)}")
+                if tied.get("groupAlign") is True and not reason:
+                    label = "group · " + label
+                ropes.append(StageRope(
+                    owner=cid, target=target_id, start=start, end=end,
+                    label=label, applied=reason is None,
+                    group=tied.get("groupAlign") is True))
+                continue
+            edge = position.get("edge") if isinstance(position.get("edge"),
+                                                       dict) else None
+            if str(position.get("mode") or "canvas") != "edge" or not edge:
+                continue
+            if str(edge.get("target") or schema.POSITION_TARGET_DEFAULT) \
+                    != schema.POSITION_TARGET_DEFAULT:
+                continue
+            ax, ay = geometry.fractions(edge.get("anchor"))
+            start = _point(rect, (ax, ay))
+            pinned = str(edge.get("edge") or "left")
+            if pinned in ("left", "right"):
+                end = QPointF(0.0 if pinned == "left" else self._canvas_w,
+                              start.y())
+            else:
+                end = QPointF(start.x(),
+                              0.0 if pinned == "top" else self._canvas_h)
+            ropes.append(StageRope(
+                owner=cid, target=schema.POSITION_TARGET_DEFAULT,
+                start=start, end=end,
+                label=f"{pinned} · d {_distance_text(edge)}"))
+        return ropes
+
+    def ropes(self) -> list[StageRope]:
+        return list(self._ropes)
+
+    def _rope_points(self, rope: StageRope) -> tuple[QPointF, QPointF, float]:
+        """Screen start, screen end and the quadratic control point."""
+        start = QPointF(rope.start.x() * self._zoom,
+                        rope.start.y() * self._zoom)
+        end = QPointF(rope.end.x() * self._zoom,
+                      rope.end.y() * self._zoom)
+        distance = math.hypot(end.x() - start.x(), end.y() - start.y())
+        sag = 0.0 if distance < 6 else min(34.0, distance * 0.22)
+        control = QPointF((start.x() + end.x()) / 2.0,
+                          (start.y() + end.y()) / 2.0 + sag)
+        return start, end, distance
+
+    def _sample(self, start: QPointF, control: QPointF, end: QPointF,
+                steps: int = 26) -> list[QPointF]:
+        points = []
+        for index in range(steps + 1):
+            t = index / steps
+            inv = 1.0 - t
+            points.append(QPointF(
+                inv * inv * start.x() + 2 * inv * t * control.x()
+                + t * t * end.x(),
+                inv * inv * start.y() + 2 * inv * t * control.y()
+                + t * t * end.y()))
+        return points
+
+    def _rope_at(self, position: QPointF) -> Optional[StageRope]:
+        best: Optional[StageRope] = None
+        best_distance = 6.0
+        for rope in self._ropes:
+            start, end, _distance = self._rope_points(rope)
+            if _distance < 2.0:
+                candidates = [start]
+            else:
+                control = QPointF((start.x() + end.x()) / 2.0,
+                                  (start.y() + end.y()) / 2.0
+                                  + min(34.0, _distance * 0.22))
+                candidates = self._sample(start, control, end)
+            for point in candidates:
+                gap = math.hypot(point.x() - position.x(),
+                                 point.y() - position.y())
+                if gap < best_distance:
+                    best_distance = gap
+                    best = rope
+        return best
+
+    # ── painting ────────────────────────────────────────────────────────────
+    def paintEvent(self, event) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        self._paint_outlines(painter)
+        self._paint_ropes(painter)
+        selected = self._selected_box()
+        if selected is not None:
+            self._paint_selection(painter, selected)
+        if self._hover_rope is not None:
+            self._paint_rope_label(painter, self._hover_rope)
+        painter.end()
+
+    def _paint_outlines(self, painter: QPainter) -> None:
+        for box in sorted(self._boxes, key=lambda b: (b.layer, b.id)):
+            if box.id == self._selected:
+                continue
+            rect = self._box_rect(box).adjusted(0.5, 0.5, -0.5, -0.5)
+            faint = not box.visible or self._is_empty(box.id)
+            colour = QColor(*_OUTLINE_FAINT if faint else _OUTLINE)
+            pen = QPen(colour, 1.0)
+            if not box.visible:
+                pen.setStyle(Qt.PenStyle.DashLine)
+            painter.setPen(pen)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawRect(rect)
+
+    def _is_empty(self, box_id: str) -> bool:
+        for container in self._containers:
+            if str(container.get("id", "")) == box_id:
+                return str(container.get("type") or "none") == "none"
+        return False
+
+    def _paint_ropes(self, painter: QPainter) -> None:
+        for rope in self._ropes:
+            selected = self._selected in (rope.owner, rope.target)
+            colour = QColor(*(_ROPE_BRIGHT if selected else
+                              _ROPE if rope.applied else _ROPE_FAINT))
+            width = 1.6 if selected else 1.0
+            start, end, distance = self._rope_points(rope)
+            if distance < 2.0:
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(colour)
+                painter.drawEllipse(start, 2.4, 2.4)
+                painter.drawEllipse(end, 2.4, 2.4)
+                continue
+            midpoint_y = ((start.y() + end.y()) / 2.0
+                          + min(34.0, distance * 0.22))
+            control = QPointF((start.x() + end.x()) / 2.0, midpoint_y)
+            pen = QPen(colour, width)
+            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+            if not rope.applied:
+                pen.setStyle(Qt.PenStyle.DashLine)
+            painter.setPen(pen)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            points = self._sample(start, control, end)
+            for first, second in zip(points, points[1:]):
+                painter.drawLine(first, second)
+            # A group tie carries a small knot so a group is recognisable.
+            if rope.group:
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(colour)
+                painter.drawEllipse(control, 2.6, 2.6)
+            painter.setPen(QPen(colour, 1.0))
+            painter.setBrush(colour)
+            painter.drawEllipse(start, 2.4, 2.4)
+            painter.drawEllipse(end, 2.4, 2.4)
+
+    def _paint_selection(self, painter: QPainter, box: ContainerBox) -> None:
+        rect = self._box_rect(box)
+        pen = QPen(QColor(theme_color("accent")), _SELECTION_RING_PX)
+        pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
+        painter.setPen(pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        half = _SELECTION_RING_PX / 2.0
+        painter.drawRect(rect.adjusted(half, half, -half, -half))
+
+        anchor = self._anchor_point(box)
+        points = {
+            "nw": QPointF(rect.left(), rect.top()),
+            "n": QPointF(rect.center().x(), rect.top()),
+            "ne": QPointF(rect.right(), rect.top()),
+            "e": QPointF(rect.right(), rect.center().y()),
+            "se": QPointF(rect.right(), rect.bottom()),
+            "s": QPointF(rect.center().x(), rect.bottom()),
+            "sw": QPointF(rect.left(), rect.bottom()),
+            "w": QPointF(rect.left(), rect.center().y()),
+            "center": QPointF(rect.center()),
+        }
+        accent = QColor(theme_color("accent"))
+        for name, point in points.items():
+            is_anchor = anchor is not None and name == anchor
+            radius = _ANCHOR_RADIUS if name == "center" or is_anchor \
+                else _DOT_RADIUS
+            painter.setPen(QPen(accent, 1.4))
+            painter.setBrush(QColor(theme_color("accent"))
+                             if is_anchor else QColor(tokens.BG_PANEL))
+            painter.drawEllipse(point, radius, radius)
+
+    def _anchor_point(self, box: ContainerBox) -> Optional[str]:
+        """Which of the nine points is the container's current anchor."""
+        names = {"top_left": "nw", "top": "n", "top_right": "ne",
+                 "left": "w", "center": "center", "right": "e",
+                 "bottom_left": "sw", "bottom": "s", "bottom_right": "se"}
+        for container in self._containers:
+            if str(container.get("id", "")) != box.id:
+                continue
+            position = container.get("position")
+            position = position if isinstance(position, dict) else {}
+            model = geometry.position_model(position)
+            if model is not None:
+                canvas = model.get("canvas") if isinstance(
+                    model.get("canvas"), dict) else {}
+                edge = model.get("edge") if isinstance(
+                    model.get("edge"), dict) else {}
+                anchor = (edge.get("anchor")
+                          if str(model.get("mode") or "canvas") == "edge"
+                          else canvas.get("anchor")) or "top_left"
+            else:
+                anchor = geometry._anchor(container)
+            return names.get(str(anchor))
+        return None
+
+    def _paint_rope_label(self, painter: QPainter, rope: StageRope) -> None:
+        start, end, _distance = self._rope_points(rope)
+        label = rope.label
+        label_font = QFont()
+        label_font.setPixelSize(10)
+        label_font.setWeight(QFont.Weight.DemiBold)
+        painter.setFont(label_font)
+        metrics = QFontMetrics(label_font)
+        width = metrics.horizontalAdvance(label) + 12
+        height = 18
+        x = (start.x() + end.x()) / 2.0 - width / 2.0
+        y = (start.y() + end.y()) / 2.0 - height / 2.0
+        x = max(2.0, min(x, self.width() - width - 2.0))
+        y = max(2.0, min(y, self.height() - height - 2.0))
+        chip = QRectF(x, y, width, height)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(tokens.BG_POPOVER))
+        painter.drawRoundedRect(chip, 4, 4)
+        painter.setFont(label_font)
+        painter.setPen(QColor(tokens.TEXT_PRIMARY))
+        painter.drawText(chip, int(Qt.AlignmentFlag.AlignCenter), label)
+
+    # ── interaction ─────────────────────────────────────────────────────────
+    def mousePressEvent(self, event) -> None:
+        if event.button() != Qt.MouseButton.LeftButton:
+            return
+        self.setFocus(Qt.FocusReason.MouseFocusReason)
+        position = event.position()
+        selected = self._selected_box()
+        if selected is not None and not selected.fill:
+            for handle, rect in self._handle_rects(selected).items():
+                if rect.contains(position):
+                    self._begin_drag(selected, "resize", handle, position)
+                    event.accept()
+                    return
+        box = self._select_at(position)
+        if box is None:
+            self.set_selected("", emit=True)
+            event.accept()
+            return
+        if box.id != self._selected:
+            self.set_selected(box.id, emit=True)
+        if box.fill:
+            event.accept()
+            return
+        self._begin_drag(box, "move", "", position)
+        event.accept()
+
+    def _select_at(self, position: QPointF) -> Optional[ContainerBox]:
+        stack = self._stack_at(position)
+        if not stack:
+            return None
+        ids = tuple(box.id for box in stack)
+        cycle = self._cycle
+        same = (cycle is not None and cycle[0] == ids
+                and abs(cycle[1].x() - position.x()) < 4
+                and abs(cycle[1].y() - position.y()) < 4)
+        index = (cycle[2] + 1) % len(stack) if same else 0
+        self._cycle = (ids, QPointF(position), index)
+        return stack[index]
+
+    def _begin_drag(self, box: ContainerBox, mode: str, handle: str,
+                    position: QPointF) -> None:
+        self._drag = {
+            "id": box.id,
+            "mode": mode,
+            "handle": handle,
+            "start": self._design_point(position),
+            "rect": QRectF(box.x, box.y, box.width, box.height),
+            "live": QRectF(box.x, box.y, box.width, box.height),
+            "changed": False,
+        }
+        self.update()
+
+    def mouseMoveEvent(self, event) -> None:
+        position = event.position()
+        if self._drag is None:
+            rope = self._rope_at(position)
+            if rope is not self._hover_rope:
+                self._hover_rope = rope
+                self.update()
+            selected = self._selected_box()
+            cursor = Qt.CursorShape.ArrowCursor
+            if selected is not None and not selected.fill:
+                for handle, rect in self._handle_rects(selected).items():
+                    if rect.contains(position):
+                        cursor = _HANDLE_CURSORS[handle]
+                        break
+            if cursor == Qt.CursorShape.ArrowCursor:
+                box = self._box_at(position)
+                if box is not None:
+                    cursor = (Qt.CursorShape.ArrowCursor if box.fill
+                              else Qt.CursorShape.SizeAllCursor)
+            self.setCursor(cursor)
+            return
+        self._update_drag(position)
+        event.accept()
+
+    def leaveEvent(self, event) -> None:
+        if self._hover_rope is not None:
+            self._hover_rope = None
+            self.update()
+        super().leaveEvent(event)
+
+    def _constraints(self, box_id: str) -> tuple[float, float, float, float]:
+        for container in self._containers:
+            if str(container.get("id", "")) != box_id:
+                continue
+            low_w = geometry.resolve_length(container.get("min_width"),
+                                            self._canvas_w, 0.0)
+            low_h = geometry.resolve_length(container.get("min_height"),
+                                            self._canvas_h, 0.0)
+            high_w = geometry.resolve_length(container.get("max_width"),
+                                             self._canvas_w, self._canvas_w)
+            high_h = geometry.resolve_length(container.get("max_height"),
+                                             self._canvas_h, self._canvas_h)
+            return low_w, low_h, max(high_w, low_w), max(high_h, low_h)
+        return 12.0, 12.0, self._canvas_w, self._canvas_h
+
+    def _drag_axis(self, box_id: str) -> str:
+        """The only axis a drag may edit: the tie's axis, or the pinned one.
+
+        A tie (container or canvas) fixes the untied axis, so the pointer is
+        projected onto the axis the tie edits. A canvas pin with no tie moves
+        both axes.
+        """
+        for container in self._containers:
+            if str(container.get("id", "")) != box_id:
+                continue
+            position = container.get("position")
+            position = position if isinstance(position, dict) else {}
+            tied = geometry.tie_edge(position)
+            if tied is not None:
+                return str(tied.get("axis") or "x")
+            if str(position.get("mode") or "canvas") == "edge":
+                edge = position.get("edge") if isinstance(
+                    position.get("edge"), dict) else {}
+                pinned = str(edge.get("edge") or "left")
+                return "x" if pinned in ("left", "right") else "y"
+        return ""
+
+    def _update_drag(self, position: QPointF) -> None:
+        drag = self._drag
+        if drag is None:
+            return
+        point = self._design_point(position)
+        start = drag["start"]
+        origin: QRectF = drag["rect"]
+        dx = point.x() - start.x()
+        dy = point.y() - start.y()
+        if drag["mode"] == "move":
+            axis = self._drag_axis(drag["id"])
+            if axis == "x":
+                dy = 0.0
+            elif axis == "y":
+                dx = 0.0
+            rect = QRectF(origin)
+            rect.translate(dx, dy)
+            rect = self._clamp_rect(rect)
+        else:
+            rect = self._resize_rect(origin, drag["handle"], point)
+            low_w, low_h, high_w, high_h = self._constraints(drag["id"])
+            width = min(max(rect.width(), low_w), high_w)
+            height = min(max(rect.height(), low_h), high_h)
+            if "w" in drag["handle"]:
+                rect.setLeft(rect.right() - width)
+            else:
+                rect.setWidth(width)
+            if "n" in drag["handle"]:
+                rect.setTop(rect.bottom() - height)
+            else:
+                rect.setHeight(height)
+            rect = self._clamp_rect(rect)
+        drag["live"] = rect
+        drag["changed"] = (
+            round(rect.x()) != round(origin.x())
+            or round(rect.y()) != round(origin.y())
+            or round(rect.width()) != round(origin.width())
+            or round(rect.height()) != round(origin.height()))
+        payload = {"x": rect.x(), "y": rect.y(),
+                   "width": rect.width(), "height": rect.height()}
+        self.preview.emit(drag["id"], payload)
+        self.update()
+
+    def mouseReleaseEvent(self, event) -> None:
+        if event.button() != Qt.MouseButton.LeftButton:
+            return
+        drag = self._drag
+        self._drag = None
+        if drag is not None:
+            live: QRectF = drag.get("live", drag["rect"])
+            self.preview.emit(drag["id"], {})
+            if drag.get("changed"):
+                self.changed.emit(drag["id"], {
+                    "x": live.x(), "y": live.y(),
+                    "width": live.width(), "height": live.height()})
+        self.update()
+        event.accept()
+
+    def keyPressEvent(self, event) -> None:
+        if event.key() == Qt.Key.Key_Escape and self._drag is not None:
+            self._drag = None
+            self.update()
+            event.accept()
+            return
+        box = self._selected_box()
+        if box is not None and not box.fill and event.key() in (
+                Qt.Key.Key_Left, Qt.Key.Key_Right, Qt.Key.Key_Up,
+                Qt.Key.Key_Down):
+            step = 10 if event.modifiers() & Qt.KeyboardModifier.ShiftModifier \
+                else 1
+            rect = QRectF(box.x, box.y, box.width, box.height)
+            if event.key() == Qt.Key.Key_Left:
+                rect.translate(-step, 0)
+            elif event.key() == Qt.Key.Key_Right:
+                rect.translate(step, 0)
+            elif event.key() == Qt.Key.Key_Up:
+                rect.translate(0, -step)
+            else:
+                rect.translate(0, step)
+            rect = self._clamp_rect(rect)
+            self.changed.emit(box.id, {
+                "x": rect.x(), "y": rect.y(),
+                "width": rect.width(), "height": rect.height()})
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
+    @staticmethod
+    def _resize_rect(origin: QRectF, handle: str, point: QPointF) -> QRectF:
+        rect = QRectF(origin)
+        left, right = origin.left(), origin.right()
+        top, bottom = origin.top(), origin.bottom()
+        if "w" in handle:
+            left = point.x()
+        if "e" in handle:
+            right = point.x()
+        if "n" in handle:
+            top = point.y()
+        if "s" in handle:
+            bottom = point.y()
+        minimum = 12.0
+        if right - left < minimum:
+            if "w" in handle:
+                left = right - minimum
+            else:
+                right = left + minimum
+        if bottom - top < minimum:
+            if "n" in handle:
+                top = bottom - minimum
+            else:
+                bottom = top + minimum
+        return QRectF(QPointF(left, top), QPointF(right, bottom))
+
+    def _clamp_rect(self, rect: QRectF) -> QRectF:
+        width = min(rect.width(), self._canvas_w)
+        height = min(rect.height(), self._canvas_h)
+        x = max(0.0, min(rect.x(), self._canvas_w - width))
+        y = max(0.0, min(rect.y(), self._canvas_h - height))
+        return QRectF(x, y, width, height)
+
+
+def reason_label(reason: Optional[str]) -> str:
+    return f"Tie not applied: {reason}" if reason else ""
+
+
+class StageView(QWidget):
+    """The merged Stage: real renderer + editing overlay + zoom footer.
+
+    Signals mirror the old container canvas so the workspace never learns the
+    Stage exists. ``set_scene`` is the single push of resolved geometry; the
+    overlay never resolves a layout on its own.
+    """
+
+    selected = pyqtSignal(str)
+    changed = pyqtSignal(str, object)
+    preview = pyqtSignal(str, object)
+    zoom_changed = pyqtSignal(float)
+
+    def __init__(self, canvas_size: tuple[float, float] = (1920, 1080),
+                 *, renderer: Optional[QWidget] = None, parent=None):
+        super().__init__(parent)
+        self._canvas_w = float(canvas_size[0])
+        self._canvas_h = float(canvas_size[1])
+        self._zoom = 0.3
+        self._fit = True
+        self._containers: list[dict] = []
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(2)
+
+        self._scroll = QScrollArea(self)
+        self._scroll.setWidgetResizable(False)
+        self._scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self._scroll.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._scroll.setStyleSheet(
+            "QScrollArea, QWidget { background: transparent; }")
+        self._host = QWidget()
+        self._host.setStyleSheet("background: black;")
+        self._renderer = renderer or _StageBackdrop(self._host)
+        self._renderer.setParent(self._host)
+        self.surface = StageSurface(self._host)
+        self.surface.selected.connect(self.selected)
+        self.surface.changed.connect(self.changed)
+        self.surface.preview.connect(self.preview)
+        self._scroll.setWidget(self._host)
+        layout.addWidget(self._scroll, 1)
+
+        footer = QWidget(self)
+        row = QHBoxLayout(footer)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(tokens.SPACE_4)
+        self.fill_note = QLabel("", footer)
+        self.fill_note.setStyleSheet(
+            f"color: {tokens.TEXT_MUTED}; font-size: 10px; "
+            "background: transparent;")
+        row.addWidget(self.fill_note, 1)
+        self.zoom_out_button = IconButton(
+            glyph="minus", tooltip="Zoom out", accessible_name="Zoom out",
+            variant="ghost", compact=True, parent=footer)
+        self.zoom_out_button.clicked.connect(self.zoom_out)
+        row.addWidget(self.zoom_out_button, 0)
+        self.zoom_label = QLabel("100%", footer)
+        self.zoom_label.setFixedWidth(38)
+        self.zoom_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.zoom_label.setStyleSheet(
+            f"color: {tokens.TEXT_MUTED}; font-size: 10px; "
+            "background: transparent;")
+        row.addWidget(self.zoom_label, 0)
+        self.zoom_in_button = IconButton(
+            glyph="plus", tooltip="Zoom in", accessible_name="Zoom in",
+            variant="ghost", compact=True, parent=footer)
+        self.zoom_in_button.clicked.connect(self.zoom_in)
+        row.addWidget(self.zoom_in_button, 0)
+        self.fit_button = IconButton(
+            text="Fit", tooltip="Fit the canvas to the view",
+            accessible_name="Fit canvas to view", variant="ghost",
+            compact=True, parent=footer)
+        self.fit_button.clicked.connect(self.fit)
+        row.addWidget(self.fit_button, 0)
+        layout.addWidget(footer)
+
+        self._apply()
+
+    # ── public API ──────────────────────────────────────────────────────────
+    def renderer(self) -> QWidget:
+        """The renderer widget (PreviewManager applies themes to it)."""
+        return self._renderer
+
+    def set_renderer(self, widget: QWidget) -> None:
+        if widget is self._renderer:
+            return
+        old = self._renderer
+        self._renderer = widget
+        widget.setParent(self._host)
+        widget.setSizePolicy(QSizePolicy.Policy.Ignored,
+                             QSizePolicy.Policy.Ignored)
+        widget.show()
+        if old is not None:
+            old.hide()
+            old.deleteLater()
+        self.surface.raise_()
+        self._apply()
+
+    def set_canvas_size(self, width: float, height: float) -> None:
+        self._canvas_w = max(1.0, float(width))
+        self._canvas_h = max(1.0, float(height))
+        self.surface.set_canvas_size(self._canvas_w, self._canvas_h)
+        self._apply()
+
+    def set_scene(self, boxes: Iterable[Any], containers: Iterable[dict],
+                  selected: str = "", errors: Optional[dict] = None) -> None:
+        self.surface.set_scene(boxes, containers, selected, errors)
+        self._sync_fill_note()
+
+    def set_boxes(self, boxes: Iterable[Any], selected: Optional[str] = None,
+                  *, keep_override: bool = False) -> None:
+        """Compatibility name for ``set_scene`` without raw containers."""
+        boxes = list(boxes)
+        self.surface.set_scene(boxes, self._containers,
+                               selected if selected is not None
+                               else self.surface.selected_id())
+
+    def set_containers(self, containers: Iterable[dict]) -> None:
+        self._containers = list(containers or [])
+
+    def set_selected(self, box_id: str, *, emit: bool = False) -> None:
+        self.surface.set_selected(box_id, emit=emit)
+        self._sync_fill_note()
+
+    def selected_id(self) -> str:
+        return self.surface.selected_id()
+
+    def zoom(self) -> float:
+        return self._zoom
+
+    def set_zoom(self, value: float) -> None:
+        self._fit = False
+        self._zoom = max(DESIGNER_STAGE_MIN_SCALE, min(4.0, float(value)))
+        self._apply()
+
+    def zoom_in(self) -> None:
+        self.set_zoom(self._zoom * 1.25)
+
+    def zoom_out(self) -> None:
+        self.set_zoom(self._zoom / 1.25)
+
+    def fit(self) -> None:
+        self._fit = True
+        self._apply()
+
+    # ── geometry ────────────────────────────────────────────────────────────
+    def _available(self) -> QSize:
+        size = self._scroll.viewport().size()
+        if size.width() < 2 or size.height() < 2:
+            size = self.size()
+        return size
+
+    def _fit_zoom(self) -> float:
+        available = self._available()
+        return max(0.01, min(available.width() / self._canvas_w,
+                             available.height() / self._canvas_h))
+
+    def _apply(self) -> None:
+        if self._fit:
+            self._zoom = self._fit_zoom()
+        # Truncate, never round up: at Fit the host must not be one pixel
+        # wider than the viewport or the Stage grows a scrollbar for nothing.
+        width = max(40, int(self._canvas_w * self._zoom))
+        height = max(30, int(self._canvas_h * self._zoom))
+        available = self._available()
+        if self._fit:
+            width = min(width, max(40, available.width()))
+            height = min(height, max(30, available.height()))
+        self._host.setFixedSize(width, height)
+        self._renderer.setGeometry(0, 0, width, height)
+        self.surface.setGeometry(0, 0, width, height)
+        self.surface.set_zoom(width / self._canvas_w)
+        self.surface.raise_()
+        self.zoom_label.setText(f"{round(self._zoom * 100)}%")
+        self.zoom_changed.emit(self._zoom)
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        if self._fit:
+            self._apply()
+        else:
+            QTimer.singleShot(0, self._apply)
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self._apply()
+        QTimer.singleShot(0, self._apply)
+
+    def _sync_fill_note(self) -> None:
+        selected = self.surface._selected_box()
+        if selected is not None and selected.fill:
+            self.fill_note.setText("Fill · not draggable")
+        else:
+            self.fill_note.setText("")

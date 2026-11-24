@@ -2,6 +2,8 @@
 
 This guide documents the **Empirical Closed-Loop Workflow** for software engineering agents and LLM models. It serves as a normative protocol to prevent "blind coding" (editing files without deep context, validation, or empirical verification).
 
+**Performance work:** measure the touched action before and after, per `AGENTS.md` → “Performance rules for every task”.
+
 ---
 
 ## Core Philosophy

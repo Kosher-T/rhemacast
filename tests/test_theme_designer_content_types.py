@@ -666,9 +666,14 @@ def test_switching_away_from_none_restores_the_stored_text_style(qapp):
 
 def test_the_none_type_shows_a_note_instead_of_dead_text_controls(qapp):
     from ui.theme_kit import PropertyRow
-    editor, _ = _editor(_theme(_container("a", "none")))
-    editor._pages.set_value("blocks", emit=True)
-    labels = {row.label() for row in editor.findChildren(PropertyRow)}
+    from ui.widgets.theme_designer import ThemePropertyEditor
+    _, document = _editor(_theme(_container("a", "none")))
+    editor = ThemePropertyEditor(text_only=True)
+    editor.bind_document(document, "a")
+    editor.show()
+    # Uniform rows are built for rebinding but hidden when the type is none.
+    labels = {row.label() for row in editor.findChildren(PropertyRow)
+              if row.isVisibleTo(editor)}
     assert "Size" not in labels and "Color" not in labels
     assert any("shows no text" in label.text()
                for label in editor.findChildren(type(editor._note)))
@@ -676,14 +681,17 @@ def test_the_none_type_shows_a_note_instead_of_dead_text_controls(qapp):
 
 
 def test_the_verse_type_offers_the_number_switch_and_sub_style(qapp):
-    editor, _ = _editor(_theme(_container("verse", "verse")))
+    from ui.widgets.theme_designer import ThemePropertyEditor
+    editor, document = _editor(_theme(_container("verse", "verse")))
     container_paths = editor.field_paths()
     assert "containers.0.show_verse_numbers" in container_paths
-    editor._pages.set_value("blocks", emit=True)
-    editor._on_block("text")
-    paths = editor.field_paths()
+    text = ThemePropertyEditor(text_only=True)
+    text.bind_document(document, "verse")
+    text.show()
+    paths = text.field_paths()
     assert "containers.0.blocks.text.verse_num.size" in paths
     assert "containers.0.blocks.text.verse_num.opacity" in paths
+    text.close()
     editor.close()
 
 

@@ -348,6 +348,15 @@ border visible. A container with no border width skips the track.
 (container) and `kind` (theme) are authoring metadata and are deliberately not
 reused for it.
 
+**Where the Designer edits these.** `blocks.text` is the Stage bar's text
+panel (permanently beside the canvas, for the selected container).
+`blocks.body` has no panel of its own: `valign` and `gap` appear under the
+text panel's **Layout** heading and `padding` is the Layout four-side control.
+The stored keys are unchanged — the Body block was folded into the text style
+in the UI only, so no file migration exists or is needed. `blocks.*` is still
+written exactly where the schema defines it, and the renderer still reads the
+same paths.
+
 Container `padding`, `display`, `flex_direction`, `justify_content`, and
 `align_items` are not v2 parameters. Padding belongs on `blocks.body`; the
 legacy flex keys are ignored with a warning. Content padding and

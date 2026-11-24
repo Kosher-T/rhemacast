@@ -136,3 +136,19 @@ Shutdown cascade: poison pills pushed through Queue A → B → DB queue.
 - Queue A backpressure: never drop audio; failover triggers if depth > 400
 - GPU thermal limits: critical at 82°C, safe at 70°C — defined in `core/constants.py`
 - `data/schedules/` is gitignored — it holds the operator's live service plans, not source
+
+## Performance rules for every task
+
+- Measure before changing. For the main user action your task touches (click, toggle, type, drag, tab switch), record time from input to UI settled and to preview updated, before and after. Report both numbers.
+- Only fix slowness you measured. Report anything slow you noticed but did not fix, with its measured cost.
+- Never do disk, database, or settings work on the UI thread in code you touch. Move it off only if measured as a cost, one move per change, with a test. Watch event order: undo, save, and external-edit reload must behave the same.
+- Qt widgets are created and touched on the main thread only. Do not move UI work to threads. Heavy pure-Python work goes in a separate process, not a thread.
+- Coalesce updates to at most one render and one panel refresh per frame. No work per mouse move that can wait for the next frame.
+- Update only what changed. No whole-panel or whole-scene rebuild for a single property change. Do not reload the display view fully for a small change.
+- Build collapsed panel bodies lazily, on first expand.
+- Undo snapshots should not deep-copy the whole theme when a small diff will do. Confirm what they do now before changing.
+- Add or update a timing test for a common action you changed, with a generous budget so it catches regressions without flaking.
+- Keep fixes small and local. No unrelated refactors.
+- If the measured time is under 150 ms, do not optimize it.
+- Target for UI settling and render updates: under 100 ms, and 50 ms where possible.
+- Maintain `docs/PERF_LOG.md`. Every time you take a measurement, add a row. Never skip this. When an optimization brings an action under its target, and the owner has accepted the result, also record what the action was doing wrong (the cause, in one or two lines). Do not record causes for fixes the owner has not accepted.

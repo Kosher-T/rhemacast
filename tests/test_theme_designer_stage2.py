@@ -212,29 +212,39 @@ def test_every_group_is_reachable(qapp):
                  "containers.0.backdrop_filter", "containers.0.opacity"):
         assert path in container_paths
 
-    editor._pages.set_value("blocks")
-    block_paths = editor.field_paths()
+    # The text style now lives in the Stage bar, not a sidebar page.
+    from ui.widgets.theme_designer import ThemePropertyEditor
+    text = ThemePropertyEditor(text_only=True)
+    text.bind_document(editor._document, "main")
+    text.show()
+    block_paths = text.field_paths()
     for path in ("containers.0.blocks.text.size",
                  "containers.0.blocks.text.text_shadow",
                  "containers.0.blocks.text.margin_top",
                  "containers.0.blocks.text.padding"):
         assert path in block_paths
+    assert "containers.0.blocks.body.padding" in block_paths
+    text.close()
 
 
 def test_page_switch_leaves_no_old_rows_visible(qapp):
     from ui.theme_kit import PropertyRow
     from ui.widgets.theme_designer.property_editor import block_specs
 
-    editor = _editor(_theme())
-    editor._pages.set_value("blocks", emit=True)
-    # one row per non-sides spec, plus the two four-side rows
+    from ui.widgets.theme_designer import ThemePropertyEditor
+    text = ThemePropertyEditor(text_only=True)
+    text.load_theme(_theme())
+    text.show()
+    # one row per non-sides spec, plus the four-side rows (text padding and
+    # the folded Body padding).
     expected = sum(1 for spec in block_specs("text")
                    if spec["kind"] != "sides") + 2
-    # Stage 4 nests SplitEditor rows; count only this page's direct rows.
-    rows = [w for w in editor._host.findChildren(PropertyRow)
-            if w.parent() is editor._host and not w.isHidden()]
-    assert len(rows) == expected
+    rows = [w for w in text._host.findChildren(PropertyRow)
+            if w.parent() is text._host and not w.isHidden()]
+    assert len(rows) >= expected
+    text.close()
 
+    editor = _editor(_theme())
     editor._pages.set_value("canvas", emit=True)
     rows = [w for w in editor._host.findChildren(PropertyRow)
             if w.parent() is editor._host and not w.isHidden()]

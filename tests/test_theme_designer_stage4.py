@@ -235,6 +235,12 @@ def test_save_and_reload_keeps_unknown_keys(tmp_path, monkeypatch):
 
 
 def test_exact_fields_show_the_document_unit_after_load(qapp):
+    """The Stage renders authored units; the Container page edits the pin.
+
+    Geometry is no longer a second panel in the Stage bar; Position and Size
+    live in the sidebar's Container page, and the Stage always shows their
+    resolved result.
+    """
     def document(x, width):
         return {
             "schema_version": 2,
@@ -250,14 +256,20 @@ def test_exact_fields_show_the_document_unit_after_load(qapp):
     workspace = ContainerWorkspace()
     workspace.resize(760, 700)
     workspace.load_theme(document("10%", "50%"), "c1")
-    assert workspace.x_field.value() == "10%"
-    assert workspace.width_field.value() == "50%"
+    container = workspace.theme()["containers"][0]
+    assert container["position"]["x"] == "10%"
+    assert container["width"] == "50%"
+    box = workspace.canvas.surface._boxes[0]
+    assert (round(box.x), round(box.width)) == (192, 960)
+
     workspace.load_theme(document(24, 300), "c1")
-    assert workspace.x_field.value() == "24px"
-    assert workspace.width_field.value() == "300px"
+    assert workspace.theme()["containers"][0]["position"]["x"] == 24
+    assert workspace.canvas.surface._boxes[0].width == 300
+
     workspace.load_theme(document(24, "auto"), "c1")
-    assert workspace.width_field.value() == "auto"
-    assert workspace.width_field._unit_button.value() == "auto"
+    assert workspace.theme()["containers"][0]["width"] == "auto"
+    box = workspace.canvas.surface._boxes[0]
+    assert round(box.width) == round(1920 * 0.6)
     workspace.close()
 
 
@@ -292,10 +304,13 @@ def test_selection_is_shared_and_fields_follow_it(qapp):
     workspace.set_selected("c2", emit=True)
     assert seen == ["c2"]
     assert workspace.selected_id() == "c2"
-    assert workspace.x_field.value() == "12px"
-    assert workspace.width_field.value() == "310px"
     assert workspace.strip.selected_id() == "c2"
     assert workspace.canvas.selected_id() == "c2"
+    # The Stage bar's text style follows the same selection.
+    assert workspace.text_panel.container_id() == "c2"
+    box = next(item for item in workspace.canvas.surface._boxes
+               if item.id == "c2")
+    assert round(box.width) == 310
     workspace.close()
 
 
@@ -364,12 +379,11 @@ def test_duplicate_and_delete_round_trip_unknowns(qapp):
 
 # ── split editor ────────────────────────────────────────────────────────────
 def _property(qapp, block="text"):
-    editor = ThemePropertyEditor()
+    """The Stage bar's text panel: text style plus Body folded into Layout."""
+    editor = ThemePropertyEditor(text_only=True)
     editor.resize(260, 800)
     editor.load_theme(_theme())
     editor.show()
-    editor._pages.set_value("blocks", emit=True)
-    editor._on_block(block)
     qapp.processEvents()
     return editor
 
@@ -383,17 +397,16 @@ def test_absent_float_rows_show_schema_defaults(qapp):
     editor.close()
 
 
-def test_split_editor_only_mounts_for_text_blocks(qapp):
-    # One text block per container: it owns the split, the layout block does
-    # not (docs/theme_file_reference.md §4.2.1).
-    for block in ("text",):
-        editor = _property(qapp, block)
-        assert editor.findChildren(SplitEditor)
-        editor.close()
-    for block in ("body",):
-        editor = _property(qapp, block)
-        assert not editor.findChildren(SplitEditor)
-        editor.close()
+def test_split_editor_only_mounts_for_the_text_style(qapp):
+    # One text block per container: it owns the split. Body's layout values
+    # are folded into the same panel under Layout, with no block of their own
+    # (docs/theme_file_reference.md §4.2.1).
+    editor = _property(qapp)
+    assert editor.findChildren(SplitEditor)
+    labels = {row.label() for row in editor.findChildren(PropertyRow)}
+    assert {"Align", "Gap", "Padding"} <= labels
+    assert editor.selected_block() == "text"
+    editor.close()
 
 
 def test_split_write_preserves_entry_and_unknown_keys(qapp):
