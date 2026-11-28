@@ -78,6 +78,9 @@ class ContainerWorkspace(QWidget):
         self.canvas.selected.connect(self._on_selected)
         self.canvas.changed.connect(self._on_canvas_changed)
         self.canvas.preview.connect(self._on_canvas_preview)
+        self.canvas.group_selected.connect(self._on_group_selected)
+        self.canvas.group_changed.connect(self._on_group_canvas_changed)
+        self.canvas.group_preview.connect(self._on_group_canvas_preview)
         root.addWidget(self.canvas, 1)
 
         side = QWidget(self)
@@ -213,6 +216,10 @@ class ContainerWorkspace(QWidget):
     def _canvas(self) -> tuple[float, float]:
         return _canvas_size(self._theme)
 
+    def _groups(self) -> dict:
+        groups = self._theme.get("groups")
+        return groups if isinstance(groups, dict) else {}
+
     # ── syncing ─────────────────────────────────────────────────────────────
     def _sync_all(self) -> None:
         self._sync_canvas()
@@ -228,8 +235,9 @@ class ContainerWorkspace(QWidget):
     def _boxes(self) -> list[ContainerBox]:
         size = self._canvas()
         containers = self._containers()
-        # One scene pass: a tied box is drawn where its target puts it.
-        scene = geometry.resolve_scene(containers, size)
+        # One scene pass: a tied box is drawn where its target puts it, and a
+        # group-driven trunk is drawn where its group position puts it.
+        scene = geometry.resolve_scene(containers, size, styles=self._groups())
         boxes = []
         for container in containers:
             if not isinstance(container, dict):
@@ -247,6 +255,33 @@ class ContainerWorkspace(QWidget):
             ))
         return boxes
 
+    def _group_scene(self) -> dict:
+        """The group boxes the Stage draws: trunk -> members, rect, anchor."""
+        containers = self._containers()
+        size = self._canvas()
+        styles = self._groups()
+        scene = geometry.resolve_scene(containers, size, styles=styles)
+        _by_id, _ties, _reasons, _roots, groups = geometry.group_tree(containers)
+        found: dict = {}
+        for trunk, members in groups.items():
+            if len(members) <= 1:
+                continue
+            layout = geometry.group_layout(containers, size, trunk)
+            rect = geometry.group_rect_from_scene(scene, layout, trunk)
+            if rect is None:
+                continue
+            position = geometry.resolved_group_position(
+                containers, size, styles, trunk, scene, layout)
+            edge = geometry.tie_edge(position)
+            found[trunk] = {
+                "members": list(members),
+                "rect": rect,
+                "anchor": geometry._position_anchor(position),
+                "axis": str(edge.get("axis") or "x") if edge is not None
+                else "",
+            }
+        return found
+
     def _sync_canvas(self) -> None:
         width, height = self._canvas()
         canvas_theme = self._theme.get("canvas")
@@ -254,9 +289,11 @@ class ContainerWorkspace(QWidget):
         containers = [c for c in self._containers()
                       if isinstance(c, dict)]
         errors: dict[str, str] = {}
-        geometry.resolve_scene(containers, (width, height), errors=errors)
+        geometry.resolve_scene(containers, (width, height), styles=self._groups(),
+                               errors=errors)
         boxes = self._boxes()
-        self.canvas.set_scene(boxes, containers, self._selected_id, errors)
+        self.canvas.set_scene(boxes, containers, self._selected_id, errors,
+                              self._group_scene())
         ordered = sorted(boxes, key=lambda b: (b.layer, b.id), reverse=True)
         self.strip.set_boxes(ordered, self._selected_id)
 
@@ -284,7 +321,16 @@ class ContainerWorkspace(QWidget):
 
     # ── canvas events ───────────────────────────────────────────────────────
     def _on_selected(self, container_id: str) -> None:
+        if self.canvas.selected_group():
+            self.canvas.set_selected_group("")
         self._select(container_id, emit=True, allow_empty=True)
+
+    def _on_group_selected(self, trunk_id: str) -> None:
+        trunk = str(trunk_id or "")
+        if not trunk:
+            return
+        self._select(trunk, emit=True)
+        self.canvas.set_selected_group(trunk)
 
     def _apply_canvas(self, container_id: str,
                       rect: dict[str, Any]) -> None:
@@ -316,6 +362,53 @@ class ContainerWorkspace(QWidget):
             self._theme = self._document.snapshot()
         else:
             self._apply_canvas(container_id, rect)
+        self._sync_canvas()
+        self._emit()
+
+    def _apply_group_rect(self, trunk_id: str, rect: dict[str, Any]) -> None:
+        """Move a group in the read model (drag preview, no document write)."""
+        containers = self._containers()
+        size = self._canvas()
+        styles = self._groups()
+        layout = geometry.group_layout(containers, size, trunk_id)
+        if layout is None:
+            return
+        scene = geometry.resolve_scene(containers, size, styles=styles)
+        current = geometry.resolved_group_position(
+            containers, size, styles, trunk_id, scene, layout)
+        edge = geometry.tie_edge(current)
+        target_rect = scene.get(str(edge.get("target"))) \
+            if edge is not None else None
+        position = geometry.position_from_rect(
+            current, rect, size, target_rect=target_rect)
+        groups = self._theme.setdefault("groups", {})
+        if not isinstance(groups, dict):
+            groups = {}
+            self._theme["groups"] = groups
+        style = groups.setdefault(trunk_id, {})
+        if not isinstance(style, dict):
+            style = {}
+            groups[trunk_id] = style
+        style["position"] = position
+        style["positionDriver"] = "group"
+
+    def _on_group_canvas_preview(self, trunk_id: str,
+                                 rect: dict[str, Any]) -> None:
+        if rect:
+            self._apply_group_rect(trunk_id, rect)
+            self._sync_canvas()
+        elif self._document is not None:
+            self._theme = self._document.snapshot()
+            self._sync_canvas()
+        self._emit_preview()
+
+    def _on_group_canvas_changed(self, trunk_id: str,
+                                 rect: dict[str, Any]) -> None:
+        if self._document is not None:
+            self._document.set_group_rect(trunk_id, rect, source=self)
+            self._theme = self._document.snapshot()
+        else:
+            self._apply_group_rect(trunk_id, rect)
         self._sync_canvas()
         self._emit()
 

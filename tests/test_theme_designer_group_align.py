@@ -1,15 +1,21 @@
-"""Container position, round 6: a tie can align a whole group as one box.
+"""Group boxes and their independent position (Prompts K and L).
 
-``groupAlign`` on a container-to-container tie joins that container to its
-target's group. Every group is placed twice: its members are laid out locally
-with the root at ``(0, 0)``, then the group's bounding box is put where the
-root's own position rule would put the root. Centring the root therefore
-centres the pair, and the gap and the order inside the box are preserved.
+A group is the trunk plus its whole subtree: every valid tie joins its
+target's group, so the trunk is the one container in the tree with no tie and
+it places the box. Groups are *derived* from the tie tree; only style is
+stored, under ``groups.<trunk>`` (``docs/theme_file_reference.md`` §5.6).
 
-The rules live in ``docs/theme_designer_spec.md`` §9.7 and the payload in
-``docs/theme_file_reference.md`` §5.1.1. The resolver is Python
-(``container_geometry.resolve_scene``) plus the two JS renderers, so the same
-case table runs through all three.
+Prompt L adds an independent group position with a last-edit-wins driver:
+
+* ``positionDriver: "trunk"`` (the default) — the trunk's own position places
+  the box, which reproduces every pre-Prompt-L file;
+* ``positionDriver: "group"`` — the stored group position places it, either on
+  the canvas or tied to a container outside the group's own tree.
+
+Only the driver's parameters are authoritative. The other side is computed at
+resolve time and shown in its panel, never stored twice. The rules live in
+``docs/theme_designer_spec.md`` §9.8 and the resolver is
+``container_geometry.resolve_scene``.
 """
 
 from __future__ import annotations
@@ -21,6 +27,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -78,13 +85,25 @@ def _canvas(aligned, anchor, x=0, y=0):
                        "x": x, "y": y}}
 
 
+def _pin(x, y, anchor="top_left"):
+    """A free canvas pin: the anchor point goes to (x, y)."""
+    return {"mode": "canvas",
+            "canvas": {"aligned": None, "anchor": anchor, "x": x, "y": y}}
+
+
 def _tie(target="a", d=GAP, *, anchor="top_left", target_point="top_right",
-         axis="x", unit="px", group=True):
-    edge = {"anchor": anchor, "edge": "left", "d": d, "unit": unit,
-            "target": target, "targetPoint": target_point, "axis": axis}
-    if group is not None:
-        edge["groupAlign"] = bool(group)
-    return {"mode": "edge", "edge": edge}
+         axis="x", unit="px"):
+    return {"mode": "edge",
+            "edge": {"anchor": anchor, "edge": "left", "d": d, "unit": unit,
+                     "target": target, "targetPoint": target_point,
+                     "axis": axis}}
+
+
+def _group(position=None, driver="group"):
+    style = {"positionDriver": driver}
+    if position is not None:
+        style["position"] = position
+    return style
 
 
 def _container(cid, position, width=300, height=200, **extra):
@@ -95,22 +114,25 @@ def _container(cid, position, width=300, height=200, **extra):
     return container
 
 
-def _theme(*containers):
-    return {"kind": "scripture",
-            "canvas": {"width": 1920, "height": 1080},
-            "containers": list(containers)}
+def _theme(*containers, groups=None):
+    theme = {"kind": "scripture",
+             "canvas": {"width": 1920, "height": 1080},
+             "containers": list(containers)}
+    if groups is not None:
+        theme["groups"] = groups
+    return theme
 
 
-def _pair(root_position, *, d=GAP, group=True, width=200, height=100,
+def _pair(root_position, *, d=GAP, width=200, height=100,
           unit="px", **extra):
-    """A 300×200 root and a member to its right, separated by ``d``."""
+    """A 300×200 trunk and a member to its right, separated by ``d``."""
     return [_container("a", root_position, 300, 200),
-            _container("b", _tie("a", d=d, group=group, unit=unit), width,
-                       height, **extra)]
+            _container("b", _tie("a", d=d, unit=unit), width, height, **extra)]
 
 
-def _scene(*containers, errors=None):
-    return geometry.resolve_scene(list(containers), CANVAS, errors=errors)
+def _scene(*containers, styles=None, errors=None):
+    return geometry.resolve_scene(list(containers), CANVAS, styles=styles,
+                                  errors=errors)
 
 
 def _box_centre(rects, member_ids):
@@ -126,198 +148,268 @@ def _box_middle(rects, member_ids):
     return (top + bottom) / 2.0
 
 
-# ─── resolver: the pair moves as one box ─────────────────────────────────────
+def _group_box(containers, styles=None):
+    scene = geometry.resolve_scene(containers, CANVAS, styles=styles)
+    layout = geometry.group_layout(containers, CANVAS, "a")
+    return geometry.group_rect_from_scene(scene, layout, "a"), scene
 
-def test_a_grouped_pair_centres_as_one_box():
+
+# ─── resolver: the tree is one box ───────────────────────────────────────────
+
+def test_a_tied_pair_centres_as_one_box():
     rects = _scene(*_pair(_canvas("center", "center", 960, 540)))
 
     assert (rects["a"]["x"], rects["a"]["y"]) == pytest.approx((690.0, 440.0))
     assert (rects["b"]["x"], rects["b"]["y"]) == pytest.approx((1030.0, 440.0))
-    # The pair's own centre is the canvas centre, not the root's.
-    assert _box_centre(rects, ("a", "b")) == pytest.approx(960.0)
-    assert _box_middle(rects, ("a", "b")) == pytest.approx(540.0)
-    # The gap and the member's own size are untouched.
-    assert rects["b"]["x"] - (rects["a"]["x"] + rects["a"]["width"]) \
-        == pytest.approx(GAP)
-    assert (rects["b"]["width"], rects["b"]["height"]) == (200.0, 100.0)
-
-
-def test_a_grouped_pair_pins_at_the_top_left():
-    rects = _scene(*_pair(_canvas("top_left", "top_left", 0, 0)))
-
-    assert (rects["a"]["x"], rects["a"]["y"]) == (0.0, 0.0)
-    assert (rects["b"]["x"], rects["b"]["y"]) == (340.0, 0.0)
-
-
-def test_a_grouped_pair_stays_flush_at_the_bottom_right():
-    rects = _scene(*_pair(_canvas("bottom_right", "bottom_right", 1920, 1080)))
-
-    assert (rects["a"]["x"], rects["a"]["y"]) == (1380.0, 880.0)
-    assert (rects["b"]["x"], rects["b"]["y"]) == (1720.0, 880.0)
-    assert _box_centre(rects, ("a", "b")) + 270.0 == pytest.approx(1920.0)
-    assert rects["a"]["y"] + rects["a"]["height"] == pytest.approx(1080.0)
-    assert rects["b"]["x"] + rects["b"]["width"] == pytest.approx(1920.0)
-
-
-def test_resizing_a_member_keeps_the_gap_and_the_box_centred():
-    rects = _scene(*_pair(_canvas("center", "center", 960, 540),
-                          width=280, height=300))
-
     assert _box_centre(rects, ("a", "b")) == pytest.approx(960.0)
     assert _box_middle(rects, ("a", "b")) == pytest.approx(540.0)
     assert rects["b"]["x"] - (rects["a"]["x"] + rects["a"]["width"]) \
         == pytest.approx(GAP)
-    assert (rects["b"]["width"], rects["b"]["height"]) == (280.0, 300.0)
 
 
-def test_a_third_member_joins_the_same_box():
+def test_the_trunk_and_branches_keep_their_relative_offsets():
     a, b = _pair(_canvas("center", "center", 960, 540))
-    c = _container("c", _tie("b", d=20, group=True), 100, 100)
+    c = _container("c", _tie("b", d=20), 100, 100)
     rects = _scene(a, b, c)
 
-    # a 0..300, b 340..540, c 560..660 locally: a 660-wide box.
     assert geometry.group_members([a, b, c], "a") == ["a", "b", "c"]
-    assert rects["a"]["x"] == pytest.approx(630.0)
-    assert rects["b"]["x"] == pytest.approx(970.0)
-    assert rects["c"]["x"] == pytest.approx(1190.0)
+    assert rects["b"]["x"] - rects["a"]["x"] == pytest.approx(340.0)
+    assert rects["c"]["x"] - rects["b"]["x"] == pytest.approx(220.0)
+    assert rects["b"]["y"] == pytest.approx(rects["a"]["y"])
     assert _box_centre(rects, ("a", "b", "c")) == pytest.approx(960.0)
 
 
-def test_a_middle_container_with_the_group_off_starts_its_own_group():
-    a = _container("a", _canvas("center", "center", 960, 540), 300, 200)
-    b = _container("b", _tie("a", group=False), 200, 100)
-    c = _container("c", _tie("b", d=20, group=True), 100, 100)
+def test_a_group_position_moves_the_whole_cluster():
+    a, b = _pair(_canvas("center", "center", 960, 540))
+    styles = {"a": _group(_pin(100, 50))}
+    rects = _scene(a, b, styles=styles)
 
-    assert geometry.group_members([a, b, c], "a") == ["a"]
-    assert geometry.group_members([a, b, c], "b") == ["b", "c"]
-    assert geometry.group_members([a, b, c], "c") == ["b", "c"]
-
-    rects = _scene(a, b, c)
-    # A keeps its own centred pin; B's group is tied to A's top-right corner.
-    assert (rects["a"]["x"], rects["a"]["y"]) == pytest.approx((810.0, 440.0))
-    assert (rects["b"]["x"], rects["b"]["y"]) == pytest.approx((1150.0, 440.0))
-    assert (rects["c"]["x"], rects["c"]["y"]) == pytest.approx((1370.0, 440.0))
-
-
-def test_a_percent_distance_is_measured_on_the_target():
-    rects = _scene(*_pair(_canvas("center", "center", 960, 540), d=10,
-                          unit="percent"))
-
-    # 10% of the target's 300px width is 30px: a 530px box, centred.
-    assert rects["a"]["x"] == pytest.approx(695.0)
-    assert rects["b"]["x"] == pytest.approx(1025.0)
+    assert (rects["a"]["x"], rects["a"]["y"]) == (100.0, 50.0)
+    assert (rects["b"]["x"], rects["b"]["y"]) == (440.0, 50.0)
+    # The cluster moved as one: the internal gap is untouched.
     assert rects["b"]["x"] - (rects["a"]["x"] + rects["a"]["width"]) \
-        == pytest.approx(30.0)
+        == pytest.approx(GAP)
 
 
-def test_a_negative_distance_overlaps_and_the_box_is_the_union():
-    rects = _scene(*_pair(_canvas("center", "center", 960, 540), d=-60))
+def test_a_group_ties_to_a_container_outside_its_tree():
+    a, b = _pair(_canvas("center", "center", 960, 540))
+    outside = _container("z", _pin(100, 100), 200, 100)
+    styles = {"a": _group(_tie("z", d=30, anchor="top_left",
+                               target_point="bottom_right"))}
+    rects = _scene(a, b, outside, styles=styles)
 
-    # B starts 60px inside A: the 440px union box is the one centred.
-    assert rects["a"]["x"] == pytest.approx(740.0)
-    assert rects["b"]["x"] == pytest.approx(980.0)
-    assert rects["b"]["x"] < rects["a"]["x"] + rects["a"]["width"]
-    assert _box_centre(rects, ("a", "b")) == pytest.approx(960.0)
-
-
-def test_min_and_max_are_applied_before_the_box_is_measured():
-    grown = _scene(*_pair(_canvas("center", "center", 960, 540),
-                          width=200, min_width=260))
-    assert grown["b"]["width"] == 260.0
-    assert _box_centre(grown, ("a", "b")) == pytest.approx(960.0)
-
-    shrunk = _scene(*_pair(_canvas("center", "center", 960, 540),
-                           width=200, max_width=120))
-    assert shrunk["b"]["width"] == 120.0
-    assert _box_centre(shrunk, ("a", "b")) == pytest.approx(960.0)
+    # The group's top-left sits 30px below z's bottom-right corner.
+    assert (rects["a"]["x"], rects["a"]["y"]) == (330.0, 200.0)
+    assert (rects["b"]["x"], rects["b"]["y"]) == (670.0, 200.0)
 
 
-def test_an_edge_mode_root_places_the_group_box():
-    root = _container("a", {"mode": "edge",
-                            "edge": {"anchor": "top_right", "edge": "right",
-                                     "d": 100, "unit": "px",
-                                     "target": "canvas"}}, 300, 200)
-    member = _container("b", _tie("a"), 200, 100)
-    rects = _scene(root, member)
+def test_a_hidden_member_does_not_grow_the_box():
+    a, b = _pair(_canvas("center", "center", 960, 540), visible=False)
+    rects = _scene(a, b)
 
-    # The 540px box is 100px in from the right canvas edge.
-    assert (rects["a"]["x"], rects["a"]["y"]) == (1280.0, 0.0)
-    assert (rects["b"]["x"], rects["b"]["y"]) == (1620.0, 0.0)
-    assert 1920.0 - (rects["b"]["x"] + rects["b"]["width"]) \
-        == pytest.approx(100.0)
-
-
-# ─── resolver: fallbacks ────────────────────────────────────────────────────
-
-def test_a_missing_target_leaves_the_group():
-    a = _container("a", _canvas("center", "center", 960, 540))
-    b = _container("b", _tie("ghost", group=True), 200, 100)
-    errors: dict = {}
-    rects = _scene(a, b, errors=errors)
-
-    assert errors == {"b": geometry.TIE_MISSING}
-    # A is alone again and keeps its own pin; B renders its canvas fallback.
+    # The box is A alone, so A keeps its own centred pin and B follows.
     assert (rects["a"]["x"], rects["a"]["y"]) == pytest.approx((810.0, 440.0))
-    assert (rects["b"]["x"], rects["b"]["y"]) == pytest.approx((GAP, 0.0))
-    assert geometry.group_members([a, b], "b") == ["b"]
+    assert rects["b"]["x"] == pytest.approx(1150.0)
+
+
+def test_a_group_tie_inside_its_own_tree_is_rejected():
+    a, b = _pair(_canvas("center", "center", 960, 540))
+    outside = _container("z", _canvas("top_left", "top_left", 0, 0), 100, 100)
+    containers = [a, b, outside]
+
+    assert geometry.group_tie_reason(containers, {}, "a", "b") \
+        == "Target is in this group"
+    assert geometry.group_tie_reason(containers, {}, "a", "a") \
+        == "Target is in this group"
+    assert geometry.group_tie_reason(containers, {}, "a", "z") == ""
+    assert geometry.group_tie_reason(containers, {}, "a", "ghost") \
+        == geometry.TIE_MISSING
 
 
 def test_a_loop_leaves_the_group_and_does_not_recurse():
-    a = _container("a", _tie("b", d=10, group=True), 300, 200)
-    b = _container("b", _tie("a", d=40, group=True), 200, 100)
+    a = _container("a", _tie("b", d=10), 300, 200)
+    b = _container("b", _tie("a", d=40), 200, 100)
     errors: dict = {}
     rects = _scene(a, b, errors=errors)
 
     assert errors == {"a": geometry.TIE_LOOP, "b": geometry.TIE_LOOP}
-    # Each falls back to its own canvas arithmetic (d as the left distance).
     assert (rects["a"]["x"], rects["a"]["y"]) == (10.0, 0.0)
     assert (rects["b"]["x"], rects["b"]["y"]) == (40.0, 0.0)
     assert geometry.group_members([a, b], "a") == ["a"]
     assert geometry.group_members([a, b], "b") == ["b"]
 
 
-def test_hidden_members_still_count_in_the_box():
-    a = _container("a", _canvas("center", "center", 960, 540))
-    b = _container("b", _tie("a"), 200, 100, visible=False)
-    rects = _scene(a, b)
+def test_content_growth_moves_the_computed_side_not_the_driver():
+    a, b = _pair(_canvas("center", "center", 960, 540))
+    styles = {"a": _group(_pin(100, 50))}
+    before = _scene(a, b, styles=styles)
+    grown = copy.deepcopy(b)
+    grown["width"] = 400
+    after = _scene(a, grown, styles=styles)
 
-    assert _box_centre(rects, ("a", "b")) == pytest.approx(960.0)
-    assert rects["b"]["x"] == pytest.approx(1030.0)
+    # The group drives at a fixed pin: the trunk does not move, the box grows
+    # to the right around the content.
+    assert (after["a"]["x"], after["a"]["y"]) \
+        == (before["a"]["x"], before["a"]["y"])
+    assert after["b"]["width"] == 400.0
+    assert after["b"]["x"] == before["b"]["x"]
+
+
+# ─── document: last edit wins ────────────────────────────────────────────────
+
+def _document():
+    a, b = _pair(_canvas("center", "center", 960, 540))
+    return ThemeDocument(_theme(a, b))
+
+
+def _scene_of(document):
+    return geometry.resolve_scene(document.containers(), CANVAS,
+                                  styles=document.groups())
+
+
+def test_editing_the_group_then_the_trunk_hands_the_driver_back():
+    document = _document()
+    box = {"x": 0.0, "y": 0.0, "width": 540.0, "height": 200.0}
+    assert document.set_group_rect("a", box)
+    assert document.group_style("a")["positionDriver"] == "group"
+    assert (document.container("a")["position"])  # the trunk's own stays
+
+    rect = {"x": 100.0, "y": 50.0, "width": 300.0, "height": 200.0}
+    assert document.set_container_rect("a", rect)
+    assert document.group_style("a")["positionDriver"] == "trunk"
+
+    scene = _scene_of(document)
+    assert (scene["a"]["x"], scene["a"]["y"]) == (100.0, 50.0)
+    assert (scene["b"]["x"], scene["b"]["y"]) == (440.0, 50.0)
+    # The group panel now shows the pin its box resolves to.
+    shown = geometry.resolved_group_position(
+        document.containers(), CANVAS, document.groups(), "a", scene)
+    assert shown["mode"] == "canvas"
+    assert shown["canvas"]["x"] == pytest.approx(100.0)
+    assert shown["canvas"]["y"] == pytest.approx(50.0)
+
+
+def test_editing_the_trunk_then_the_group_hands_it_to_the_group():
+    document = _document()
+    rect = {"x": 100.0, "y": 50.0, "width": 300.0, "height": 200.0}
+    assert document.set_container_rect("a", rect)
+    assert document.group_style("a").get("positionDriver", "trunk") == "trunk"
+
+    box = {"x": 200.0, "y": 120.0, "width": 540.0, "height": 200.0}
+    assert document.set_group_rect("a", box)
+    assert document.group_style("a")["positionDriver"] == "group"
+
+    scene = _scene_of(document)
+    assert (scene["a"]["x"], scene["a"]["y"]) == (200.0, 120.0)
+    assert (scene["b"]["x"], scene["b"]["y"]) == (540.0, 120.0)
+    # The trunk's panel shows the pin its rect implies, not the stale stored
+    # payload it had before the group took over.
+    shown = geometry.resolved_container_position(
+        document.containers(), CANVAS, document.groups(), "a", scene)
+    # The stored trunk payload pins its centre; the shown values are that pin.
+    assert shown["canvas"]["x"] == pytest.approx(200.0 + 150.0)
+    assert shown["canvas"]["y"] == pytest.approx(120.0 + 100.0)
+
+
+def test_no_jump_at_the_driver_switch():
+    document = _document()
+    document.set_group_rect("a", {"x": 200.0, "y": 120.0,
+                                  "width": 540.0, "height": 200.0})
+    before = _scene_of(document)
+    box = geometry.group_rect_from_scene(
+        before, geometry.group_layout(document.containers(), CANVAS, "a"), "a")
+
+    # Re-asserting the same box (the drag's own frame) moves nothing.
+    assert document.set_group_rect("a", box) is False
+    assert _scene_of(document) == before
+
+    # Dragging the trunk to the rect it already renders at flips the driver
+    # but moves nothing: the write is seeded from the resolved pin.
+    assert document.set_container_rect(
+        "a", {"x": before["a"]["x"], "y": before["a"]["y"],
+              "width": 300.0, "height": 200.0}) is True
+    assert document.group_style("a")["positionDriver"] == "trunk"
+    assert _scene_of(document) == before
+
+
+def test_a_group_drag_is_one_revision():
+    document = _document()
+    revision = document.revision
+    emissions: list = []
+    document.changed.connect(lambda paths, source: emissions.append(paths))
+
+    document.set_group_rect("a", {"x": 0.0, "y": 0.0,
+                                  "width": 540.0, "height": 200.0})
+
+    assert document.revision == revision + 1
+    assert emissions == [(("groups", "a"),)]
+
+
+def test_rename_and_delete_keep_position_driver():
+    document = _document()
+    document.set_group_rect("a", {"x": 0.0, "y": 0.0,
+                                  "width": 540.0, "height": 200.0})
+    assert document.rename_container("a", "z")
+    assert document.group_style("z")["positionDriver"] == "group"
+    assert "a" not in document.groups()
+
+    # A group tied outside its tree keeps its driver when that target is
+    # deleted: the tie is frozen to the canvas, the choice survives.
+    a, b = _pair(_canvas("center", "center", 960, 540))
+    outside = _container("z", _canvas("top_left", "top_left", 0, 0), 100, 100)
+    other = ThemeDocument(_theme(a, b, outside,
+                                 groups={"a": _group(_tie("z"))}))
+    other.delete_container("z")
+    style = other.group_style("a")
+    assert style["positionDriver"] == "group"
+    assert style["position"]["edge"]["target"] == "canvas"
 
 
 # ─── schema ─────────────────────────────────────────────────────────────────
 
-def _schema_theme(edge_extra):
+def _schema_theme(edge_extra=None, groups=None):
     edge = {"anchor": "top_left", "edge": "left", "d": 12, "unit": "px",
             "target": "b"}
-    edge.update(edge_extra)
-    return _theme(_container("a", {"mode": "edge", "edge": edge}))
+    edge.update(edge_extra or {})
+    theme = _theme(_container("a", {"mode": "edge", "edge": edge}),
+                   _container("b", _canvas("center", "center", 960, 540)))
+    if groups is not None:
+        theme["groups"] = groups
+    return theme
 
 
-def test_the_schema_keeps_the_group_flag_and_never_invents_it():
+def test_a_file_with_group_align_loads_cleanly_and_ignores_it():
     from core import theme_schema
-
-    plain, report = theme_schema.normalize_theme(_schema_theme({}),
-                                                 kind="scripture")
-    assert "groupAlign" not in plain["containers"][0]["position"]["edge"]
-    assert not [item for item in report.warnings if "groupAlign" in item]
 
     for value in (True, False):
         stored, report = theme_schema.normalize_theme(
             _schema_theme({"groupAlign": value}), kind="scripture")
-        assert stored["containers"][0]["position"]["edge"]["groupAlign"] \
-            is value
+        edge = stored["containers"][0]["position"]["edge"]
+        assert "groupAlign" not in edge
         assert not [item for item in report.warnings if "groupAlign" in item]
 
-    coerced, report = theme_schema.normalize_theme(
-        _schema_theme({"groupAlign": "true"}), kind="scripture")
-    assert coerced["containers"][0]["position"]["edge"]["groupAlign"] is True
-    assert [item for item in report.warnings if "groupAlign" in item]
+
+def test_the_schema_stores_group_style_and_drops_orphan_keys():
+    from core import theme_schema
+
+    theme = _schema_theme(groups={
+        "a": {"name": "Pair", "positionDriver": "group",
+              "position": _canvas("top_left", "top_left", 10, 20)},
+        "ghost": {"name": "Nowhere"},
+    })
+    stored, report = theme_schema.normalize_theme(theme, kind="scripture")
+
+    assert list(stored["groups"]) == ["a"]
+    style = stored["groups"]["a"]
+    assert style["name"] == "Pair"
+    assert style["positionDriver"] == "group"
+    assert style["position"]["canvas"]["x"] == pytest.approx(10.0)
+    assert [item for item in report.notes if "no container" in item]
 
 
 # ─── panel ──────────────────────────────────────────────────────────────────
 
-def _editor(qapp, theme, selected="b"):
+def _editor(qapp, theme, selected="a"):
     from ui.widgets.theme_designer import ThemePropertyEditor
 
     editor = ThemePropertyEditor()
@@ -330,197 +422,136 @@ def _editor(qapp, theme, selected="b"):
     return editor
 
 
-def _position(editor):
-    assert editor._position is not None, "the Position heading is missing"
-    return editor._position
+def test_the_group_panel_shows_the_computed_pin_when_the_trunk_drives(qapp):
+    theme = _theme(*_pair(_canvas("center", "center", 960, 540)))
+    editor = _editor(qapp, theme, "a")
+    state = editor._group_position_state()
 
-
-def _stored(editor, cid):
-    containers = editor.get_theme()["containers"]
-    return next(c for c in containers if c["id"] == cid)["position"]
-
-
-def _rects(editor):
-    return geometry.resolve_scene(editor.get_theme()["containers"], CANVAS)
-
-
-def test_the_group_switch_lives_on_the_tied_container_only(qapp):
-    theme = _theme(*_pair(_canvas("center", "center", 960, 540),
-                          group=None))
-    editor = _editor(qapp, theme, "b")
-    ui = _position(editor)
-
-    assert ui["rows"]["group"].isVisibleTo(editor)
-    assert ui["group"].text() == "Align as one group with a"
-    assert not ui["group"].value()
-
-    editor.set_selected_container("a")
-    qapp.processEvents()
-    assert not _position(editor)["rows"]["group"].isVisibleTo(editor)
-    editor.close()
-
-    # Pointing the tie at the canvas hides the switch, not just disables it.
-    editor = _editor(qapp, copy.deepcopy(theme), "b")
-    editor._position["tie"].set_value("canvas", emit=True)
-    qapp.processEvents()
-    assert not _position(editor)["rows"]["group"].isVisibleTo(editor)
+    assert state["driver"] == "trunk"
+    assert state["mode"] == "canvas"
+    assert state["canvas"]["x"] == pytest.approx(690.0)
+    assert state["canvas"]["y"] == pytest.approx(440.0)
+    assert editor._group_position["section"].isVisibleTo(editor)
     editor.close()
 
 
-def test_ticking_the_switch_moves_the_pair_in_one_edit(qapp):
-    theme = _theme(*_pair(_canvas("center", "center", 960, 540),
-                          group=None))
+def test_the_group_panel_is_hidden_off_the_trunk(qapp):
+    theme = _theme(*_pair(_canvas("center", "center", 960, 540)))
     editor = _editor(qapp, theme, "b")
-    first = _rects(editor)
-    assert first["a"]["x"] == pytest.approx(810.0)
-    assert first["b"]["x"] == pytest.approx(1150.0)
+    assert not editor._group_position["section"].isVisibleTo(editor)
+    assert editor._group_position_state() == {}
+    editor.close()
 
+
+def test_editing_the_group_panel_takes_over_in_one_revision(qapp):
+    theme = _theme(*_pair(_canvas("center", "center", 960, 540)))
+    editor = _editor(qapp, theme, "a")
     revision = editor._document.revision
-    emissions: list = []
-    editor._document.changed.connect(
-        lambda paths, source: emissions.append(paths))
-    switch = _position(editor)["group"]
-    switch.set_value(True, emit=True)
+
+    editor._group_position["x"].set_value(120, emit=True)
     qapp.processEvents()
 
     assert editor._document.revision == revision + 1
-    assert len(emissions) == 1
-    stored = _stored(editor, "b")["edge"]
-    assert stored["groupAlign"] is True
-    moved = _rects(editor)
-    assert _box_centre(moved, ("a", "b")) == pytest.approx(960.0)
-
-    # The root carries the read-only sentence, with member ids.
-    editor.set_selected_container("a")
-    qapp.processEvents()
-    note = _position(editor)["group_note"]
-    assert note.text() == "Aligned as a group with b"
-    assert note.isVisibleTo(editor)
-
-    # Unticking is the same single edit in reverse.
-    editor.set_selected_container("b")
-    qapp.processEvents()
-    revision = editor._document.revision
-    _position(editor)["group"].set_value(False, emit=True)
-    qapp.processEvents()
-    assert editor._document.revision == revision + 1
-    assert _stored(editor, "b")["edge"]["groupAlign"] is False
-    back = _rects(editor)
-    assert (back["a"]["x"], back["b"]["x"]) == pytest.approx((810.0, 1150.0))
+    style = editor._document.group_style("a")
+    assert style["positionDriver"] == "group"
+    scene = _scene_of(editor._document)
+    assert scene["a"]["x"] == pytest.approx(120.0)
+    assert scene["b"]["x"] == pytest.approx(460.0)
     editor.close()
 
 
-def test_the_flag_survives_a_trip_through_canvas_and_back(qapp):
-    theme = _theme(*_pair(_canvas("center", "center", 960, 540),
-                          group=None))
-    editor = _editor(qapp, theme, "b")
-    ui = _position(editor)
-    ui["group"].set_value(True, emit=True)
+def test_the_group_target_picker_disables_its_own_members(qapp):
+    theme = _theme(*_pair(_canvas("center", "center", 960, 540)),
+                   _container("z", _canvas("top_left", "top_left", 0, 0),
+                              100, 100))
+    editor = _editor(qapp, theme, "a")
+    editor._group_position["mode"].set_value("edge", emit=True)
     qapp.processEvents()
 
-    ui["tie"].set_value("canvas", emit=True)
-    qapp.processEvents()
-    stored = _stored(editor, "b")["edge"]
-    assert stored["target"] == "canvas"
-    assert stored["groupAlign"] is True
-
-    ui["tie"].set_value("a", emit=True)
-    qapp.processEvents()
-    assert _stored(editor, "b")["edge"]["groupAlign"] is True
-    assert _box_centre(_rects(editor), ("a", "b")) == pytest.approx(960.0)
+    options = {option.value: option
+               for option in editor._group_position["tie"]._options}
+    assert options["b"].disabled_reason == "Target is in this group"
+    assert options["z"].disabled_reason == ""
     editor.close()
 
 
-def test_a_tie_file_without_the_flag_loads_untouched(qapp):
-    theme = _theme(*_pair(_canvas("center", "center", 960, 540),
-                          group=None))
-    snapshot = copy.deepcopy(theme)
-    editor = _editor(qapp, theme, "b")
+# ─── Stage selection and dragging (real mouse events) ───────────────────────
 
-    assert _stored(editor, "b") == snapshot["containers"][1]["position"]
-    assert "groupAlign" not in _stored(editor, "b")["edge"]
-    editor.close()
-
-
-def test_a_dangling_tie_shows_the_marker_and_rewrites_nothing(qapp):
-    theme = _theme(_container("a", _canvas("center", "center", 960, 540)),
-                   _container("b", _tie("ghost", group=True), 200, 100))
-    snapshot = copy.deepcopy(theme)
-    editor = _editor(qapp, theme, "b")
-
-    ui = _position(editor)
-    assert ui["marker"].isVisibleTo(editor)
-    assert geometry.TIE_MISSING in ui["marker"].text()
-    assert editor.get_theme()["containers"] == snapshot["containers"]
-    assert geometry.group_members(snapshot["containers"], "b") == ["b"]
-    editor.close()
-
-
-# ─── delete ─────────────────────────────────────────────────────────────────
-
-def test_deleting_the_target_freezes_the_member_and_keeps_the_flag():
-    containers = _pair(_canvas("center", "center", 960, 540))
-    document = ThemeDocument(_theme(*containers))
-    before = geometry.resolve_scene(containers, CANVAS)
-
-    revision = document.revision
-    document.delete_container("a")
-    assert document.revision == revision + 1
-
-    surviving = document.snapshot()["containers"]
-    assert [c["id"] for c in surviving] == ["b"]
-    position = surviving[0]["position"]
-    assert position["mode"] == "canvas"
-    assert position["edge"]["target"] == "canvas"
-    assert position["edge"]["groupAlign"] is True
-
-    after = geometry.resolve_scene(surviving, CANVAS)
-    assert (after["b"]["x"], after["b"]["y"]) == pytest.approx(
-        (before["b"]["x"], before["b"]["y"]))
-    # Inert while the tie points at the canvas.
-    assert geometry.group_members(surviving, "b") == ["b"]
-
-
-def test_deleting_the_root_keeps_every_member_where_it_rendered():
-    a, b = _pair(_canvas("center", "center", 960, 540))
-    c = _container("c", _tie("b", d=20, group=True), 100, 100)
-    containers = [a, b, c]
-    before = geometry.resolve_scene(containers, CANVAS)
-    document = ThemeDocument(_theme(*containers))
-
-    document.delete_container("a")
-    surviving = document.snapshot()["containers"]
-    after = geometry.resolve_scene(surviving, CANVAS)
-
-    for cid in ("b", "c"):
-        assert (after[cid]["x"], after[cid]["y"]) == pytest.approx(
-            (before[cid]["x"], before[cid]["y"])), cid
-    # No re-forming: B keeps its group, and C still follows B.
-    assert geometry.group_members(surviving, "b") == ["b", "c"]
-
-
-# ─── real mouse: tick, then resize the member on the canvas ─────────────────
-
-def test_a_mouse_resize_keeps_the_group_centred(qapp):
-    theme = _theme(*_pair(_canvas("center", "center", 960, 540),
-                          group=None))
+def _workspace(qapp, theme):
     document = ThemeDocument(theme)
-    editor = _editor(qapp, theme, "b")
-    editor.bind_document(document, "b")
     workspace = ContainerWorkspace()
     workspace.resize(760, 700)
-    workspace.bind_document(document, "b")
+    workspace.bind_document(document, "a")
     workspace.show()
     qapp.processEvents()
+    return workspace, document
 
-    _position(editor)["group"].set_value(True, emit=True)
-    qapp.processEvents()
-    assert _box_centre(_rects(editor), ("a", "b")) == pytest.approx(960.0)
 
+def _click(surface, point, double=False):
+    if double:
+        QTest.mouseDClick(surface, Qt.MouseButton.LeftButton, pos=point)
+    else:
+        QTest.mouseClick(surface, Qt.MouseButton.LeftButton, pos=point)
+
+
+def test_single_click_selects_the_group_and_double_click_the_container(qapp):
+    workspace, _document = _workspace(
+        qapp, _theme(*_pair(_canvas("center", "center", 960, 540))))
     surface = workspace.canvas.surface
     box = next(item for item in surface._boxes if item.id == "b")
-    handle = surface._handle_rects(box)["e"].center()
-    start = QPoint(int(handle.x()), int(handle.y()))
+    point = surface._box_rect(box).center().toPoint()
+
+    _click(surface, point)
+    qapp.processEvents()
+    assert surface.selected_group() == "a"
+    assert workspace._selected_id == "a"
+
+    _click(surface, point, double=True)
+    qapp.processEvents()
+    assert surface.selected_group() == ""
+    assert workspace._selected_id == "b"
+    workspace.close()
+
+
+def test_nested_groups_drill_one_level_per_double_click(qapp):
+    theme = _theme(
+        _container("a", _canvas("center", "center", 960, 540), 300, 200),
+        _container("b", _tie("a"), 200, 100),
+        # A second, separate group whose box sits inside the first.
+        _container("c", _pin(850, 470), 100, 50),
+        _container("d", _tie("c"), 100, 50),
+    )
+    workspace, _document = _workspace(qapp, theme)
+    surface = workspace.canvas.surface
+    box = next(item for item in surface._boxes if item.id == "d")
+    point = surface._box_rect(box).center().toPoint()
+
+    _click(surface, point)
+    qapp.processEvents()
+    assert surface.selected_group() == "a"      # outermost
+
+    _click(surface, point, double=True)
+    qapp.processEvents()
+    assert surface.selected_group() == "c"      # one level in
+
+    _click(surface, point, double=True)
+    qapp.processEvents()
+    assert surface.selected_group() == ""
+    assert workspace._selected_id == "d"        # the container
+    workspace.close()
+
+
+def test_one_group_drag_is_one_revision(qapp):
+    workspace, document = _workspace(
+        qapp, _theme(*_pair(_canvas("center", "center", 960, 540))))
+    surface = workspace.canvas.surface
+    box = next(item for item in surface._boxes if item.id == "b")
+    start = surface._box_rect(box).center().toPoint()
+
+    _click(surface, start)
+    qapp.processEvents()
+    revision = document.revision
+
     step = max(1, int(round(surface._zoom * 80 / 3)))
     QTest.mousePress(surface, Qt.MouseButton.LeftButton, pos=start)
     for index in (1, 2, 3):
@@ -530,15 +561,111 @@ def test_a_mouse_resize_keeps_the_group_centred(qapp):
                        pos=QPoint(start.x() + step * 3, start.y()))
     qapp.processEvents()
 
-    resized = next(c for c in editor.get_theme()["containers"]
-                   if c["id"] == "b")
-    assert resized["width"] > 200, "the resize did not land"
-    rects = _rects(editor)
-    assert _box_centre(rects, ("a", "b")) == pytest.approx(960.0)
-    assert rects["b"]["x"] - (rects["a"]["x"] + rects["a"]["width"]) \
-        == pytest.approx(GAP)
+    assert document.revision == revision + 1
+    assert document.group_style("a")["positionDriver"] == "group"
+    scene = _scene_of(document)
+    assert scene["a"]["x"] > 690.0
+    assert scene["b"]["x"] - scene["a"]["x"] == pytest.approx(340.0)
+    workspace.close()
+
+
+def test_selection_alone_is_not_an_undo_step(qapp):
+    workspace, document = _workspace(
+        qapp, _theme(*_pair(_canvas("center", "center", 960, 540))))
+    surface = workspace.canvas.surface
+    box = next(item for item in surface._boxes if item.id == "b")
+    point = surface._box_rect(box).center().toPoint()
+
+    revision = document.revision
+    _click(surface, point)
+    qapp.processEvents()
+    _click(surface, point, double=True)
+    qapp.processEvents()
+
+    assert document.revision == revision
+    assert document.groups() == {}
+    workspace.close()
+
+
+# ─── timing ─────────────────────────────────────────────────────────────────
+
+def test_selecting_a_group_and_editing_its_position_are_fast(qapp):
+    workspace, _document = _workspace(
+        qapp, _theme(*_pair(_canvas("center", "center", 960, 540))))
+    surface = workspace.canvas.surface
+    box = next(item for item in surface._boxes if item.id == "b")
+    point = surface._box_rect(box).center().toPoint()
+
+    started = time.perf_counter()
+    _click(surface, point)
+    qapp.processEvents()
+    selecting = (time.perf_counter() - started) * 1000.0
+
+    editor = _editor(qapp, _theme(*_pair(
+        _canvas("center", "center", 960, 540))), "a")
+    started = time.perf_counter()
+    editor._group_position["x"].set_value(120, emit=True)
+    qapp.processEvents()
+    editing = (time.perf_counter() - started) * 1000.0
+
+    # Generous budgets: a regression shows up, a slow CI machine does not flake.
+    assert selecting < 500.0, selecting
+    assert editing < 500.0, editing
     editor.close()
     workspace.close()
+
+
+def test_a_group_drag_frame_and_double_click_are_fast(qapp):
+    workspace, _document = _workspace(
+        qapp, _theme(*_pair(_canvas("center", "center", 960, 540))))
+    surface = workspace.canvas.surface
+    box = next(item for item in surface._boxes if item.id == "b")
+    point = surface._box_rect(box).center().toPoint()
+
+    _click(surface, point)
+    qapp.processEvents()
+    assert surface.selected_group() == "a"
+
+    step = max(1, int(round(surface._zoom * 40 / 3)))
+    QTest.mousePress(surface, Qt.MouseButton.LeftButton, pos=point)
+    frames = []
+    for index in (1, 2, 3, 4, 5):
+        started = time.perf_counter()
+        QTest.mouseMove(surface, QPoint(point.x() + step * index, point.y()))
+        qapp.processEvents()
+        frames.append((time.perf_counter() - started) * 1000.0)
+    QTest.mouseRelease(surface, Qt.MouseButton.LeftButton,
+                       pos=QPoint(point.x() + step * 5, point.y()))
+    qapp.processEvents()
+
+    started = time.perf_counter()
+    _click(surface, point, double=True)
+    qapp.processEvents()
+    drilling = (time.perf_counter() - started) * 1000.0
+
+    # Generous budgets: the offscreen harness repaints the whole Stage, while
+    # the regression these catch is work per frame or a panel rebuild.
+    assert sorted(frames)[len(frames) // 2] < 60.0, frames
+    assert drilling < 500.0, drilling
+    workspace.close()
+
+
+def test_a_driver_switch_is_fast(qapp):
+    theme = _theme(*_pair(_canvas("center", "center", 960, 540)))
+    editor = _editor(qapp, theme, "a")
+    editor._document.set_group_rect(
+        "a", {"x": 100.0, "y": 60.0, "width": 540.0, "height": 200.0})
+    qapp.processEvents()
+    assert editor._document.group_style("a")["positionDriver"] == "group"
+
+    started = time.perf_counter()
+    editor._position["x"].set_value(150, emit=True)
+    qapp.processEvents()
+    switching = (time.perf_counter() - started) * 1000.0
+
+    assert editor._document.group_style("a")["positionDriver"] == "trunk"
+    assert switching < 500.0, switching
+    editor.close()
 
 
 # ─── renderers ──────────────────────────────────────────────────────────────
@@ -555,17 +682,19 @@ def _paired_block():
 def _render_theme():
     return {
         "schema_version": 2,
-        "name": "round6_group",
+        "name": "prompt_l_group",
         "kind": "scripture",
         "canvas": {"width": 1920, "height": 1080},
         "containers": [
             {"id": "a", "visible": True, "layer": 2,
              "position": _canvas("center", "center", 960, 540),
-             "width": 300, "height": 200, "background": "rgba(15,23,42,0.6)",
+             "width": 300, "height": 200,
+             "background": "rgba(15,23,42,0.6)",
              "border": "none", "blocks": _paired_block()},
             {"id": "b", "visible": True, "layer": 1,
-             "position": _tie("a", group=True),
-             "width": 200, "height": 100, "background": "rgba(30,41,59,0.6)",
+             "position": _tie("a"),
+             "width": 200, "height": 100,
+             "background": "rgba(30,41,59,0.6)",
              "border": "none", "blocks": _paired_block()},
         ],
         "animations": {},
@@ -573,12 +702,12 @@ def _render_theme():
 
 
 GROUP_CASES = [
-    ("centre", _canvas("center", "center", 960, 540)),
-    ("top-left", _canvas("top_left", "top_left", 0, 0)),
-    ("bottom-right", _canvas("bottom_right", "bottom_right", 1920, 1080)),
-    ("edge-right", {"mode": "edge",
-                    "edge": {"anchor": "top_right", "edge": "right",
-                             "d": 100, "unit": "px", "target": "canvas"}}),
+    ("trunk-centre", None, _canvas("center", "center", 960, 540)),
+    ("trunk-top-left", None, _canvas("top_left", "top_left", 0, 0)),
+    ("group-top-left", _group(_canvas("top_left", "top_left", 120, 60)),
+     _canvas("center", "center", 960, 540)),
+    ("group-edge", _group(_tie("canvas")),
+     _canvas("center", "center", 960, 540)),
 ]
 
 GROUP_DRIVER = r"""
@@ -600,6 +729,9 @@ window.__run = async function () {
     const entry = cases[i];
     const theme = JSON.parse(JSON.stringify(window.__base));
     theme.containers[0].position = entry.position;
+    if (entry.group) {
+      theme.groups = {a: entry.group};
+    }
     applyTheme(theme);
     handlePayload({action: "display", theme_data: theme,
                    text: "Jesus wept.", reference: "John 11:35"});
@@ -624,10 +756,10 @@ def _drive_groups(script_path: str) -> dict:
     driver = (GROUP_DRIVER
               + "\nwindow.__base = " + json.dumps(base) + ";\n"
               + "window.__cases = " + json.dumps(
-                  [{"label": label, "position": position}
-                   for label, position in GROUP_CASES]) + ";\n")
+                  [{"label": label, "group": group, "position": position}
+                   for label, group, position in GROUP_CASES]) + ";\n")
     page_html = _build_page(script_path, theme=base, driver=driver)
-    tmp = Path(tempfile.mkdtemp(prefix="rc-round6-"))
+    tmp = Path(tempfile.mkdtemp(prefix="rc-prompt-l-"))
     try:
         page = tmp / "page.html"
         page.write_text(page_html)
@@ -648,15 +780,16 @@ def _drive_groups(script_path: str) -> dict:
 
 @pytest.mark.skipif(CHROME is None, reason="no Chrome/Chromium available")
 @pytest.mark.parametrize("renderer", RENDERERS)
-def test_the_renderers_place_a_grouped_pair_like_the_resolver(renderer):
+def test_the_renderers_place_a_group_like_the_resolver(renderer):
     log = _drive_groups(renderer)
     assert log["errors"]["errs"] == [], log["errors"]["errs"]
 
     base = _render_theme()
-    for label, position in GROUP_CASES:
+    for label, group, position in GROUP_CASES:
         containers = copy.deepcopy(base["containers"])
         containers[0]["position"] = position
-        expected = geometry.resolve_scene(containers, CANVAS)
+        styles = {"a": group} if group else None
+        expected = geometry.resolve_scene(containers, CANVAS, styles=styles)
         for cid in ("a", "b"):
             box = log[label][cid]
             assert box is not None, (label, cid)

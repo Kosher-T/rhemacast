@@ -138,6 +138,13 @@ def _click(workspace, point: QPoint):
     _qapp_process()
 
 
+def _drill(workspace, point: QPoint):
+    """Double-click: select the container under the pointer inside its group."""
+    QTest.mouseDClick(_surface(workspace), Qt.MouseButton.LeftButton,
+                      pos=point)
+    _qapp_process()
+
+
 # ─── selection ──────────────────────────────────────────────────────────────
 
 def test_click_selects_the_topmost_container_and_again_cycles(qapp):
@@ -236,7 +243,7 @@ def test_edge_drag_edits_only_the_tied_axis(qapp):
                                          point="bottom")),
     )
     workspace, document = _workspace(qapp, theme)
-    workspace.set_selected("tied")
+    _drill(workspace, _point(workspace, "tied"))
     _step(workspace, _point(workspace, "tied"), QPoint(48, 0))
     assert document.containers()[1]["position"]["edge"]["d"] == 20
 
@@ -274,22 +281,18 @@ def test_dragging_a_group_root_moves_the_whole_group(qapp):
     )
     workspace, document = _workspace(qapp, theme)
     workspace.set_selected("root")
-    before_root = geometry.container_rect(document.containers()[0],
-                                          (1920.0, 1080.0))
-    before_member = geometry.container_rect(document.containers()[1],
-                                            (1920.0, 1080.0),
-                                            document.containers())
+    before = geometry.resolve_scene(document.containers(), (1920.0, 1080.0),
+                                    styles=document.groups())
     _step(workspace, _point(workspace, "root"), QPoint(36, 18))
-    after_root = geometry.container_rect(document.containers()[0],
-                                         (1920.0, 1080.0))
-    after_member = geometry.container_rect(document.containers()[1],
-                                           (1920.0, 1080.0),
-                                           document.containers())
-    assert after_root["x"] > before_root["x"] + 10
-    assert after_member["x"] - before_member["x"] == pytest.approx(
-        after_root["x"] - before_root["x"], abs=1)
-    assert after_member["y"] - before_member["y"] == pytest.approx(
-        after_root["y"] - before_root["y"], abs=1)
+    after = geometry.resolve_scene(document.containers(), (1920.0, 1080.0),
+                                   styles=document.groups())
+    # A group drag moves the group box, so the trunk is the group's driver.
+    assert document.group_style("root")["positionDriver"] == "group"
+    assert after["root"]["x"] > before["root"]["x"] + 10
+    assert after["member"]["x"] - before["member"]["x"] == pytest.approx(
+        after["root"]["x"] - before["root"]["x"], abs=1)
+    assert after["member"]["y"] - before["member"]["y"] == pytest.approx(
+        after["root"]["y"] - before["root"]["y"], abs=1)
     workspace.close()
 
 
@@ -300,7 +303,7 @@ def test_dragging_a_member_changes_only_its_own_tie(qapp):
                                            group=True)),
     )
     workspace, document = _workspace(qapp, theme)
-    workspace.set_selected("member")
+    _drill(workspace, _point(workspace, "member"))
     root_before = copy.deepcopy(document.containers()[0])
     _step(workspace, _point(workspace, "member"), QPoint(0, 30))
     assert document.containers()[0] == root_before
@@ -418,8 +421,7 @@ def test_every_tie_and_canvas_tie_has_a_rope(qapp):
     ropes = {rope.owner: rope for rope in _surface(workspace).ropes()}
     assert set(ropes) == {"member", "edge", "missing"}
     assert ropes["member"].target == "root"
-    assert ropes["member"].group is True
-    assert ropes["member"].label.startswith("group · y · d 12 px")
+    assert ropes["member"].label.startswith("y · d 12 px")
     assert ropes["edge"].target == "canvas"
     assert ropes["edge"].label == "right · d 40 px"
     # A dangling tie says so instead of showing a distance.

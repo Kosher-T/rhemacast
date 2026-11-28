@@ -64,6 +64,10 @@ _OUTLINE_FAINT = (255, 255, 255, 28)
 _ROPE = (148, 163, 184, 120)
 _ROPE_BRIGHT = (203, 213, 225, 210)
 _ROPE_FAINT = (148, 163, 184, 55)
+#: Group boxes are an editing aid only, and deliberately not the container
+#: outline colour: a group is not a container.
+_GROUP_OUTLINE = (56, 189, 248, 120)
+_GROUP_SELECTED = (56, 189, 248, 225)
 
 _SELECTION_RING_PX = 2.0
 
@@ -116,6 +120,9 @@ class StageSurface(QWidget):
     selected = pyqtSignal(str)
     changed = pyqtSignal(str, object)
     preview = pyqtSignal(str, object)
+    group_selected = pyqtSignal(str)
+    group_changed = pyqtSignal(str, object)
+    group_preview = pyqtSignal(str, object)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -126,6 +133,9 @@ class StageSurface(QWidget):
         self._containers: list[dict] = []
         self._errors: dict[str, str] = {}
         self._selected = ""
+        self._groups: dict[str, dict] = {}
+        self._selected_group = ""
+        self._drilled = False
         self._ropes: list[StageRope] = []
         self._hover_rope: Optional[StageRope] = None
         self._hover_id = ""
@@ -152,7 +162,8 @@ class StageSurface(QWidget):
         return self._zoom
 
     def set_scene(self, boxes: Iterable[Any], containers: Iterable[dict],
-                  selected: str = "", errors: Optional[dict] = None) -> None:
+                  selected: str = "", errors: Optional[dict] = None,
+                  groups: Optional[dict] = None) -> None:
         self._boxes = [ContainerBox.from_any(box) for box in boxes]
         self._containers = [c for c in containers or []
                             if isinstance(c, dict)]
@@ -161,11 +172,33 @@ class StageSurface(QWidget):
         if self._selected and not any(b.id == self._selected
                                       for b in self._boxes):
             self._selected = ""
+        self._groups = dict(groups or {})
+        if self._selected_group and self._selected_group not in self._groups:
+            self._selected_group = ""
         self._ropes = self._build_ropes()
         self.update()
 
+    def set_selected_group(self, trunk_id: str, *, emit: bool = False) -> None:
+        value = str(trunk_id or "")
+        if value and value not in self._groups:
+            value = ""
+        self._drilled = False
+        if value == self._selected_group:
+            return
+        self._selected_group = value
+        self.update()
+        if emit and value:
+            self.group_selected.emit(value)
+
+    def selected_group(self) -> str:
+        return self._selected_group
+
     def set_selected(self, box_id: str, *, emit: bool = False) -> None:
         value = str(box_id or "")
+        # A selection from outside the Stage (strip, panel) is not the
+        # double-click drill-down, so the next press on a group picks the
+        # group again instead of dragging this container.
+        self._drilled = False
         if value == self._selected:
             return
         self._selected = value
@@ -178,7 +211,8 @@ class StageSurface(QWidget):
 
     # ── compatibility with the old canvas surface ───────────────────────────
     def _box_rect(self, box: ContainerBox) -> QRectF:
-        if self._drag is not None and self._drag["id"] == box.id:
+        if self._drag is not None and self._drag.get("kind") != "group" \
+                and self._drag["id"] == box.id:
             rect = self._drag.get("live")
             if rect is not None:
                 return QRectF(rect.x() * self._zoom, rect.y() * self._zoom,
@@ -257,12 +291,9 @@ class StageSurface(QWidget):
                 axis = str(tied.get("axis") or "x")
                 label = (reason_label(reason) if reason else
                          f"{axis} · d {_distance_text(tied)}")
-                if tied.get("groupAlign") is True and not reason:
-                    label = "group · " + label
                 ropes.append(StageRope(
                     owner=cid, target=target_id, start=start, end=end,
-                    label=label, applied=reason is None,
-                    group=tied.get("groupAlign") is True))
+                    label=label, applied=reason is None))
                 continue
             edge = position.get("edge") if isinstance(position.get("edge"),
                                                        dict) else None
@@ -339,13 +370,100 @@ class StageSurface(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         self._paint_outlines(painter)
+        self._paint_groups(painter)
         self._paint_ropes(painter)
-        selected = self._selected_box()
-        if selected is not None:
-            self._paint_selection(painter, selected)
+        if self._selected_group:
+            self._paint_group_selection(painter, self._selected_group)
+        else:
+            selected = self._selected_box()
+            if selected is not None:
+                self._paint_selection(painter, selected)
         if self._hover_rope is not None:
             self._paint_rope_label(painter, self._hover_rope)
         painter.end()
+
+    # ── groups (editing aid only) ───────────────────────────────────────────
+    def _group_design_rect(self, trunk: str) -> Optional[QRectF]:
+        group = self._groups.get(str(trunk))
+        if not isinstance(group, dict):
+            return None
+        rect = group.get("rect")
+        if not isinstance(rect, dict):
+            return None
+        if self._drag is not None and self._drag.get("kind") == "group" \
+                and self._drag.get("id") == str(trunk):
+            live = self._drag.get("live")
+            if live is not None:
+                rect = {"x": live.x(), "y": live.y(),
+                        "width": live.width(), "height": live.height()}
+        return QRectF(float(rect["x"]), float(rect["y"]),
+                      float(rect["width"]), float(rect["height"]))
+
+    def _group_rect(self, trunk: str) -> Optional[QRectF]:
+        rect = self._group_design_rect(trunk)
+        if rect is None:
+            return None
+        return QRectF(rect.x() * self._zoom, rect.y() * self._zoom,
+                      rect.width() * self._zoom, rect.height() * self._zoom)
+
+    def _groups_at(self, position: QPointF) -> list[str]:
+        found = []
+        for trunk in self._groups:
+            rect = self._group_rect(trunk)
+            if rect is not None and rect.contains(position):
+                found.append(trunk)
+        # Outermost first: the biggest box a click lands in.
+        found.sort(key=lambda t: (self._group_rect(t) or QRectF()).width()
+                   * (self._group_rect(t) or QRectF()).height(), reverse=True)
+        return found
+
+    def _paint_groups(self, painter: QPainter) -> None:
+        for trunk in self._groups:
+            if trunk == self._selected_group:
+                continue
+            rect = self._group_rect(trunk)
+            if rect is None:
+                continue
+            pen = QPen(QColor(*_GROUP_OUTLINE), 1.0)
+            pen.setStyle(Qt.PenStyle.DashLine)
+            painter.setPen(pen)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawRect(rect.adjusted(0.5, 0.5, -0.5, -0.5))
+
+    def _paint_group_selection(self, painter: QPainter, trunk: str) -> None:
+        rect = self._group_rect(trunk)
+        if rect is None:
+            return
+        pen = QPen(QColor(*_GROUP_SELECTED), 1.4)
+        pen.setStyle(Qt.PenStyle.DashLine)
+        painter.setPen(pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawRect(rect.adjusted(0.7, 0.7, -0.7, -0.7))
+        # The move grip: the only handle a group has. No resize handles.
+        grip = self._group_grip_rect(rect)
+        painter.setPen(QPen(QColor(*_GROUP_SELECTED), 1.0))
+        painter.setBrush(QColor(tokens.BG_PANEL))
+        painter.drawRect(grip)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(*_GROUP_SELECTED))
+        painter.drawEllipse(grip.center(), 1.6, 1.6)
+        anchor = str((self._groups.get(trunk) or {}).get("anchor") or "")
+        if anchor in geometry.FRACTIONS:
+            ax, ay = geometry.fractions(anchor)
+            point = QPointF(rect.left() + ax * rect.width(),
+                            rect.top() + ay * rect.height())
+            painter.setPen(QPen(QColor(*_GROUP_SELECTED), 1.4))
+            painter.setBrush(QColor(*_GROUP_SELECTED))
+            painter.drawEllipse(point, _ANCHOR_RADIUS, _ANCHOR_RADIUS)
+
+    @staticmethod
+    def _group_grip_rect(rect: QRectF) -> QRectF:
+        size = 10.0
+        return QRectF(rect.left() + 3.0, rect.top() + 3.0, size, size)
+
+    def _group_axis(self, trunk: str) -> str:
+        group = self._groups.get(str(trunk)) or {}
+        return str(group.get("axis") or "")
 
     def _paint_outlines(self, painter: QPainter) -> None:
         for box in sorted(self._boxes, key=lambda b: (b.layer, b.id)):
@@ -485,13 +603,43 @@ class StageSurface(QWidget):
             return
         self.setFocus(Qt.FocusReason.MouseFocusReason)
         position = event.position()
+        # A selected group owns the pointer anywhere inside its box: no resize
+        # handles, only the move grip (and dragging the box itself).
+        if self._selected_group:
+            group_rect = self._group_rect(self._selected_group)
+            if group_rect is not None and group_rect.contains(position):
+                self._begin_group_drag(self._selected_group, position)
+                event.accept()
+                return
         selected = self._selected_box()
-        if selected is not None and not selected.fill:
+        if selected is not None and not selected.fill and \
+                not self._selected_group:
             for handle, rect in self._handle_rects(selected).items():
                 if rect.contains(position):
                     self._begin_drag(selected, "resize", handle, position)
                     event.accept()
                     return
+            # A container picked by double-click inside a group keeps its
+            # normal drag; the group still owns a plain press anywhere else.
+            if self._drilled and self._box_rect(selected).contains(position):
+                self._begin_drag(selected, "move", "", position)
+                event.accept()
+                return
+        groups = self._groups_at(position)
+        if groups:
+            trunk = groups[0]
+            if trunk != self._selected_group:
+                self._selected_group = trunk
+                self._drilled = False
+                self.group_selected.emit(trunk)
+                self.update()
+            self._begin_group_drag(trunk, position)
+            event.accept()
+            return
+        if self._selected_group:
+            self._selected_group = ""
+            self._drilled = False
+            self.update()
         box = self._select_at(position)
         if box is None:
             self.set_selected("", emit=True)
@@ -504,6 +652,57 @@ class StageSurface(QWidget):
             return
         self._begin_drag(box, "move", "", position)
         event.accept()
+
+    def mouseDoubleClickEvent(self, event) -> None:
+        """Drill one level in: outermost group → inner group → container."""
+        if event.button() != Qt.MouseButton.LeftButton:
+            return
+        position = event.position()
+        groups = self._groups_at(position)
+        if self._selected_group:
+            current = self._group_rect(self._selected_group)
+            inner = []
+            for trunk in groups:
+                if trunk == self._selected_group:
+                    continue
+                rect = self._group_rect(trunk)
+                if current is not None and rect is not None \
+                        and current.contains(rect):
+                    inner.append(trunk)
+            if inner:
+                inner.sort(key=lambda t: (self._group_rect(t) or QRectF())
+                           .width() * (self._group_rect(t) or QRectF())
+                           .height(), reverse=True)
+                self._selected_group = inner[0]
+                self.group_selected.emit(inner[0])
+                self.update()
+                event.accept()
+                return
+        box = self._box_at(position)
+        self._selected_group = ""
+        if box is not None:
+            if box.id != self._selected:
+                self.set_selected(box.id, emit=True)
+            self._drilled = True
+        else:
+            self.update()
+        event.accept()
+
+    def _begin_group_drag(self, trunk: str, position: QPointF) -> None:
+        rect = self._group_design_rect(trunk)
+        if rect is None:
+            return
+        self._drag = {
+            "kind": "group",
+            "id": str(trunk),
+            "mode": "group",
+            "handle": "",
+            "start": self._design_point(position),
+            "rect": QRectF(rect),
+            "live": QRectF(rect),
+            "changed": False,
+        }
+        self.update()
 
     def _select_at(self, position: QPointF) -> Optional[ContainerBox]:
         stack = self._stack_at(position)
@@ -540,7 +739,12 @@ class StageSurface(QWidget):
                 self.update()
             selected = self._selected_box()
             cursor = Qt.CursorShape.ArrowCursor
-            if selected is not None and not selected.fill:
+            if self._selected_group:
+                rect = self._group_rect(self._selected_group)
+                if rect is not None and rect.contains(position):
+                    cursor = Qt.CursorShape.SizeAllCursor
+            if cursor == Qt.CursorShape.ArrowCursor and not self._selected_group \
+                    and selected is not None and not selected.fill:
                 for handle, rect in self._handle_rects(selected).items():
                     if rect.contains(position):
                         cursor = _HANDLE_CURSORS[handle]
@@ -607,6 +811,24 @@ class StageSurface(QWidget):
         origin: QRectF = drag["rect"]
         dx = point.x() - start.x()
         dy = point.y() - start.y()
+        if drag.get("kind") == "group":
+            axis = self._group_axis(drag["id"])
+            if axis == "x":
+                dy = 0.0
+            elif axis == "y":
+                dx = 0.0
+            rect = QRectF(origin)
+            rect.translate(dx, dy)
+            rect = self._clamp_rect(rect)
+            drag["live"] = rect
+            drag["changed"] = (
+                round(rect.x()) != round(origin.x())
+                or round(rect.y()) != round(origin.y()))
+            self.group_preview.emit(drag["id"], {
+                "x": rect.x(), "y": rect.y(),
+                "width": rect.width(), "height": rect.height()})
+            self.update()
+            return
         if drag["mode"] == "move":
             axis = self._drag_axis(drag["id"])
             if axis == "x":
@@ -648,11 +870,18 @@ class StageSurface(QWidget):
         self._drag = None
         if drag is not None:
             live: QRectF = drag.get("live", drag["rect"])
-            self.preview.emit(drag["id"], {})
-            if drag.get("changed"):
-                self.changed.emit(drag["id"], {
-                    "x": live.x(), "y": live.y(),
-                    "width": live.width(), "height": live.height()})
+            if drag.get("kind") == "group":
+                self.group_preview.emit(drag["id"], {})
+                if drag.get("changed"):
+                    self.group_changed.emit(drag["id"], {
+                        "x": live.x(), "y": live.y(),
+                        "width": live.width(), "height": live.height()})
+            else:
+                self.preview.emit(drag["id"], {})
+                if drag.get("changed"):
+                    self.changed.emit(drag["id"], {
+                        "x": live.x(), "y": live.y(),
+                        "width": live.width(), "height": live.height()})
         self.update()
         event.accept()
 
@@ -662,6 +891,27 @@ class StageSurface(QWidget):
             self.update()
             event.accept()
             return
+        if self._selected_group and event.key() in (
+                Qt.Key.Key_Left, Qt.Key.Key_Right, Qt.Key.Key_Up,
+                Qt.Key.Key_Down):
+            rect = self._group_design_rect(self._selected_group)
+            if rect is not None:
+                step = 10 if event.modifiers() & \
+                    Qt.KeyboardModifier.ShiftModifier else 1
+                if event.key() == Qt.Key.Key_Left:
+                    rect.translate(-step, 0)
+                elif event.key() == Qt.Key.Key_Right:
+                    rect.translate(step, 0)
+                elif event.key() == Qt.Key.Key_Up:
+                    rect.translate(0, -step)
+                else:
+                    rect.translate(0, step)
+                rect = self._clamp_rect(rect)
+                self.group_changed.emit(self._selected_group, {
+                    "x": rect.x(), "y": rect.y(),
+                    "width": rect.width(), "height": rect.height()})
+                event.accept()
+                return
         box = self._selected_box()
         if box is not None and not box.fill and event.key() in (
                 Qt.Key.Key_Left, Qt.Key.Key_Right, Qt.Key.Key_Up,
@@ -734,6 +984,9 @@ class StageView(QWidget):
     selected = pyqtSignal(str)
     changed = pyqtSignal(str, object)
     preview = pyqtSignal(str, object)
+    group_selected = pyqtSignal(str)
+    group_changed = pyqtSignal(str, object)
+    group_preview = pyqtSignal(str, object)
     zoom_changed = pyqtSignal(float)
 
     def __init__(self, canvas_size: tuple[float, float] = (1920, 1080),
@@ -763,6 +1016,9 @@ class StageView(QWidget):
         self.surface.selected.connect(self.selected)
         self.surface.changed.connect(self.changed)
         self.surface.preview.connect(self.preview)
+        self.surface.group_selected.connect(self.group_selected)
+        self.surface.group_changed.connect(self.group_changed)
+        self.surface.group_preview.connect(self.group_preview)
         self._scroll.setWidget(self._host)
         layout.addWidget(self._scroll, 1)
 
@@ -829,9 +1085,16 @@ class StageView(QWidget):
         self._apply()
 
     def set_scene(self, boxes: Iterable[Any], containers: Iterable[dict],
-                  selected: str = "", errors: Optional[dict] = None) -> None:
-        self.surface.set_scene(boxes, containers, selected, errors)
+                  selected: str = "", errors: Optional[dict] = None,
+                  groups: Optional[dict] = None) -> None:
+        self.surface.set_scene(boxes, containers, selected, errors, groups)
         self._sync_fill_note()
+
+    def set_selected_group(self, trunk_id: str, *, emit: bool = False) -> None:
+        self.surface.set_selected_group(trunk_id, emit=emit)
+
+    def selected_group(self) -> str:
+        return self.surface.selected_group()
 
     def set_boxes(self, boxes: Iterable[Any], selected: Optional[str] = None,
                   *, keep_override: bool = False) -> None:

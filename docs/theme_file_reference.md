@@ -460,7 +460,7 @@ goes; resizing then grows the box around the pin. The nine points are
 | `canvas.anchor` | point | `top_left` | Which point of the box is the pin. |
 | `canvas.x` | number | `0` | px, −10000–10000, may be negative or beyond the canvas. The pin's x when `aligned` is null. |
 | `canvas.y` | number | `0` | Same, vertically. |
-| `edge` | object | absent | `{anchor, edge, d, unit, target}`, plus the tie keys `targetPoint`, `axis` and `groupAlign` when it targets a container. |
+| `edge` | object | absent | `{anchor, edge, d, unit, target}`, plus the tie keys `targetPoint` and `axis` when it targets a container. An old `groupAlign` key is ignored on load and dropped. |
 | `edge.anchor` | point | `top_left` | Which point of the box is the pin; it decides the axis the distance does **not** govern. |
 | `edge.edge` | enum | `left` | `top`, `bottom`, `left`, `right`. Which canvas edge `d` is measured from. Ignored by a tie (`target` = a container). |
 | `edge.d` | number | `0` | −10000–10000. Positive is inward from the edge, negative is outward (overlap allowed). In a tie it is a signed shift along `axis`. |
@@ -468,7 +468,6 @@ goes; resizing then grows the box around the pin. The nine points are
 | `edge.target` | string | `canvas` | `canvas` or another container's id. A container id makes this a **tie** (§5.1.2). An unknown id renders the canvas fallback and is kept as written. |
 | `edge.targetPoint` | point | = `anchor` | Tie only. Which point of the **target** the tie anchors to (the nine points). Written when the tie is created; absent on a canvas edge, where it is unused. |
 | `edge.axis` | enum | `x` | Tie only. Which axis `d` is spent along: `x` or `y`. The other axis follows `anchor` exactly as an edge does. |
-| `edge.groupAlign` | boolean | `false` | Tie only, and inert while `target` is `canvas`. `true` links this container into its target's group so the pair is placed as one box (§5.1.2). Kept with the tie, so pointing it back at a container restores the behaviour. |
 
 Resolution, in floats (rounded once at paint), with canvas `W×H`, the box's
 rendered `w×h` **after Min/Max**, and the anchor's fractions `ax, ay`. These
@@ -526,22 +525,20 @@ with `d` as the left/top distance) and reports `missing target` or `tie loop`;
 the document is never rewritten to repair it. The Designer shows the reason in
 a note under the rows.
 
-**Groups.** `groupAlign` joins a container to its target's group. A group is one
-root plus every container reachable through **valid** ties whose `groupAlign` is
-`true`; the root is the container at the top of the chain. A tie with the flag
-off, or one that fell back to the canvas, starts a new group instead, so every
-container belongs to exactly one group and deleting a link can split a chain
-into two.
+**Groups.** Every valid tie joins its target's group, so a group is the trunk
+(the container at the top of the chain, with no valid tie) plus its whole
+subtree. There is no per-tie grouping flag. Groups are derived from the tie tree;
+only their style is stored (§5.7). Deleting a link can split a chain into two.
 
 A group is resolved in two phases, once per container list:
 
-1. **Local layout.** Each member is placed relative to the root alone, using the
-   tie rule above with the root at `(0, 0)`; a member's offset therefore depends
-   only on sizes, `targetPoint`, `axis` and `d`.
-2. **Place the box.** The group's bounding box is the union of every member's
-   local rectangle (`local origin` + rendered size). The **root's** own position
-   rule (aligned pin, free `x`/`y`, or a canvas edge tie) is applied to that
-   box, and each member's final origin is `box origin + local offset`.
+1. **Local layout.** Each member is placed relative to the trunk alone, using
+   the tie rule above with the trunk at `(0, 0)`; a member's offset therefore
+   depends only on sizes, `targetPoint`, `axis` and `d`.
+2. **Place the box.** The group's box is the union of every **visible** member's
+   local rectangle, plus the trunk's padding when it is on. The position of the
+   **driver** (the trunk by default, or the group itself) is applied to that box,
+   and each member's final origin is `box origin + local offset`.
 
 Consequences worth knowing:
 
@@ -549,23 +546,26 @@ Consequences worth knowing:
 - Gap and order survive a member resize; a negative `d` is legal and simply
   makes the union box smaller than the sum of the members.
 - Min/Max are applied before the box is measured.
-- Hidden and zero-opacity members are still boxes and still count.
+- Hidden members are not painted and do not grow the box. Zero-opacity members still count.
 - Nothing is clamped, and floats are rounded once, at paint.
-- The root's pin in the Designer is the **box** pin, so an edit that says "keep
-  the pin where it is" cannot shift the group.
+- The driver's pin in the Designer is the **box** pin, so an edit that says
+  "keep the pin where it is" cannot shift the group.
 
 The resolver is `container_geometry.resolve_scene` in Python, `_resolveScene` in
 `display/display.js`, and the same function in the mirror in
 `ui/widgets/display_view.py`.
 
-**Compatibility and lifecycle.** `groupAlign` is additive, defaults to `false`,
-is written only when it is set, and needs no `schema_version` bump; a file from
-before round 6 loads and renders exactly as it did. Renaming a container
-follows every reference, as before. Deleting a tie's target converts that tie to
-the canvas at the position it last rendered, keeping `groupAlign` in the payload
-(now inert); deleting a group's root converts each surviving member to the
-canvas at its last rendered position, and no group re-forms on its own. Each of
-those is one document revision.
+**Compatibility and lifecycle.** There is no migration. A file still carrying
+`groupAlign` loads without error: the key is dropped on validation and ignored
+by both renderers. The default driver (`trunk`) reproduces every pre-Prompt-L
+file exactly; a file authored with `groupAlign: true` renders differently
+(the whole subtree is now one group whether or not the flag was set), which is
+reported but not migrated. Renaming a container follows every reference,
+including the `groups` key, and keeps `positionDriver`. Deleting a tie's target
+converts that tie to the canvas at its last rendered position and keeps the
+group's driver; deleting the trunk drops its group style and converts each
+surviving member to the canvas at its last rendered position. Each of those is
+one document revision.
 
 ### 5.2 `border`
 
@@ -680,8 +680,11 @@ geometry for the Designer.
 
 ### 5.6 Shared group background (round 7)
 
-A group (a root plus every member joined to it by a valid `groupAlign` tie) can
-be drawn as one container — a picture mat behind several photos.
+The mat keeps using the trunk's own `group_background`, `group_padding` and
+`group_padding_px` fields, so files from round 7 need no migration.
+
+A group (a trunk plus every member joined to it by a valid tie) can be drawn
+as one container — a picture mat behind several photos.
 
 - The switch is `group_background` on the **root**, default `false`, stored even
   when the root has no members.
@@ -701,6 +704,32 @@ be drawn as one container — a picture mat behind several photos.
 - The mat is rebuilt from scratch on every render. Deleting a member, deleting
   the root, or a tie falling back to the canvas therefore can never leave a
   stale mat behind; a lone root paints its own box.
+
+### 5.7 Group style (`groups`)
+
+Top-level map keyed by the trunk id. Only style is stored; geometry is always
+derived from the tie tree. A group with no style at all is valid and uses every
+default.
+
+| Property | Type | Default | Rules |
+|---|---|---|---|
+| `groups.<id>.name` | string | `""` | Optional label; no effect on rendering. |
+| `groups.<id>.visible` | boolean | `true` | Visibility/identity of the group box (editing aid); members keep their own. |
+| `groups.<id>.layer` | integer | trunk layer | Layer of the group box outline. |
+| `groups.<id>.opacity` | number | `1` | Group box style. |
+| `groups.<id>.fill` / `.border` / `.effects` | style | absent | Group box style; the shared mat itself still uses the trunk's own paint fields (§5.6). |
+| `groups.<id>.padding` | length | `0` | Optional padding around the union box, separate from `group_padding_px`. |
+| `groups.<id>.positionDriver` | enum | `trunk` | `trunk` or `group`. Who owns the box's placement. |
+| `groups.<id>.position` | object | absent | Same pin model as a container `position` (§5.1.1). Canvas mode: nine-point anchor + x/y. Edge mode: tie to a container **outside** this group's own tree; a target inside the tree is rejected. No Size. |
+
+Only the driver's payload is authoritative. When the trunk drives, the group's
+shown position is derived from the resolved box; when the group drives, the
+trunk's shown position is derived the same way. Editing a field on the
+non-driver side flips `positionDriver` in the same revision and seeds the new
+payload from the resolved box, so nothing jumps. The previous driver's payload
+is retained but ignored until it becomes the driver again. A group tie to an
+outside container keeps its `d`, unit and points; a loop or missing target
+falls back to the canvas. Tie targets are always containers, never group boxes.
 
 ## 6. Blocks
 

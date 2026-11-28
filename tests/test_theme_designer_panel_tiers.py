@@ -114,12 +114,12 @@ def test_container_page_opens_with_seven_group_headings(qapp):
     # subparameter now (round 3, decision 2). Position is new in round 4 and
     # sits between Size and Fill.
     assert [section.header._title for section in sections] == [
-        "Identity", "Visibility", "Size", "Position", "Fill", "Border",
-        "Effects",
+        "Identity", "Visibility", "Size", "Position", "Group", "Fill",
+        "Border", "Effects",
     ]
     assert [section.state_key for section in sections] == [
-        "identity", "visibility", "size", "position", "fill", "border",
-        "effects",
+        "identity", "visibility", "size", "position", "group", "fill",
+        "border", "effects",
     ]
     assert all(not section.body.isHidden() for section in sections)
     editor.close()

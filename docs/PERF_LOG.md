@@ -30,3 +30,27 @@ touched by this action (0 load/update/sample calls, 0 document revision change).
 
 All rows above are `accepted = accepted` by the owner.
 Remaining cost after the final measurement: container Position re-sync (~5 ms, mostly `setVisible`), AnimationPanel slot rebind (~3 ms), Stage text rebind (~2 ms); the settled time is then dominated by offscreen repaint/compositing (~30 ms).
+
+## Groups: select, edit, drag, drill, driver switch (2026-11-28)
+
+Harness: offscreen Qt 6, real `ThemeDesignerTab` with a stubbed preview, real
+`QTest` mouse sequences on the Stage. "Settled" is the last `QEvent.Paint` on a
+widget inside the tab after a 25 ms quiet window; 1 warm-up + 6 runs. Preview
+latency is the time to the `PreviewManager` publish (the page itself is stubbed;
+headless QtWebEngine aborts). The same harness selects a plain container in
+**156.5 ms** and drags a container at ~5 ms/frame, so the settled numbers below
+include a large offscreen software-repaint cost that is not group-specific.
+
+| Date | Action | Build / commit | Method | Before (ms) | After (ms) | Accepted by owner |
+|---|---|---|---|---|---|---|
+| 2026-11-28 | Select a group (single click inside its box) | working tree | Real tab + Stage; paint-quiet settle, 6 runs | — | 154.8 (min 146.2, max 176.6); plain container in same harness 156.5 | pending |
+| 2026-11-28 | Edit the group's position field | working tree | Same harness; `set_value(..., emit=True)` | — | 223.2 (min 205.9, max 236.2) | pending |
+| 2026-11-28 | Drag a group, per frame | working tree | 5 `QTest.mouseMove` + `processEvents` steps, median | — | 5.1 (min 4.6, max 6.2) | pending |
+| 2026-11-28 | Double-click to drill into a container | working tree | Same harness; `QTest.mouseDClick` | — | 33.5 (min 32.2, max 43.7) | pending |
+| 2026-11-28 | Driver switch (edit trunk after the group drove) | working tree | Same harness; trunk X field, group → trunk | — | 198.7 (min 190.5, max 231.8) | pending |
+
+Notes: per-frame drag and drill-down are inside the 50 ms target. The three
+settled numbers above are not; none has been optimized yet, and root causes are
+deliberately left unrecorded until the owner accepts or rejects a fix. The
+equivalent plain-container actions in this harness cost about the same, so no
+group-specific rebuild has been identified by measurement.

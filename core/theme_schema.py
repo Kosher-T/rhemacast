@@ -88,6 +88,10 @@ POSITION_MODES = ("canvas", "edge")
 POSITION_EDGES = ("top", "bottom", "left", "right")
 POSITION_UNITS = ("px", "percent")
 POSITION_TARGET_DEFAULT = "canvas"
+#: Who owns a group's placement: the trunk's own position (the default, which
+#: reproduces every pre-Prompt-L file) or the group's stored position.
+POSITION_DRIVERS = ("trunk", "group")
+POSITION_DRIVER_DEFAULT = "trunk"
 #: Hard limits the Designer fields must use; the validator below reads them too.
 MAX_CONTAINERS = 16
 POSITION_LIMITS = (-10000.0, 10000.0)
@@ -1440,10 +1444,9 @@ def _validate_edge_position(raw: Any, *, path: str,
     """The ``edge`` mode payload: a distance in from one edge.
 
     ``target`` is the canvas (``canvas``) or another container's id (the tie,
-    round 5); ``targetPoint``/``axis`` belong to the tie and ``groupAlign``
-    links it into its target's group (round 6). All three are written only
-    when they are stored, so a plain canvas-targeted edge keeps the exact
-    payload it always had.
+    round 5); ``targetPoint``/``axis`` belong to the tie. The old round-6
+    ``groupAlign`` switch is gone (Prompt L): a file that still carries it
+    loads without error and the key is ignored.
     """
     if not isinstance(raw, dict):
         report.warn(path, "edge position must be an object",
@@ -1473,14 +1476,9 @@ def _validate_edge_position(raw: Any, *, path: str,
     if raw.get("axis") is not None:
         out["axis"] = coerce_enum(raw.get("axis"), ("x", "y"), "x",
                                   path=f"{path}.axis", report=report)
-    # `groupAlign` is the container-tie group switch (round 6). It is kept
-    # whenever it is stored, including while `target` is `canvas`, so pointing
-    # the tie at a container again restores the operator's choice. A file that
-    # never used it does not gain the key here.
-    if raw.get("groupAlign") is not None:
-        out["groupAlign"] = coerce_bool(
-            raw.get("groupAlign"), False, path=f"{path}.groupAlign",
-            report=report)
+    # `groupAlign` is the retired round-6 switch. It is accepted (a file that
+    # still has it must load) but never written back: the group-position model
+    # replaces it, so the key is ignored rather than preserved.
     extra = set(raw) - {"anchor", "edge", "d", "unit", "target",
                         "targetPoint", "axis", "groupAlign"}
     if extra:
@@ -1543,6 +1541,45 @@ def _validate_position(raw: Any, *, path: str, report: ThemeReport) -> dict:
         - set(CORNER_KEYS)
     if extra:
         report.note(path, "ignoring unknown position keys", sorted(extra))
+    return out
+
+
+def _validate_group_style(raw: Any, *, trunk: str, default_layer: int,
+                          report: ThemeReport) -> dict:
+    """One group's stored style, keyed by its trunk container id.
+
+    Groups themselves are derived from the tie tree and never stored as
+    geometry. Only the parts the tree cannot derive live here: the name, the
+    paint switch, the layer and the independent position (Prompt L).
+    """
+    path = f"groups.{trunk}"
+    if not isinstance(raw, dict):
+        report.warn(path, "group style must be an object", type(raw).__name__)
+        return {}
+    out: dict = {
+        "name": clean_text(raw.get("name"), 80, path=f"{path}.name",
+                           report=report, default=trunk),
+        "visible": coerce_bool(raw.get("visible", True), True,
+                               path=f"{path}.visible", report=report),
+        "layer": coerce_number(raw.get("layer", default_layer), default_layer,
+                               0, 100, path=f"{path}.layer", report=report,
+                               integer=True, label="layer"),
+        "positionDriver": coerce_enum(
+            raw.get("positionDriver", POSITION_DRIVER_DEFAULT),
+            POSITION_DRIVERS, POSITION_DRIVER_DEFAULT,
+            path=f"{path}.positionDriver", report=report),
+    }
+    position = raw.get("position")
+    if isinstance(position, dict):
+        out["position"] = _validate_position(
+            position, path=f"{path}.position", report=report)
+    elif position is not None:
+        report.warn(f"{path}.position", "group position must be an object",
+                    type(position).__name__, "ignored")
+    extra = set(raw) - {"name", "visible", "layer", "position",
+                        "positionDriver"}
+    if extra:
+        report.note(path, "ignoring unknown group keys", sorted(extra))
     return out
 
 
@@ -2226,6 +2263,32 @@ def _validate_top(raw: dict, *, kind: str, name: str,
         return {}
     out["containers"] = containers
 
+    # Group styles (Prompt L): derived groups, stored style only. A key that
+    # names no container cannot describe a group, so it is dropped with a note
+    # rather than carried forever.
+    raw_groups = raw.get("groups")
+    if raw_groups is not None:
+        if not isinstance(raw_groups, dict):
+            report.warn("groups", "groups must be an object",
+                        type(raw_groups).__name__, "ignored")
+        else:
+            layers = {str(c.get("id", "")): int(c.get("layer") or 0)
+                      for c in containers}
+            groups: dict = {}
+            for trunk, style in raw_groups.items():
+                key = str(trunk)
+                if key not in seen_ids:
+                    report.note("groups", "group has no container; dropped",
+                                key)
+                    continue
+                validated = _validate_group_style(
+                    style, trunk=key, default_layer=layers.get(key, 0),
+                    report=report)
+                if validated:
+                    groups[key] = validated
+            if groups:
+                out["groups"] = groups
+
     for index, container in enumerate(containers):
         anim = container.get("animation")
         if isinstance(anim, dict) and anim.pop("split", None) is not None:
@@ -2253,7 +2316,7 @@ def _validate_top(raw: dict, *, kind: str, name: str,
         }
     unknown = set(raw) - {
         "schema_version", "name", "label", "description", "author", "kind",
-        "canvas", "motion", "containers", "animations", "slide",
+        "canvas", "motion", "containers", "groups", "animations", "slide",
     }
     if unknown:
         report.note("", "ignoring unknown top-level keys", sorted(unknown))

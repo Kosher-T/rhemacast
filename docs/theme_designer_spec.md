@@ -79,9 +79,11 @@ its own layout and never appears in the display or an export.
   x, top/bottom → y). This is the least surprising rule: the untied axis is
   already decided by the tie, so pretending to move it would show a frame the
   renderer cannot commit. The same rule applies to both tie targets.
-- Dragging a group root moves the group's bounding box (the existing
-  `group_bounds` compensation in `apply_rect`). Dragging a member rewrites
-  that member's own `d` and leaves the root untouched.
+- A single press inside a group's box selects the group; dragging then moves
+  the whole cluster and makes the group the position driver. Double-clicking
+  drills one level in, to a nested group or to a container with normal
+  resize handles. Dragging a member after that rewrites that member's own `d`
+  and leaves the group untouched.
 - A resize writes `width`/`height`, clamped to the container's Min/Max. A
   left or top handle keeps the opposite edge fixed by keeping the origin in
   the rectangle handed to `apply_rect`.
@@ -101,13 +103,14 @@ its own layout and never appears in the display or an export.
 - Ropes use the resolved scene, redraw on every drag/resize frame, and never
   intercept clicks. Only the line and its two dots react to the pointer.
 - Colour: muted slate; ropes owned by, or pointing at, the selected container
-  are brighter. A `groupAlign` rope adds a small knot at its low point.
+  are brighter. Groups are shown as thin outlines in a distinct editing colour,
+  never as ropes.
 - Hover (line or either dot) shows a fixed-size on-screen label at the rope's
   midpoint: `x · d 24 px` for a container tie, `left · d 24 px` for a canvas
-  tie, `group · y · d 12 px` for a group. The stored `d` and unit are shown,
-  not the measured screen gap. A falling-back tie shows
-  `Tie not applied: <reason>`. The label is clamped inside the Stage and is
-  read-only; editing `d` from the rope is not part of this round.
+  tie. The stored `d` and unit are shown, not the measured screen gap. A
+  falling-back tie shows `Tie not applied: <reason>`. The label is clamped
+  inside the Stage and is read-only; editing `d` from the rope is not part of
+  this round.
 
 #### The Stage bar (left of the animations pane)
 
@@ -371,10 +374,10 @@ All 37 CSS custom properties map 1:1 to JSON keys:
       "position": {"mode": "edge", "anchor": "top",
                    "edge": {"anchor": "top", "edge": "top", "d": 16,
                             "unit": "px", "target": "verse",
-                            "targetPoint": "bottom", "axis": "y",
-                            "groupAlign": true}} },
+                            "targetPoint": "bottom", "axis": "y"}} },
     { "id": "translation", "type": "translation", "width": "600px", "height": "50px" }
-  ]
+  ],
+  "groups": {"verse": {"positionDriver": "trunk"}}
 }
 ```
 Reference and translation are ordinary containers now: no `position: below_verse`
@@ -594,11 +597,11 @@ outline stroke only, so Fill, Pad, Radius and Border shadow stay editable.
 | `type` | editable | IDENTITY ▸ **Type**, five pills (Verse / Reference / Translation / Custom / None). One revision per change; style and position untouched. Default `none`. |
 | `slot` | editable | IDENTITY ▸ Type ▸ **Slot**, only for `custom`. Text field, 1–32 characters `[A-Za-z0-9_-]`. Two containers sharing a slot share text. |
 | `show_verse_numbers` | editable | IDENTITY ▸ Type ▸ **Verse numbers**, only for `verse`. Default on. The look is on the Text tab (Verse number group). |
-| `group_background` | editable | Position ▸ **Share background across group**, only on a group root. Default off; stored even with no members. |
-| `group_padding` / `group_padding_px` | editable | Position ▸ Share background ▸ **Padding** switch and px field (0–200, default 24). The expanded box is what gets aligned. |
+| `group_background` | editable | Position ▸ **Share background across group**, only on a group root. Default off; stored even with no members. The group mat keeps using the root's own paint fields. |
+| `group_padding` / `group_padding_px` | editable | Position ▸ Share background ▸ **Padding** switch and px field (0–200, default 24). The expanded box is the one the driver places. |
 | `layer` | editable | Container page and workspace. |
 | `visible` | editable | Container page and workspace. |
-| `position` | editable | Container page, **Position** heading (rounds 4–6): mode switch, tie target / target point / direction, 3×3 align grid, pin point, pin X/Y, edge distance, group switch; plus the workspace anchor + X/Y fields and the canvas drag/resize. See §9.7.1–9.7.2. |
+| `position` | editable | Container page, **Position** heading (rounds 4–6): mode switch, tie target / target point / direction, 3×3 align grid, pin point, pin X/Y, edge distance; plus the workspace anchor + X/Y fields and the canvas drag/resize. See §9.7.1–9.7.2. |
 | `width` | editable | Workspace geometry field, canvas resize, and Container page (Size ▸ Width). |
 | `height` | editable | Workspace geometry field, canvas resize, and Container page (Size ▸ Height). |
 | `min_width` | editable | Container page, Size ▸ Width ▸ Min (subparameter). |
@@ -620,7 +623,7 @@ outline stroke only, so Fill, Pad, Radius and Border shadow stay editable.
 | legacy `padding` / `display` / `flex_direction` / `justify_content` / `align_items` | preserve-only | Not v2 parameters; the editor never writes them and the validator ignores them. |
 | `position.mode` | editable | `canvas` or `edge`; only the active payload drives rendering. |
 | `position.canvas` | editable | `{aligned, anchor, x, y}` — the pin sits on an aligned canvas point (and follows a canvas resize) or on a free `x`/`y`. |
-| `position.edge` | editable | `{anchor, edge, d, unit, target}` plus the tie keys `targetPoint`/`axis`/`groupAlign` — one axis is a distance in from a canvas edge or from a target container, the other follows the anchor. A container `target` is a tie (§9.7.2). |
+| `position.edge` | editable | `{anchor, edge, d, unit, target}` plus the tie keys `targetPoint`/`axis` — one axis is a distance in from a canvas edge or from a target container, the other follows the anchor. A container `target` is a tie (§9.7.2). An old `groupAlign` key is ignored on load and dropped. |
 | legacy container `x` / `y` | preserve-only | v1 shape; migration moves them into `position`. |
 
 ### 9.7.1 The Position heading (rounds 4–6)
@@ -638,23 +641,17 @@ The heading sits between Size and Fill and holds one pin per container:
 | Target point | compact dropdown of the nine points, full width | Tie only. Which point of the **target** the tie attaches to. |
 | Direction | `SegmentedToggle` X / Y, inline | Tie only. Which axis `d` is spent along; the other axis follows the box's own point. |
 | Distance | one number field with a px / % unit toggle, inline | Edge mode only; the row is labelled for the tied axis (`X`, `Y` or `d`). Negative values are allowed. In a tie, a percent is of the target. |
-| Group | `Switch`, full width | Tie only. **Align as one group with `<target>`**: joins this container to the target's group (§9.7.2). |
 
 A dangling tie (missing target, or a loop) shows a one-line note under Mode —
 *Tie not applied: …* — and the container paints its canvas fallback. The note is
 read-only text with no row chrome, and the file is not rewritten to repair it.
 
-A grouped root shows a second read-only sentence in the section header —
-*Aligned as a group with b, c* — listing the other members by id. It is absent
-on every other container.
-
 Rules the panel follows:
 
 - **Linking.** A grid click is the only thing that sets `aligned`. Editing X, Y, the pin point, or dragging/resizing on the canvas clears it, and the grid goes dormant until the next click.
-- **Mode switch.** No teleport on the tied axis: Canvas → Edge keeps the anchor, uses `left` and sets `d` to the current pin x; Edge → Canvas keeps the anchor, sets `x`/`y` to the current pin and clears `aligned`. The untied axis can move, because in edge mode it follows the anchor. On a grouped root both directions measure the **group box's** pin, so switching modes never shifts the group.
-- **Tie seeding.** Canvas → container keeps the box's point as both `anchor` and `targetPoint`, uses `axis: x`, and sets `d` to the gap between the two so the box does not jump along x. Container → Canvas keeps the whole `edge` payload, including `targetPoint`, `axis` and `groupAlign`, so pointing it back at a container restores the tie.
-- **Group switch.** Ticking or unticking is the whole edit: one revision, one change, no compensation for the movement it causes — the group is now placed by its box, and that is the visible result. The flag is stored with the tie and stays inert while the target is the canvas.
-- **One edit, one change.** Every edit — including the mode switch, the tie target and the group switch — writes the whole `position` object at one path, so the document advances one revision and emits one change.
+- **Mode switch.** No teleport on the tied axis: Canvas → Edge keeps the anchor, uses `left` and sets `d` to the current pin x; Edge → Canvas keeps the anchor, sets `x`/`y` to the current pin and clears `aligned`. The untied axis can move, because in edge mode it follows the anchor. On a group driver that is the group, both directions measure the **group box's** pin, so switching modes never shifts the group.
+- **Tie seeding.** Canvas → container keeps the box's point as both `anchor` and `targetPoint`, uses `axis: x`, and sets `d` to the gap between the two so the box does not jump along x. Container → Canvas keeps the whole `edge` payload, including `targetPoint` and `axis`, so pointing it back at a container restores the tie.
+- **One edit, one change.** Every edit — including the mode switch, the tie target and a driver switch — writes one path, so the document advances one revision and emits one change.
 - **Legacy.** A container with no payload shows its current rectangle as a top-left pin; the first edit stores the model. Nothing is written on load.
 - The resolver is `container_geometry.resolve_scene` (Python) and `_resolveScene` in both JS renderers; the panel only seeds and displays it.
 
@@ -666,15 +663,26 @@ this box's size and takes its origin from the target's rendered rectangle:
 `axis`, applied on top of the target's `targetPoint` and this box's own point.
 `d` may be negative, and nothing is clamped.
 
-`groupAlign` goes one step further: the container joins its target's **group**,
-and the group is placed as one box. A group is one root plus every container
-reachable through valid ties whose `groupAlign` is `true`; a tie with it off, or
-one that fell back to the canvas, roots its own group. Resolution runs in two
-phases — each member is laid out relative to the root at `(0, 0)`, then the
-root's own position rule places the union box, and each member follows by its
-local offset. Centring the root therefore centres the pair, and the gap and the
-order inside the box survive a member resize. The full rule set, including the
-delete behaviour, is in `docs/theme_file_reference.md` §5.1.2.
+Every valid tie joins its target's group: a group is the trunk (the container
+with no valid tie) plus its whole subtree. Groups are derived from the tie tree;
+only their style is stored under top-level `groups.<trunkId>`. Resolution lays
+each member out relative to the trunk at `(0, 0)`, then places the union box by
+the **driver's** position and moves every member by its local offset. The gap
+and the order inside the box survive a member resize. The full rule set is in
+`docs/theme_file_reference.md` §5.1.2 and §5.7.
+
+### 9.8.1 Group position and the position driver
+
+The group has the same two position modes as a container — Canvas (nine-point
+anchor, x/y) and Edge (tie to a container **outside** its own tree, my point,
+target point, direction, d, unit) — but no Size. `groups.<trunk>.positionDriver`
+is `trunk` (default) or `group`. Only the driver's payload is authoritative; the
+other side is computed at resolve time and shown in its panel, never stored as
+a second truth. Editing any position field on the non-driver side makes it the
+driver in the same revision, seeded from the current resolved position so
+nothing jumps. The old driver's payload is kept but ignored until it takes over
+again, when it is refreshed to the resolved values. Renaming or deleting keeps
+the driver; deleting a tie target freezes the group's tie to the canvas.
 
 ### 9.8 `position`
 

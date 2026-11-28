@@ -881,8 +881,9 @@ function _groupPaddingFor(c) {
     return (value == null || value < 0) ? 0 : value;
 }
 
-function _resolveScene(containers, canvasW, canvasH, hidden) {
+function _resolveScene(containers, canvasW, canvasH, hidden, styles) {
     const empty = (hidden && typeof hidden === "object") ? hidden : {};
+    const styleMap = (styles && typeof styles === "object") ? styles : {};
     const rects = {};
     const errors = {};
     const byId = {};
@@ -917,16 +918,16 @@ function _resolveScene(containers, canvasW, canvasH, hidden) {
             });
         }
     });
-    // Groups (round 6): a valid tie with `groupAlign` on joins its target's
-    // group; the top of that chain is the group's root, which places the box.
+    // Groups (Prompt L): every valid tie joins its target's group, so a
+    // container walks up until it reaches one that is not tied — that one is
+    // the trunk and places the whole group. A tie that falls back (missing
+    // target, loop) leaves the group, exactly as it renders without the tie.
     const roots = {};
     const rootOf = id => {
         if (roots[id] != null) return roots[id];
         const edge = ties[id];
         let root = id;
-        if (edge && !errors[id] && edge.groupAlign === true) {
-            root = rootOf(String(edge.target));
-        }
+        if (edge && !errors[id]) root = rootOf(String(edge.target));
         roots[id] = root;
         return root;
     };
@@ -953,6 +954,41 @@ function _resolveScene(containers, canvasW, canvasH, hidden) {
     };
     const placed = {};
     const placing = {};
+    const styleOf = id => {
+        const value = styleMap[id];
+        return (value && typeof value === "object") ? value : {};
+    };
+    const isModel = position => !!(position && (position.canvas ||
+                                                position.edge));
+    // Where the group box goes: the group's own position while it drives,
+    // otherwise the trunk's position. The driver is the only authority; the
+    // other side is computed, never stored twice.
+    const groupOrigin = (root, boxW, boxH) => {
+        const style = styleOf(root);
+        const driver = style.positionDriver === "group" ? "group" : "trunk";
+        const position = (style.position && typeof style.position === "object")
+            ? style.position : {};
+        if (driver === "group" && isModel(position)) {
+            const edge = _tieEdge(position);
+            if (!edge) return _computePosition(position, boxW, boxH,
+                                               canvasW, canvasH);
+            const targetId = String(edge.target);
+            const targetRoot = roots[targetId];
+            if (byId[targetId] && targetRoot != null && targetRoot !== root
+                    && !placing[targetRoot]) {
+                place(targetRoot);
+                const targetRect = rects[targetId];
+                if (targetRect) {
+                    const box = _tiePosition(edge, targetRect, boxW, boxH);
+                    return {left: box.left, top: box.top};
+                }
+            }
+            // A rejected group tie falls back to the trunk, as a container
+            // tie falls back to the canvas.
+        }
+        return _computePosition(byId[root].position, boxW, boxH,
+                                canvasW, canvasH);
+    };
     const place = root => {
         if (placed[root] || placing[root]) return;
         placing[root] = true;
@@ -960,14 +996,21 @@ function _resolveScene(containers, canvasW, canvasH, hidden) {
         const edge = ties[root];
         const memberIds = groups[root];
         const pad = _groupPaddingFor(node);
-        if (memberIds.length === 1 && (!edge || errors[root])) {
+        if (memberIds.length === 1) {
+            // A lone container is its own group. A padded shared mat is
+            // placed by its padded box, so the container sits `pad` inside it.
             const size = sizes[root];
-            const p = _computePosition(node.position, size.w + pad * 2,
-                                       size.h + pad * 2, canvasW, canvasH);
-            // Only the origin: the paint code keeps its own size handling, so
-            // an `auto` box still autosizes (docs/theme_file_reference.md).
-            rects[root] = {left: p.left + pad, top: p.top + pad,
-                           width: size.w, height: size.h};
+            if (pad && isModel(node.position)) {
+                const p = _computePosition(node.position, size.w + pad * 2,
+                                           size.h + pad * 2, canvasW, canvasH);
+                rects[root] = {left: p.left + pad, top: p.top + pad,
+                               width: size.w, height: size.h};
+            } else {
+                const p = _computePosition(node.position, size.w, size.h,
+                                           canvasW, canvasH);
+                rects[root] = {left: p.left, top: p.top,
+                               width: size.w, height: size.h};
+            }
             delete placing[root];
             placed[root] = true;
             return;
@@ -990,17 +1033,7 @@ function _resolveScene(containers, canvasW, canvasH, hidden) {
         });
         const boxW = maxX - minX + pad * 2;
         const boxH = maxY - minY + pad * 2;
-        let origin;
-        if (edge && !errors[root]) {
-            place(roots[String(edge.target)]);
-            const tied = _tiePosition(edge, rects[String(edge.target)],
-                                      boxW, boxH);
-            origin = {left: tied.left, top: tied.top};
-        } else {
-            const p = _computePosition(node.position, boxW, boxH,
-                                       canvasW, canvasH);
-            origin = {left: p.left, top: p.top};
-        }
+        const origin = groupOrigin(root, boxW, boxH);
         memberIds.forEach(id => {
             const r = localRect(id);
             rects[id] = {left: origin.left + r.left - minX + pad,
@@ -1154,7 +1187,8 @@ function applyTheme(theme, slideFormat) {
     }
     const scene = _resolveScene(allContainers,
                                 (theme.canvas && theme.canvas.width) || 1920,
-                                (theme.canvas && theme.canvas.height) || 1080);
+                                (theme.canvas && theme.canvas.height) || 1080,
+                                null, theme.groups);
     _sceneRects = scene.rects;
     _sceneErrors = scene.errors;
     _currentContainers = containers;
@@ -2286,7 +2320,8 @@ function _renderMultiContainers(data) {
             empty[String(c.id)] = true;
         }
     });
-    const scene = _resolveScene(all, canvasW, canvasH, empty);
+    const scene = _resolveScene(all, canvasW, canvasH, empty,
+                                _currentTheme && _currentTheme.groups);
     _sceneRects = scene.rects;
     _sceneErrors = scene.errors;
 

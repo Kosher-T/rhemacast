@@ -542,13 +542,8 @@ def _tie_rect(target_rect: dict, width: float, height: float, edge: dict
             "fill": False}
 
 
-def _group_align(edge: dict) -> bool:
-    """The group switch on a tie: a strict boolean, default off."""
-    return edge.get("groupAlign") is True
-
-
 def group_padding(container: dict) -> float:
-    """The root's group padding in pixels (0 unless sharing and padded).
+    """The trunk's group padding in pixels (0 unless sharing and padded).
 
     Mirrors ``_groupPaddingFor`` in both JS renderers: the padded box is what
     gets aligned, so the visible mat is what centres.
@@ -595,12 +590,13 @@ def _tie_reasons(by_id: dict[str, dict], ties: dict[str, Optional[dict]]
 
 def _group_roots(by_id: dict[str, dict], ties: dict[str, Optional[dict]],
                  reasons: dict[str, str]) -> dict[str, str]:
-    """The top of each container's group.
+    """The trunk of each container's group.
 
-    A container whose tie is valid and carries ``groupAlign`` joins its
-    target's group, so it walks up until it reaches a container that does not
-    — that one is the group's root and places the group. A tie that falls
-    back (missing target, loop) leaves the group: its container roots its own.
+    Every valid tie joins its target's group (Prompt L: the ``groupAlign``
+    switch is gone), so a container walks up until it reaches one that is not
+    tied — that one is the trunk and places the whole group. A tie that falls
+    back (missing target, loop) leaves the group: its container is its own
+    trunk, exactly as it renders without the tie.
     """
     roots: dict[str, str] = {}
 
@@ -609,7 +605,7 @@ def _group_roots(by_id: dict[str, dict], ties: dict[str, Optional[dict]],
         if known is not None:
             return known
         edge = ties.get(cid)
-        if edge is not None and cid not in reasons and _group_align(edge):
+        if edge is not None and cid not in reasons:
             value = root(str(edge.get("target")))
         else:
             value = cid
@@ -632,31 +628,150 @@ def _group_data(containers: list) -> tuple[dict, dict, dict, dict]:
     return by_id, ties, reasons, _group_roots(by_id, ties, reasons)
 
 
+def _group_map(by_id: dict[str, dict], roots: dict[str, str]
+               ) -> dict[str, list[str]]:
+    groups: dict[str, list[str]] = {}
+    for cid in by_id:
+        groups.setdefault(roots[cid], []).append(cid)
+    for root, members in groups.items():
+        if members and members[0] != root:
+            members.remove(root)
+            members.insert(0, root)
+    return groups
+
+
+def group_tree(containers: list
+               ) -> tuple[dict, dict, dict, dict, dict]:
+    """``(by_id, ties, reasons, roots, groups)`` for one container list."""
+    by_id, ties, reasons, roots = _group_data(containers)
+    return by_id, ties, reasons, roots, _group_map(by_id, roots)
+
+
+def _subtree(by_id: dict[str, dict], ties: dict[str, Optional[dict]],
+             reasons: dict[str, str], cid: str) -> list[str]:
+    """``cid`` and everything tied to it, as if its own tie were cut."""
+    children: dict[str, list[str]] = {}
+    for node, edge in ties.items():
+        if edge is not None and node not in reasons:
+            children.setdefault(str(edge.get("target")), []).append(node)
+    members: list[str] = []
+    stack = [cid]
+    while stack:
+        node = stack.pop()
+        members.append(node)
+        stack.extend(children.get(node) or [])
+    return members
+
+
+def _local_rects(by_id: dict[str, dict], ties: dict[str, Optional[dict]],
+                 members: list[str], root_id: str,
+                 canvas: tuple[float, float]) -> dict[str, dict]:
+    """Member rects in the group's own frame: the trunk sits at ``(0, 0)``."""
+    local: dict[str, dict] = {}
+
+    def local_rect(cid: str) -> dict:
+        known = local.get(cid)
+        if known is not None:
+            return known
+        width, height = container_size(by_id[cid], canvas)
+        if cid == root_id:
+            rect = {"x": 0.0, "y": 0.0, "width": width, "height": height}
+        else:
+            edge = ties[cid]
+            rect = _tie_rect(local_rect(str(edge.get("target"))),
+                             width, height, edge)
+        local[cid] = rect
+        return rect
+
+    for cid in members:
+        local_rect(cid)
+    return local
+
+
+def _layout(by_id: dict[str, dict], ties: dict[str, Optional[dict]],
+            members: list[str], root_id: str,
+            canvas: tuple[float, float]) -> Optional[dict]:
+    """Group layout: members, local rects, padding and the union box.
+
+    The box is the union of the visible members plus the trunk's padding. A
+    hidden member keeps its resolved rect (a tie to it still holds) but does
+    not grow the box, so the group re-centres around what is painted.
+    """
+    if len(members) <= 1:
+        return None
+    local = _local_rects(by_id, ties, members, root_id, canvas)
+    pad = group_padding(by_id[root_id])
+    visible = [cid for cid in members
+               if by_id[cid].get("visible") is not False]
+    box_ids = visible or members
+    rects = [local[cid] for cid in box_ids]
+    min_x = min(float(rect["x"]) for rect in rects)
+    min_y = min(float(rect["y"]) for rect in rects)
+    max_x = max(float(rect["x"]) + float(rect["width"]) for rect in rects)
+    max_y = max(float(rect["y"]) + float(rect["height"]) for rect in rects)
+    return {
+        "members": members,
+        "local": local,
+        "pad": pad,
+        "box": {
+            "x": min_x - pad,
+            "y": min_y - pad,
+            "width": max_x - min_x + pad * 2,
+            "height": max_y - min_y + pad * 2,
+        },
+    }
+
+
 def group_members(containers: list, container_id: str) -> list[str]:
-    """IDs in this container's group, root first.
+    """IDs in this container's group, trunk first.
 
     A lone container is its own group and returns ``[container_id]``. Used by
-    the Position heading's read-only note and by the delete path.
+    the shared-background rows, the group panel and the delete path.
     """
-    by_id, ties, reasons, roots = _group_data(containers)
+    by_id, ties, reasons, roots, groups = group_tree(containers)
     cid = str(container_id or "")
     if cid not in by_id:
         return []
-    root = roots[cid]
-    others = [key for key in by_id if key != root and roots[key] == root]
-    return [root] + others
+    return list(groups.get(roots[cid]) or [cid])
 
 
-def _group_children(by_id: dict[str, dict],
-                    ties: dict[str, Optional[dict]],
-                    reasons: dict[str, str]) -> dict[str, list[str]]:
-    """``target -> containers that join its group`` (one level)."""
-    children: dict[str, list[str]] = {}
-    for cid, edge in ties.items():
-        if edge is None or cid in reasons or not _group_align(edge):
-            continue
-        children.setdefault(str(edge.get("target")), []).append(cid)
-    return children
+def group_layout(containers: list, canvas_size: tuple[float, float],
+                 container_id: str, *, as_root: bool = False
+                 ) -> Optional[dict]:
+    """The group box and member layout for ``container_id``'s trunk.
+
+    ``as_root`` lays out the subtree rooted at the container itself, treating
+    its own tie as already cut (deleting its target does exactly that).
+    """
+    by_id, ties, reasons, roots, groups = group_tree(containers)
+    cid = str(container_id or "")
+    if cid not in by_id:
+        return None
+    if as_root:
+        members = _subtree(by_id, ties, reasons, cid)
+        root_id = cid
+    else:
+        root_id = roots[cid]
+        if root_id != cid:
+            return None
+        members = groups.get(root_id) or [cid]
+    canvas = (float(canvas_size[0]), float(canvas_size[1]))
+    return _layout(by_id, ties, members, root_id, canvas)
+
+
+def group_rect_from_scene(scene: dict[str, dict], layout: Optional[dict],
+                          root_id: str) -> Optional[dict[str, Any]]:
+    """The group's box in canvas pixels, from its trunk's resolved rect."""
+    rect = scene.get(str(root_id or ""))
+    if rect is None or not isinstance(layout, dict):
+        return None
+    box = layout["box"]
+    return {
+        "x": float(rect["x"]) + float(box["x"]),
+        "y": float(rect["y"]) + float(box["y"]),
+        "width": float(box["width"]),
+        "height": float(box["height"]),
+    }
 
 
 def group_bounds(containers: list, canvas_size: tuple[float, float],
@@ -664,78 +779,215 @@ def group_bounds(containers: list, canvas_size: tuple[float, float],
                  ) -> Optional[dict[str, Any]]:
     """The local bounding box of the group ``container_id`` would place.
 
-    The container sits at ``(0, 0)`` and every descendant tie with
-    ``groupAlign`` on is laid out around it — the first phase of the scene
-    resolver. Returns ``{"members", "x", "y", "width", "height"}`` with
-    ``x``/``y`` the box origin relative to the container's own origin, or
-    ``None`` when the container has no group to place.
-
-    ``as_root`` treats the container's own tie as already cut, which is what
-    deleting its target does in the same step.
+    Returns ``{"members", "x", "y", "width", "height"}`` with ``x``/``y`` the
+    box origin relative to the container's own origin, or ``None`` when the
+    container has no group to place.
     """
-    by_id, ties, reasons, roots = _group_data(containers)
-    cid = str(container_id or "")
-    if cid not in by_id or (not as_root and roots[cid] != cid):
+    layout = group_layout(containers, canvas_size, container_id,
+                          as_root=as_root)
+    if layout is None:
         return None
-    children = _group_children(by_id, ties, reasons)
-    members: list[str] = []
-    stack = [cid]
-    while stack:
-        node = stack.pop()
-        members.append(node)
-        stack.extend(children.get(node) or [])
-    if len(members) <= 1:
-        return None
+    box = layout["box"]
+    return {"members": layout["members"], "x": box["x"], "y": box["y"],
+            "width": box["width"], "height": box["height"]}
 
-    canvas = (float(canvas_size[0]), float(canvas_size[1]))
-    local: dict[str, dict] = {}
 
-    def local_rect(node: str) -> dict:
-        rect = local.get(node)
-        if rect is not None:
-            return rect
-        width, height = container_size(by_id[node], canvas)
-        if node == cid:
-            rect = {"x": 0.0, "y": 0.0, "width": width, "height": height}
+def _position_anchor(payload: dict) -> str:
+    """The point of the box a position payload pins, whichever mode is on."""
+    canvas = payload.get("canvas") if isinstance(payload.get("canvas"),
+                                                 dict) else {}
+    edge = payload.get("edge") if isinstance(payload.get("edge"), dict) else {}
+    if str(payload.get("mode") or "canvas") == "edge":
+        return str(edge.get("anchor") or canvas.get("anchor") or "top_left")
+    return str(canvas.get("anchor") or "top_left")
+
+
+def position_from_rect(payload: Any, rect: dict[str, Any],
+                       canvas_size: tuple[float, float], *,
+                       target_rect: Optional[dict[str, Any]] = None
+                       ) -> dict[str, Any]:
+    """A position payload that resolves to ``rect``.
+
+    The non-driver side of a group is computed here: same mode, anchor and
+    tie, with ``x``/``y`` (canvas) or ``d`` (edge) rewritten so resolving the
+    payload lands the box exactly where the driver put it. Nothing jumps when
+    the operator edits the other side, because the edit starts from this.
+    """
+    position = dict(payload) if isinstance(payload, dict) else {}
+    canvas = dict(position.get("canvas") or {})
+    edge = dict(position.get("edge") or {})
+    width_total, height_total = (float(canvas_size[0]), float(canvas_size[1]))
+    width = float(rect["width"])
+    height = float(rect["height"])
+    left = float(rect["x"])
+    top = float(rect["y"])
+    mode = str(position.get("mode") or "canvas")
+    if mode == "edge" and edge:
+        anchor = str(edge.get("anchor") or canvas.get("anchor") or "top_left")
+        ax, ay = fractions(anchor)
+        pin_x = left + ax * width
+        pin_y = top + ay * height
+        target = str(edge.get("target") or schema.POSITION_TARGET_DEFAULT)
+        percent = str(edge.get("unit") or "px") == "percent"
+        if target != schema.POSITION_TARGET_DEFAULT \
+                and target_rect is not None:
+            tx, ty = fractions(edge.get("targetPoint") or anchor)
+            point_x = float(target_rect["x"]) + tx * float(
+                target_rect["width"])
+            point_y = float(target_rect["y"]) + ty * float(
+                target_rect["height"])
+            axis = str(edge.get("axis") or "x")
+            extent = (float(target_rect["width"]) if axis == "x"
+                      else float(target_rect["height"]))
+            distance = (pin_x - point_x) if axis == "x" else (pin_y - point_y)
         else:
-            edge = ties[node]
-            rect = _tie_rect(local_rect(str(edge.get("target"))),
-                             width, height, edge)
-        local[node] = rect
-        return rect
+            pinned = str(edge.get("edge") or "left")
+            if pinned in ("left", "right"):
+                extent = width_total
+                distance = pin_x if pinned == "left" else width_total - pin_x
+            else:
+                extent = height_total
+                distance = pin_y if pinned == "top" else height_total - pin_y
+        edge["d"] = _clean(distance / extent * 100.0 if percent and extent
+                           else distance)
+        position["edge"] = edge
+        position["mode"] = "edge"
+    else:
+        anchor = str(canvas.get("anchor") or "top_left")
+        ax, ay = fractions(anchor)
+        canvas["aligned"] = None
+        canvas["anchor"] = anchor
+        canvas["x"] = _clean(left + ax * width)
+        canvas["y"] = _clean(top + ay * height)
+        position["canvas"] = canvas
+        position["mode"] = "canvas"
+    return position
 
-    rects = [local_rect(node) for node in members]
-    pad = group_padding(by_id[cid])
-    min_x = min(float(rect["x"]) for rect in rects) - pad
-    min_y = min(float(rect["y"]) for rect in rects) - pad
-    return {
-        "members": members,
-        "x": min_x,
-        "y": min_y,
-        "width": max(float(rect["x"]) + float(rect["width"])
-                     for rect in rects) - min_x + pad,
-        "height": max(float(rect["y"]) + float(rect["height"])
-                      for rect in rects) - min_y + pad,
-    }
+
+def resolved_group_position(containers: list,
+                            canvas_size: tuple[float, float],
+                            styles: Optional[dict], trunk: str,
+                            scene: dict[str, dict],
+                            layout: Optional[dict] = None) -> dict[str, Any]:
+    """The group position currently in force, in the group panel's terms.
+
+    When the group drives, that is its stored payload. When the trunk drives,
+    it is derived from the group box the trunk placed, seeded with the stored
+    mode/anchor/tie so the panel keeps showing the same kind of control.
+    """
+    styles = styles if isinstance(styles, dict) else {}
+    style = styles.get(str(trunk or ""))
+    style = style if isinstance(style, dict) else {}
+    stored = style.get("position")
+    stored = stored if isinstance(stored, dict) else {}
+    driver = str(style.get("positionDriver") or "trunk")
+    if layout is None:
+        layout = group_layout(containers, canvas_size, trunk)
+    if layout is None:
+        return dict(stored)
+    rect = group_rect_from_scene(scene, layout, trunk)
+    if rect is None:
+        return dict(stored)
+    if driver == "group" and position_model(stored) is not None:
+        return dict(stored)
+    target_rect = None
+    edge = tie_edge(stored)
+    if edge is not None:
+        target_rect = scene.get(str(edge.get("target")))
+    return position_from_rect(stored, rect, canvas_size,
+                              target_rect=target_rect)
+
+
+def resolved_container_position(containers: list,
+                                canvas_size: tuple[float, float],
+                                styles: Optional[dict], container_id: str,
+                                scene: dict[str, dict]) -> dict[str, Any]:
+    """The container position currently in force, in its panel's terms.
+
+    Only a group trunk changes: when the group drives, the trunk's stored
+    payload is ignored and its panel shows the pin the resolved rect implies.
+    A member's own tie is always authoritative, so it shows what is stored.
+    """
+    styles = styles if isinstance(styles, dict) else {}
+    by_id, ties, reasons, roots, groups = group_tree(containers)
+    cid = str(container_id or "")
+    container = by_id.get(cid) or {}
+    stored = container.get("position")
+    stored = stored if isinstance(stored, dict) else {}
+    root = roots.get(cid)
+    if root != cid or len(groups.get(cid) or []) <= 1:
+        return dict(stored)
+    style = styles.get(cid)
+    style = style if isinstance(style, dict) else {}
+    if str(style.get("positionDriver") or "trunk") != "group":
+        return dict(stored)
+    rect = scene.get(cid)
+    if rect is None:
+        return dict(stored)
+    return position_from_rect(stored, rect, canvas_size)
+
+
+def group_tie_reason(containers: list, styles: Optional[dict], trunk: str,
+                     target: str) -> str:
+    """Why the group's position cannot tie to ``target`` ("" when it can).
+
+    A group ties only to a container outside its own tree. The reason is shown
+    on hover in the target picker and enforced on every write, so the UI and
+    the document cannot disagree.
+    """
+    target = str(target or "")
+    if not target or target == schema.POSITION_TARGET_DEFAULT:
+        return ""
+    by_id, ties, reasons, roots, groups = group_tree(containers)
+    trunk = str(trunk or "")
+    if trunk not in by_id:
+        return TIE_MISSING
+    if target not in by_id:
+        return TIE_MISSING
+    if target in (groups.get(trunk) or [trunk]):
+        return "Target is in this group"
+    styles = styles if isinstance(styles, dict) else {}
+    seen: set[str] = set()
+    node = roots.get(target)
+    while node and node not in seen:
+        if node == trunk:
+            return TIE_LOOP
+        seen.add(node)
+        style = styles.get(node)
+        style = style if isinstance(style, dict) else {}
+        if str(style.get("positionDriver") or "trunk") != "group":
+            break
+        edge = tie_edge(style.get("position"))
+        if edge is None:
+            break
+        nxt = str(edge.get("target") or schema.POSITION_TARGET_DEFAULT)
+        if nxt == schema.POSITION_TARGET_DEFAULT or nxt not in by_id:
+            break
+        node = roots.get(nxt)
+    return ""
 
 
 def resolve_scene(containers: list, canvas_size: tuple[float, float],
-                  *, errors: Optional[dict] = None) -> dict[str, dict]:
+                  *, styles: Optional[dict] = None,
+                  errors: Optional[dict] = None) -> dict[str, dict]:
     """Every container's rectangle, in one pass, ties resolved after targets.
 
-    Each group is placed once (memoised): phase one lays its members out
-    locally with the root at ``(0, 0)``, phase two puts the group's bounding
-    box where the root's own position rule would put the root. A member whose
-    tie cannot be applied — a missing target, or a loop in the data — falls
-    back to its own canvas arithmetic and leaves the group, exactly as it
-    would render without the tie, and the reason lands in ``errors[id]``. The
+    Each group is placed once (memoised). Its members are laid out locally
+    around the trunk; the group box is the union of the visible members plus
+    the trunk's padding. The driver decides where the box goes:
+
+    * ``trunk`` (the default) — the trunk's own position places the box, which
+      reproduces every pre-Prompt-L file;
+    * ``group`` — the group's stored position places it, either on the canvas
+      or tied to a container outside the group's own tree.
+
+    A member whose tie cannot be applied — a missing target, or a loop in the
+    data — falls back to its own canvas arithmetic and leaves the group. The
     file is never rewritten here.
     """
     canvas = (float(canvas_size[0]), float(canvas_size[1]))
-    by_id, ties, reasons, roots = _group_data(containers)
-    groups: dict[str, list[str]] = {}
-    for cid in by_id:
-        groups.setdefault(roots[cid], []).append(cid)
+    styles = styles if isinstance(styles, dict) else {}
+    by_id, ties, reasons, roots, groups = group_tree(containers)
 
     sizes = {cid: container_size(container, canvas)
              for cid, container in by_id.items()}
@@ -759,16 +1011,45 @@ def resolve_scene(containers: list, canvas_size: tuple[float, float],
         local[cid] = rect
         return rect
 
+    def group_origin(root: str, box_width: float, box_height: float
+                     ) -> tuple[float, float]:
+        """Where the group box goes, or a sentinel ``None`` tuple."""
+        style = styles.get(root)
+        style = style if isinstance(style, dict) else {}
+        driver = str(style.get("positionDriver") or "trunk")
+        position = style.get("position")
+        position = position if isinstance(position, dict) else {}
+        if driver == "group" and position_model(position) is not None:
+            edge = tie_edge(position)
+            if edge is None:
+                return resolve_origin(position, box_width, box_height, canvas)
+            target_id = str(edge.get("target") or "")
+            target_root = roots.get(target_id)
+            if target_id in by_id and target_root is not None \
+                    and target_root != root and target_root not in placing:
+                place(target_root)
+                target_rect = rects.get(target_id)
+                if target_rect is not None:
+                    box = _tie_rect(target_rect, box_width, box_height, edge)
+                    return float(box["x"]), float(box["y"])
+            if errors is not None:
+                errors.setdefault(root, TIE_LOOP
+                                  if target_root == root else TIE_MISSING)
+        container = by_id[root]
+        if position_model(container.get("position")) is not None:
+            return resolve_origin(container.get("position"), box_width,
+                                  box_height, canvas)
+        return _legacy_origin(container, box_width, box_height, canvas)
+
     def place(root: str) -> None:
         if root in placed or root in placing:
             return
         placing.add(root)
         container = by_id[root]
-        edge = ties.get(root)
         member_ids = groups[root]
         pad = group_padding(container)
-        if len(member_ids) == 1 and (edge is None or root in reasons):
-            # The lone container is its own group: exactly its own arithmetic,
+        if len(member_ids) == 1:
+            # A lone container is its own group: exactly its own arithmetic,
             # legacy files included. A padded shared mat is placed by its
             # padded box, so the container sits `pad` inside that box.
             if pad and position_model(container.get("position")) is not None:
@@ -785,7 +1066,10 @@ def resolve_scene(containers: list, canvas_size: tuple[float, float],
             placed.add(root)
             return
 
-        members = [local_rect(cid) for cid in member_ids]
+        visible = [cid for cid in member_ids
+                   if by_id[cid].get("visible") is not False]
+        box_ids = visible or member_ids
+        members = [local_rect(cid) for cid in box_ids]
         min_x = min(float(rect["x"]) for rect in members)
         min_y = min(float(rect["y"]) for rect in members)
         box_width = max(float(rect["x"]) + float(rect["width"])
@@ -793,19 +1077,10 @@ def resolve_scene(containers: list, canvas_size: tuple[float, float],
         box_height = max(float(rect["y"]) + float(rect["height"])
                          for rect in members) - min_y + pad * 2
 
-        if edge is not None and root not in reasons:
-            place(roots[str(edge.get("target"))])
-            target_rect = rects[str(edge.get("target"))]
-            box = _tie_rect(target_rect, box_width, box_height, edge)
-            box_x, box_y = float(box["x"]), float(box["y"])
-        elif position_model(container.get("position")) is not None:
-            box_x, box_y = resolve_origin(container.get("position"),
-                                          box_width, box_height, canvas)
-        else:
-            box_x, box_y = _legacy_origin(container, box_width, box_height,
-                                          canvas)
+        box_x, box_y = group_origin(root, box_width, box_height)
 
-        for cid, rect in zip(member_ids, members):
+        for cid in member_ids:
+            rect = local_rect(cid)
             rects[cid] = {
                 "x": box_x + float(rect["x"]) - min_x + pad,
                 "y": box_y + float(rect["y"]) - min_y + pad,

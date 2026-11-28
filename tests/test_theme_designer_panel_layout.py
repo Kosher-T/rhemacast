@@ -262,7 +262,7 @@ def test_the_stacked_set_is_the_wide_controls(qapp):
     assert stacked == {"Container", "Type", "Overflow", "Container bg",
                        "Border", "Fill", "Shadow", "Border shadow",
                        "Backdrop", "Mode", "Tie to", "Point", "Edge",
-                       "Target point", "Group"}
+                       "Target point"}
     editor.close()
 
 
