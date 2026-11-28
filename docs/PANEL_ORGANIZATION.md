@@ -56,7 +56,7 @@ decision 6.
 | `slot` | Subparameter of Type | It only names a slot for `custom`; it has no meaning for the other four types. |
 | `show_verse_numbers` | Subparameter of Type | It only applies to `verse`; the number's look lives in the Stage bar's text panel (Verse numbers). |
 | `group_background`, `group_padding`, `group_padding_px` | Parameter + subparameters under Position | They describe a group mat, and the group is a property of how the box is placed. Shown only on a group's trunk. |
-| `groups.<trunk>` | Container page ▸ **Group**, immediately after Position | Currently the group's own Canvas/Edge position only; no text properties and no Size. The panel shows the computed pin when the trunk drives; editing any field there makes the group the driver. Identity/visibility/layer are stored but not yet exposed on a dedicated group panel; opacity, fill, border, effects and optional padding remain Prompt K work. |
+| `groups.<trunk>` | Separate **Group** page, opened from the Groups list beside the Stage, plus a Group section on the Container page | Identity (name), Visible, Layer, Opacity, Fill, Border, Effects, Padding and the group's Canvas/Edge position. No text properties and no Size. The position section shows `Set by trunk <id>` while the trunk drives; editing any field there makes the group the driver (Prompt L). Groups never appear in the containers list. |
 | `label` | Not a control | It only repeated the id; the field is kept in the document, the row is gone (§3). |
 
 The trap is grouping by *topic* instead of by *dependency*. "Border padding"

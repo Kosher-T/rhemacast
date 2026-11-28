@@ -19,11 +19,12 @@ import copy
 from typing import Any, Optional
 
 from PyQt6.QtCore import pyqtSignal
-from PyQt6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import (QHBoxLayout, QListWidget, QListWidgetItem,
+                             QVBoxLayout, QWidget)
 
 from core import theme_schema as schema
 from ui import dialogs
-from ui.theme_kit import ContainerBox, ContainerStrip
+from ui.theme_kit import ContainerBox, ContainerStrip, SectionLabel
 from ui.widgets.theme_designer import container_geometry as geometry
 from ui.widgets.theme_designer.document import ThemeDocument, container_id_from_name
 from ui.widgets.theme_designer.property_editor import ThemePropertyEditor
@@ -58,6 +59,7 @@ class ContainerWorkspace(QWidget):
     theme_changed = pyqtSignal(dict)
     preview_changed = pyqtSignal(dict)
     container_selected = pyqtSignal(str)
+    group_selected = pyqtSignal(str)
 
     def __init__(self, parent=None, *, renderer: Optional[QWidget] = None):
         super().__init__(parent)
@@ -97,6 +99,15 @@ class ContainerWorkspace(QWidget):
         self.strip.visibility_toggled.connect(self._set_visible)
         self.strip.reordered.connect(self._reorder)
         side_layout.addWidget(self.strip, 0)
+
+        # Groups are a separate list: derived from the tie tree, never rows
+        # in the containers strip. Selecting one opens the group page.
+        side_layout.addWidget(SectionLabel("Groups"), 0)
+        self.group_list = QListWidget(self)
+        self.group_list.setMaximumHeight(72)
+        self.group_list.setAlternatingRowColors(True)
+        self.group_list.currentItemChanged.connect(self._on_group_picked)
+        side_layout.addWidget(self.group_list, 0)
 
         # The selected container's text style, permanently beside the Stage.
         # It is the same editor class, mounted in text-only mode: schema rows,
@@ -261,12 +272,13 @@ class ContainerWorkspace(QWidget):
         size = self._canvas()
         styles = self._groups()
         scene = geometry.resolve_scene(containers, size, styles=styles)
-        _by_id, _ties, _reasons, _roots, groups = geometry.group_tree(containers)
+        groups = geometry.nested_groups(containers)
         found: dict = {}
         for trunk, members in groups.items():
             if len(members) <= 1:
                 continue
-            layout = geometry.group_layout(containers, size, trunk)
+            layout = geometry.any_group_layout(containers, size, trunk,
+                                                styles=styles)
             rect = geometry.group_rect_from_scene(scene, layout, trunk)
             if rect is None:
                 continue
@@ -296,6 +308,41 @@ class ContainerWorkspace(QWidget):
                               self._group_scene())
         ordered = sorted(boxes, key=lambda b: (b.layer, b.id), reverse=True)
         self.strip.set_boxes(ordered, self._selected_id)
+        self._sync_group_list()
+
+    def _sync_group_list(self) -> None:
+        """Rebuild only the derived group list, never the container strip."""
+        document = self._document
+        trunks = (document.group_ids() if document is not None else [])
+        selected = self.canvas.selected_group()
+        self.group_list.blockSignals(True)
+        try:
+            previous = self.group_list.currentItem()
+            wanted = selected or (previous.data(0x0100) if previous else "")
+            self.group_list.clear()
+            for trunk in trunks:
+                style = self._groups().get(trunk) or {}
+                name = style.get("name") or trunk if isinstance(style, dict) \
+                    else trunk
+                item = QListWidgetItem(f"{name}  ·  {trunk}")
+                item.setData(0x0100, trunk)
+                self.group_list.addItem(item)
+            for index in range(self.group_list.count()):
+                item = self.group_list.item(index)
+                if item.data(0x0100) == wanted:
+                    self.group_list.setCurrentItem(item)
+                    break
+        finally:
+            self.group_list.blockSignals(False)
+
+    def _on_group_picked(self, current: Optional[QListWidgetItem],
+                         _previous: Optional[QListWidgetItem] = None) -> None:
+        trunk = str(current.data(0x0100)) if current is not None else ""
+        if not trunk:
+            return
+        self.canvas.set_selected_group(trunk)
+        self._select(trunk, emit=False)
+        self.group_selected.emit(trunk)
 
     def _select(self, container_id: str, *, emit: bool,
                 allow_empty: bool = False) -> None:
@@ -328,9 +375,12 @@ class ContainerWorkspace(QWidget):
     def _on_group_selected(self, trunk_id: str) -> None:
         trunk = str(trunk_id or "")
         if not trunk:
+            self.group_selected.emit("")
             return
-        self._select(trunk, emit=True)
+        self._select(trunk, emit=False)
         self.canvas.set_selected_group(trunk)
+        self._sync_group_list()
+        self.group_selected.emit(trunk)
 
     def _apply_canvas(self, container_id: str,
                       rect: dict[str, Any]) -> None:
@@ -370,7 +420,8 @@ class ContainerWorkspace(QWidget):
         containers = self._containers()
         size = self._canvas()
         styles = self._groups()
-        layout = geometry.group_layout(containers, size, trunk_id)
+        layout = geometry.any_group_layout(containers, size, trunk_id,
+                                            styles=styles)
         if layout is None:
             return
         scene = geometry.resolve_scene(containers, size, styles=styles)

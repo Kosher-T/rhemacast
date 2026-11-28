@@ -1564,11 +1564,34 @@ def _validate_group_style(raw: Any, *, trunk: str, default_layer: int,
         "layer": coerce_number(raw.get("layer", default_layer), default_layer,
                                0, 100, path=f"{path}.layer", report=report,
                                integer=True, label="layer"),
+        "opacity": coerce_number(raw.get("opacity", 1.0), 1.0, 0, 1,
+                                 path=f"{path}.opacity", report=report,
+                                 label="opacity"),
         "positionDriver": coerce_enum(
             raw.get("positionDriver", POSITION_DRIVER_DEFAULT),
             POSITION_DRIVERS, POSITION_DRIVER_DEFAULT,
             path=f"{path}.positionDriver", report=report),
     }
+    # Group paint is written only when authored, so a style carrying just a
+    # driver stays small. The shared-background toggle on the trunk keeps its
+    # old meaning when there is no group fill (docs §5.6/§5.7).
+    if "fill" in raw:
+        out["fill"] = _coerce_paint(raw["fill"], "transparent",
+                                    path=f"{path}.fill", report=report)
+    if "border" in raw:
+        out["border"] = _coerce_border(raw["border"], "none",
+                                       path=f"{path}.border", report=report)
+    if "shadow" in raw:
+        out["shadow"] = _coerce_shadow(raw["shadow"], "none",
+                                       path=f"{path}.shadow", report=report)
+    if "backdrop" in raw:
+        out["backdrop"] = _coerce_filter(raw["backdrop"], "none",
+                                         path=f"{path}.backdrop",
+                                         report=report)
+    if "padding" in raw:
+        out["padding"] = coerce_length(
+            raw["padding"], 0, path=f"{path}.padding", report=report,
+            minimum=0, maximum=200, label="group padding")
     position = raw.get("position")
     if isinstance(position, dict):
         out["position"] = _validate_position(
@@ -1576,8 +1599,9 @@ def _validate_group_style(raw: Any, *, trunk: str, default_layer: int,
     elif position is not None:
         report.warn(f"{path}.position", "group position must be an object",
                     type(position).__name__, "ignored")
-    extra = set(raw) - {"name", "visible", "layer", "position",
-                        "positionDriver"}
+    extra = set(raw) - {"name", "visible", "layer", "opacity", "fill",
+                        "border", "shadow", "backdrop", "padding",
+                        "position", "positionDriver"}
     if extra:
         report.note(path, "ignoring unknown group keys", sorted(extra))
     return out

@@ -284,6 +284,44 @@ CONTAINER_LAYOUT = [
     ]},
 ]
 
+# A group has no text and no Size: the box is the union of its visible
+# members plus padding. Paint rows are the group's own style, not the trunk's
+# shared background (which keeps its old meaning for older files).
+GROUP_LAYOUT = [
+    {"group": "Identity", "state_key": "group.identity", "rows": [
+        {"path": ("name",), "label": "Name", "kind": "text"},
+    ]},
+    {"group": "Visibility", "state_key": "group.visibility", "rows": [
+        {"path": ("visible",), "label": "Visible", "kind": "bool"},
+    ]},
+    {"group": "Layer", "state_key": "group.layer", "rows": [
+        {"path": ("layer",), "label": "Layer", "kind": "int"},
+    ]},
+    {"group": "Opacity", "state_key": "group.opacity", "rows": [
+        {"path": ("opacity",), "label": "Opacity", "kind": "float",
+         "minimum": 0.0, "maximum": 1.0, "step": 0.05},
+    ]},
+    {"group": "Fill", "state_key": "group.fill", "rows": [
+        {"path": ("fill",), "label": "Fill", "kind": "paint", "full": True},
+    ]},
+    {"group": "Border", "state_key": "group.border", "rows": [
+        {"path": ("border",), "label": "Border", "kind": "border",
+         "full": True},
+    ]},
+    {"group": "Effects", "state_key": "group.effects", "rows": [
+        {"path": ("shadow",), "label": "Shadow", "kind": "shadow",
+         "full": True},
+        {"path": ("backdrop",), "label": "Backdrop", "kind": "backdrop",
+         "full": True},
+    ]},
+    {"group": "Padding", "state_key": "group.padding", "rows": [
+        {"path": ("padding",), "label": "Padding", "kind": "length",
+         "units": ["px"]},
+    ]},
+    {"group": "Position", "state_key": "group.position",
+     "builder": "group_position"},
+]
+
 
 def _flatten_layout(layout: list[dict]) -> list[dict]:
     """Every spec in a tiered layout, parents before their subparameters."""
@@ -298,6 +336,7 @@ def _flatten_layout(layout: list[dict]) -> list[dict]:
 #: Flat view of the container page. Paths, limits and validation read this;
 #: only the layout tree above decides where a row sits.
 CONTAINER_SPECS = _flatten_layout(CONTAINER_LAYOUT)
+GROUP_SPECS = _flatten_layout(GROUP_LAYOUT)
 
 _COMMON_BLOCK = [
     {"path": ("visible",), "label": "Visible", "kind": "bool"},
@@ -546,6 +585,7 @@ class ThemePropertyEditor(QWidget):
         self._doc: dict = {}
         self._kind = schema.SCRIPTURE
         self._container_index = 0
+        self._selected_group = ""
         self._block = "text"
         self._loaded = False
         self._loading = True
@@ -562,7 +602,8 @@ class ThemePropertyEditor(QWidget):
         root.setContentsMargins(PANEL_PAD, 8, PANEL_PAD, 8)
         root.setSpacing(6)
         choices = [ChoiceOption("canvas", "Canvas"),
-                   ChoiceOption("container", "Container")]
+                   ChoiceOption("container", "Container"),
+                   ChoiceOption("group", "Group")]
         self._pages = SegmentedToggle(choices, "canvas")
         self._pages.changed.connect(self._on_page)
         root.addWidget(self._pages)
@@ -656,6 +697,21 @@ class ThemePropertyEditor(QWidget):
     def _on_document_changed(self, _paths, source) -> None:
         if source is self:
             return
+        if self._page() == "group" and self._loaded:
+            # Keyed rebind: a group edit changes one style row, so only that
+            # bound widget is refreshed. The page is not rebuilt.
+            self._doc = self._document.snapshot()
+            if self._selected_group not in self.document_group_ids():
+                self._selected_group = ""
+            self._loading = True
+            try:
+                for widget, spec, path in self._bound_widgets:
+                    if tuple(path)[:1] == ("groups",):
+                        self._set_widget_value(widget, spec, self._get(path))
+            finally:
+                self._loading = False
+            self._sync_group_position()
+            return
         self._load_snapshot(self._document.snapshot())
 
     def _on_document_replaced(self, source) -> None:
@@ -722,6 +778,45 @@ class ThemePropertyEditor(QWidget):
                 if self._text_only or self._page() == "container":
                     self._rebuild()
                 return
+
+    def set_selected_group(self, trunk_id: str) -> None:
+        """Open the Group panel for a trunk, without emitting a selection.
+
+        The panel is keyed by trunk id: renaming a container rewrites the
+        stored style key, so this selection stays valid across a rename.
+        """
+        trunk = str(trunk_id or "")
+        if trunk not in self.document_group_ids():
+            trunk = ""
+        if trunk == self._selected_group:
+            return
+        self._selected_group = trunk
+        if self._page() == "group":
+            if not trunk:
+                self._pages.set_value("container")
+                self._on_page("container")
+                return
+            # The group page's rows are built once. Selection repoints the
+            # mutable group prefix and re-reads each bound value in place.
+            self._loading = True
+            try:
+                for prefix in self._container_prefixes:
+                    if prefix[:1] == ["groups"]:
+                        prefix[1] = trunk
+                for widget, spec, path in self._bound_widgets:
+                    if tuple(path)[:1] == ("groups",):
+                        path[1] = trunk
+                        self._set_widget_value(widget, spec, self._get(path))
+            finally:
+                self._loading = False
+            self._sync_group_position()
+
+    def document_group_ids(self) -> list[str]:
+        if self._document is not None:
+            return self._document.group_ids()
+        from ui.widgets.theme_designer import container_geometry as geometry
+        groups = geometry.nested_groups(self._containers())
+        return [trunk for trunk, members in groups.items() if len(members) > 1]
 
     def selected_block(self) -> str:
         return self._block
@@ -814,6 +909,8 @@ class ThemePropertyEditor(QWidget):
     def _prefix(self) -> tuple:
         if self._page() == "canvas":
             return ("canvas",)
+        if self._page() == "group":
+            return ("groups", self._selected_group)
         if self._page() == "container":
             return ("containers", self._container_index)
         return ("containers", self._container_index, "blocks", "text")
@@ -883,6 +980,10 @@ class ThemePropertyEditor(QWidget):
             self._add_container_layout(CONTAINER_LAYOUT, prefix)
             self._wire_size_fields(prefix)
             self._refresh_container_shadow_state()
+        elif page == "group":
+            prefix = ["groups", self._selected_group]
+            self._container_prefixes = [prefix]
+            self._add_container_layout(GROUP_LAYOUT, prefix, panel="group")
         else:
             self._build_text_page()
         self._layout.addStretch(1)
@@ -1164,15 +1265,20 @@ class ThemePropertyEditor(QWidget):
     # Tier 1 headings are PropertySections, Tier 2 parameters are rows and
     # Tier 3 subparameters live in a ParamGroup body. The rules are in
     # docs/PANEL_ORGANIZATION.md; this builder only follows the spec tree.
-    def _add_container_layout(self, layout: list[dict], prefix: tuple) -> None:
+    def _add_container_layout(self, layout: list[dict], prefix: tuple, *,
+                              panel: str = "container") -> None:
         for entry in layout:
             key = str(entry.get("state_key") or entry["group"])
             section = PropertySection(
                 entry["group"], state_key=key, tiered=True,
-                expanded=panel_state.is_open("container", key,
+                expanded=panel_state.is_open(panel, key,
                                              default=entry.get("expanded",
                                                                True)))
-            section.expanded_changed.connect(self._on_group_toggled)
+            if panel == "group":
+                section.expanded_changed.connect(
+                    self._on_group_panel_toggled)
+            else:
+                section.expanded_changed.connect(self._on_group_toggled)
             if entry.get("builder") == "position":
                 self._add_position_rows(section, prefix)
             elif entry.get("builder") == "group_position":
@@ -1199,7 +1305,8 @@ class ThemePropertyEditor(QWidget):
         # own: say where the look comes from instead of offering dead controls
         # (docs/PANEL_ORGANIZATION.md, round 7).
         leaf_name = str(spec["path"][-1]) if spec.get("path") else ""
-        share_root = self._shared_root_for(self.container_id())
+        share_root = ("" if self._page() == "group"
+                      else self._shared_root_for(self.container_id()))
         if share_root and leaf_name in ("container_background", "border",
                                         "box_shadow", "backdrop_filter"):
             section.add_widget(self._note_label(
@@ -1535,6 +1642,9 @@ class ThemePropertyEditor(QWidget):
         """Remember a heading or disclosure state in the saved UI state."""
         panel_state.remember("container", state_key, expanded)
 
+    def _on_group_panel_toggled(self, state_key: str, expanded: bool) -> None:
+        panel_state.remember("group", state_key, expanded)
+
     def _register_container_row(self, row: PropertyRow, leaf: str) -> None:
         """Remember the rows whose visibility follows another control."""
         role = {"box_shadow": "container", "border_shadow": "border"}.get(leaf)
@@ -1666,8 +1776,13 @@ class ThemePropertyEditor(QWidget):
         style = self._styles().get(str(trunk or ""))
         return style if isinstance(style, dict) else {}
 
+    def _active_group(self) -> str:
+        if self._page() == "group":
+            return self._selected_group
+        return self.container_id()
+
     def _is_group_trunk(self, container_id: str = "") -> bool:
-        cid = container_id or self.container_id()
+        cid = container_id or self._active_group()
         _by_id, _ties, _reasons, roots, groups = geometry.group_tree(
             self._containers())
         return roots.get(cid) == cid and len(groups.get(cid) or []) > 1
@@ -1990,10 +2105,13 @@ class ThemePropertyEditor(QWidget):
     def _group_position_state(self) -> dict:
         containers = [c for c in self._containers() if isinstance(c, dict)]
         canvas_size = self._canvas_extents()
-        trunk = self.container_id()
+        trunk = self._active_group()
         styles = self._styles()
+        if trunk not in self.document_group_ids():
+            return {}
         scene = geometry.resolve_scene(containers, canvas_size, styles=styles)
-        layout = geometry.group_layout(containers, canvas_size, trunk)
+        layout = geometry.any_group_layout(containers, canvas_size, trunk,
+                                            styles=styles)
         rect = geometry.group_rect_from_scene(scene, layout, trunk)
         if rect is None:
             return {}
@@ -2189,7 +2307,7 @@ class ThemePropertyEditor(QWidget):
         ui["note"].setText(
             "Position set here (this group drives)"
             if state["driver"] == "group"
-            else "Position follows the trunk; edit here to take over")
+            else f"Set by trunk {state['trunk']}")
         rows["tie"].setVisible(state["tied"] or not on_canvas)
         rows["point"].set_label("My point" if tied else "Point")
         rows["target_point"].setVisible(tied)
@@ -2463,6 +2581,8 @@ class ThemePropertyEditor(QWidget):
             specs = CANVAS_SPECS
         elif self._page() == "container":
             specs = CONTAINER_SPECS
+        elif self._page() == "group":
+            specs = GROUP_SPECS
         elif self._page() == "text":
             specs = block_specs("text")
         else:
@@ -2478,6 +2598,10 @@ class ThemePropertyEditor(QWidget):
             paths.extend(
                 prefix + (key,) for key in _BUILDER_LEAVES
                 if key not in ("position", "mode", "canvas", "edge"))
+        elif self._page() == "group":
+            paths.extend(prefix + ("position", key)
+                         for key in ("mode", "canvas", "edge"))
+            paths.append(prefix + ("positionDriver",))
         for spec in specs:
             if spec["kind"] == "note" or "path" not in spec:
                 continue
@@ -2888,8 +3012,9 @@ class ThemePropertyEditor(QWidget):
         if self._document is not None:
             self._doc = self._document.snapshot()
         try:
-            _, report = schema.normalize_theme(copy.deepcopy(self._doc),
-                                               kind=self._kind)
+            # normalize_theme deep-copies its input itself; a second copy here
+            # doubled the cost of every committed edit.
+            _, report = schema.normalize_theme(self._doc, kind=self._kind)
             items = _report_items(report)
         except Exception:  # never let a report crash the editor
             items = []

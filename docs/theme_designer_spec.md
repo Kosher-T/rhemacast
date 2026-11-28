@@ -665,11 +665,17 @@ this box's size and takes its origin from the target's rendered rectangle:
 
 Every valid tie joins its target's group: a group is the trunk (the container
 with no valid tie) plus its whole subtree. Groups are derived from the tie tree;
-only their style is stored under top-level `groups.<trunkId>`. Resolution lays
-each member out relative to the trunk at `(0, 0)`, then places the union box by
+only their style is stored under top-level `groups.<trunkId>`. Every node with
+a branch gets a group, so a branch's own subtree has a smaller nested group.
+Resolution lays each member out relative to the trunk at `(0, 0)`, then places the union box by
 the **driver's** position and moves every member by its local offset. The gap
 and the order inside the box survive a member resize. The full rule set is in
 `docs/theme_file_reference.md` §5.1.2 and §5.7.
+
+The group panel has Identity (editable name; rename rewrites every reference
+including the `groups` key), Visible, Layer, Opacity, Fill, Border, Effects and
+optional Padding. It has no Size and no text properties. Paint order is outer
+group, then inner group, then each member's fill, border and text.
 
 ### 9.8.1 Group position and the position driver
 

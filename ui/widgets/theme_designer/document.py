@@ -103,6 +103,26 @@ class ThemeDocument(QObject):
         style = self.groups().get(str(trunk_id or ""))
         return style if isinstance(style, dict) else {}
 
+    def group_ids(self) -> list[str]:
+        """Trunks of groups that actually exist (a trunk with a branch).
+
+        Derived from the tie tree, never from the stored style: adding or
+        removing a tie creates or removes a group automatically.
+        """
+        from ui.widgets.theme_designer import container_geometry as geometry
+
+        groups = geometry.nested_groups(self.containers())
+        return [trunk for trunk, members in groups.items()
+                if len(members) > 1]
+
+    def set_group_field(self, trunk_id: str, key: str, value: Any, *,
+                        source=None) -> bool:
+        """Edit one stored group style field in a single revision."""
+        trunk = str(trunk_id or "")
+        if not trunk or not str(key):
+            return False
+        return self.set(("groups", trunk, str(key)), value, source=source)
+
     def container(self, container_id: str) -> Optional[dict]:
         for container in self.containers():
             if isinstance(container, dict) and str(
@@ -391,7 +411,7 @@ class ThemeDocument(QObject):
             edge = geometry.tie_edge(style.get("position"))
             if edge is None or str(edge.get("target")) != str(removed_id):
                 continue
-            layout = geometry.group_layout(containers, canvas, str(trunk))
+            layout = geometry.group_layout(containers, canvas, str(trunk), styles=styles)
             rect = geometry.group_rect_from_scene(scene, layout, str(trunk))
             if rect is None:
                 continue
@@ -446,7 +466,7 @@ class ThemeDocument(QObject):
                 and str(style.get("positionDriver") or "trunk") == "group")
         if flip:
             scene = geometry.resolve_scene(containers, canvas, styles=styles)
-            layout = geometry.group_layout(containers, canvas, trunk)
+            layout = geometry.group_layout(containers, canvas, trunk, styles=styles)
             box = geometry.group_rect_from_scene(scene, layout, trunk)
             if box is not None:
                 edge = geometry.tie_edge(container.get("position"))
@@ -482,7 +502,7 @@ class ThemeDocument(QObject):
         containers = self.containers()
         canvas = self._canvas_size()
         styles = self.groups()
-        layout = geometry.group_layout(containers, canvas, trunk)
+        layout = geometry.group_layout(containers, canvas, trunk, styles=styles)
         if layout is None:
             return False
         scene = geometry.resolve_scene(containers, canvas, styles=styles)

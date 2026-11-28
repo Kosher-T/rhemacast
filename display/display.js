@@ -590,7 +590,12 @@ function _contentIsEmpty(c, data, refText) {
 // Group padding expands the union box on every side. The expanded box is what
 // gets aligned, so the visible mat is what centres (the resolver below grows
 // the box it places and insets the members by the same amount).
-function _groupPaddingFor(c) {
+function _groupPaddingFor(c, style) {
+    const own = (style && typeof style === "object") ? style.padding : null;
+    if (own != null) {
+        const parsed = _resolveLength(own, 0);
+        if (parsed != null && parsed > 0) return parsed;
+    }
     if (!c || c.group_background !== true || c.group_padding !== true) return 0;
     const value = _resolveLength(c.group_padding_px, 0);
     return (value == null || value < 0) ? 0 : value;
@@ -710,7 +715,7 @@ function _resolveScene(containers, canvasW, canvasH, hidden, styles) {
         const node = byId[root];
         const edge = ties[root];
         const memberIds = groups[root];
-        const pad = _groupPaddingFor(node);
+        const pad = _groupPaddingFor(node, styleOf(root));
         if (memberIds.length === 1) {
             // A lone container is its own group. A padded shared mat is
             // placed by its padded box, so the container sits `pad` inside it.
@@ -2011,6 +2016,97 @@ function _paintGroupMat(root, memberIds, scene, canvasW) {
     return el;
 }
 
+
+// A group's own frame: fill, border, shadow and backdrop from groups.<trunk>.
+// Frames are painted outer-first (lower z) so nested groups sit inside their
+// parent and every member paints on top.
+function _groupFrameStyle(rootId) {
+    const all = (_currentTheme && _currentTheme.groups) || {};
+    const value = all[rootId];
+    return (value && typeof value === "object") ? value : {};
+}
+
+function _nestedGroups(scene) {
+    const byId = scene.byId || {};
+    const children = {};
+    Object.keys(byId).forEach(function (id) {
+        const edge = _tieEdge(byId[id].position);
+        if (edge && byId[String(edge.target)]) {
+            const target = String(edge.target);
+            (children[target] = children[target] || []).push(id);
+        }
+    });
+    const found = {};
+    Object.keys(byId).forEach(function (cid) {
+        if (!(children[cid] || []).length) return;
+        const members = [];
+        const seen = {};
+        const stack = [cid];
+        while (stack.length) {
+            const node = stack.pop();
+            if (seen[node]) continue;
+            seen[node] = true;
+            members.push(node);
+            (children[node] || []).forEach(function (child) {
+                stack.push(child);
+            });
+        }
+        found[cid] = members;
+    });
+    return found;
+}
+
+function _hasGroupPaint(style) {
+    return !!(style.fill || style.border || style.shadow || style.backdrop);
+}
+
+function _paintGroupFrame(rootId, members, scene, canvasW, depth) {
+    const rects = scene.rects || {};
+    const byId = scene.byId || {};
+    const style = _groupFrameStyle(rootId);
+    const root = byId[rootId] || {};
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    let layer = null;
+    members.forEach(function (id) {
+        const rect = rects[id];
+        if (!rect) return;
+        minX = Math.min(minX, rect.left);
+        minY = Math.min(minY, rect.top);
+        maxX = Math.max(maxX, rect.left + rect.width);
+        maxY = Math.max(maxY, rect.top + rect.height);
+        const value = Number((byId[id] || {}).layer);
+        if (!isNaN(value)) layer = (layer == null) ? value : Math.min(layer, value);
+    });
+    if (minX === Infinity) return null;
+    const pad = _groupPaddingFor(root, style);
+    const el = document.createElement("div");
+    el.id = "rc-group-frame-" + rootId;
+    el.className = "rc-group-frame rc-container";
+    el.setAttribute("aria-hidden", "true");
+    el.style.position = "absolute";
+    el.style.left = (minX - pad) + "px";
+    el.style.top = (minY - pad) + "px";
+    el.style.width = (maxX - minX + pad * 2) + "px";
+    el.style.height = (maxY - minY + pad * 2) + "px";
+    el.style.zIndex = String((layer == null ? 0 : layer) - 2 + depth);
+    const stage = document.getElementById("stage") || document.body;
+    stage.appendChild(el);
+    _groupMats.push(el);
+    const fill = (style.fill == null) ? "transparent" : style.fill;
+    _applyContainerPaint(el, {
+        container_background: fill,
+        background: fill,
+        border: (style.border == null) ? "none" : style.border,
+        box_shadow: (style.shadow == null) ? "none" : style.shadow,
+        border_shadow: "none",
+        backdrop_filter: (style.backdrop == null) ? "none" : style.backdrop,
+        border_padding: 0,
+        border_radius: 0,
+        opacity: (style.opacity == null) ? 1 : style.opacity
+    }, canvasW);
+    return el;
+}
+
 function _renderMultiContainers(data) {
     const stg = document.getElementById("stage") || document.body;
     if (container) container.style.display = "none";
@@ -2041,15 +2137,27 @@ function _renderMultiContainers(data) {
     _sceneErrors = scene.errors;
 
     const sharedRoot = {};
-    const roots = scene.groups || {};
+    const roots = _nestedGroups(scene);
     Object.keys(roots).forEach(rootId => {
         const root = (scene.byId || {})[rootId];
-        // The toggle lives on the root and nowhere else.
-        if (!root || root.group_background !== true) return;
         const members = (roots[rootId] || []).filter(id => !empty[id]);
-        if (!members.length) return;
-        _paintGroupMat(root, members, scene, canvasW);
-        members.forEach(id => { sharedRoot[id] = rootId; });
+        if (members.length < 2) return;
+        const style = _groupFrameStyle(rootId);
+        // A group with its own paint replaces the old shared-background mat;
+        // without one the round-7 toggle keeps exactly its old meaning.
+        if (_hasGroupPaint(style)) {
+            let depth = 0;
+            Object.keys(roots).forEach(other => {
+                if (other === rootId) return;
+                const outer = roots[other] || [];
+                if (outer.length > members.length &&
+                        members.every(id => outer.indexOf(id) >= 0)) depth++;
+            });
+            _paintGroupFrame(rootId, members, scene, canvasW, depth);
+        } else if (root && root.group_background === true) {
+            _paintGroupMat(root, members, scene, canvasW);
+            members.forEach(id => { sharedRoot[id] = rootId; });
+        }
     });
 
     _currentContainers.forEach(c => {

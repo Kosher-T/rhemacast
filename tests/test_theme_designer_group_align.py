@@ -668,6 +668,181 @@ def test_a_driver_switch_is_fast(qapp):
     editor.close()
 
 
+# ─── Prompt K: group style, tree shape and My point ─────────────────────────
+
+def test_a_trunk_with_two_branches_makes_one_group(qapp):
+    a = _container("a", _pin(960, 540), 300, 200)
+    b = _container("b", _tie("a"), 200, 100)
+    c = _container("c", _tie("a", anchor="top_left",
+                             target_point="top_left"), 100, 100)
+    document = ThemeDocument(_theme(a, b, c))
+
+    assert document.group_ids() == ["a"]
+    assert geometry.group_members(document.containers(), "a") == ["a", "b", "c"]
+
+
+def test_a_branch_with_a_branch_gets_a_nested_group(qapp):
+    a = _container("a", _pin(960, 540), 300, 200)
+    b = _container("b", _tie("a"), 200, 100)
+    d = _container("d", _tie("b"), 100, 50)
+    document = ThemeDocument(_theme(a, b, d))
+
+    assert sorted(document.group_ids()) == ["a", "b"]
+    assert geometry.group_members(document.containers(), "a") == ["a", "b", "d"]
+    assert geometry.nested_groups(document.containers())["b"] == ["b", "d"]
+
+
+def test_tying_into_another_tree_moves_the_box_without_a_cycle(qapp):
+    a = _container("a", _pin(100, 100), 300, 200)
+    b = _container("b", _tie("a"), 200, 100)
+    z = _container("z", _pin(700, 100), 300, 200)
+    y = _container("y", _tie("z"), 200, 100)
+    y = dict(y, position={"mode": "edge",
+                          "edge": {"anchor": "top_left", "edge": "left",
+                                   "d": 40, "unit": "px", "target": "b",
+                                   "targetPoint": "top_right", "axis": "x"}})
+    document = ThemeDocument(_theme(a, b, z, y))
+
+    assert geometry.group_members(document.containers(), "z") == ["z"]
+    assert geometry.group_members(document.containers(), "a") == ["a", "b", "y"]
+    assert sorted(document.group_ids()) == ["a", "b"]
+    errors: dict = {}
+    scene = geometry.resolve_scene(document.containers(), CANVAS,
+                                   styles=document.groups(), errors=errors)
+    assert errors == {}
+    assert scene["y"]["x"] > scene["b"]["x"]
+
+
+def test_a_cycle_is_rejected_and_leaves_no_group(qapp):
+    a = _container("a", _tie("b"), 300, 200)
+    b = _container("b", _tie("a"), 200, 100)
+    document = ThemeDocument(_theme(a, b))
+    assert document.group_ids() == []
+
+
+def test_rename_and_delete_keep_group_style(qapp):
+    a, b = _pair(_pin(100, 100))
+    document = ThemeDocument(_theme(
+        a, b, groups={"a": {"name": "Pair", "opacity": 0.5,
+                            "positionDriver": "group"}}))
+    assert document.rename_container("a", "z")
+    assert document.group_style("z")["name"] == "Pair"
+    assert document.group_style("z")["positionDriver"] == "group"
+    document.delete_container("z")
+    assert "z" not in document.groups()
+
+
+def test_group_style_survives_schema_round_trip():
+    from core import theme_schema
+
+    theme = _theme(*_pair(_pin(100, 100)), groups={"a": {
+        "name": "Pair", "visible": False, "layer": 4, "opacity": 0.5,
+        "fill": "#112233", "border": "none", "shadow": "none",
+        "backdrop": "none", "padding": "12px", "positionDriver": "group"}})
+    stored, report = theme_schema.normalize_theme(theme, kind="scripture")
+    style = stored["groups"]["a"]
+    assert style["opacity"] == pytest.approx(0.5)
+    assert style["padding"] == pytest.approx(12.0)
+    assert style["fill"] == "#112233"
+    assert not [item for item in report.warnings if "groups" in item]
+
+
+def test_the_group_panel_has_no_text_rows_and_a_read_only_position_note(qapp):
+    theme = _theme(*_pair(_pin(100, 100)))
+    editor = _editor(qapp, theme, "a")
+    editor.set_selected_group("a")
+    editor._pages.set_value("group")
+    editor._on_page("group")
+    qapp.processEvents()
+
+    labels = {str(row.label()).lower() for row in editor._page_rows}
+    assert not labels & {"text", "font", "color", "size", "width", "height"}
+    assert "Set by trunk a" in editor._group_position["note"].text()
+    assert editor._group_position["section"].isVisibleTo(editor)
+    editor.close()
+
+
+def test_editing_one_group_style_field_is_one_revision(qapp):
+    theme = _theme(*_pair(_pin(100, 100)))
+    editor = _editor(qapp, theme, "a")
+    editor.set_selected_group("a")
+    editor._pages.set_value("group")
+    editor._on_page("group")
+    qapp.processEvents()
+    revision = editor._document.revision
+    widget = next(widget for widget, _spec, path in editor._bound_widgets
+                  if tuple(path) == ("groups", "a", "opacity"))
+    widget.set_value(0.25, emit=True)
+    qapp.processEvents()
+
+    assert editor._document.revision == revision + 1
+    assert editor._document.group_style("a")["opacity"] == pytest.approx(0.25)
+    editor.close()
+
+
+def test_my_point_shows_every_stored_value_across_rebinds(qapp):
+    points = list(geometry.FRACTIONS)
+    theme = _theme(*_pair(_pin(100, 100)))
+    editor = _editor(qapp, theme, "b")
+    control = editor._position["point"]
+    for point in points:
+        control.set_value(point, emit=True)
+        qapp.processEvents()
+        stored = editor.get_theme()["containers"][1]["position"]["edge"]
+        assert stored["anchor"] == point
+        assert control.value() == point
+        editor.set_selected_container("a")
+        qapp.processEvents()
+        editor.set_selected_container("b")
+        qapp.processEvents()
+        assert editor._position["point"].value() == point
+    editor.close()
+
+
+# ─── Prompt K timing ─────────────────────────────────────────────────────────
+
+def test_group_creation_selection_and_edits_are_fast(qapp):
+    document = ThemeDocument(_theme(*_pair(_pin(100, 100))))
+    editor = _editor(qapp, _theme(*_pair(_pin(100, 100))), "a")
+
+    # Adding a tie creates the group in one revision.
+    started = time.perf_counter()
+    document.set(("containers", 1, "position"), _tie("a"))
+    qapp.processEvents()
+    creating = (time.perf_counter() - started) * 1000.0
+    assert document.group_ids() == ["a"]
+
+    started = time.perf_counter()
+    editor.set_selected_group("a")
+    qapp.processEvents()
+    selecting = (time.perf_counter() - started) * 1000.0
+
+    editor._pages.set_value("group")
+    editor._on_page("group")
+    qapp.processEvents()
+    widget = next(widget for widget, _spec, path in editor._bound_widgets
+                  if tuple(path) == ("groups", "a", "opacity"))
+    started = time.perf_counter()
+    widget.set_value(0.3, emit=True)
+    qapp.processEvents()
+    group_edit = (time.perf_counter() - started) * 1000.0
+
+    editor._pages.set_value("container")
+    editor._on_page("container")
+    qapp.processEvents()
+    started = time.perf_counter()
+    editor._position["x"].set_value(150, emit=True)
+    qapp.processEvents()
+    container_edit = (time.perf_counter() - started) * 1000.0
+
+    # Generous budgets; the offscreen harness repaints the whole page.
+    assert creating < 500.0, creating
+    assert selecting < 500.0, selecting
+    assert group_edit < 500.0, group_edit
+    assert container_edit < 500.0, container_edit
+    editor.close()
+
+
 # ─── renderers ──────────────────────────────────────────────────────────────
 
 def _paired_block():
@@ -776,6 +951,82 @@ def _drive_groups(script_path: str) -> dict:
                 if "label" in entry}
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+PAINT_DRIVER = r"""
+window.__errs = [];
+window.addEventListener("error", function (e) { window.__errs.push(e.message); });
+window.__run = async function () {
+  const theme = JSON.parse(JSON.stringify(window.__base));
+  applyTheme(theme);
+  handlePayload({action: "display", theme_data: theme,
+                 text: "Jesus wept.", reference: "John 11:35"});
+  await new Promise(r => setTimeout(r, 200));
+  const frames = [].slice.call(document.querySelectorAll("[id^=rc-group-frame-]"))
+      .map(function (el) { return {id: el.id, z: Number(el.style.zIndex),
+                                   left: el.offsetLeft, top: el.offsetTop}; });
+  const members = ["a", "b", "c"].map(function (id) {
+    const el = document.getElementById("rc-cont-" + id);
+    return {id: id, z: Number(el.style.zIndex)};
+  });
+  const tag = document.createElement("script");
+  tag.type = "text/plain";
+  tag.setAttribute("data-rc", "log");
+  tag.textContent = JSON.stringify({frames: frames, members: members,
+                                    errs: window.__errs});
+  document.body.appendChild(tag);
+};
+"""
+
+
+def _drive_paint_order(script_path: str) -> dict:
+    from tests.test_theme_v2_animation_runtime import _build_page
+
+    base = _render_theme()
+    nested = dict(base["containers"][1])
+    nested["id"] = "b_member"
+    base["containers"][1]["width"] = 120
+    base["containers"][1]["height"] = 60
+    child = dict(nested)
+    child["id"] = "c"
+    child["position"] = _tie("b", d=20)
+    child["width"] = 80
+    child["height"] = 40
+    base["containers"].append(child)
+    base["groups"] = {
+        "a": {"fill": "rgba(255,0,0,0.2)", "border": "none"},
+        "b": {"fill": "rgba(0,0,255,0.2)", "border": "none"},
+    }
+    driver = PAINT_DRIVER + "\nwindow.__base = " + json.dumps(base) + ";\n"
+    page_html = _build_page(script_path, theme=base, driver=driver)
+    tmp = Path(tempfile.mkdtemp(prefix="rc-prompt-k-paint-"))
+    try:
+        page = tmp / "page.html"
+        page.write_text(page_html)
+        out = subprocess.run(
+            [CHROME, "--headless=new", "--disable-gpu", "--no-sandbox",
+             "--window-size=1920,1080", "--force-device-scale-factor=1",
+             f"--user-data-dir={tmp / 'profile'}", "--no-first-run",
+             "--virtual-time-budget=7000", "--dump-dom", page.as_uri()],
+            capture_output=True, text=True, timeout=180).stdout
+        found = re.findall(r'<script[^>]*data-rc="log"[^>]*>(.*?)</script>',
+                           out, re.S)
+        assert found, f"renderer produced no log: {out[:800]}"
+        return json.loads(found[-1])
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome/Chromium available")
+@pytest.mark.parametrize("renderer", RENDERERS)
+def test_group_paint_is_outer_first_then_members(renderer):
+    log = _drive_paint_order(renderer)
+    assert log["errs"] == [], log["errs"]
+    frames = {entry["id"]: entry for entry in log["frames"]}
+    assert set(frames) == {"rc-group-frame-a", "rc-group-frame-b"}, frames
+    assert frames["rc-group-frame-a"]["z"] < frames["rc-group-frame-b"]["z"]
+    assert frames["rc-group-frame-b"]["z"] < min(
+        member["z"] for member in log["members"])
 
 
 @pytest.mark.skipif(CHROME is None, reason="no Chrome/Chromium available")

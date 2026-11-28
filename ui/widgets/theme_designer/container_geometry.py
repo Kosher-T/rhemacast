@@ -542,12 +542,23 @@ def _tie_rect(target_rect: dict, width: float, height: float, edge: dict
             "fill": False}
 
 
-def group_padding(container: dict) -> float:
-    """The trunk's group padding in pixels (0 unless sharing and padded).
+def group_padding(container: dict, style: Optional[dict] = None) -> float:
+    """Padding around the group box in pixels.
 
     Mirrors ``_groupPaddingFor`` in both JS renderers: the padded box is what
-    gets aligned, so the visible mat is what centres.
+    gets aligned, so the visible frame is what centres. The group's own style
+    padding wins; the trunk's round-7 shared-background padding stays for
+    older files.
     """
+    own = 0.0
+    if isinstance(style, dict):
+        value = style.get("padding")
+        if isinstance(value, bool) or value is None:
+            value = 0
+        own = (max(0.0, float(value)) if isinstance(value, (int, float))
+               else max(0.0, resolve_length(value, 0.0, 0.0)))
+    if own:
+        return own
     if not isinstance(container, dict):
         return 0.0
     if container.get("group_background") is not True \
@@ -647,6 +658,27 @@ def group_tree(containers: list
     return by_id, ties, reasons, roots, _group_map(by_id, roots)
 
 
+def nested_groups(containers: list) -> dict[str, list[str]]:
+    """Every group: each node with at least one branch plus its subtree.
+
+    ``group_tree`` returns one group per tree (its root). Prompt K also gives
+    a branch with its own branch a smaller group nested inside the root's
+    box, so this walks the same valid ties from every such node.
+    """
+    by_id, ties, reasons, _roots, _groups = group_tree(containers)
+    children: dict[str, list[str]] = {}
+    for node, edge in ties.items():
+        if edge is not None and node not in reasons:
+            children.setdefault(str(edge.get("target")), []).append(node)
+    found: dict[str, list[str]] = {}
+    for cid in by_id:
+        if not children.get(cid):
+            continue
+        members = _subtree(by_id, ties, reasons, cid)
+        found[cid] = [cid] + [member for member in members if member != cid]
+    return found
+
+
 def _subtree(by_id: dict[str, dict], ties: dict[str, Optional[dict]],
              reasons: dict[str, str], cid: str) -> list[str]:
     """``cid`` and everything tied to it, as if its own tie were cut."""
@@ -690,7 +722,8 @@ def _local_rects(by_id: dict[str, dict], ties: dict[str, Optional[dict]],
 
 def _layout(by_id: dict[str, dict], ties: dict[str, Optional[dict]],
             members: list[str], root_id: str,
-            canvas: tuple[float, float]) -> Optional[dict]:
+            canvas: tuple[float, float],
+            style: Optional[dict] = None) -> Optional[dict]:
     """Group layout: members, local rects, padding and the union box.
 
     The box is the union of the visible members plus the trunk's padding. A
@@ -700,7 +733,7 @@ def _layout(by_id: dict[str, dict], ties: dict[str, Optional[dict]],
     if len(members) <= 1:
         return None
     local = _local_rects(by_id, ties, members, root_id, canvas)
-    pad = group_padding(by_id[root_id])
+    pad = group_padding(by_id[root_id], style)
     visible = [cid for cid in members
                if by_id[cid].get("visible") is not False]
     box_ids = visible or members
@@ -736,8 +769,8 @@ def group_members(containers: list, container_id: str) -> list[str]:
 
 
 def group_layout(containers: list, canvas_size: tuple[float, float],
-                 container_id: str, *, as_root: bool = False
-                 ) -> Optional[dict]:
+                 container_id: str, *, as_root: bool = False,
+                 styles: Optional[dict] = None) -> Optional[dict]:
     """The group box and member layout for ``container_id``'s trunk.
 
     ``as_root`` lays out the subtree rooted at the container itself, treating
@@ -756,7 +789,19 @@ def group_layout(containers: list, canvas_size: tuple[float, float],
             return None
         members = groups.get(root_id) or [cid]
     canvas = (float(canvas_size[0]), float(canvas_size[1]))
-    return _layout(by_id, ties, members, root_id, canvas)
+    style_map = styles if isinstance(styles, dict) else {}
+    return _layout(by_id, ties, members, root_id, canvas,
+                   style_map.get(root_id))
+
+
+def any_group_layout(containers: list, canvas_size: tuple[float, float],
+                     trunk: str, *, styles: Optional[dict] = None
+                     ) -> Optional[dict]:
+    """Layout for any group trunk, including a nested branch trunk."""
+    roots = group_tree(containers)[3]
+    return group_layout(containers, canvas_size, trunk,
+                        as_root=roots.get(str(trunk)) != str(trunk),
+                        styles=styles)
 
 
 def group_rect_from_scene(scene: dict[str, dict], layout: Optional[dict],
@@ -775,8 +820,8 @@ def group_rect_from_scene(scene: dict[str, dict], layout: Optional[dict],
 
 
 def group_bounds(containers: list, canvas_size: tuple[float, float],
-                 container_id: str, *, as_root: bool = False
-                 ) -> Optional[dict[str, Any]]:
+                 container_id: str, *, as_root: bool = False,
+                 styles: Optional[dict] = None) -> Optional[dict[str, Any]]:
     """The local bounding box of the group ``container_id`` would place.
 
     Returns ``{"members", "x", "y", "width", "height"}`` with ``x``/``y`` the
@@ -784,7 +829,7 @@ def group_bounds(containers: list, canvas_size: tuple[float, float],
     container has no group to place.
     """
     layout = group_layout(containers, canvas_size, container_id,
-                          as_root=as_root)
+                          as_root=as_root, styles=styles)
     if layout is None:
         return None
     box = layout["box"]
@@ -882,7 +927,7 @@ def resolved_group_position(containers: list,
     stored = stored if isinstance(stored, dict) else {}
     driver = str(style.get("positionDriver") or "trunk")
     if layout is None:
-        layout = group_layout(containers, canvas_size, trunk)
+        layout = group_layout(containers, canvas_size, trunk, styles=styles)
     if layout is None:
         return dict(stored)
     rect = group_rect_from_scene(scene, layout, trunk)
@@ -1047,7 +1092,7 @@ def resolve_scene(containers: list, canvas_size: tuple[float, float],
         placing.add(root)
         container = by_id[root]
         member_ids = groups[root]
-        pad = group_padding(container)
+        pad = group_padding(container, styles.get(root))
         if len(member_ids) == 1:
             # A lone container is its own group: exactly its own arithmetic,
             # legacy files included. A padded shared mat is placed by its

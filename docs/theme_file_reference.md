@@ -525,10 +525,12 @@ with `d` as the left/top distance) and reports `missing target` or `tie loop`;
 the document is never rewritten to repair it. The Designer shows the reason in
 a note under the rows.
 
-**Groups.** Every valid tie joins its target's group, so a group is the trunk
-(the container at the top of the chain, with no valid tie) plus its whole
-subtree. There is no per-tie grouping flag. Groups are derived from the tie tree;
-only their style is stored (§5.7). Deleting a link can split a chain into two.
+**Groups.** Every valid tie joins its target's group, so a group is a node
+with at least one branch plus its whole subtree. The tree root's group encloses
+every nested group. There is no per-tie grouping flag. Groups are derived from
+the tie tree; only their style is stored (§5.7). Deleting a link can split a
+chain into two. A tie always targets a container — to follow a group, tie to
+its trunk; there is no "tie to group" option.
 
 A group is resolved in two phases, once per container list:
 
@@ -709,7 +711,12 @@ as one container — a picture mat behind several photos.
 
 Top-level map keyed by the trunk id. Only style is stored; geometry is always
 derived from the tie tree. A group with no style at all is valid and uses every
-default.
+default. Every node with a branch gets a group, including nested branches, so
+the list can hold several groups for one tree. The key is rewritten on rename.
+Adding a tie creates a group; removing the last branch leaves the stored style
+in memory for a later return, but validation drops keys with no container, so
+a save does not carry orphan styles. No `schema_version` bump is needed: the
+map is additive and optional, old files still load, and no migration runs.
 
 | Property | Type | Default | Rules |
 |---|---|---|---|
@@ -717,12 +724,20 @@ default.
 | `groups.<id>.visible` | boolean | `true` | Group visibility; members keep their own. |
 | `groups.<id>.layer` | integer | trunk layer | Layer of the group box (editing aid). |
 | `groups.<id>.positionDriver` | enum | `trunk` | `trunk` or `group`. Who owns the box's placement. |
+| `groups.<id>.opacity` | number | `1` | Group frame opacity, 0–1. |
+| `groups.<id>.fill` | paint | `transparent` | Group frame fill. Written only when authored. |
+| `groups.<id>.border` | border | `none` | Group frame border. |
+| `groups.<id>.shadow` | shadow | `none` | Group frame shadow. |
+| `groups.<id>.backdrop` | filter | `none` | Group frame backdrop. |
+| `groups.<id>.padding` | length | `0` | Grows the union box on every side; the driver places the grown box. |
 | `groups.<id>.position` | object | absent | Same pin model as a container `position` (§5.1.1). Canvas mode: nine-point anchor + x/y. Edge mode: tie to a container **outside** this group's own tree; a target inside the tree is rejected. No Size. |
 
-The shared mat still uses the trunk's own `group_background`, `group_padding`
-and `group_padding_px` fields (§5.6). Group-level opacity, fill, border,
-effects and padding are **not** implemented yet: unknown keys are ignored on
-load with a note. They belong to the remaining Prompt K work.
+Paint order is outer group fill/border first, then nested group fill/border,
+then each member's own fill, border and text. A group with its own paint
+replaces the round-7 shared mat; without group paint the trunk's
+`group_background` toggle keeps its old meaning, so old files render the same
+(§5.6). Hidden members are excluded from the union box but keep their resolved
+rectangles, so ties to them still hold.
 
 Only the driver's payload is authoritative. When the trunk drives, the group's
 shown position is derived from the resolved box; when the group drives, the

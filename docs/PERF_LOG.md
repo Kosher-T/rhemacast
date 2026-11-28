@@ -54,3 +54,25 @@ settled numbers above are not; none has been optimized yet, and root causes are
 deliberately left unrecorded until the owner accepts or rejects a fix. The
 equivalent plain-container actions in this harness cost about the same, so no
 group-specific rebuild has been identified by measurement.
+
+## Prompt K: create / select / group edit / container edit (2026-11-28)
+
+Harness: offscreen Qt 6, real `ThemeDesignerTab` with a stubbed preview, real
+`QTest`-driven signals. "Settled" is the last `QEvent.Paint` inside the tab after
+a 25 ms quiet window; 1 warm-up + 6 runs. The page itself is stubbed (headless
+QtWebEngine aborts), so preview publish latency is not separately timed here.
+One optimization was applied between the two runs (selection no longer rebuilds
+the Group page); no root causes are recorded pending owner acceptance.
+
+| Date | Action | Build / commit | Method | Before (ms) | After (ms) | Accepted by owner |
+|---|---|---|---|---|---|---|
+| 2026-11-28 | Create a group by adding a tie | uncommitted working tree | Real tab; paint-quiet settle, 6 runs | 249.0 | 247.2 | pending |
+| 2026-11-28 | Select a group from the Groups list | uncommitted working tree | Same harness; `setCurrentRow` after clearing | 180.6 | **18.9** | pending |
+| 2026-11-28 | Edit one group property (opacity) | uncommitted working tree | Same harness; bound NumberField commit | 232.3 | 231.9 | pending |
+| 2026-11-28 | Edit one container property (Position X) | uncommitted working tree | Same harness; bound NumberField commit | 248.7 | 256.9 | pending |
+
+Notes: selection is inside the 50 ms target after the change; the other three
+are not. Group property edits update the bound row in place and do not rebuild
+a panel. A tie edit still rebuilds the container page and the Stage scene, and
+a container edit still rebuilds the container page; those are the edits the
+owner asked to be reported. No root-cause entries are added until acceptance.

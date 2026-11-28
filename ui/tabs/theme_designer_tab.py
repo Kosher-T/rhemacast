@@ -377,6 +377,7 @@ class ThemeDesignerTab(QWidget):
         self._workspace = ContainerWorkspace(renderer=self._preview)
         self._workspace.preview_changed.connect(self._on_workspace_preview)
         self._workspace.container_selected.connect(self._on_container_selected)
+        self._workspace.group_selected.connect(self._on_group_selected)
         center_layout.setContentsMargins(8, 6, 8, 6)
         center_layout.addWidget(self._workspace, 1)
 
@@ -931,9 +932,32 @@ class ThemeDesignerTab(QWidget):
         if container_id not in ids:
             return
         self._selected_container_id = container_id
-        self._properties_panel.set_selected_container(container_id)
+        panel = self._properties_panel
+        if panel._page() == "group":
+            panel._pages.set_value("container")
+            # The container page is built once; switching back only rebinds
+            # its rows unless it was never mounted in this session.
+            if panel._position is None:
+                panel._on_page("container")
+        panel.set_selected_container(container_id)
         self._workspace.set_selected(container_id)
         self._animations_panel.set_container(container_id)
+
+    def _on_group_selected(self, trunk_id: str):
+        if not trunk_id:
+            return
+        if trunk_id not in self._container_ids():
+            return
+        self._selected_container_id = trunk_id
+        panel = self._properties_panel
+        panel.set_selected_container(trunk_id)
+        panel.set_selected_group(trunk_id)
+        panel._pages.set_value("group")
+        # Selecting another group must not rebuild the page: set_selected_group
+        # already repointed the bound rows. Build only on first entry.
+        if panel._group_position is None:
+            panel._on_page("group")
+        self._animations_panel.set_container(trunk_id)
 
     def _on_block_selected(self, block: str) -> None:
         """Left Blocks tab chose an element; the panel follows it."""

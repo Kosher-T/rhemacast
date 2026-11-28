@@ -559,14 +559,14 @@ def test_body_fields_are_under_the_text_panel(qapp):
     workspace.close()
 
 
-def test_the_sidebar_offers_canvas_and_container_only(qapp):
+def test_the_sidebar_offers_canvas_container_and_group(qapp):
     theme = _theme(_container("one"))
     document = ThemeDocument(theme)
     panel = ThemePropertyEditor()
     panel.bind_document(document)
     panel.show()
     pages = [option.value for option in panel._pages._options]
-    assert pages == ["canvas", "container"]
+    assert pages == ["canvas", "container", "group"]
     assert panel.findChild(BlockTabBar) is None
     assert schema.BLOCK_IDS["scripture"] == ("body", "text")
     panel.close()
