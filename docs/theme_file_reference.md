@@ -713,14 +713,16 @@ default.
 
 | Property | Type | Default | Rules |
 |---|---|---|---|
-| `groups.<id>.name` | string | `""` | Optional label; no effect on rendering. |
-| `groups.<id>.visible` | boolean | `true` | Visibility/identity of the group box (editing aid); members keep their own. |
-| `groups.<id>.layer` | integer | trunk layer | Layer of the group box outline. |
-| `groups.<id>.opacity` | number | `1` | Group box style. |
-| `groups.<id>.fill` / `.border` / `.effects` | style | absent | Group box style; the shared mat itself still uses the trunk's own paint fields (§5.6). |
-| `groups.<id>.padding` | length | `0` | Optional padding around the union box, separate from `group_padding_px`. |
+| `groups.<id>.name` | string | trunk id | Group label. |
+| `groups.<id>.visible` | boolean | `true` | Group visibility; members keep their own. |
+| `groups.<id>.layer` | integer | trunk layer | Layer of the group box (editing aid). |
 | `groups.<id>.positionDriver` | enum | `trunk` | `trunk` or `group`. Who owns the box's placement. |
 | `groups.<id>.position` | object | absent | Same pin model as a container `position` (§5.1.1). Canvas mode: nine-point anchor + x/y. Edge mode: tie to a container **outside** this group's own tree; a target inside the tree is rejected. No Size. |
+
+The shared mat still uses the trunk's own `group_background`, `group_padding`
+and `group_padding_px` fields (§5.6). Group-level opacity, fill, border,
+effects and padding are **not** implemented yet: unknown keys are ignored on
+load with a note. They belong to the remaining Prompt K work.
 
 Only the driver's payload is authoritative. When the trunk drives, the group's
 shown position is derived from the resolved box; when the group drives, the
