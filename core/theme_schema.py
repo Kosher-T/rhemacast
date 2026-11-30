@@ -106,7 +106,12 @@ FieldLimit = tuple[Optional[float], Optional[float], float]
 #: a widget never invents a range of its own. Canvas-dependent lengths come
 #: from :func:`size_limits` / :func:`offset_limits` instead.
 FIELD_LIMITS: dict[str, dict[str, FieldLimit]] = {
-    # container page
+    # canvas / container page
+    "width": {"": (320, 7680, 10), "px": (0, 7680, 1.0),
+              "%": (0.0, 100.0, 1.0)},
+    "height": {"": (240, 4320, 10), "px": (0, 4320, 1.0),
+               "%": (0.0, 100.0, 1.0)},
+    "padding": {"px": (0, 400, 1)},
     "layer": {"": (0, 100, 1)},
     "border_radius": {"px": (0, 400, 1)},
     "border_padding": {"px": (0, 400, 1)},
@@ -1432,7 +1437,11 @@ def _validate_canvas_position(raw: Any, *, path: str,
         out[axis] = coerce_number(
             raw.get(axis, 0), 0, POSITION_LIMITS[0], POSITION_LIMITS[1],
             path=f"{path}.{axis}", report=report, label=axis)
-    extra = set(raw) - {"aligned", "anchor", "x", "y"}
+    if raw.get("offsets"):
+        # Prompt N: x/y are signed offsets from `aligned`; absent keeps the
+        # pre-Prompt-N meaning so every older payload stays valid.
+        out["offsets"] = True
+    extra = set(raw) - {"aligned", "anchor", "x", "y", "offsets"}
     if extra:
         report.note(path, "ignoring unknown canvas position keys",
                     sorted(extra))

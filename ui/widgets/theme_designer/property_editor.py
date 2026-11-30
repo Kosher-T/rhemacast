@@ -1742,7 +1742,7 @@ class ThemePropertyEditor(QWidget):
                           "target_point": target_point, "axis": axis,
                           "marker": marker, "rows": rows}
         mode.changed.connect(self._on_position_mode)
-        grid.changed.connect(self._on_position_align)
+        grid.activated.connect(self._on_position_align)
         point.changed.connect(self._on_position_point)
         edge.changed.connect(self._on_position_edge)
         tie.changed.connect(self._on_position_tie)
@@ -1882,19 +1882,23 @@ class ThemePropertyEditor(QWidget):
         canvas, edge = state["canvas"], state["edge"]
         mode = state["mode"]
         aligned = canvas.get("aligned")
+        offset_mode = bool(canvas.get("offsets"))
         ui["mode"].set_value(mode)
         ui["grid"].set_value(aligned if aligned in geometry.FRACTIONS else "")
         # The pin point belongs to the active payload. Edge mode must read
         # `edge.anchor`; the canvas payload still carries a (stale) default
         # anchor and used to win the `or` chain, so "My point" always showed
-        # Top left whatever was picked (Prompt K).
+        # Top left whatever was picked (Prompt K). Canvas mode reads the
+        # container point, which is no longer the same thing as the canvas
+        # anchor (Prompt N).
         point_value = (edge.get("anchor") if mode == "edge"
-                       else (aligned or canvas.get("anchor")))
+                       else canvas.get("anchor"))
         ui["point"].set_value(str(point_value or "top_left"))
         ui["edge"].set_value(str(edge.get("edge") or "left"))
-        if aligned in geometry.FRACTIONS:
-            # An aligned pin is derived from the canvas, so the fields show
-            # where it sits now and follow a canvas resize (docs §3).
+        if aligned in geometry.FRACTIONS and not offset_mode:
+            # A pre-Prompt-N aligned pin is derived from the canvas, so the
+            # fields show where it sits now and follow a canvas resize
+            # (docs §3). Offset payloads show the offsets themselves.
             ax, ay = geometry.fractions(aligned)
             width_total, height_total = self._canvas_extents()
             shown_x, shown_y = ax * width_total, ay * height_total
@@ -1908,6 +1912,12 @@ class ThemePropertyEditor(QWidget):
         rows["align"].setVisible(on_canvas)
         rows["x"].setVisible(on_canvas)
         rows["y"].setVisible(on_canvas)
+        rows["x"].set_label("Offset X" if offset_mode else "X")
+        rows["y"].set_label("Offset Y" if offset_mode else "Y")
+        hint = ("Offset from the canvas anchor; positive points inward"
+                if offset_mode else "")
+        ui["x"].setToolTip(hint)
+        ui["y"].setToolTip(hint)
         rows["edge"].setVisible(not on_canvas)
         rows["distance"].setVisible(not on_canvas)
         pinned = str(edge.get("edge") or "left")
@@ -1992,25 +2002,38 @@ class ThemePropertyEditor(QWidget):
                          "d": _clean_number(pin_x), "unit": "px",
                          "target": schema.POSITION_TARGET_DEFAULT})
         else:
-            canvas.update({"aligned": None, "anchor": anchor,
-                           "x": _clean_number(pin_x),
-                           "y": _clean_number(pin_y)})
+            # Canvas mode keeps the canvas anchor; x/y become signed offsets
+            # that place the pin exactly where the box is now (Prompt N).
+            canvas["anchor"] = anchor
+            aligned = canvas.get("aligned")
+            if aligned in geometry.FRACTIONS:
+                alx, aly = geometry.fractions(aligned)
+                width_total, height_total = self._canvas_extents()
+                canvas["offsets"] = True
+                canvas["x"] = _clean_number(
+                    (pin_x - alx * width_total) * geometry.offset_sign(alx))
+                canvas["y"] = _clean_number(
+                    (pin_y - aly * height_total) * geometry.offset_sign(aly))
+            else:
+                canvas["x"] = _clean_number(pin_x)
+                canvas["y"] = _clean_number(pin_y)
         self._write_position(canvas=canvas, edge=edge, mode=mode)
 
     def _on_position_align(self, point: str) -> None:
-        """A grid cell pins that point of the box to that canvas point."""
+        """The 3×3 grid names the **canvas** anchor; offsets start at zero.
+
+        The container point (`canvas.anchor`) is a separate choice and is left
+        alone, so the grid and the Point control are two independent picks
+        (Prompt N).
+        """
         if self._loading:
             return
-        width_total, height_total = self._canvas_extents()
-        ax, ay = geometry.fractions(point)
         canvas = dict(self._position_state()["canvas"])
-        canvas.update({"aligned": point, "anchor": point,
-                       "x": _clean_number(ax * width_total),
-                       "y": _clean_number(ay * height_total)})
+        canvas.update({"aligned": point, "offsets": True, "x": 0, "y": 0})
         self._write_position(canvas=canvas, mode="canvas")
 
     def _on_position_point(self, point: str) -> None:
-        """Choosing the pin sets the anchor and frees it from the grid."""
+        """Choosing the pin sets the container point; the canvas anchor stays."""
         if self._loading:
             return
         state = self._position_state()
@@ -2020,16 +2043,23 @@ class ThemePropertyEditor(QWidget):
             self._write_position(edge=edge, mode="edge")
             return
         canvas = dict(state["canvas"])
-        canvas.update({"anchor": point, "aligned": None})
+        canvas["anchor"] = point
+        # An old aligned payload carries no offsets marker; adopt one at zero
+        # so the (stale) stored x/y cannot jump the box when the marker lands.
+        if canvas.get("aligned") in geometry.FRACTIONS \
+                and not canvas.get("offsets"):
+            canvas.update({"offsets": True, "x": 0, "y": 0})
         self._write_position(canvas=canvas, mode="canvas")
 
     def _on_position_xy(self, axis: str, value: Any) -> None:
-        """Editing a coordinate moves the pin and detaches the grid."""
+        """Editing a coordinate edits an offset; the canvas anchor stays."""
         if self._loading:
             return
         canvas = dict(self._position_state()["canvas"])
+        if canvas.get("aligned") in geometry.FRACTIONS \
+                and not canvas.get("offsets"):
+            canvas.update({"offsets": True, "x": 0, "y": 0})
         canvas[axis] = _clean_number(value)
-        canvas["aligned"] = None
         self._write_position(canvas=canvas, mode="canvas")
 
     def _on_position_tie(self, target: str) -> None:

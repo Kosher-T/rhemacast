@@ -47,6 +47,16 @@ def fractions(point: Any) -> tuple[float, float]:
     return FRACTIONS.get(str(point or ""), (0.0, 0.0))
 
 
+def offset_sign(fraction: float) -> float:
+    """Direction a positive offset points, for one axis of a canvas anchor.
+
+    ``+1`` for left/centre anchors (inward is right/down), ``-1`` for the far
+    edge (inward is left/up). A middle anchor keeps the plain ``+`` direction,
+    so the offset reads the way the field is labelled.
+    """
+    return -1.0 if float(fraction) >= 1.0 else 1.0
+
+
 def position_model(position: Any) -> Optional[dict]:
     """The pin-model payload, or None for a legacy position.
 
@@ -122,7 +132,17 @@ def resolve_origin(position: Any, width: float, height: float,
     aligned = canvas.get("aligned")
     if aligned in FRACTIONS:
         alx, aly = fractions(aligned)
-        pin_x, pin_y = alx * width_total, aly * height_total
+        if canvas.get("offsets"):
+            # Prompt N: the anchor is the canvas point; x/y are signed
+            # offsets from it, positive pointing inward from an edge anchor.
+            offset_x = resolve_length(canvas.get("x"), width_total, 0.0)
+            offset_y = resolve_length(canvas.get("y"), height_total, 0.0)
+            pin_x = alx * width_total + offset_sign(alx) * offset_x
+            pin_y = aly * height_total + offset_sign(aly) * offset_y
+        else:
+            # Pre-Prompt-N: an aligned pin sits exactly on the canvas point
+            # and x/y are ignored, so old files render as they always did.
+            pin_x, pin_y = alx * width_total, aly * height_total
     else:
         pin_x = float(canvas.get("x") or 0.0)
         pin_y = float(canvas.get("y") or 0.0)
@@ -426,10 +446,23 @@ def apply_rect(container: dict, rect: dict[str, Any],
             canvas = position.get("canvas") if isinstance(
                 position.get("canvas"), dict) else {}
             ax, ay = fractions(canvas.get("anchor") or "top_left")
-            canvas["x"], canvas["y"] = box_pin(ax, ay)
-            canvas["x"] = _clean(canvas["x"])
-            canvas["y"] = _clean(canvas["y"])
-            canvas["aligned"] = None
+            pin_x, pin_y = box_pin(ax, ay)
+            aligned = canvas.get("aligned")
+            if aligned in FRACTIONS:
+                # Prompt N: a drag edits the offsets only. The canvas anchor
+                # (and therefore the align grid) never moves, whether the
+                # payload already used offsets or is an old aligned one.
+                alx, aly = fractions(aligned)
+                width_total, height_total = (float(canvas_size[0]),
+                                             float(canvas_size[1]))
+                canvas["x"] = _clean(
+                    (pin_x - alx * width_total) * offset_sign(alx))
+                canvas["y"] = _clean(
+                    (pin_y - aly * height_total) * offset_sign(aly))
+                canvas["offsets"] = True
+            else:
+                canvas["x"] = _clean(pin_x)
+                canvas["y"] = _clean(pin_y)
             position["canvas"] = canvas
         if width_changed:
             container["width"] = _clean(width)
@@ -900,10 +933,22 @@ def position_from_rect(payload: Any, rect: dict[str, Any],
     else:
         anchor = str(canvas.get("anchor") or "top_left")
         ax, ay = fractions(anchor)
-        canvas["aligned"] = None
         canvas["anchor"] = anchor
-        canvas["x"] = _clean(left + ax * width)
-        canvas["y"] = _clean(top + ay * height)
+        aligned = canvas.get("aligned")
+        if aligned in FRACTIONS and canvas.get("offsets"):
+            # Prompt N: keep the canvas anchor and rewrite the signed offsets
+            # so the payload resolves exactly to `rect`.
+            alx, aly = fractions(aligned)
+            canvas["x"] = _clean(
+                (left + ax * width - alx * width_total) * offset_sign(alx))
+            canvas["y"] = _clean(
+                (top + ay * height - aly * height_total) * offset_sign(aly))
+        else:
+            # An old aligned payload (or a free pin) is detached to a plain
+            # pin so resolving this payload lands the box exactly.
+            canvas["aligned"] = None
+            canvas["x"] = _clean(left + ax * width)
+            canvas["y"] = _clean(top + ay * height)
         position["canvas"] = canvas
         position["mode"] = "canvas"
     return position

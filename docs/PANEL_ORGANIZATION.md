@@ -551,7 +551,7 @@ bar beside the Stage changed.
 ```
 ┌──────────────┬───────────────────────────────┬──────────────┐
 │ sidebar      │ Stage (real DisplayView)      │ Animations / │
-│ Canvas       │  outlines · ring · 9 points   │ JSON         │
+│ Canvas       │  resolved outlines · handles │ JSON         │
 │ Container    │  tie ropes · zoom / Fit       │              │
 │              ├───────────────────────────────┤              │
 │              │ [containers list]             │              │

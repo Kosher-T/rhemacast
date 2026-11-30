@@ -235,12 +235,14 @@ def test_a_canvas_resize_updates_the_pixel_limits(qapp):
     assert field._unit_ranges["px"][1] == 1080.0
 
 
-def test_an_out_of_range_value_loads_without_clamping_or_dirtying(qapp):
+def test_an_out_of_range_value_clamps_for_display_without_dirtying(qapp):
     editor = _editor(_theme(max_height="3955%"))
     field = _field(editor, "max_height")
     document = editor._document
 
-    assert field.value() == "3955%"
+    # Prompt N: the box shows the nearest bound on load, but the document is
+    # not rewritten until the operator saves.
+    assert field.value() == "100%"
     assert document.snapshot()["containers"][0]["max_height"] == "3955%"
 
     field._step_by(1)

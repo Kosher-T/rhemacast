@@ -54,22 +54,27 @@ _HANDLE_CURSORS = {
 
 #: Screen-pixel sizes for the nine points: a small visible dot with a larger
 #: hit target, so they stay clickable when the canvas is zoomed far out.
-_DOT_RADIUS = 3.0
 _HIT_RADIUS = 8.0
-_ANCHOR_RADIUS = 4.5
 
-#: Editing-aid colours. They never reach the display renderer.
-_OUTLINE = (255, 255, 255, 58)
-_OUTLINE_FAINT = (255, 255, 255, 28)
+#: Editing-aid colours. They never reach the display renderer. Alpha is
+#: expressed out of 255: 60% grey passive, 70% cyan group, 100% on hover.
+_PASSIVE = (138, 138, 138, 153)
+_PASSIVE_HOVER = (138, 138, 138, 255)
+_GROUP_PASSIVE = (34, 211, 238, 178)      # #22D3EE @ 70%
+_GROUP_SELECTED = (34, 211, 238, 255)     # #22D3EE
+_SELECTION = (139, 92, 246, 255)          # #8B5CF6
+_ANCHOR_DOT = (196, 181, 253, 255)        # a lighter purple shade
 _ROPE = (148, 163, 184, 120)
 _ROPE_BRIGHT = (203, 213, 225, 210)
 _ROPE_FAINT = (148, 163, 184, 55)
-#: Group boxes are an editing aid only, and deliberately not the container
-#: outline colour: a group is not a container.
-_GROUP_OUTLINE = (56, 189, 248, 120)
-_GROUP_SELECTED = (56, 189, 248, 225)
 
-_SELECTION_RING_PX = 2.0
+_SELECTION_RING_PX = 1.5
+_HANDLE_SIZE_PX = 8.0
+_HANDLE_BORDER_PX = 1.5
+_GRIP_DIAMETER_PX = 10.0
+_ANCHOR_RADIUS = 3.0
+#: A click under this screen travel is a click, not a drag.
+_DRAG_THRESHOLD_PX = 3.0
 
 
 @dataclass
@@ -211,13 +216,8 @@ class StageSurface(QWidget):
 
     # ── compatibility with the old canvas surface ───────────────────────────
     def _box_rect(self, box: ContainerBox) -> QRectF:
-        if self._drag is not None and self._drag.get("kind") != "group" \
-                and self._drag["id"] == box.id:
-            rect = self._drag.get("live")
-            if rect is not None:
-                return QRectF(rect.x() * self._zoom, rect.y() * self._zoom,
-                              rect.width() * self._zoom,
-                              rect.height() * self._zoom)
+        # One source: the resolved rect pushed by set_scene on every preview
+        # frame. The drag's mouse-derived rect is never a second geometry.
         if box.fill:
             return QRectF(0, 0, self._canvas_w * self._zoom,
                           self._canvas_h * self._zoom)
@@ -257,7 +257,7 @@ class StageSurface(QWidget):
         }
         r = _HIT_RADIUS
         return {name: QRectF(p.x() - r, p.y() - r, 2 * r, 2 * r)
-                for name, p in points.items()}
+                for name, p in self._handle_points(self._box_rect(box)).items()}
 
     # ── tie ropes ───────────────────────────────────────────────────────────
     def _rects(self) -> dict[str, dict]:
@@ -390,12 +390,6 @@ class StageSurface(QWidget):
         rect = group.get("rect")
         if not isinstance(rect, dict):
             return None
-        if self._drag is not None and self._drag.get("kind") == "group" \
-                and self._drag.get("id") == str(trunk):
-            live = self._drag.get("live")
-            if live is not None:
-                rect = {"x": live.x(), "y": live.y(),
-                        "width": live.width(), "height": live.height()}
         return QRectF(float(rect["x"]), float(rect["y"]),
                       float(rect["width"]), float(rect["height"]))
 
@@ -424,42 +418,51 @@ class StageSurface(QWidget):
             rect = self._group_rect(trunk)
             if rect is None:
                 continue
-            pen = QPen(QColor(*_GROUP_OUTLINE), 1.0)
+            colour = (_GROUP_SELECTED if trunk == self._hover_id
+                      else _GROUP_PASSIVE)
+            pen = QPen(QColor(*colour), 1.0)
             pen.setStyle(Qt.PenStyle.DashLine)
             painter.setPen(pen)
             painter.setBrush(Qt.BrushStyle.NoBrush)
+            # Half-pixel inset keeps a 1 px screen line on one pixel row.
             painter.drawRect(rect.adjusted(0.5, 0.5, -0.5, -0.5))
 
     def _paint_group_selection(self, painter: QPainter, trunk: str) -> None:
         rect = self._group_rect(trunk)
         if rect is None:
             return
-        pen = QPen(QColor(*_GROUP_SELECTED), 1.4)
-        pen.setStyle(Qt.PenStyle.DashLine)
-        painter.setPen(pen)
+        accent = QColor(*_GROUP_SELECTED)
+        painter.setPen(QPen(accent, _SELECTION_RING_PX))
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawRect(rect.adjusted(0.7, 0.7, -0.7, -0.7))
-        # The move grip: the only handle a group has. No resize handles.
-        grip = self._group_grip_rect(rect)
-        painter.setPen(QPen(QColor(*_GROUP_SELECTED), 1.0))
-        painter.setBrush(QColor(tokens.BG_PANEL))
-        painter.drawRect(grip)
+        painter.drawRect(rect.adjusted(_SELECTION_RING_PX / 2,
+                                       _SELECTION_RING_PX / 2,
+                                       -_SELECTION_RING_PX / 2,
+                                       -_SELECTION_RING_PX / 2))
+        # A 10 px move grip is the only handle a group has.
+        radius = _GRIP_DIAMETER_PX / 2.0
+        centre = rect.center()
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(*_GROUP_SELECTED))
-        painter.drawEllipse(grip.center(), 1.6, 1.6)
+        painter.setBrush(accent)
+        painter.drawEllipse(centre, radius, radius)
         anchor = str((self._groups.get(trunk) or {}).get("anchor") or "")
         if anchor in geometry.FRACTIONS:
-            ax, ay = geometry.fractions(anchor)
-            point = QPointF(rect.left() + ax * rect.width(),
-                            rect.top() + ay * rect.height())
-            painter.setPen(QPen(QColor(*_GROUP_SELECTED), 1.4))
-            painter.setBrush(QColor(*_GROUP_SELECTED))
-            painter.drawEllipse(point, _ANCHOR_RADIUS, _ANCHOR_RADIUS)
+            self._paint_anchor(painter, rect, anchor, accent)
 
     @staticmethod
     def _group_grip_rect(rect: QRectF) -> QRectF:
-        size = 10.0
-        return QRectF(rect.left() + 3.0, rect.top() + 3.0, size, size)
+        r = _GRIP_DIAMETER_PX / 2.0
+        centre = rect.center()
+        return QRectF(centre.x() - r, centre.y() - r, 2 * r, 2 * r)
+
+    @staticmethod
+    def _paint_anchor(painter: QPainter, rect: QRectF, name: str,
+                      colour: QColor) -> None:
+        ax, ay = geometry.fractions(name)
+        point = QPointF(rect.left() + ax * rect.width(),
+                        rect.top() + ay * rect.height())
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(colour)
+        painter.drawEllipse(point, _ANCHOR_RADIUS, _ANCHOR_RADIUS)
 
     def _group_axis(self, trunk: str) -> str:
         group = self._groups.get(str(trunk)) or {}
@@ -467,17 +470,16 @@ class StageSurface(QWidget):
 
     def _paint_outlines(self, painter: QPainter) -> None:
         for box in sorted(self._boxes, key=lambda b: (b.layer, b.id)):
-            if box.id == self._selected:
+            if box.id == self._selected or not box.visible:
                 continue
-            rect = self._box_rect(box).adjusted(0.5, 0.5, -0.5, -0.5)
-            faint = not box.visible or self._is_empty(box.id)
-            colour = QColor(*_OUTLINE_FAINT if faint else _OUTLINE)
-            pen = QPen(colour, 1.0)
-            if not box.visible:
-                pen.setStyle(Qt.PenStyle.DashLine)
-            painter.setPen(pen)
+            rect = self._box_rect(box)
+            if rect.width() < 1 or rect.height() < 1:
+                continue
+            colour = (_PASSIVE_HOVER if box.id == self._hover_id
+                      else _PASSIVE)
+            painter.setPen(QPen(QColor(*colour), 1.0))
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawRect(rect)
+            painter.drawRect(rect.adjusted(0.5, 0.5, -0.5, -0.5))
 
     def _is_empty(self, box_id: str) -> bool:
         for container in self._containers:
@@ -522,15 +524,40 @@ class StageSurface(QWidget):
 
     def _paint_selection(self, painter: QPainter, box: ContainerBox) -> None:
         rect = self._box_rect(box)
-        pen = QPen(QColor(theme_color("accent")), _SELECTION_RING_PX)
-        pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
-        painter.setPen(pen)
+        accent = QColor(*_SELECTION)
+        painter.setPen(QPen(accent, _SELECTION_RING_PX))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         half = _SELECTION_RING_PX / 2.0
         painter.drawRect(rect.adjusted(half, half, -half, -half))
 
+        # Square 8 px handles on a 16 px hit square. When the box is smaller
+        # than three handle widths the four edge midpoints are hidden: there
+        # is no room for them without covering the corners or the grip.
+        points = dict(self._handle_points(rect))
+        if min(rect.width(), rect.height()) < _HANDLE_SIZE_PX * 3:
+            points = {name: point for name, point in points.items()
+                      if name in ("nw", "ne", "se", "sw")}
+        size = _HANDLE_SIZE_PX
+        for _name, point in points.items():
+            handle = QRectF(point.x() - size / 2, point.y() - size / 2,
+                            size, size)
+            painter.setPen(QPen(accent, _HANDLE_BORDER_PX))
+            painter.setBrush(Qt.GlobalColor.white)
+            painter.drawRect(handle)
+        # Centre move grip: a 10 px purple circle.
+        centre = rect.center()
+        radius = _GRIP_DIAMETER_PX / 2.0
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(accent)
+        painter.drawEllipse(centre, radius, radius)
         anchor = self._anchor_point(box)
-        points = {
+        if anchor in geometry.FRACTIONS:
+            self._paint_anchor(painter, rect, anchor,
+                               QColor(*_ANCHOR_DOT))
+
+    @staticmethod
+    def _handle_points(rect: QRectF) -> dict[str, QPointF]:
+        return {
             "nw": QPointF(rect.left(), rect.top()),
             "n": QPointF(rect.center().x(), rect.top()),
             "ne": QPointF(rect.right(), rect.top()),
@@ -539,17 +566,7 @@ class StageSurface(QWidget):
             "s": QPointF(rect.center().x(), rect.bottom()),
             "sw": QPointF(rect.left(), rect.bottom()),
             "w": QPointF(rect.left(), rect.center().y()),
-            "center": QPointF(rect.center()),
         }
-        accent = QColor(theme_color("accent"))
-        for name, point in points.items():
-            is_anchor = anchor is not None and name == anchor
-            radius = _ANCHOR_RADIUS if name == "center" or is_anchor \
-                else _DOT_RADIUS
-            painter.setPen(QPen(accent, 1.4))
-            painter.setBrush(QColor(theme_color("accent"))
-                             if is_anchor else QColor(tokens.BG_PANEL))
-            painter.drawEllipse(point, radius, radius)
 
     def _anchor_point(self, box: ContainerBox) -> Optional[str]:
         """Which of the nine points is the container's current anchor."""
@@ -698,6 +715,7 @@ class StageSurface(QWidget):
             "mode": "group",
             "handle": "",
             "start": self._design_point(position),
+            "start_screen": QPointF(position),
             "rect": QRectF(rect),
             "live": QRectF(rect),
             "changed": False,
@@ -724,6 +742,7 @@ class StageSurface(QWidget):
             "mode": mode,
             "handle": handle,
             "start": self._design_point(position),
+            "start_screen": QPointF(position),
             "rect": QRectF(box.x, box.y, box.width, box.height),
             "live": QRectF(box.x, box.y, box.width, box.height),
             "changed": False,
@@ -736,6 +755,16 @@ class StageSurface(QWidget):
             rope = self._rope_at(position)
             if rope is not self._hover_rope:
                 self._hover_rope = rope
+                self.update()
+            # Hover rule: a container under the pointer wins; only when no
+            # container is under it does the enclosing group get hover.
+            box = self._box_at(position)
+            hover_id = box.id if box is not None else ""
+            if not hover_id:
+                groups = self._groups_at(position)
+                hover_id = groups[0] if groups else ""
+            if hover_id != self._hover_id:
+                self._hover_id = hover_id
                 self.update()
             selected = self._selected_box()
             cursor = Qt.CursorShape.ArrowCursor
@@ -806,6 +835,11 @@ class StageSurface(QWidget):
         drag = self._drag
         if drag is None:
             return
+        origin_screen = drag.get("start_screen")
+        if origin_screen is not None \
+                and (QPointF(position) - origin_screen).manhattanLength() \
+                < _DRAG_THRESHOLD_PX:
+            return
         point = self._design_point(position)
         start = drag["start"]
         origin: QRectF = drag["rect"]
@@ -839,8 +873,9 @@ class StageSurface(QWidget):
             rect.translate(dx, dy)
             rect = self._clamp_rect(rect)
         else:
-            rect = self._resize_rect(origin, drag["handle"], point)
             low_w, low_h, high_w, high_h = self._constraints(drag["id"])
+            rect = self._resize_rect(origin, drag["handle"], point,
+                                     max(1.0, low_w), max(1.0, low_h))
             width = min(max(rect.width(), low_w), high_w)
             height = min(max(rect.height(), low_h), high_h)
             if "w" in drag["handle"]:
@@ -887,7 +922,14 @@ class StageSurface(QWidget):
 
     def keyPressEvent(self, event) -> None:
         if event.key() == Qt.Key.Key_Escape and self._drag is not None:
+            drag = self._drag
             self._drag = None
+            # Restore the renderer to the pre-drag frame too: no document
+            # write and no undo step, but no stale in-flight paint either.
+            if drag.get("kind") == "group":
+                self.group_preview.emit(drag["id"], {})
+            else:
+                self.preview.emit(drag["id"], {})
             self.update()
             event.accept()
             return
@@ -936,7 +978,9 @@ class StageSurface(QWidget):
         super().keyPressEvent(event)
 
     @staticmethod
-    def _resize_rect(origin: QRectF, handle: str, point: QPointF) -> QRectF:
+    def _resize_rect(origin: QRectF, handle: str, point: QPointF,
+                     minimum_w: float = 1.0,
+                     minimum_h: float = 1.0) -> QRectF:
         rect = QRectF(origin)
         left, right = origin.left(), origin.right()
         top, bottom = origin.top(), origin.bottom()
@@ -948,17 +992,17 @@ class StageSurface(QWidget):
             top = point.y()
         if "s" in handle:
             bottom = point.y()
-        minimum = 12.0
-        if right - left < minimum:
+        # No flip: clamp at the Min size, or 1 px when Min is unset.
+        if right - left < minimum_w:
             if "w" in handle:
-                left = right - minimum
+                left = right - minimum_w
             else:
-                right = left + minimum
-        if bottom - top < minimum:
+                right = left + minimum_w
+        if bottom - top < minimum_h:
             if "n" in handle:
-                top = bottom - minimum
+                top = bottom - minimum_h
             else:
-                bottom = top + minimum
+                bottom = top + minimum_h
         return QRectF(QPointF(left, top), QPointF(right, bottom))
 
     def _clamp_rect(self, rect: QRectF) -> QRectF:
@@ -1153,8 +1197,14 @@ class StageView(QWidget):
         height = max(30, int(self._canvas_h * self._zoom))
         available = self._available()
         if self._fit:
-            width = min(width, max(40, available.width()))
-            height = min(height, max(30, available.height()))
+            # Fit zoom is min(available/canvas), so the canvas aspect ratio is
+            # preserved by the multiplication alone. Clamping width and height
+            # independently used to letterbox the renderer inside the host
+            # while the overlay still filled the host — a real offset at rest.
+            scale = min(available.width() / max(1.0, self._canvas_w),
+                        available.height() / max(1.0, self._canvas_h))
+            width = max(40, int(self._canvas_w * scale))
+            height = max(30, int(self._canvas_h * scale))
         self._host.setFixedSize(width, height)
         self._renderer.setGeometry(0, 0, width, height)
         self.surface.setGeometry(0, 0, width, height)

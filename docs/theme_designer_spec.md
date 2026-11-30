@@ -49,23 +49,27 @@ its own layout and never appears in the display or an export.
   smallest supported window the Stage keeps ~200 px of canvas beside its
   256 px bar.
 
-#### Outlines, selection and the nine points
+#### Outlines, selection and handles (Prompt M)
 
-- Every container gets a 1 px grey outline, including invisible containers
-  and containers with no text. Hidden containers use a dashed, fainter line;
-  a `type: none` container uses the faint line too. Both stay selectable from
-  the Stage bar's containers list and the sidebar.
-- Click selects the top container at that point by `(layer, id)`. Clicking the
-  same spot again cycles to the next container beneath; clicking elsewhere
-  restarts at the top. Clicking empty canvas clears the selection everywhere.
+Every boundary is the one resolved rect pushed to the Stage by `set_scene`, in
+canvas coordinates and scaled by the Stage's shared zoom. The overlay never
+computes its own geometry from text bounds, the mouse, or a saved rect.
+
+| Aid | Where | Colour / size | Rule |
+|---|---|---|---|
+| Passive container | Every visible, unselected container | 1 px solid `#8A8A8A` @ 60%; 100% on hover | Hidden containers show no outline but still take part in layout |
+| Passive group | Every unselected group | 1 px dashed `#22D3EE` @ 70%; 100% on hover | Outside the outermost member plus group padding |
+| Selected container | Selected container only | 1.5 px solid `#8B5CF6` | Eight 8 px square handles, white fill, 1.5 px purple border, 16 px hit squares; 10 px purple move grip; current anchor a filled lighter-purple dot |
+| Selected group | Selected group only | 1.5 px solid `#22D3EE` | Move grip and anchor only — no resize handles |
+| Small box | Box under 24 px on either axis | — | Edge-midpoint handles hidden; corners and grip stay |
+
+Hover: a container under the cursor wins; the enclosing group is hovered only
+where no container is under it. Overlap: topmost by layer wins, ties by list
+order; clicking the same spot again cycles to the next. Clicking empty canvas
+clears everything. Selection changes geometry nowhere and write nothing.
+
 - Stage selection and the sidebar's Container selector are the same value:
   one selection lives in `ThemeDesignerTab`, every panel follows it.
-- The selected container shows nine points: the eight corners/edge middles
-  are resize handles; the centre is the move grip; dragging anywhere else
-  inside the container also moves it. The current `position.anchor` is drawn
-  filled and slightly larger than the other points.
-- Points are a small visible dot (3 px) with an 8 px hit target, so they stay
-  comfortable at any zoom. The anchor dot is 4.5 px.
 
 #### Drag and resize rules
 
@@ -234,6 +238,21 @@ Containers are directly manipulable in the preview viewport:
 | Center handle | Center of container | Move (drag to reposition) |
 
 All transform controls appear when a container is **selected/focused**.
+
+Prompt M fixes the editing aids in one table (screen pixels, never part of the
+theme or export):
+
+| Aid | Colour | Size | Hit area | Notes |
+|---|---|---|---|---|
+| Passive container | `#8A8A8A` 60% (100% hover) | 1 px solid | — | Hidden: no outline; still in layout |
+| Passive group | `#22D3EE` 70% (100% hover) | 1 px dashed | — | Outside the member union plus padding |
+| Selected container | `#8B5CF6` | 1.5 px box; 8 px square handles; 10 px grip | 16 px per handle | Anchor dot lighter purple |
+| Selected group | `#22D3EE` | 1.5 px box; 10 px grip | — | No resize handles, ever |
+
+Under 24 px the four edge-midpoint handles are hidden. All aids read the same
+resolved rect as the renderer, in the Stage's shared canvas-to-screen
+transform; they are pixel-snapped and constant-width at any zoom or DPR.
+
 
 **Value editing**: Every property editable via numeric inputs in the properties panel. Changes sync bidirectionally with the visual controls.
 
@@ -676,6 +695,43 @@ The group panel has Identity (editable name; rename rewrites every reference
 including the `groups` key), Visible, Layer, Opacity, Fill, Border, Effects and
 optional Padding. It has no Size and no text properties. Paint order is outer
 group, then inner group, then each member's fill, border and text.
+
+### 9.7.3 Canvas anchor + signed offsets (Prompt N)
+
+The Align grid holds the **canvas anchor** (where on the canvas the tie lands)
+and the Point control holds the **container point** (which point of the box is
+tied). Between them sit signed X/Y offsets: `pin = canvas_anchor + sign·offset`.
+
+- Nine canvas anchors, row-major: `top_left`, `top`, `top_right`, `left`,
+  `center`, `right`, `bottom_left`, `bottom`, `bottom_right`.
+- Nine container points, same names. The Point control is the same existing
+  dropdown — no second control is added.
+- Sign: `+x` points inward/right (`−x` when the anchor is on the right edge);
+  `+y` points inward/down (`−y` when the anchor is on the bottom edge). Middle
+  anchors use the plain `+x`/`+y` direction. The caption is `Offset x` /
+  `Offset y` only when the rows have width for it.
+- `canvas.offsets: true` marks the new semantics. Without it, an `aligned`
+  payload keeps the pre-Prompt-N meaning (pin exactly on the canvas point,
+  X/Y ignored), so old files still render identically. No `schema_version`
+  bump: every old payload remains valid.
+
+Checklist (ticked in the Prompt N report):
+
+- [ ] Named files/functions/docs confirmed first; no parallel copies created.
+- [ ] Align grid = nine canvas anchors; Point = the same nine container points.
+- [ ] Signed offsets resolve `pin = anchor + sign·offset`; caption only if it fits.
+- [ ] Pin never moves on auto-size/text/font/wrap/content-type/window resize.
+- [ ] Canvas resize keeps the same offset from the anchor.
+- [ ] Dragging edits X/Y offsets only, never the anchor or the point.
+- [ ] Container ties, cycle checks, and Prompt K/L group behavior unchanged.
+- [ ] Old files load unchanged; four-point values map to the nearest nine-point.
+- [ ] Both JS mirrors byte-identical and match the Python resolver exactly.
+- [ ] Every number box clamps on typing, spin, drag, paste and load.
+- [ ] Out-of-range loaded values clamp on load; file not rewritten until save.
+- [ ] No popup/tooltip appears during a real drag; hover tooltips still work.
+- [ ] Drag p95 within the Prompt M 16 ms budget; before/after in `PERF_LOG.md`.
+- [ ] Resolver table test + real-mouse interaction test (fails on old code).
+- [ ] `theme_file_reference.md`, this spec and `PANEL_ORGANIZATION.md` updated.
 
 ### 9.8.1 Group position and the position driver
 

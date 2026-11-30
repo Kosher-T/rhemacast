@@ -76,3 +76,42 @@ are not. Group property edits update the bound row in place and do not rebuild
 a panel. A tie edit still rebuilds the container page and the Stage scene, and
 a container edit still rebuilds the container page; those are the edits the
 owner asked to be reported. No root-cause entries are added until acceptance.
+
+## Prompt M highlight baseline (2026-11-28, before overlay changes)
+
+Harness: `tests/test_highlight_alignment.py`, real `ThemeDesignerTab` with QTest
+mouse sequences; renderer rects from the real `display.js` page in headless
+Chrome at the Qt host pixel size; DPR 1, zoom 0.4. Rect error is the largest
+difference of the four screen-pixel edges.
+
+| Date | Action | Build | Method | Before (ms / px) | After (ms / px) | Accepted by owner |
+|---|---|---|---|---|---|---|
+| 2026-11-28 | Move container `verse`, 5 steps, first harness pass | `fc8033d` | 7 sampled frames, overlay vs DOM `getBoundingClientRect` | error 9.2–20.0 px, 0 at release; frame median 4.0 ms | — | pending |
+| 2026-11-28 | Same action after harness fidelity fixes | `fc8033d` | renderer fed the live read-model theme and the same payload content; Chrome viewport padded to match the Qt host | error 0.0 px on all 7 frames | — | pending |
+
+Evidence from the first pass: renderer viewport was 768×289 while the Qt host
+was 768×432, so `_sizeStage` scaled by 0.268 instead of 0.4; the payload left
+`translation` empty, so JS excluded it from the group box while Python's
+`resolve_scene` included it; and the probe read `workspace.theme()` (document
+snapshot) instead of the live read model. These are harness faults, not product
+faults — no product code was changed to obtain the 0.0 px result. A genuine
+resolver difference remains: JS excludes empty-content members from the group
+box, Python does not (`resolve_scene`); reported, not changed (out of scope).
+
+## Prompt M after fixes (2026-11-28)
+
+| Date | Action | Build | Method | Before | After | Accepted by owner |
+|---|---|---|---|---|---|---|
+| 2026-11-28 | Alignment at rest and through move/resize (DPR 1 & 2, zoom 0.3 & 0.5) | uncommitted | 8-test Chrome/Qt harness; max edge error | 9.2–20.0 px (first harness pass) | **0.00 px** on every sampled frame | pending |
+| 2026-11-28 | Move/resize frame cost (excluding release commit) | uncommitted | Same harness, 6 move frames | 4.0 ms median | 3.3 ms median, 11.2 ms p95 | pending |
+| 2026-11-28 | Selection settle after one warm-up | uncommitted | QTest click, event drain | 64.7 ms | **8.8 ms**, zero panel rebuilds | pending |
+| 2026-11-28 | Release commit after a drag | uncommitted | Same harness | — | 129.9 ms (one document revision + panel update) | pending |
+
+Fixes applied: `StageView._apply` no longer clamps fit width/height independently
+(it had letterboxed the renderer inside a non-16:9 host while the overlay
+filled the host); the overlay now reads only the live resolved rect pushed by
+`set_scene` and no longer paints mouse-derived drag rects; group frames and
+mats set `display:block` (`display.html` hides `.rc-container` by default, so
+they were invisible); highlight colours/sizes, hover, 3 px click threshold,
+Escape restore and Min/no-flip clamp were implemented in `StageSurface`.
+No root-cause entries are added until owner acceptance.

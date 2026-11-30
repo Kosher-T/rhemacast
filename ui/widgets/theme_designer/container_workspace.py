@@ -546,22 +546,35 @@ class ContainerWorkspace(QWidget):
                 self._document.set(("containers", index, "position"),
                                    payload or None, source=self)
                 return
-            ax, ay = geometry.fractions(value)
             canvas = payload.get("canvas")
             canvas = dict(canvas) if isinstance(canvas, dict) else {}
-            canvas.update({"aligned": value, "anchor": value,
-                           "x": ax * canvas_size[0],
-                           "y": ay * canvas_size[1]})
+            # Prompt N: this field names the container's own point; the canvas
+            # anchor (`aligned`) is a separate choice and stays as it is.
+            canvas["anchor"] = value
+            if canvas.get("aligned") in geometry.FRACTIONS \
+                    and not canvas.get("offsets"):
+                canvas.update({"offsets": True, "x": 0, "y": 0})
             payload["mode"] = "canvas"
             payload["canvas"] = canvas
             self._document.set(("containers", index, "position"), payload,
                                source=self)
             return
         axis = path.split(".")[-1]
+        total = canvas_size[0] if axis == "x" else canvas_size[1]
+        number = geometry.resolve_length(value, total, 0.0)
+        payload = container.get("position")
+        canvas = (payload.get("canvas")
+                  if isinstance(payload, dict)
+                  and isinstance(payload.get("canvas"), dict) else {})
+        aligned = canvas.get("aligned")
+        if aligned in geometry.FRACTIONS and canvas.get("offsets"):
+            # The field holds a signed offset; the drag writer wants the pin.
+            fraction = geometry.fractions(aligned)[0 if axis == "x" else 1]
+            number = (fraction * total
+                      + geometry.offset_sign(fraction) * number)
         rect = dict(geometry.container_rect(container, canvas_size,
                                             self._containers()))
-        total = canvas_size[0] if axis == "x" else canvas_size[1]
-        rect[axis] = geometry.resolve_length(value, total, 0.0)
+        rect[axis] = number
         self._document.set_container_rect(self._selected_id, rect, source=self)
 
     # ── structural operations ───────────────────────────────────────────────

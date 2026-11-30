@@ -37,10 +37,14 @@ class AnchorPicker(QWidget):
     """A compact 3×3 anchor grid with an optional Fill row.
 
     Signals
-        changed(object) — the selected anchor string.
+        changed(object) — the selected anchor string, only when it changes.
+        activated(object) — every accepted pick, even re-picking the current
+            cell (a click on the selected cell re-applies the anchor and is
+            how the Prompt N offsets are zeroed again).
     """
 
     changed = pyqtSignal(object)
+    activated = pyqtSignal(object)
 
     def __init__(self, value: Any = "center", *,
                  allow_fill: bool = True, cell: int = 22,
@@ -198,11 +202,12 @@ class AnchorPicker(QWidget):
         event.accept()
 
     def _select(self, anchor: str) -> None:
-        if anchor == self._value:
-            return
+        changed = anchor != self._value
         self._value = anchor
         self.update()
-        self.changed.emit(anchor)
+        if changed:
+            self.changed.emit(anchor)
+        self.activated.emit(anchor)
 
     def keyPressEvent(self, event) -> None:
         key = event.key()

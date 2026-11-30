@@ -322,7 +322,18 @@ class NumberField(QWidget):
         return self._keyword
 
     def set_value(self, value: Any, *, emit: bool = False) -> None:
+        """Adopt a value without emitting. Numeric values clamp to the bounds.
+
+        This is the load path (a theme, a preset, a keyed refresh), so it is
+        also where an out-of-range authored value is brought to the nearest
+        bound for display. It never writes the document: the file is rewritten
+        only when the operator saves.
+        """
         self._adopt(value)
+        if self._value is not None:
+            clamped = self._clamp_quiet(self._value)
+            if clamped != self._value:
+                self._value = self._coerce_commit(clamped)
         self._sync_display()
         if emit:
             self.changed.emit(self.value())
@@ -355,9 +366,9 @@ class NumberField(QWidget):
                         maximum: Optional[float] = None) -> None:
         """Replace the per-unit ranges without rewriting the visible value.
 
-        Loading a theme, or resizing the canvas, must not clamp an authored
-        value: the field keeps showing what the document stores and only the
-        next user edit applies the new bound.
+        A canvas resize lowers the px bound (a length may not exceed the live
+        canvas); it must not clamp the authored value on its own. The value is
+        clamped when it is next loaded through :meth:`set_value` or edited.
         """
         self._unit_ranges = {
             str(unit_name): (rng[0], rng[1], float(rng[2]))
@@ -440,6 +451,16 @@ class NumberField(QWidget):
         if value != requested:
             self._flash_limit()
         return value
+
+    def _clamp_quiet(self, value: float) -> float:
+        """Clamp without the limit flash, for a programmatic load."""
+        low, high, _step = self._active_limits()
+        value = float(value)
+        if low is not None:
+            value = max(low, value)
+        if high is not None:
+            value = min(high, value)
+        return float(round(value, 6))
 
     def _flash_limit(self) -> None:
         """Tint the border for a moment when an edit hits a bound."""
@@ -590,6 +611,11 @@ class NumberField(QWidget):
                 self._adopt(before)
         else:
             self._adopt(text)
+            if self._value is None and not self._keyword \
+                    and not self._nullable:
+                # Non-numeric text on a required field reverts to the last
+                # valid value instead of leaving the control blank.
+                self._adopt(before)
         if self._value is not None:
             clamped = self._clamp(self._value)
             if clamped != self._value:

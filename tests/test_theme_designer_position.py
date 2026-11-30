@@ -118,6 +118,13 @@ def _aligned_payload(point):
     return _canvas(point, point, ax * CANVAS[0], ay * CANVAS[1])
 
 
+def _offset_payload(aligned, anchor, x=0, y=0):
+    """Prompt N: a canvas anchor plus signed offsets to the box's own point."""
+    return {"mode": "canvas",
+            "canvas": {"aligned": aligned, "anchor": anchor,
+                       "x": x, "y": y, "offsets": True}}
+
+
 # ─── resolver: canvas mode ──────────────────────────────────────────────────
 
 @pytest.mark.parametrize("point, expected", ALIGNED)
@@ -154,6 +161,77 @@ def test_a_free_pin_is_used_as_is_even_off_canvas():
 
     payload = _canvas(None, "center", 0, 0)
     assert _origin(payload) == pytest.approx((-300.0, -200.0))
+
+
+# ─── resolver: canvas anchor + signed offsets (Prompt N) ────────────────────
+
+@pytest.mark.parametrize("anchor, expected", [
+    ("top_left", (10.0, 20.0)),
+    ("top", (970.0, 20.0)),
+    ("top_right", (1910.0, 20.0)),
+    ("left", (10.0, 560.0)),
+    ("center", (970.0, 560.0)),
+    ("right", (1910.0, 560.0)),
+    ("bottom_left", (10.0, 1060.0)),
+    ("bottom", (970.0, 1060.0)),
+    ("bottom_right", (1910.0, 1060.0)),
+])
+def test_positive_offsets_point_inward_from_the_anchor(anchor, expected):
+    # The container's own point is top-left, so the origin is the pin itself:
+    # +10 x moves inward (right from a left anchor, left from the right edge)
+    # and +20 y moves inward (down from the top, up from the bottom).
+    payload = _offset_payload(anchor, "top_left", 10, 20)
+    assert _origin(payload) == pytest.approx(expected)
+
+
+def test_a_middle_anchor_keeps_the_plain_right_and_down_direction():
+    # Middle anchors have no inward side: a positive offset goes right/down.
+    payload = _offset_payload("center", "top_left", 10, 20)
+    assert _origin(payload) == pytest.approx((970.0, 560.0))
+
+
+def test_the_offset_is_independent_of_the_box_size():
+    payload = _offset_payload("center", "center", 40, -30)
+    pin = (1000.0, 510.0)
+    small = _rect(payload, 300, 200)
+    large = _rect(payload, 900, 600)
+    # A resize grows the box away from the pin; the pin itself does not move.
+    assert (small["x"] + small["width"] / 2,
+            small["y"] + small["height"] / 2) == pytest.approx(pin)
+    assert (large["x"] + large["width"] / 2,
+            large["y"] + large["height"] / 2) == pytest.approx(pin)
+
+
+def test_a_canvas_resize_keeps_the_same_offset_from_the_anchor():
+    payload = _offset_payload("top_right", "top_right", 30, 40)
+    first = _rect(payload, canvas=(1920.0, 1080.0))
+    second = _rect(payload, canvas=(2560.0, 1440.0))
+    # The anchor point scales with the canvas; the offset does not replay.
+    assert first["x"] + first["width"] == pytest.approx(1920.0 - 30.0)
+    assert second["x"] + second["width"] == pytest.approx(2560.0 - 30.0)
+    assert first["y"] == pytest.approx(40.0)
+    assert second["y"] == pytest.approx(40.0)
+
+
+def test_an_old_aligned_payload_still_ignores_x_and_y_and_stays_valid():
+    # No `offsets` marker: the pin sits exactly on the canvas point, whatever
+    # x/y hold. Existing files therefore keep rendering as they did.
+    payload = _canvas("center", "center", 5000, 4000)
+    assert _origin(payload) == pytest.approx((660.0, 340.0))
+
+
+def test_a_drag_rewrites_offsets_and_never_the_anchor():
+    container = _container(_offset_payload("center", "center", 0, 0))
+    before = geometry.container_rect(container, CANVAS)
+    moved = dict(before, x=before["x"] + 45, y=before["y"] - 25)
+    geometry.apply_rect(container, moved, CANVAS)
+    canvas = container["position"]["canvas"]
+    assert canvas["aligned"] == "center"
+    assert canvas["anchor"] == "center"
+    assert canvas["offsets"] is True
+    assert (canvas["x"], canvas["y"]) == (45, -25)
+    after = geometry.container_rect(container, CANVAS)
+    assert (after["x"], after["y"]) == pytest.approx((moved["x"], moved["y"]))
 
 
 # ─── resolver: edge mode ────────────────────────────────────────────────────
@@ -309,19 +387,21 @@ def test_the_position_heading_shows_the_canvas_controls(qapp):
     editor.close()
 
 
-def test_clicking_the_grid_pins_that_point(qapp):
+def test_clicking_the_grid_sets_the_canvas_anchor(qapp):
     editor = _editor(qapp)
     _click_grid(qapp, editor, "center")
     canvas = _stored(editor)["canvas"]
-    assert canvas == {"aligned": "center", "anchor": "center",
-                      "x": 960, "y": 540}
+    # The default (legacy top-left pin) point is preserved: the grid names the
+    # canvas anchor, and the offsets start at zero (Prompt N).
+    assert canvas == {"aligned": "center", "anchor": "top_left",
+                      "offsets": True, "x": 0, "y": 0}
     assert _stored(editor)["mode"] == "canvas"
     rect = _rect(_stored(editor))
-    assert (rect["x"], rect["y"]) == pytest.approx((660.0, 340.0))
+    assert (rect["x"], rect["y"]) == pytest.approx((960.0, 540.0))
     editor.close()
 
 
-def test_a_mouse_drag_on_x_moves_the_pin_and_detaches_the_grid(qapp):
+def test_a_mouse_drag_on_x_edits_only_the_offset(qapp):
     editor = _editor(qapp)
     _click_grid(qapp, editor, "center")
     ui = _position(editor)
@@ -338,37 +418,43 @@ def test_a_mouse_drag_on_x_moves_the_pin_and_detaches_the_grid(qapp):
 
     assert field.numeric_value() != before
     canvas = _stored(editor)["canvas"]
-    assert canvas["aligned"] is None
+    # Dragging edits the offset, never the anchor choice (Prompt N).
+    assert canvas["aligned"] == "center"
+    assert canvas["offsets"] is True
     assert canvas["x"] == field.numeric_value()
-    assert ui["grid"].value() == "", "the grid must go dormant"
+    assert ui["grid"].value() == "center"
     editor.close()
 
 
-def test_clicking_the_grid_again_wakes_the_alignment(qapp):
+def test_editing_x_keeps_the_anchor_and_a_grid_click_zeroes_offsets(qapp):
     editor = _editor(qapp)
     _click_grid(qapp, editor, "center")
     field = _position(editor)["x"]
     field.set_value(200, emit=True)
     qapp.processEvents()
-    assert _stored(editor)["canvas"]["aligned"] is None
+    canvas = _stored(editor)["canvas"]
+    assert canvas["aligned"] == "center"
+    assert canvas["x"] == 200
 
     _click_grid(qapp, editor, "center")
     canvas = _stored(editor)["canvas"]
     assert canvas["aligned"] == "center"
-    assert (canvas["x"], canvas["y"]) == (960, 540)
+    assert (canvas["x"], canvas["y"]) == (0, 0)
     editor.close()
 
 
-def test_choosing_the_point_sets_the_anchor_and_frees_the_grid(qapp):
+def test_choosing_the_point_keeps_the_canvas_anchor(qapp):
     editor = _editor(qapp)
     _click_grid(qapp, editor, "bottom_right")
     point = _position(editor)["point"]
     point.set_value("top", emit=True)
     qapp.processEvents()
     canvas = _stored(editor)["canvas"]
-    assert canvas["aligned"] is None
+    # Point names the box's own point; the canvas anchor is untouched.
+    assert canvas["aligned"] == "bottom_right"
     assert canvas["anchor"] == "top"
-    assert (canvas["x"], canvas["y"]) == (1920, 1080)
+    assert canvas.get("offsets") is True
+    assert (canvas["x"], canvas["y"]) == (0, 0)
     # A top anchor pins the box's top centre to the stored point.
     rect = _rect({"mode": "canvas", "canvas": canvas})
     assert (rect["x"], rect["y"]) == pytest.approx((1620.0, 1080.0))
@@ -411,9 +497,10 @@ def test_switching_to_edge_keeps_the_pinned_axis(qapp):
 
     stored = _stored(editor)
     assert stored["mode"] == "edge"
-    # The anchor's x fraction is pinned to the left edge: the pin sits at
-    # 660 + 300, so d = 960 keeps the box exactly where it was.
-    assert stored["edge"] == {"anchor": "center", "edge": "left", "d": 960,
+    # The canvas point (top-left, inherited from the legacy payload) is
+    # pinned to the left edge: the pin sits at 960, so d = 960 keeps the
+    # box's x exactly where it was.
+    assert stored["edge"] == {"anchor": "top_left", "edge": "left", "d": 960,
                               "unit": "px", "target": "canvas"}
     after = editor._position_state()["rect"]
     assert after["x"] == pytest.approx(before["x"])
@@ -451,10 +538,11 @@ def test_both_mode_payloads_survive_a_round_trip(qapp):
     ui["mode"].changed.emit("canvas")
     qapp.processEvents()
     stored = _stored(editor)
-    # Coming back seeds the canvas pin from the rendered position, which is
-    # the free-pin rule: the alignment itself is not restored (docs §3).
-    assert stored["canvas"] == {"aligned": None, "anchor": "bottom_right",
-                                "x": 1920, "y": 1080}
+    # Coming back keeps the canvas anchor and rewrites the offsets so the
+    # rendered position is unchanged (Prompt N).
+    assert stored["canvas"] == {"aligned": "bottom_right",
+                                "anchor": "bottom_right",
+                                "offsets": True, "x": 0, "y": 0}
     assert stored["edge"]["target"] == "canvas"
     assert stored["edge"]["anchor"] == "bottom_right"
     assert stored["edge"]["edge"] == "left"
@@ -560,6 +648,10 @@ RENDER_CASES = [
     ("aligned-center", _aligned_payload("center")),
     ("aligned-bottom-right", _aligned_payload("bottom_right")),
     ("aligned-top-right", _aligned_payload("top_right")),
+    ("offset-top-right", _offset_payload("top_right", "center", 50, 20)),
+    ("offset-bottom-left", _offset_payload("bottom_left", "bottom_left",
+                                           30, 40)),
+    ("offset-center-right", _offset_payload("center", "right", -40, 15)),
     ("pinned-free", _canvas(None, "top_left", 120, 60)),
     ("pinned-negative", _canvas(None, "center", 40, -80)),
     ("edge-left", _edge("left", "top_left", 40)),

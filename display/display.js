@@ -401,6 +401,12 @@ function _pointFraction(point) {
     return _RC_POINT_FRACTIONS[point] || _RC_POINT_FRACTIONS.top_left;
 }
 
+// A positive offset points inward: +x on left/centre anchors, +y on
+// top/centre anchors; the far edge flips the sign.
+function _axisSign(fraction) {
+    return fraction >= 1 ? -1 : 1;
+}
+
 function _edgeDistance(edge, canvasW, canvasH) {
     const axis = (edge.edge === "left" || edge.edge === "right")
         ? canvasW : canvasH;
@@ -432,8 +438,21 @@ function _modelPosition(pos, width, height, canvasW, canvasH) {
     let pinY = 0;
     const aligned = _RC_POINT_FRACTIONS[canvas.aligned];
     if (aligned) {
-        pinX = aligned[0] * canvasW;
-        pinY = aligned[1] * canvasH;
+        if (canvas.offsets) {
+            // Prompt N: the anchor is the canvas point; x/y are signed
+            // offsets from it, positive pointing inward from an edge anchor.
+            const offsetX = _resolveLength(
+                canvas.x != null ? canvas.x : 0, canvasW) || 0;
+            const offsetY = _resolveLength(
+                canvas.y != null ? canvas.y : 0, canvasH) || 0;
+            pinX = aligned[0] * canvasW + _axisSign(aligned[0]) * offsetX;
+            pinY = aligned[1] * canvasH + _axisSign(aligned[1]) * offsetY;
+        } else {
+            // Pre-Prompt-N: an aligned pin sits exactly on the canvas point
+            // and x/y are ignored, so old files render as they always did.
+            pinX = aligned[0] * canvasW;
+            pinY = aligned[1] * canvasH;
+        }
     } else {
         pinX = canvas.x != null ? (Number(canvas.x) || 0) : 0;
         pinY = canvas.y != null ? (Number(canvas.y) || 0) : 0;
@@ -1999,6 +2018,7 @@ function _paintGroupMat(root, memberIds, scene, canvasW) {
     el.id = "rc-group-" + root.id;
     el.className = "rc-group-mat rc-container";
     el.setAttribute("aria-hidden", "true");
+    el.style.display = "block";
     el.style.position = "absolute";
     el.style.left = (minX - pad) + "px";
     el.style.top = (minY - pad) + "px";
@@ -2083,6 +2103,9 @@ function _paintGroupFrame(rootId, members, scene, canvasW, depth) {
     el.id = "rc-group-frame-" + rootId;
     el.className = "rc-group-frame rc-container";
     el.setAttribute("aria-hidden", "true");
+    // display.html hides .rc-container by default; the frame is paint-only
+    // and has no block content to re-enable it.
+    el.style.display = "block";
     el.style.position = "absolute";
     el.style.left = (minX - pad) + "px";
     el.style.top = (minY - pad) + "px";
