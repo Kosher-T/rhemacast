@@ -697,6 +697,23 @@ class ThemePropertyEditor(QWidget):
     def _on_document_changed(self, _paths, source) -> None:
         if source is self:
             return
+        if self._loading:
+            return
+        if self._loaded and all(
+                len(path) >= 3 and path[0] == "containers"
+                and path[2] == "position"
+                for path in (_paths or ())):
+            # A position edit (a drag commit, a tie, an offset) changes one
+            # container's position object: rebind the Position rows only.
+            # Rebuilding the whole page here made every other bound editor
+            # recreate ~30 widgets for one number.
+            self._doc = self._document.snapshot()
+            self._loading = True
+            try:
+                self._sync_position()
+            finally:
+                self._loading = False
+            return
         if self._page() == "group" and self._loaded:
             # Keyed rebind: a group edit changes one style row, so only that
             # bound widget is refreshed. The page is not rebuilt.
@@ -1912,8 +1929,15 @@ class ThemePropertyEditor(QWidget):
         rows["align"].setVisible(on_canvas)
         rows["x"].setVisible(on_canvas)
         rows["y"].setVisible(on_canvas)
-        rows["x"].set_label("Offset X" if offset_mode else "X")
-        rows["y"].set_label("Offset Y" if offset_mode else "Y")
+        # Caption only when it fits the shared label column; otherwise the
+        # tooltip carries the sign convention (Prompt N).
+        metrics = ui["x"].fontMetrics()
+        caption_ok = max(metrics.horizontalAdvance("Offset X"),
+                         metrics.horizontalAdvance("Offset Y")) <= 84
+        rows["x"].set_label(
+            ("Offset X" if caption_ok else "X") if offset_mode else "X")
+        rows["y"].set_label(
+            ("Offset Y" if caption_ok else "Y") if offset_mode else "Y")
         hint = ("Offset from the canvas anchor; positive points inward"
                 if offset_mode else "")
         ui["x"].setToolTip(hint)

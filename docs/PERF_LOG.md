@@ -115,3 +115,26 @@ mats set `display:block` (`display.html` hides `.rc-container` by default, so
 they were invisible); highlight colours/sizes, hover, 3 px click threshold,
 Escape restore and Min/no-flip clamp were implemented in `StageSurface`.
 No root-cause entries are added until owner acceptance.
+
+## Prompt N: canvas anchor + signed offsets (2026-11-30)
+
+Harness: offscreen Qt 6, real `ThemeDesignerTab` with a stubbed preview and a
+stubbed `ThemePreview`; 60 `QTest.mouseMove` steps + `processEvents` per drag,
+1 selection warm-up. "Before" is `fc8033d` in a clean worktree using the same
+harness; "after" is the Prompt N working tree. No Chrome sampling is done
+during the move loop, so these are pure UI-frame numbers.
+
+| Date | Action | Build | Method | Before (ms) | After (ms) | Accepted by owner |
+|---|---|---|---|---|---|---|
+| 2026-11-30 | Move container `verse`, 60 Stage frames | `fc8033d` → Prompt N | median / p95 of 60 move intervals | 3.26 / 4.47 | **3.11 / 4.05** | pending |
+| 2026-11-30 | Release commit after that drag | `fc8033d` → Prompt N | one `processEvents` after release | 143.1 | 148.6 | pending |
+| 2026-11-30 | Commit one position offset (`x_field.set_value(..., emit=True)`) | `fc8033d` → Prompt N | 8 edits, median / p95; `_rebuild` calls counted | 152.44 / 170.77; 8 rebuilds | **8.22 / 19.77; 0 rebuilds** | pending |
+
+Notes: all 60 drag frames are under the Prompt M 16 ms p95 budget both before
+and after; the offset-only change removes the whole-page rebuild that every
+other bound editor performed on a position commit. The release commit is a few
+milliseconds slower after the change (one document revision plus a panel
+update); it is reported, not optimized. The offset-edit p95 of 19.77 ms is a
+settled-edit number, not a drag frame, and remains above the 16 ms frame
+budget; it is reported, not optimized. No root-cause rows are added because
+the owner has not accepted the results yet.

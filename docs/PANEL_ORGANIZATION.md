@@ -204,12 +204,13 @@ Position      Mode                             [parameter, stacked: Canvas / Edg
               Share background across group    [parameter switch, inline; group root only]
               └ Padding / Pad px               [subparameters; when sharing]
               Tie to                           [parameter, stacked: Canvas / an id]
-              Align                            [parameter, inline: 3×3 pin grid]
-              Point                            [parameter, stacked: the nine points;
-                                                "My point" on a tie]
+              Align                            [parameter, inline: 3×3 canvas-anchor grid]
+              Point                            [parameter, stacked: the nine points of
+                                                this box; "My point" on a tie]
               Edge                             [parameter, stacked; canvas target only]
-              X / Y                            [parameters, inline; X or Y is the
-                                                edge distance in edge mode]
+              X / Y                            [parameters, inline; signed offsets from
+                                                the canvas anchor when offsets are on,
+                                                or the edge distance in edge mode]
               Target point                     [parameter, stacked; tie only]
               Direction                        [parameter, inline: X / Y; tie only]
               Distance                         [parameter, inline: d; tie only]
@@ -249,22 +250,26 @@ and a per-side "Radius" that wrote `border.radius`, while the container's
 screen. Both are gone (round 3b); a stored `border.radius` is preserved
 untouched and is simply no longer editable there.
 
-**Position (round 4).** The heading holds one pin per container: a point of the
-container's own box, placed on the canvas. Nine points, so resizing grows the
-box around the pin instead of moving it. Two modes — **Canvas** (pin on an
-aligned canvas point or a free x/y) and **Edge** (a distance in from one canvas
-edge) — and both payloads stay in the file so switching back restores them. The
-canvas edges are the single source of the arithmetic
+**Position (round 4, Prompt N).** The heading holds two independent choices
+and one pin: the 3×3 **Align** grid names a point of the canvas, **Point** names
+one of the nine points of the container's own box, and the pin sits at
+`canvas anchor + signed offset`. Positive offsets point inward from an edge
+anchor and right/down from a middle anchor. Two modes — **Canvas** (pin on a
+canvas anchor with offsets, or a free x/y) and **Edge** (a distance in from one
+canvas edge) — and both payloads stay in the file so switching back restores
+them. Dragging on the Stage rewrites only the offsets; the anchor and point
+never move, and the box grows away from the point on any resize. The canvas
+edges are the single source of the arithmetic
 (`container_geometry.resolve_origin` and `_modelPosition` in both JS
 renderers); the panel only seeds and displays it. A container with no payload
 keeps the legacy anchor arithmetic and is never rewritten on load; its
 rectangle is shown as a top-left pin and the first edit stores the model.
 
 Only the active mode's rows are shown. The 3×3 grid is **dormant** (no
-selection) whenever the pin is free: editing X, Y, the point, or dragging on
-the canvas clears the alignment, and clicking a cell is what sets it again.
-While aligned, X and Y show the derived canvas point and follow a canvas
-resize.
+selection) whenever the canvas anchor is free; clicking a cell sets it and
+zeroes the offsets (re-clicking the selected cell zeroes them again). Editing
+X/Y changes an offset, and Point changes the box's own point; neither clears
+the grid. With a free pin, X/Y are absolute coordinates.
 
 **Position (rounds 5–6).** A container-targeted edge is a tie: the box keeps its
 size and takes its origin from the target. `Tie to` picks the target,
@@ -438,12 +443,18 @@ container stays centred and a flush one stays flush, by construction.
   the canvas, `_modelPosition` in `display/display.js` and in the mirror in
   `ui/widgets/display_view.py` for the renderers; one case table in
   `tests/test_theme_designer_position.py` runs through all three.
-- **No clamping anywhere.** Negative and off-canvas pins are valid positions;
-  the operator can hang a panel half off the canvas on purpose.
+- **No clamping in the resolver.** Negative and off-canvas pins are valid
+  positions; the operator can hang a panel half off the canvas on purpose. The
+  number boxes clamp their *inputs* to the shared bounds (§5.1.3 of the file
+  reference), and a loaded out-of-range value is clamped for display without
+  rewriting the file.
 - **One edit, one change.** Every edit, including the mode switch, writes the
   whole `position` object at one path (the same "one undo" rule as decision 4).
-- **Nothing is disabled.** X, Y and the pin point stay live while the grid is
-  aligned; they simply detach the alignment (decision 6).
+- **Nothing is disabled.** X, Y and the pin point stay live while the canvas
+  anchor is set; they edit the offset / the box's own point and keep the grid.
+- **Canvas anchor and point are separate.** The 3×3 grid picks the point of the
+  canvas; Point picks the point of the box; their signed gap is X/Y. A Stage
+  drag changes only that gap.
 - **The workspace follows.** A container with the model shows the pin in its
   X/Y fields and is moved by the canvas drag through the same writer; selecting
   Fill in the workspace anchor drops the model so the legacy stretch applies.
@@ -691,10 +702,10 @@ A refined panel is done when every line is true.
       shadows, the inactive position mode) round-trips its stored value
       untouched, and the renderer paints only what the visible row describes.
 - [ ] **Position is one pin.** The panel shows only the active mode's rows, the
-      grid goes dormant the moment the pin is free, X/Y keep showing the
-      derived point while aligned, a mode switch does not jump on its tied
-      axis, and every position edit is one document revision. A legacy
-      container renders through the old arithmetic until it is edited.
+      grid names the canvas anchor and stays lit while offsets are edited, a
+      mode switch does not jump on its tied axis, and every position edit is
+      one document revision. A legacy container renders through the old
+      arithmetic until it is edited.
 - [ ] **A popover survives its own edits.** A multi-field surface (Border,
       Shadow, Colour, Paint) stays open through every commit and closes only on
       dismissal, and a mode switch made after an edit still rewinds when the

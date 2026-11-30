@@ -306,9 +306,15 @@ def test_editing_the_trunk_then_the_group_hands_it_to_the_group():
     # payload it had before the group took over.
     shown = geometry.resolved_container_position(
         document.containers(), CANVAS, document.groups(), "a", scene)
-    # The stored trunk payload pins its centre; the shown values are that pin.
-    assert shown["canvas"]["x"] == pytest.approx(200.0 + 150.0)
-    assert shown["canvas"]["y"] == pytest.approx(120.0 + 100.0)
+    # Prompt N: the trunk's shown position is an offset from the canvas
+    # anchor, not an absolute pin. It must resolve to the rect it renders at.
+    assert shown["canvas"]["aligned"] == "center"
+    assert shown["canvas"]["anchor"] == "center"
+    assert shown["canvas"].get("offsets") is True
+    resolved = geometry.container_rect(
+        {"id": "a", "width": 300.0, "height": 200.0, "position": shown},
+        CANVAS)
+    assert (resolved["x"], resolved["y"]) == pytest.approx((200.0, 120.0))
 
 
 def test_no_jump_at_the_driver_switch():

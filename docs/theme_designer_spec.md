@@ -641,7 +641,7 @@ outline stroke only, so Fill, Pad, Radius and Border shadow stay editable.
 | `blocks` | editable | Blocks page. |
 | legacy `padding` / `display` / `flex_direction` / `justify_content` / `align_items` | preserve-only | Not v2 parameters; the editor never writes them and the validator ignores them. |
 | `position.mode` | editable | `canvas` or `edge`; only the active payload drives rendering. |
-| `position.canvas` | editable | `{aligned, anchor, x, y}` — the pin sits on an aligned canvas point (and follows a canvas resize) or on a free `x`/`y`. |
+| `position.canvas` | editable | `{aligned, anchor, x, y, offsets?}` — the canvas anchor plus signed offsets to the box's own point. Without `offsets`, an aligned payload keeps the round-4 meaning. |
 | `position.edge` | editable | `{anchor, edge, d, unit, target}` plus the tie keys `targetPoint`/`axis` — one axis is a distance in from a canvas edge or from a target container, the other follows the anchor. A container `target` is a tie (§9.7.2). An old `groupAlign` key is ignored on load and dropped. |
 | legacy container `x` / `y` | preserve-only | v1 shape; migration moves them into `position`. |
 
@@ -653,10 +653,10 @@ The heading sits between Size and Fill and holds one pin per container:
 |---|---|---|
 | Mode | `SegmentedToggle` Canvas / Edge, full width | Only the active mode's rows are shown. The other payload stays in the file. |
 | Tie to | compact dropdown Canvas / another container's id, full width | Edge mode with more than one container. A container id makes this a **tie** (§9.7.2). A target that would close a loop is listed but not selectable, with its reason on the row. |
-| Align | 3×3 `AnchorPicker` (no Fill row), inline | Clicking a cell sets `canvas.aligned`, `canvas.anchor` and `canvas.x/y` to that canvas point. The grid is **dormant** (no selection) whenever `aligned` is null. |
-| Point | compact dropdown of the nine points, full width | The pin point: sets `canvas.anchor` (or `edge.anchor` in edge mode) and clears `aligned`. On a tie it reads **My point** — the point of *this* box. |
+| Align | 3×3 `AnchorPicker` (no Fill row), inline | Clicking a cell sets the **canvas anchor** `canvas.aligned` and zeroes `canvas.x/y`; the container point `canvas.anchor` is untouched. Re-clicking the selected cell zeroes the offsets again. The grid is **dormant** (no selection) whenever `aligned` is null. |
+| Point | compact dropdown of the nine points, full width | The container point: sets `canvas.anchor` (or `edge.anchor` in edge mode) and **keeps** `aligned`. On a tie it reads **My point** — the point of *this* box. |
 | Edge | compact dropdown Top / Bottom / Left / Right, full width | Edge mode with a canvas target only. Switches which canvas edge `d` measures from. |
-| X / Y | two number fields, inline | The pin's coordinates. Editing either clears `aligned`. Shown as the **derived** canvas point while aligned, so they follow a canvas resize. Both stay enabled in every state. |
+| X / Y | two number fields, inline | Signed offsets from the canvas anchor when `canvas.offsets` is set; positive points inward from an edge anchor and right/down from a middle anchor. Editing either keeps `aligned`. With a free pin they are absolute coordinates. The caption becomes **Offset X/Y** with a tooltip when the rows have room. |
 | Target point | compact dropdown of the nine points, full width | Tie only. Which point of the **target** the tie attaches to. |
 | Direction | `SegmentedToggle` X / Y, inline | Tie only. Which axis `d` is spent along; the other axis follows the box's own point. |
 | Distance | one number field with a px / % unit toggle, inline | Edge mode only; the row is labelled for the tied axis (`X`, `Y` or `d`). Negative values are allowed. In a tie, a percent is of the target. |
@@ -667,8 +667,8 @@ read-only text with no row chrome, and the file is not rewritten to repair it.
 
 Rules the panel follows:
 
-- **Linking.** A grid click is the only thing that sets `aligned`. Editing X, Y, the pin point, or dragging/resizing on the canvas clears it, and the grid goes dormant until the next click.
-- **Mode switch.** No teleport on the tied axis: Canvas → Edge keeps the anchor, uses `left` and sets `d` to the current pin x; Edge → Canvas keeps the anchor, sets `x`/`y` to the current pin and clears `aligned`. The untied axis can move, because in edge mode it follows the anchor. On a group driver that is the group, both directions measure the **group box's** pin, so switching modes never shifts the group.
+- **Linking.** A grid click is the only thing that sets `aligned`. Editing X or Y edits the offset and keeps it; the Point control changes `canvas.anchor` and keeps it. Dragging/resizing on the Stage rewrites the offsets and keeps both the grid and the point. A pre-Prompt-N aligned payload adopts `offsets: true` at zero on the first such edit, so nothing jumps.
+- **Mode switch.** No teleport on the tied axis: Canvas → Edge keeps the point, uses `left` and sets `d` to the current pin x; Edge → Canvas keeps the point and rewrites the pin as an offset from the retained canvas anchor. The untied axis can move, because in edge mode it follows the anchor. On a group driver that is the group, both directions measure the **group box's** pin.
 - **Tie seeding.** Canvas → container keeps the box's point as both `anchor` and `targetPoint`, uses `axis: x`, and sets `d` to the gap between the two so the box does not jump along x. Container → Canvas keeps the whole `edge` payload, including `targetPoint` and `axis`, so pointing it back at a container restores the tie.
 - **One edit, one change.** Every edit — including the mode switch, the tie target and a driver switch — writes one path, so the document advances one revision and emits one change.
 - **Legacy.** A container with no payload shows its current rectangle as a top-left pin; the first edit stores the model. Nothing is written on load.
@@ -717,21 +717,33 @@ tied). Between them sit signed X/Y offsets: `pin = canvas_anchor + sign·offset`
 
 Checklist (ticked in the Prompt N report):
 
-- [ ] Named files/functions/docs confirmed first; no parallel copies created.
-- [ ] Align grid = nine canvas anchors; Point = the same nine container points.
-- [ ] Signed offsets resolve `pin = anchor + sign·offset`; caption only if it fits.
-- [ ] Pin never moves on auto-size/text/font/wrap/content-type/window resize.
-- [ ] Canvas resize keeps the same offset from the anchor.
-- [ ] Dragging edits X/Y offsets only, never the anchor or the point.
-- [ ] Container ties, cycle checks, and Prompt K/L group behavior unchanged.
-- [ ] Old files load unchanged; four-point values map to the nearest nine-point.
-- [ ] Both JS mirrors byte-identical and match the Python resolver exactly.
-- [ ] Every number box clamps on typing, spin, drag, paste and load.
-- [ ] Out-of-range loaded values clamp on load; file not rewritten until save.
-- [ ] No popup/tooltip appears during a real drag; hover tooltips still work.
-- [ ] Drag p95 within the Prompt M 16 ms budget; before/after in `PERF_LOG.md`.
-- [ ] Resolver table test + real-mouse interaction test (fails on old code).
-- [ ] `theme_file_reference.md`, this spec and `PANEL_ORGANIZATION.md` updated.
+- [x] Named files/functions/docs confirmed first; no parallel copies created.
+- [x] Align grid = nine canvas anchors; Point = the same nine container points.
+- [x] Signed offsets resolve `pin = anchor + sign·offset`; caption only if it fits.
+- [x] Pin never moves on auto-size/text/font/wrap/content-type/window resize.
+- [x] Canvas resize keeps the same offset from the anchor.
+- [x] Dragging edits X/Y offsets only, never the anchor or the point.
+- [x] Container ties, cycle checks, and Prompt K/L group behavior unchanged.
+- [x] Old files load unchanged; four-point values map to the nearest nine-point.
+- [x] Both JS mirrors byte-identical and match the Python resolver exactly.
+- [x] Every number box clamps on typing, spin, drag, paste and load.
+- [x] Out-of-range loaded values clamp on load; file not rewritten until save.
+- [x] No popup/tooltip appears during a real drag; hover tooltips still work.
+- [x] Drag p95 within the Prompt M 16 ms budget; before/after in `PERF_LOG.md`.
+- [x] Resolver table test + real-mouse interaction test (fails on old code).
+- [x] `theme_file_reference.md`, this spec and `PANEL_ORGANIZATION.md` updated.
+
+Old → new mapping (no `schema_version` bump; `schema_version` stays 2):
+
+| Old value | New equivalent | Visual effect |
+|---|---|---|
+| `canvas.aligned` = any of the nine names, no `offsets` | same name in `aligned`, no `offsets`; `x`/`y` ignored | identical: pin still sits exactly on that canvas point |
+| `canvas.anchor` = any of the nine names | unchanged in `anchor` (the container point) | identical |
+| stale `x`/`y` beside an old `aligned` | ignored until the first offset/point/drag edit; then `offsets: true` with zero offsets | pin does not jump on conversion |
+| v1 legacy corner (`top_left` / `top_right` / `bottom_left` / `bottom_right`) | existing `core/theme_migrate.py` already maps the name to that nine-point corner and keeps absolute `x`/`y` | unchanged; the neutral nine-point names (`top`, `left`, `center`, …) are new choices, not renames |
+
+No other migration code was added: older payloads remain valid and are never
+rewritten on load.
 
 ### 9.8.1 Group position and the position driver
 

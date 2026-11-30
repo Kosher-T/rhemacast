@@ -455,11 +455,12 @@ goes; resizing then grows the box around the pin. The nine points are
 | Property | Type | Default | Rules |
 |---|---|---|---|
 | `mode` | enum | `canvas` | `canvas` or `edge`. Only the active mode's payload drives rendering. Present only once the model is used. |
-| `canvas` | object | absent | `{aligned, anchor, x, y}`. |
-| `canvas.aligned` | point / null | `null` | One of the nine points: the pin sits on that canvas point and follows a canvas resize. `null` means the pin is the free `x`/`y`. |
-| `canvas.anchor` | point | `top_left` | Which point of the box is the pin. |
-| `canvas.x` | number | `0` | px, −10000–10000, may be negative or beyond the canvas. The pin's x when `aligned` is null. |
+| `canvas` | object | absent | `{aligned, anchor, x, y, offsets?}`. |
+| `canvas.aligned` | point / null | `null` | One of the nine points: the **canvas anchor**, i.e. the point of the canvas the box is tied to. It follows a canvas resize. `null` means the pin is the absolute `x`/`y`. |
+| `canvas.anchor` | point | `top_left` | Which point of the box is the pin. Independent of `aligned` (Prompt N). |
+| `canvas.x` | number | `0` | px, −10000–10000. A signed offset from the canvas anchor when `offsets` is set and `aligned` is a point; otherwise the pin's absolute x. May be negative or beyond the canvas. |
 | `canvas.y` | number | `0` | Same, vertically. |
+| `canvas.offsets` | boolean | `false` | Prompt N marker. When true and `aligned` is a point, `x`/`y` are **offsets** from that canvas anchor rather than absolute coordinates. Absent preserves the round-4 meaning (pin exactly on the aligned point, `x`/`y` ignored), so old files render identically. |
 | `edge` | object | absent | `{anchor, edge, d, unit, target}`, plus the tie keys `targetPoint` and `axis` when it targets a container. An old `groupAlign` key is ignored on load and dropped. |
 | `edge.anchor` | point | `top_left` | Which point of the box is the pin; it decides the axis the distance does **not** govern. |
 | `edge.edge` | enum | `left` | `top`, `bottom`, `left`, `right`. Which canvas edge `d` is measured from. Ignored by a tie (`target` = a container). |
@@ -476,14 +477,29 @@ rows are the canvas-targeted edge; a container target uses the tie rule in
 
 | State | Pin | Origin |
 |---|---|---|
-| `canvas`, `aligned` set | `(aligned_x·W, aligned_y·H)` | `pin − (ax·w, ay·h)` |
+| `canvas`, `aligned` set, no `offsets` | `(aligned_x·W, aligned_y·H)` — x/y ignored | `pin − (ax·w, ay·h)` |
+| `canvas`, `aligned` set, `offsets: true` | `(aligned_x·W + sx·x, aligned_y·H + sy·y)` | `pin − (ax·w, ay·h)` |
 | `canvas`, `aligned` null | `(x, y)` | `pin − (ax·w, ay·h)` |
 | `edge` = `left` | `(d, ay·H)` | `pin − (ax·w, ay·h)` |
 | `edge` = `right` | `(W − d, ay·H)` | same |
 | `edge` = `top` | `(ax·W, d)` | same |
 | `edge` = `bottom` | `(ax·W, H − d)` | same |
 
-Nothing is ever clamped: a negative or off-canvas origin is a valid position.
+The offset signs are `sx = −1` when the canvas anchor's x fraction is 1
+(`top_right`/`right`/`bottom_right`), otherwise `+1`; `sy = −1` when its y
+fraction is 1 (`bottom_left`/`bottom`/`bottom_right`), otherwise `+1`.
+A positive offset therefore points **inward** from an edge anchor and
+**right/down** from a middle anchor. The container's own point (`anchor`) never
+moves on a text/font/wrap/content-type/window/box resize — the box grows away
+from it. A canvas resize moves the anchor point with the canvas and keeps the
+same offset. Stage drags rewrite only `x`/`y`, preserving `aligned` and
+`anchor`; the align grid sets `aligned` and zeroes both offsets; the Point
+control changes `anchor` without clearing `aligned`.
+
+Nothing is ever clamped in the resolver: a negative or off-canvas origin is a
+valid position. The number boxes do clamp their **inputs** to the bounds in
+§5.1.3; a loaded out-of-range value is clamped for display but the file is not
+rewritten until the operator saves.
 The resolver is `container_geometry.resolve_origin` in Python and
 `_modelPosition` in `display/display.js` (and in the JS mirror embedded in
 `ui/widgets/display_view.py`); the three are kept identical by
@@ -568,6 +584,43 @@ converts that tie to the canvas at its last rendered position and keeps the
 group's driver; deleting the trunk drops its group style and converts each
 surviving member to the canvas at its last rendered position. Each of those is
 one document revision.
+
+#### 5.1.3 Number-box bounds (Prompt N)
+
+All Theme Designer number boxes share one central table in
+`core/theme_schema.py` (`FIELD_LIMITS`, plus `size_limits` and
+`offset_limits` for canvas-dependent lengths). A box never invents a range:
+typing, spin, wheel, scrub/drag, paste-and-commit and loading all clamp to the
+nearest bound; an empty or non-numeric required value reverts to the last
+valid one. The validator remains the authority for the written file.
+
+| Property path (leaf) | Unit | Range |
+|---|---|---|
+| `canvas.width` | px | 320–7680 |
+| `canvas.height` | px | 240–4320 |
+| `containers[i].width` / `height` / `min_*` / `max_*` | px | 0–live canvas axis |
+| same | % | 0–100 |
+| `containers[i].layer`, `groups.<id>.layer` | — | 0–100 |
+| `containers[i].opacity`, `groups.<id>.opacity`, block `opacity` | — | 0–1 |
+| `containers[i].border_radius` / `border_padding` | px | 0–400 |
+| `groups.<id>.padding` | px | 0–400 |
+| block `size`, `min_size`, `max_size` | px / em | 1–400 |
+| block `weight` | — | 100–900 |
+| block `line_height` | — | 0.5–3 |
+| block `letter_spacing` / `word_spacing` | px / em | −20–40 |
+| block `max_lines` | — | 1–20 |
+| block `gap` | px | 0–200 |
+| block `margin_left` | px / em | −400–400 |
+| block `margin_right` | px / em | 0–40 |
+| block padding/margin sides | px / em | 0–400 / −400–400 |
+| border width / side width | px | 0–40 |
+| shadow x / y / spread | px | −500–500 |
+| shadow blur | px | 0–500 |
+| `position.canvas.x` / `y` (free pin or offset) | px | −10000–10000 |
+| same | % | −100–100 |
+| `position.edge.d` | px | −10000–10000 |
+| same | % | −100–100 |
+| animation duration / delay / speed / offset ms | ms / px per s | 0–5000 (overlay offset 0–2000) |
 
 ### 5.2 `border`
 

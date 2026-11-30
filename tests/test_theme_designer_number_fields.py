@@ -115,6 +115,17 @@ def test_typed_and_pasted_values_clamp_on_commit(qapp):
     assert field.value() == "1920px"
 
 
+def test_empty_or_garbage_typing_reverts_to_the_last_valid_value(qapp):
+    editor = _editor(_theme())
+    field = _field(editor, "layer")
+    field.set_value(42)
+    for text in ("", "not a number"):
+        field._begin_typing()
+        field._edit.setText(text)
+        field._commit_typing()
+        assert field.value() == 42
+
+
 def test_percent_width_stays_inside_zero_to_hundred(qapp):
     editor = _editor(_theme())
     field = _field(editor, "max_height")

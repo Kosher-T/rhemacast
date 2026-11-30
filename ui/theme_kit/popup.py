@@ -329,7 +329,17 @@ class TooltipManager(QObject):
         except Exception:
             return ""
 
+    @staticmethod
+    def _dragging() -> bool:
+        """True while any mouse button is held (a Stage/field drag)."""
+        return QApplication.mouseButtons() != Qt.MouseButton.NoButton
+
     def _show_pending(self) -> None:
+        if self._dragging():
+            # A hover that started before the press must not bloom into a
+            # tooltip halfway through a Stage drag.
+            self.hide()
+            return
         widget = self._widget
         if widget is None or not widget.isVisible():
             return
@@ -356,6 +366,15 @@ class TooltipManager(QObject):
         if not isinstance(obj, QWidget):
             return False
         kind = event.type()
+        if self._dragging() and kind in (QEvent.Type.Enter,
+                                        QEvent.Type.HoverEnter,
+                                        QEvent.Type.ToolTip):
+            # Qt keeps delivering hover/ToolTip events to controls the pointer
+            # crosses while a Stage drag is active. Never show a tooltip from
+            # those: no timer, no opacity trick, just no popup at all. Normal
+            # hover tooltips resume after the release.
+            self.hide()
+            return kind == QEvent.Type.ToolTip
         if kind in (QEvent.Type.Enter, QEvent.Type.HoverEnter):
             text = obj.property("_rc_kit_tooltip")
             if text is None:
