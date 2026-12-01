@@ -620,7 +620,7 @@ outline stroke only, so Fill, Pad, Radius and Border shadow stay editable.
 | `group_padding` / `group_padding_px` | editable | Position ▸ Share background ▸ **Padding** switch and px field (0–200, default 24). The expanded box is the one the driver places. |
 | `layer` | editable | Container page and workspace. |
 | `visible` | editable | Container page and workspace. |
-| `position` | editable | Container page, **Position** heading (rounds 4–6): mode switch, tie target / target point / direction, 3×3 align grid, pin point, pin X/Y, edge distance; plus the workspace anchor + X/Y fields and the canvas drag/resize. See §9.7.1–9.7.2. |
+| `position` | editable | Container page, **Position** heading: mode switch, tie target / target point / direction, 3×3 align grid, nine-point Canvas point, pin X/Y; plus the workspace anchor + X/Y fields and the canvas drag/resize. Prompt O removes the container-page group section and the Canvas-mode Point dropdown. See §9.7.1–9.7.2. |
 | `width` | editable | Workspace geometry field, canvas resize, and Container page (Size ▸ Width). |
 | `height` | editable | Workspace geometry field, canvas resize, and Container page (Size ▸ Height). |
 | `min_width` | editable | Container page, Size ▸ Width ▸ Min (subparameter). |
@@ -653,13 +653,13 @@ The heading sits between Size and Fill and holds one pin per container:
 |---|---|---|
 | Mode | `SegmentedToggle` Canvas / Edge, full width | Only the active mode's rows are shown. The other payload stays in the file. |
 | Tie to | compact dropdown Canvas / another container's id, full width | Edge mode with more than one container. A container id makes this a **tie** (§9.7.2). A target that would close a loop is listed but not selectable, with its reason on the row. |
-| Align | 3×3 `AnchorPicker` (no Fill row), inline | Clicking a cell sets the **canvas anchor** `canvas.aligned` and zeroes `canvas.x/y`; the container point `canvas.anchor` is untouched. Re-clicking the selected cell zeroes the offsets again. The grid is **dormant** (no selection) whenever `aligned` is null. |
-| Point | compact dropdown of the nine points, full width | The container point: sets `canvas.anchor` (or `edge.anchor` in edge mode) and **keeps** `aligned`. On a tie it reads **My point** — the point of *this* box. |
-| Edge | compact dropdown Top / Bottom / Left / Right, full width | Edge mode with a canvas target only. Switches which canvas edge `d` measures from. |
-| X / Y | two number fields, inline | Signed offsets from the canvas anchor when `canvas.offsets` is set; positive points inward from an edge anchor and right/down from a middle anchor. Editing either keeps `aligned`. With a free pin they are absolute coordinates. The caption becomes **Offset X/Y** with a tooltip when the rows have room. |
+| Align | 3×3 `AnchorPicker` (no Fill row), inline | **Canvas mode (Prompt O):** clicking a cell sets `canvas.aligned`, sets `canvas.anchor` to the **same** matching point and zeroes `canvas.x/y`. There is no separate Canvas-mode Point dropdown. Re-clicking zeroes the offsets again. The grid is **dormant** (no selection) whenever `aligned` is null. |
+| Point | compact dropdown of the nine points, full width | **Edge mode only.** The container point `edge.anchor`. On a tie it reads **My point**. Order: Top left, Top center, Top right, Middle left, Center, Middle right, Bottom left, Bottom center, Bottom right. |
+| Canvas point | compact dropdown of the nine points, full width | **Edge mode with a canvas target only (Prompt O).** Replaces the old four-way Edge control. Same nine-item order; `edge.canvasPoint`. |
+| X / Y | two number fields, inline | Canvas mode: signed **offsets** from the canvas anchor (`canvas.offsets`); positive points inward from an edge anchor and right/down from a middle anchor. Edge + canvas target: `edge.x`/`edge.y`. Bounds −10000–10000, clamped on type/spin/drag/paste/load, no popup. |
 | Target point | compact dropdown of the nine points, full width | Tie only. Which point of the **target** the tie attaches to. |
 | Direction | `SegmentedToggle` X / Y, inline | Tie only. Which axis `d` is spent along; the other axis follows the box's own point. |
-| Distance | one number field with a px / % unit toggle, inline | Edge mode only; the row is labelled for the tied axis (`X`, `Y` or `d`). Negative values are allowed. In a tie, a percent is of the target. |
+| Distance | one number field with a px / % unit toggle, inline | **Tie only** (`d`, labelled `d`). Negative values allowed; a percent is of the target. |
 
 A dangling tie (missing target, or a loop) shows a one-line note under Mode —
 *Tie not applied: …* — and the container paints its canvas fallback. The note is
@@ -667,10 +667,10 @@ read-only text with no row chrome, and the file is not rewritten to repair it.
 
 Rules the panel follows:
 
-- **Linking.** A grid click is the only thing that sets `aligned`. Editing X or Y edits the offset and keeps it; the Point control changes `canvas.anchor` and keeps it. Dragging/resizing on the Stage rewrites the offsets and keeps both the grid and the point. A pre-Prompt-N aligned payload adopts `offsets: true` at zero on the first such edit, so nothing jumps.
-- **Mode switch.** No teleport on the tied axis: Canvas → Edge keeps the point, uses `left` and sets `d` to the current pin x; Edge → Canvas keeps the point and rewrites the pin as an offset from the retained canvas anchor. The untied axis can move, because in edge mode it follows the anchor. On a group driver that is the group, both directions measure the **group box's** pin.
+- **Linking.** A grid click is the only thing that sets `aligned`. In Canvas mode it sets `canvas.anchor` to the same point. Editing X or Y edits the offset and keeps the point. Dragging/resizing on the Stage rewrites only the offsets and never moves the grid or point. A pre-Prompt-N aligned payload adopts `offsets: true` at zero on the first such edit, so nothing jumps.
+- **Mode switch.** No teleport: Canvas → Edge seeds a nine-point payload (`canvasPoint: top_left`, `x`/`y` = the current pin) so the rectangle is unchanged; Edge → Canvas rewrites the pin as an offset from the retained canvas anchor. The old four-edge keys are dropped, never left stale. **Prompt O: a container edit never changes group state or `positionDriver`.**
 - **Tie seeding.** Canvas → container keeps the box's point as both `anchor` and `targetPoint`, uses `axis: x`, and sets `d` to the gap between the two so the box does not jump along x. Container → Canvas keeps the whole `edge` payload, including `targetPoint` and `axis`, so pointing it back at a container restores the tie.
-- **One edit, one change.** Every edit — including the mode switch, the tie target and a driver switch — writes one path, so the document advances one revision and emits one change.
+- **One edit, one change.** Every edit — including the mode switch and the tie target — writes one path, so the document advances one revision and emits one change.
 - **Legacy.** A container with no payload shows its current rectangle as a top-left pin; the first edit stores the model. Nothing is written on load.
 - The resolver is `container_geometry.resolve_scene` (Python) and `_resolveScene` in both JS renderers; the panel only seeds and displays it.
 
@@ -745,18 +745,115 @@ Old → new mapping (no `schema_version` bump; `schema_version` stays 2):
 No other migration code was added: older payloads remain valid and are never
 rewritten on load.
 
-### 9.8.1 Group position and the position driver
+### 9.7.4 Canvas pin, Edge target and group placement (Prompt O)
 
-The group has the same two position modes as a container — Canvas (nine-point
-anchor, x/y) and Edge (tie to a container **outside** its own tree, my point,
-target point, direction, d, unit) — but no Size. `groups.<trunk>.positionDriver`
-is `trunk` (default) or `group`. Only the driver's payload is authoritative; the
-other side is computed at resolve time and shown in its panel, never stored as
-a second truth. Editing any position field on the non-driver side makes it the
-driver in the same revision, seeded from the current resolved position so
-nothing jumps. The old driver's payload is kept but ignored until it takes over
-again, when it is refreshed to the resolved values. Renaming or deleting keeps
-the driver; deleting a tie target freezes the group's tie to the canvas.
+*Numbering note: Prompt N already owns §9.7.3; Prompt O's finding and checklist
+live here, immediately after it.*
+
+**What existed before this change (confirmed by reading the code).**
+
+- Canvas mode stored `position.canvas = {aligned, anchor, x, y, offsets?}`.
+  The Align grid wrote `canvas.aligned` (the canvas point); the separate
+  **Point** dropdown wrote `canvas.anchor` (the container point). The resolver
+  placed `origin = canvas_point − container_point·size` (`resolve_origin` in
+  `ui/widgets/theme_designer/container_geometry.py`, mirrored by
+  `_modelPosition` in `display/display.js` and the byte-identical block in
+  `ui/widgets/display_view.py`).
+- Edge mode stored `position.edge = {anchor, edge, d, unit, target,
+  targetPoint?, axis?}`. With a canvas target it read one of four edges
+  (`top`/`bottom`/`left`/`right`) and one distance `d`; the other axis followed
+  the anchor's own fraction. `POSITION_EDGES` in `core/theme_schema.py` accepted
+  only those four names.
+- A group is derived from ties (`group_tree`). Its style lives at
+  `groups.<trunk>` (`position`, `positionDriver`, `padding`, `fill`, …). The
+  shared background lived on the **trunk container** (`group_background`,
+  `group_padding`, `group_padding_px`) and its controls sat in the container
+  Position section.
+- Group placement had two drivers: `positionDriver: "trunk"` (default) made
+  `resolve_scene` call `resolve_origin(trunk.position, group_box_width,
+  group_box_height)`, i.e. the trunk's pin placed the **group's bounding box**;
+  `positionDriver: "group"` placed the box from `groups.<trunk>.position`.
+  Editing the trunk while the group drove flipped the driver to `"trunk"` in
+  `_write_position`.
+
+**Why the task-2 bug happened.** With the default `"trunk"` driver,
+`resolve_scene.group_origin` fed the *group box* dimensions to the trunk's
+position resolver. `Align = centre` therefore centred the group's bounding box,
+not the trunk's own box. A trunk whose branches hang off one side appeared
+off-centre even though the operator had asked for the trunk to be centred. The
+same conflation made a container drag write a position that moved the whole
+group.
+
+**The fix direction.** A container's position places that container's own box.
+A group's box is the union derived from the trunk's resolved box plus the
+members' ties, so it is never positioned by a container edit. The Group tab's
+position is a view onto that derived box; editing it translates the trunk. The
+`positionDriver` switch becomes redundant and is proposed for removal (kept in
+the file, ignored on load, until approved).
+
+**Checklist (ticked in the Prompt O report).**
+
+- [x] Named files/functions/docs confirmed first; no parallel copies created.
+- [x] Canvas-mode Point dropdown removed; the Align grid alone sets both the
+      canvas point and the matching container point for all nine.
+- [x] Canvas offsets keep the Prompt N sign convention.
+- [x] Canvas pin never moves on resize.
+- [x] Old Canvas files with Point ≠ Align render identically; the old point is
+      kept until an Align edit, which switches with no jump.
+- [x] A container position edit positions only that container.
+- [x] Branches follow their ties after the edit.
+- [x] The group box is derived and is never positioned by a container edit.
+- [x] A container edit never writes the group position and never changes
+      `positionDriver`.
+- [x] Verse-trunk test: Align = centre puts the Verse box centre on the canvas
+      centre (0.01 px) and leaves the group box off-centre; fails on the old
+      code.
+- [x] All group controls are gone from the Container tab.
+- [x] Share background moves to the Group tab.
+- [x] The Group tab has a group dropdown plus Identity, Visible, Layer,
+      Opacity, Fill, Border, Effects, padding, Share background and Position.
+- [x] Group Position shows only the nine-point grid and Offset X/Y (no Mode,
+      Point or Edge).
+- [x] The group grid pins the matching virtual group point; editing it
+      translates the trunk only; no jump on open or on a later trunk edit.
+- [x] `positionDriver` is proposed for removal (not removed); old group Mode /
+      Edge / driver values load, are ignored or mapped, and never jump.
+- [x] Edge mode gains a nine-item **Canvas point** control in the exact order
+      Top left, Top center, Top right, Middle left, Center, Middle right,
+      Bottom left, Bottom center, Bottom right; Edge **Point** has the same
+      nine.
+- [x] Edge X/Y replace `d`; Point = top left, Canvas point = bottom left,
+      X = 200, Y = 20 puts the top-left 200 px right of and 20 px above the
+      canvas bottom-left, always; a drag edits X/Y only.
+- [x] Container-target ties may keep the four-edge behaviour (asked before
+      changing); cycle checks unchanged.
+- [x] Canvas mode and Edge-with-canvas share one resolver path; the old four
+      edge values map to identical rectangles; the `schema_version` decision is
+      recorded.
+- [x] Every new number box clamps centrally on type/spin/drag/paste/load; both
+      renderers mirror the resolver byte-identically; drag stays under 16 ms p95
+      and the before/after is in `docs/PERF_LOG.md`.
+
+### 9.8.1 Group position and the position driver (Prompt O)
+
+A group is a rectangle derived from its **visible members plus padding**; its
+nine virtual points are `top_left`, `top`, `top_right`, `left`, `center`,
+`right`, `bottom_left`, `bottom`, `bottom_right`. **Prompt O removes the group
+Mode switch and the group Point/Edge controls.** The Group Position section has
+only a nine-point Align grid and Offset X / Offset Y. The grid picks the canvas
+point and pins the matching virtual group point to it, plus offsets, with the
+same sign convention as containers. **Editing the group translates the trunk
+only; branches follow their ties.** No stored group payload is read or written;
+nothing jumps when the Group tab is opened or when the trunk is later edited.
+
+`groups.<trunk>.positionDriver` is **legacy-only**. A stored `"group"` still
+wins on load (identical render); the first group-tab edit hands over to
+`"trunk"` in the same revision, writing the trunk where it already renders. A
+container edit never changes it. Old group `position`, `mode`, `edge`, and
+`positionDriver` values load and are ignored or mapped with no jump; no extra
+migration. Because a single derived mode remains, **dropping `positionDriver`
+is proposed but not done** (needs user approval). Groups are never tie targets.
+
 
 ### 9.8 `position`
 
@@ -765,9 +862,9 @@ the driver; deleting a tie target freezes the group's tie to the canvas.
 | `anchor` | editable | Workspace anchor dropdown. |
 | `x` | editable | Workspace X field / canvas drag. |
 | `y` | editable | Workspace Y field / canvas drag. |
-| `mode` | editable | Container page, Position ▸ Mode (§9.7.1). |
-| `canvas` | editable | Container page, Position ▸ Align / Point / X / Y. |
-| `edge` | editable | Container page, Position ▸ Target point / Direction / distance / Group. `edge.target` is `canvas` or another container's id (`docs/theme_file_reference.md` §5.1.1–5.1.2). |
+| `mode` | editable | Container page, Position ▸ Mode (§9.7.1). Prompt O removes the group-only mode; `mode` on a **group** is ignored. |
+| `canvas` | editable | Container page, Position ▸ Align / X / Y (Canvas mode); the Point dropdown is removed in Canvas mode (Prompt O). Group position uses Align / Offset X / Offset Y only. |
+| `edge` | editable | Container page, Position ▸ Point / Canvas point / X / Y (canvas) or Point / Tie to / Target point / Direction / distance (tie). `edge.target` is `canvas` or another container's id (`docs/theme_file_reference.md` §5.1.1–5.1.2). Prompt O: `edge.canvasPoint` + `edge.x`/`edge.y`; old `edge.edge` + `edge.d` map with identical rects. |
 | legacy corner booleans (`top_left`, `top_right`, `bottom_left`, `bottom_right`) | preserve-only | Accepted by the validators for v1 files; migration owns them. |
 
 In the workspace, a container that has the pin model shows the **pin** in its X/Y fields and edits the model (the anchor combo pins the same way the grid does; Fill drops the model back to the legacy stretch keyword).

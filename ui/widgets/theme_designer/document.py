@@ -445,10 +445,10 @@ class ThemeDocument(QObject):
                           source=None) -> bool:
         """Move/resize one container from the Stage.
 
-        When the container is a trunk whose group currently drives, the drag
-        takes ownership: the trunk's stored position is first refreshed to the
-        pin its group box resolves to (so nothing jumps), then the group driver
-        flips to ``trunk``. One revision, one undo step.
+        Prompt O: the write positions **this container's own box** only. A
+        branch follows its tie and a group box is derived by the resolver, so
+        a container edit never writes the group position and never changes
+        ``positionDriver``. One revision, one undo step.
         """
         container = self.container(container_id)
         if container is None:
@@ -456,46 +456,23 @@ class ThemeDocument(QObject):
         before = copy.deepcopy(container)
         canvas = self._canvas_size()
         containers = self.containers()
-        styles = self.groups()
         index = self.container_index(container_id)
-        trunk = geometry.group_tree(containers)[3].get(
-            str(container_id or ""))
-        style = styles.get(trunk) if trunk else None
-        style = style if isinstance(style, dict) else {}
-        flip = (trunk == str(container_id or "")
-                and str(style.get("positionDriver") or "trunk") == "group")
-        if flip:
-            scene = geometry.resolve_scene(containers, canvas, styles=styles)
-            layout = geometry.group_layout(containers, canvas, trunk, styles=styles)
-            box = geometry.group_rect_from_scene(scene, layout, trunk)
-            if box is not None:
-                edge = geometry.tie_edge(container.get("position"))
-                target_rect = (scene.get(str(edge.get("target")))
-                               if edge is not None else None)
-                container["position"] = geometry.position_from_rect(
-                    container.get("position"), box, canvas,
-                    target_rect=target_rect)
         geometry.apply_rect(container, rect, canvas, containers)
-        changed = container != before
-        if not changed and not flip:
+        if container == before:
             return False
         self._revision += 1
-        paths = []
-        if changed:
-            paths.append(("containers", index))
-        if flip:
-            style["positionDriver"] = "trunk"
-            paths.append(("groups", trunk, "positionDriver"))
-        self.changed.emit(tuple(paths), source)
+        self.changed.emit((("containers", index),), source)
         return True
 
     def set_group_rect(self, trunk_id: str, rect: dict, *,
                        source=None) -> bool:
-        """Move a group's box from the Stage (Prompt L).
+        """Move a group's box from the Stage.
 
-        The rect is the group box in canvas pixels. The stored group position
-        is rewritten so it resolves to exactly that box, seeded from the
-        position currently in force, and the group becomes the driver. One
+        Prompt O: a group box is derived, so a group move translates the
+        trunk's own box by the same delta and the members follow their ties.
+        Nothing is written to the group's stored position, and a legacy
+        ``positionDriver: "group"`` hands over to the trunk (the trunk is first
+        written where it already renders, so the switch never jumps). One
         revision, one undo step.
         """
         trunk = str(trunk_id or "")
@@ -506,21 +483,34 @@ class ThemeDocument(QObject):
         if layout is None:
             return False
         scene = geometry.resolve_scene(containers, canvas, styles=styles)
-        current = geometry.resolved_group_position(
-            containers, canvas, styles, trunk, scene, layout)
-        edge = geometry.tie_edge(current)
-        target_rect = scene.get(str(edge.get("target"))) \
-            if edge is not None else None
-        position = geometry.position_from_rect(
-            current, rect, canvas, target_rect=target_rect)
-        style = self._groups_mutable().setdefault(trunk, {})
-        before = copy.deepcopy(style)
-        style["position"] = position
-        style["positionDriver"] = "group"
-        if style == before:
+        box = geometry.group_rect_from_scene(scene, layout, trunk)
+        container = self.container(trunk)
+        current = scene.get(trunk)
+        if box is None or container is None or current is None:
+            return False
+        delta_x = float(rect.get("x", box["x"])) - float(box["x"])
+        delta_y = float(rect.get("y", box["y"])) - float(box["y"])
+        target = {"x": float(current["x"]) + delta_x,
+                  "y": float(current["y"]) + delta_y,
+                  "width": float(current["width"]),
+                  "height": float(current["height"])}
+        before = copy.deepcopy(container)
+        style = styles.get(trunk)
+        style = style if isinstance(style, dict) else {}
+        legacy = str(style.get("positionDriver") or "trunk") == "group"
+        geometry.apply_rect(container, target, canvas, containers)
+        changed = container != before
+        if not changed and not legacy:
             return False
         self._revision += 1
-        self.changed.emit((("groups", trunk),), source)
+        paths = []
+        if changed:
+            paths.append(("containers", self.container_index(trunk)))
+        if legacy:
+            self._groups_mutable().setdefault(trunk, {})["positionDriver"] = \
+                "trunk"
+            paths.append(("groups", trunk, "positionDriver"))
+        self.changed.emit(tuple(paths), source)
         return True
 
     # ── internals ────────────────────────────────────────────────────────────

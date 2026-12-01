@@ -457,15 +457,18 @@ goes; resizing then grows the box around the pin. The nine points are
 | `mode` | enum | `canvas` | `canvas` or `edge`. Only the active mode's payload drives rendering. Present only once the model is used. |
 | `canvas` | object | absent | `{aligned, anchor, x, y, offsets?}`. |
 | `canvas.aligned` | point / null | `null` | One of the nine points: the **canvas anchor**, i.e. the point of the canvas the box is tied to. It follows a canvas resize. `null` means the pin is the absolute `x`/`y`. |
-| `canvas.anchor` | point | `top_left` | Which point of the box is the pin. Independent of `aligned` (Prompt N). |
+| `canvas.anchor` | point | `top_left` | Which point of the box is the pin. Independent of `aligned` in the file. **Prompt O: in the Designer's Canvas mode there is no separate Point dropdown; the Align grid sets `anchor` to the same point as `aligned`.** A file that has `anchor` different from `aligned` still renders exactly as before, until the user edits the Align grid. |
 | `canvas.x` | number | `0` | px, −10000–10000. A signed offset from the canvas anchor when `offsets` is set and `aligned` is a point; otherwise the pin's absolute x. May be negative or beyond the canvas. |
 | `canvas.y` | number | `0` | Same, vertically. |
 | `canvas.offsets` | boolean | `false` | Prompt N marker. When true and `aligned` is a point, `x`/`y` are **offsets** from that canvas anchor rather than absolute coordinates. Absent preserves the round-4 meaning (pin exactly on the aligned point, `x`/`y` ignored), so old files render identically. |
-| `edge` | object | absent | `{anchor, edge, d, unit, target}`, plus the tie keys `targetPoint` and `axis` when it targets a container. An old `groupAlign` key is ignored on load and dropped. |
+| `edge` | object | absent | `{anchor, unit, target}` plus either `{canvasPoint, x, y}` (Prompt O canvas target) or `{edge, d}` (legacy canvas target), plus the tie keys `targetPoint` and `axis` when it targets a container. An old `groupAlign` key is ignored on load and dropped. |
 | `edge.anchor` | point | `top_left` | Which point of the box is the pin; it decides the axis the distance does **not** govern. |
-| `edge.edge` | enum | `left` | `top`, `bottom`, `left`, `right`. Which canvas edge `d` is measured from. Ignored by a tie (`target` = a container). |
-| `edge.d` | number | `0` | −10000–10000. Positive is inward from the edge, negative is outward (overlap allowed). In a tie it is a signed shift along `axis`. |
+| `edge.edge` | enum | `left` | **Legacy.** `top`, `bottom`, `left`, `right`. Which canvas edge `d` is measured from, for a canvas target. Ignored by a tie (`target` = a container). Prompt O writes `canvasPoint` + `x`/`y` instead; an old file maps with no change in rendered rect (see below). |
+| `edge.d` | number | `0` | **Legacy.** −10000–10000. Positive is inward from the edge, negative is outward (overlap allowed). In a tie it is a signed shift along `axis`. Prompt O writes `x`/`y`. Ties keep `d`. |
 | `edge.unit` | enum | `px` | `px` or `percent`. A percent is of the tied axis: canvas **width** for `left`/`right`, canvas **height** for `top`/`bottom`; in a tie it is of the **target's** width or height. |
+| `edge.canvasPoint` | point | `top_left` | **Prompt O canvas target.** One of the nine points of the canvas (order: `top_left`, `top`, `top_right`, `left`, `center`, `right`, `bottom_left`, `bottom`, `bottom_right`). The box's `anchor` sits on this point plus `x`/`y`. Replaces `edge.edge` + `edge.d`. The Designer labels it **Canvas point**. |
+| `edge.x` | number | `0` | −10000–10000. Signed offset on the canvas point's own axis sign (`sx` below). Clamped on type/spin/drag/paste/load from `POSITION_LIMITS`, no popup. Replaces `edge.d`. |
+| `edge.y` | number | `0` | −10000–10000. Same, vertically. Replaces `edge.d`. |
 | `edge.target` | string | `canvas` | `canvas` or another container's id. A container id makes this a **tie** (§5.1.2). An unknown id renders the canvas fallback and is kept as written. |
 | `edge.targetPoint` | point | = `anchor` | Tie only. Which point of the **target** the tie anchors to (the nine points). Written when the tie is created; absent on a canvas edge, where it is unused. |
 | `edge.axis` | enum | `x` | Tie only. Which axis `d` is spent along: `x` or `y`. The other axis follows `anchor` exactly as an edge does. |
@@ -480,10 +483,26 @@ rows are the canvas-targeted edge; a container target uses the tie rule in
 | `canvas`, `aligned` set, no `offsets` | `(aligned_x·W, aligned_y·H)` — x/y ignored | `pin − (ax·w, ay·h)` |
 | `canvas`, `aligned` set, `offsets: true` | `(aligned_x·W + sx·x, aligned_y·H + sy·y)` | `pin − (ax·w, ay·h)` |
 | `canvas`, `aligned` null | `(x, y)` | `pin − (ax·w, ay·h)` |
-| `edge` = `left` | `(d, ay·H)` | `pin − (ax·w, ay·h)` |
-| `edge` = `right` | `(W − d, ay·H)` | same |
-| `edge` = `top` | `(ax·W, d)` | same |
-| `edge` = `bottom` | `(ax·W, H − d)` | same |
+| `edge` `canvasPoint` + `x`/`y` | `(cx·W + sx·x, cy·H + sy·y)` | `pin − (ax·w, ay·h)` |
+| legacy `edge` = `left` | `(d, ay·H)` | `pin − (ax·w, ay·h)` |
+| legacy `edge` = `right` | `(W − d, ay·H)` | same |
+| legacy `edge` = `top` | `(ax·W, d)` | same |
+| legacy `edge` = `bottom` | `(ax·W, H − d)` | same |
+
+**Prompt O old→new mapping (identical rendered rects, `schema_version` unchanged).**
+Canvas mode is `anchor == aligned`. Edge-with-canvas-target is the same
+arithmetic. An old four-edge payload maps onto `canvasPoint` + `x`/`y`:
+
+| old `edge` | `canvasPoint` | `x` | `y` |
+|---|---|---|---|
+| `top` | `top` (Top center) | `(ax − 0.5)·W` | `d` |
+| `bottom` | `bottom` (Bottom center) | `(ax − 0.5)·W` | `d` |
+| `left` | `left` (Middle left) | `d` | `(ay − 0.5)·H` |
+| `right` | `right` (Middle right) | `d` | `(ay − 0.5)·H` |
+
+(the offset on the free axis is `0` whenever the old anchor was centred on it,
+the common case). The resolver reads both shapes; `schema_version` is **not**
+bumped (Prompt O adds only optional keys).
 
 The offset signs are `sx = −1` when the canvas anchor's x fraction is 1
 (`top_right`/`right`/`bottom_right`), otherwise `+1`; `sy = −1` when its y
@@ -560,14 +579,13 @@ A group is resolved in two phases, once per container list:
 
 Consequences worth knowing:
 
-- Centring the root centres the **pair**, not the root's own rectangle.
+- **Prompt O:** centring the root centres the **root's own rectangle**, not the pair. The group box is *derived*; a container's position places only its own box, and tied branches follow. Centring the **group** (Group tab, grid = centre) centres the union box.
 - Gap and order survive a member resize; a negative `d` is legal and simply
   makes the union box smaller than the sum of the members.
 - Min/Max are applied before the box is measured.
 - Hidden members are not painted and do not grow the box. Zero-opacity members still count.
 - Nothing is clamped, and floats are rounded once, at paint.
-- The driver's pin in the Designer is the **box** pin, so an edit that says
-  "keep the pin where it is" cannot shift the group.
+- The group's pin in the Group tab is a **virtual point of the derived box**; an offset edit translates the trunk and the members follow their ties.
 
 The resolver is `container_geometry.resolve_scene` in Python, `_resolveScene` in
 `display/display.js`, and the same function in the mirror in
@@ -584,6 +602,14 @@ converts that tie to the canvas at its last rendered position and keeps the
 group's driver; deleting the trunk drops its group style and converts each
 surviving member to the canvas at its last rendered position. Each of those is
 one document revision.
+
+**Prompt O.** The group box is derived; a container edit never writes group
+position and never changes `positionDriver`. `positionDriver` is legacy-only:
+a stored `"group"` still wins on load (identical render); the first group-tab
+edit hands over to `"trunk"` in the same revision, writing the trunk where it
+already renders so nothing jumps; old `position`, `mode`, `edge` inside a
+group are read for compatibility and ignored. No extra migration. Dropping
+`positionDriver` entirely needs user approval.
 
 #### 5.1.3 Number-box bounds (Prompt N)
 
@@ -742,7 +768,9 @@ A group (a trunk plus every member joined to it by a valid tie) can be drawn
 as one container — a picture mat behind several photos.
 
 - The switch is `group_background` on the **root**, default `false`, stored even
-  when the root has no members.
+  when the root has no members. **Prompt O:** the control is labelled
+  **Share background** and lives in the **Group tab** (not the container
+  Position panel); the stored field and rendering are unchanged.
 - When on, the root's own `container_background` / `background` / `border` /
   `border_padding` / `border_radius` / `box_shadow` / `border_shadow` /
   `backdrop_filter` are painted **once**, over the union box (the smallest
@@ -776,14 +804,14 @@ map is additive and optional, old files still load, and no migration runs.
 | `groups.<id>.name` | string | trunk id | Group label. |
 | `groups.<id>.visible` | boolean | `true` | Group visibility; members keep their own. |
 | `groups.<id>.layer` | integer | trunk layer | Layer of the group box (editing aid). |
-| `groups.<id>.positionDriver` | enum | `trunk` | `trunk` or `group`. Who owns the box's placement. |
+| `groups.<id>.positionDriver` | enum | `trunk` | **Legacy.** `trunk` or `group`. A stored `"group"` still wins on load; a group edit hands over to `trunk` in one revision; container edits never change it. Dropping it needs user approval (Prompt O). |
 | `groups.<id>.opacity` | number | `1` | Group frame opacity, 0–1. |
 | `groups.<id>.fill` | paint | `transparent` | Group frame fill. Written only when authored. |
 | `groups.<id>.border` | border | `none` | Group frame border. |
 | `groups.<id>.shadow` | shadow | `none` | Group frame shadow. |
 | `groups.<id>.backdrop` | filter | `none` | Group frame backdrop. |
 | `groups.<id>.padding` | length | `0` | Grows the union box on every side; the driver places the grown box. |
-| `groups.<id>.position` | object | absent | Same pin model as a container `position` (§5.1.1). Canvas mode: nine-point anchor + x/y. Edge mode: tie to a container **outside** this group's own tree; a target inside the tree is rejected. No Size. |
+| `groups.<id>.position` | object | absent | **Legacy.** Same pin model as a container `position` (§5.1.1). Read for compatibility when `positionDriver` is `"group"`; never written by Prompt O. No Size. |
 
 Paint order is outer group fill/border first, then nested group fill/border,
 then each member's own fill, border and text. A group with its own paint

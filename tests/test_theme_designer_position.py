@@ -382,7 +382,9 @@ def test_the_position_heading_shows_the_canvas_controls(qapp):
     assert ui["rows"]["align"].isVisibleTo(editor)
     assert ui["rows"]["x"].isVisibleTo(editor)
     assert ui["rows"]["y"].isVisibleTo(editor)
-    assert not ui["rows"]["edge"].isVisibleTo(editor)
+    # Prompt O: Canvas mode has no Point row, no Edge row and no Distance.
+    assert not ui["rows"]["point"].isVisibleTo(editor)
+    assert not ui["rows"]["canvas_point"].isVisibleTo(editor)
     assert not ui["rows"]["distance"].isVisibleTo(editor)
     editor.close()
 
@@ -391,13 +393,13 @@ def test_clicking_the_grid_sets_the_canvas_anchor(qapp):
     editor = _editor(qapp)
     _click_grid(qapp, editor, "center")
     canvas = _stored(editor)["canvas"]
-    # The default (legacy top-left pin) point is preserved: the grid names the
-    # canvas anchor, and the offsets start at zero (Prompt N).
-    assert canvas == {"aligned": "center", "anchor": "top_left",
+    # Prompt O: the grid names both points — the canvas anchor *and* the box
+    # point — so the box's centre lands on the canvas centre with no offsets.
+    assert canvas == {"aligned": "center", "anchor": "center",
                       "offsets": True, "x": 0, "y": 0}
     assert _stored(editor)["mode"] == "canvas"
     rect = _rect(_stored(editor))
-    assert (rect["x"], rect["y"]) == pytest.approx((960.0, 540.0))
+    assert (rect["x"], rect["y"]) == pytest.approx((660.0, 340.0))
     editor.close()
 
 
@@ -497,11 +499,11 @@ def test_switching_to_edge_keeps_the_pinned_axis(qapp):
 
     stored = _stored(editor)
     assert stored["mode"] == "edge"
-    # The canvas point (top-left, inherited from the legacy payload) is
-    # pinned to the left edge: the pin sits at 960, so d = 960 keeps the
-    # box's x exactly where it was.
-    assert stored["edge"] == {"anchor": "top_left", "edge": "left", "d": 960,
-                              "unit": "px", "target": "canvas"}
+    # Prompt O: the switch seeds the shared nine-point shape — canvas point
+    # top-left plus the pin's own coordinates — so the rectangle is unchanged.
+    assert stored["edge"] == {"anchor": "center", "canvasPoint": "top_left",
+                              "x": 960, "y": 540, "unit": "px",
+                              "target": "canvas"}
     after = editor._position_state()["rect"]
     assert after["x"] == pytest.approx(before["x"])
     # One edit, one change: the whole position object is a single write.
@@ -549,31 +551,52 @@ def test_both_mode_payloads_survive_a_round_trip(qapp):
     editor.close()
 
 
-def test_edge_mode_swaps_the_distance_label_with_the_axis(qapp):
+def test_edge_mode_shows_the_canvas_point_and_offsets(qapp):
     editor = _editor(qapp)
     ui = _position(editor)
     ui["mode"].changed.emit("edge")
     qapp.processEvents()
-    assert ui["rows"]["distance"].label() == "X"
+    # Prompt O: an Edge payload with a canvas target has a nine-point Point
+    # control, a nine-point Canvas point control and X/Y — no Distance.
+    assert ui["rows"]["point"].isVisibleTo(editor)
+    assert ui["rows"]["canvas_point"].isVisibleTo(editor)
+    assert ui["rows"]["x"].isVisibleTo(editor)
+    assert ui["rows"]["y"].isVisibleTo(editor)
     assert not ui["rows"]["align"].isVisibleTo(editor)
-
-    ui["edge"].set_value("top", emit=True)
-    qapp.processEvents()
-    assert ui["rows"]["distance"].label() == "Y"
-    assert _stored(editor)["edge"]["edge"] == "top"
+    assert not ui["rows"]["distance"].isVisibleTo(editor)
     editor.close()
 
 
-def test_a_percent_distance_round_trips_through_the_field(qapp):
+def test_the_edge_point_and_canvas_point_dropdowns_have_nine_items(qapp):
     editor = _editor(qapp)
     ui = _position(editor)
     ui["mode"].changed.emit("edge")
     qapp.processEvents()
-    ui["distance"].set_value("10%", emit=True)
+    expected = ["Top left", "Top center", "Top right", "Middle left",
+                "Center", "Middle right", "Bottom left", "Bottom center",
+                "Bottom right"]
+    assert [option.label for option in ui["point"]._options] == expected
+    assert [option.label for option in ui["canvas_point"]._options] == expected
+    editor.close()
+
+
+def test_editing_edge_xy_moves_the_pin_without_changing_the_canvas_point(qapp):
+    editor = _editor(qapp)
+    ui = _position(editor)
+    ui["mode"].changed.emit("edge")
+    qapp.processEvents()
+    ui["canvas_point"].set_value("bottom_left", emit=True)
+    qapp.processEvents()
+    ui["x"].set_value(200, emit=True)
+    ui["y"].set_value(20, emit=True)
     qapp.processEvents()
     edge = _stored(editor)["edge"]
-    assert (edge["d"], edge["unit"]) == (10, "percent")
-    assert ui["distance"].value() == "10%"
+    assert edge["canvasPoint"] == "bottom_left"
+    assert (edge["x"], edge["y"]) == (200, 20)
+    # The box's top-left sits 200 px right of / 20 px above the canvas
+    # bottom-left (the anchor is top-left in this default payload).
+    rect = _rect(_stored(editor))
+    assert (rect["x"], rect["y"]) == pytest.approx((200.0, 1080.0 - 20))
     editor.close()
 
 

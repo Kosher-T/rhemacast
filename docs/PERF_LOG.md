@@ -138,3 +138,10 @@ update); it is reported, not optimized. The offset-edit p95 of 19.77 ms is a
 settled-edit number, not a drag frame, and remains above the 16 ms frame
 budget; it is reported, not optimized. No root-cause rows are added because
 the owner has not accepted the results yet.
+
+Prompt O (all pending owner acceptance; keyed updates only, no panel rebuild):
+
+| Date | Action | Build / commit | Method | Before (ms) | After (ms) | Accepted by owner |
+|---|---|---|---|---|---|---|
+| 2026-12-01 | Group drag on a tied member, real mouse through Qt loop | Prompt O uncommitted | 8 frames after press; median / p95 per frame; `ContainerWorkspace` offscreen | 3.11 / 4.05 (Prompt N baseline) | **3.19 / 3.92** | pending |
+| 2026-12-01 | Container/trunk no longer writes group position | Prompt O uncommitted | source check + `test_a_container_edit_writes_no_group_state` | wrote group path / flipped `positionDriver` | no group write; driver unchanged | pending |

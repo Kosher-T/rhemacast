@@ -55,8 +55,8 @@ decision 6.
 | `type` | **Parameter** (Identity) | What the container shows, so it sits with the container's identity; one pill group, no dropdown. |
 | `slot` | Subparameter of Type | It only names a slot for `custom`; it has no meaning for the other four types. |
 | `show_verse_numbers` | Subparameter of Type | It only applies to `verse`; the number's look lives in the Stage bar's text panel (Verse numbers). |
-| `group_background`, `group_padding`, `group_padding_px` | Parameter + subparameters under Position | They describe a group mat, and the group is a property of how the box is placed. Shown only on a group's trunk. |
-| `groups.<trunk>` | Separate **Group** page, opened from the Groups list beside the Stage, plus a Group section on the Container page | Identity (name), Visible, Layer, Opacity, Fill, Border, Effects, Padding and the group's Canvas/Edge position. No text properties and no Size. The position section shows `Set by trunk <id>` while the trunk drives; editing any field there makes the group the driver (Prompt L). Groups never appear in the containers list. |
+| `group_background`, `group_padding`, `group_padding_px` | **Share background** + subparameters on the **Group tab** | They describe a group mat. Prompt O moves **Share background** off the container Position panel onto the Group page. The stored fields (on the trunk) and rendering are unchanged. |
+| `groups.<trunk>` | Separate **Group** page, opened from the Groups list beside the Stage | A **group dropdown** plus Identity (name), Visible, Layer, Opacity, Fill, Border, Effects, optional padding, **Share background**, and **Position**. No text properties and no Size. Prompt O removes all group controls from the Container page. Group Position has no Mode switch and no Point/Edge: only a nine-point Align grid and Offset X / Offset Y; the matching virtual group point is pinned; editing translates the trunk only; nothing jumps. `positionDriver` is legacy-only. Groups never appear in the containers list. |
 | `label` | Not a control | It only repeated the id; the field is kept in the document, the row is gone (§3). |
 
 The trap is grouping by *topic* instead of by *dependency*. "Border padding"
@@ -200,21 +200,21 @@ Size          Width                            [parameter, chevron, inline]
               Overflow                         [parameter, stacked]
 Position      Mode                             [parameter, stacked: Canvas / Edge]
               Tie not applied: …               [note; only on a dangling tie]
-              Aligned as a group with …        [note; only on a group's root]
-              Share background across group    [parameter switch, inline; group root only]
-              └ Padding / Pad px               [subparameters; when sharing]
-              Tie to                           [parameter, stacked: Canvas / an id]
-              Align                            [parameter, inline: 3×3 canvas-anchor grid]
+              Tie to                           [parameter, stacked: Canvas / an id; edge only]
+              Align                            [parameter, inline: 3×3 canvas-anchor grid;
+                                                canvas mode — sets both points, zeroes offsets]
               Point                            [parameter, stacked: the nine points of
-                                                this box; "My point" on a tie]
-              Edge                             [parameter, stacked; canvas target only]
-              X / Y                            [parameters, inline; signed offsets from
-                                                the canvas anchor when offsets are on,
-                                                or the edge distance in edge mode]
+                                                this box; edge mode only; "My point" on a tie]
+              Canvas point                     [parameter, stacked: nine-point canvas
+                                                target; edge + canvas only; replaces Edge]
+              X / Y                            [parameters, inline; canvas: signed offsets;
+                                                edge + canvas: edge.x / edge.y;
+                                                −10000–10000, clamped, no popup]
               Target point                     [parameter, stacked; tie only]
               Direction                        [parameter, inline: X / Y; tie only]
               Distance                         [parameter, inline: d; tie only]
-              Group                            [parameter, stacked switch; tie only]
+(Prompt O: no Group section and no Share background on the Container page; no
+ group Mode/Point/Edge here.)
 Fill          Container bg                     [parameter, stacked paint]
 Border        Border (style)                   [parameter, chevron, stacked,
                                                 default expanded]
@@ -250,13 +250,13 @@ and a per-side "Radius" that wrote `border.radius`, while the container's
 screen. Both are gone (round 3b); a stored `border.radius` is preserved
 untouched and is simply no longer editable there.
 
-**Position (round 4, Prompt N).** The heading holds two independent choices
-and one pin: the 3×3 **Align** grid names a point of the canvas, **Point** names
-one of the nine points of the container's own box, and the pin sits at
-`canvas anchor + signed offset`. Positive offsets point inward from an edge
-anchor and right/down from a middle anchor. Two modes — **Canvas** (pin on a
-canvas anchor with offsets, or a free x/y) and **Edge** (a distance in from one
-canvas edge) — and both payloads stay in the file so switching back restores
+**Position (round 4, Prompt N; Prompt O).** Canvas mode has one choice and
+offsets: the 3×3 **Align** grid names a point of the canvas **and** sets the
+matching container point; **no separate Canvas-mode Point dropdown**; X/Y are
+signed offsets (positive inward from an edge anchor, right/down from a middle
+anchor). Edge mode keeps **Point** (nine) and, for a canvas target, **Canvas
+point** (nine) + X/Y; `d` is replaced by X/Y; old four-edge values map with
+identical rects. Both payloads stay in the file so switching back restores
 them. Dragging on the Stage rewrites only the offsets; the anchor and point
 never move, and the box grows away from the point on any resize. The canvas
 edges are the single source of the arithmetic
@@ -266,18 +266,17 @@ keeps the legacy anchor arithmetic and is never rewritten on load; its
 rectangle is shown as a top-left pin and the first edit stores the model.
 
 Only the active mode's rows are shown. The 3×3 grid is **dormant** (no
-selection) whenever the canvas anchor is free; clicking a cell sets it and
-zeroes the offsets (re-clicking the selected cell zeroes them again). Editing
-X/Y changes an offset, and Point changes the box's own point; neither clears
-the grid. With a free pin, X/Y are absolute coordinates.
+selection) whenever the canvas anchor is free; clicking a cell sets it, sets
+the box point to the same, and zeroes the offsets (re-clicking zeroes again).
+Editing X/Y changes an offset; it never moves the grid or point. **Prompt O: a
+container edit never changes group state or `positionDriver`.**
 
 **Position (rounds 5–6).** A container-targeted edge is a tie: the box keeps its
 size and takes its origin from the target. `Tie to` picks the target,
 `Target point` picks the point on it, `Direction` says which axis the distance
-is spent along, and `Group` joins the container to the target's group so the
-whole group is placed as one bounding box. The rows are hidden when they cannot
-apply and keep their values, the resolver is still the single one in both
-languages, and the reasoning is decision 10 below
+is spent along, and **Canvas point** pins one of nine canvas points. The rows are hidden when
+they cannot apply and keep their values, the resolver is still the single one
+in both languages, and the reasoning is decision 10 below
 (`docs/theme_designer_spec.md` §9.7.2 holds the rule set).
 
 ### Old → new names
@@ -295,7 +294,7 @@ changed.
 | Max height | **Max** | Size ▸ Height ▸ subparameter |
 | **Label** | **removed** (row only) | Identity; the stored `label` field survives — see decision 4 |
 | — | **Type** (+ Slot / Verse numbers) | New in round 7, directly under Rename; the five content types replace the multi-block container |
-| — | **Share background across group** | New in round 7, under the group note in Position |
+| — | **Share background** | New in round 7; **Prompt O moves it to the Group page** |
 | Radius | **Radius**, moved | From the Shape heading to Border ▸ subparameter, after Pad |
 | — | **Position** heading | New in round 4, between Size and Fill (`position.mode` / `canvas` / `edge`) |
 | Corner radius (in the Border popup) | **removed** | Duplicate of Radius; it wrote `border.radius`, which the container's `border_radius` overrides — see decision 1 |
@@ -550,6 +549,12 @@ panel rather than inventing a second layout:
   placed by its bounding box from then on, so the movement *is* the result;
   seeding or compensating would only make the first drag behave differently
   from every later one.
+
+**Prompt O supersedes the group-join wording above.** There is no `Group`
+switch on a tie; groups are derived, **groups are never tie targets**, and the
+container-target tie rows are Point / Tie to / Target point / Direction /
+Distance. Container-target ties keep their existing four-edge behaviour when
+asked; the nine-point `canvasPoint` + X/Y applies to a **canvas** target.
 
 ---
 

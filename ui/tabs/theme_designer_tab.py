@@ -348,6 +348,8 @@ class ThemeDesignerTab(QWidget):
         self._properties_panel = ThemePropertyEditor()
         self._properties_panel.container_selected.connect(
             self._on_container_selected)
+        self._properties_panel.group_selected.connect(
+            self._on_group_selected)
         self._properties_panel.block_selected.connect(
             self._on_block_selected)
         left_layout.addWidget(self._properties_panel)

@@ -1450,12 +1450,16 @@ def _validate_canvas_position(raw: Any, *, path: str,
 
 def _validate_edge_position(raw: Any, *, path: str,
                             report: ThemeReport) -> dict:
-    """The ``edge`` mode payload: a distance in from one edge.
+    """The ``edge`` mode payload.
 
-    ``target`` is the canvas (``canvas``) or another container's id (the tie,
-    round 5); ``targetPoint``/``axis`` belong to the tie. The old round-6
-    ``groupAlign`` switch is gone (Prompt L): a file that still carries it
-    loads without error and the key is ignored.
+    A canvas target stores ``canvasPoint`` plus signed offsets ``x``/``y``
+    (Prompt O), the same arithmetic as Canvas mode. Older files store one of
+    four ``edge`` names plus a distance ``d``; both shapes stay valid and the
+    resolver maps the old one to an identical rectangle. ``target`` is the
+    canvas (``canvas``) or another container's id (the tie, round 5);
+    ``targetPoint``/``axis`` belong to the tie. The old round-6 ``groupAlign``
+    switch is gone (Prompt L): a file that still carries it loads without error
+    and the key is ignored.
     """
     if not isinstance(raw, dict):
         report.warn(path, "edge position must be an object",
@@ -1485,11 +1489,23 @@ def _validate_edge_position(raw: Any, *, path: str,
     if raw.get("axis") is not None:
         out["axis"] = coerce_enum(raw.get("axis"), ("x", "y"), "x",
                                   path=f"{path}.axis", report=report)
+    # Prompt O: a canvas-targeted edge names a nine-point canvas point and two
+    # signed offsets, so Canvas mode and Edge mode share one resolver path.
+    if raw.get("canvasPoint") is not None:
+        out["canvasPoint"] = coerce_enum(
+            raw.get("canvasPoint"), POSITION_POINTS, "top_left",
+            path=f"{path}.canvasPoint", report=report)
+    for axis in ("x", "y"):
+        if raw.get(axis) is not None:
+            out[axis] = coerce_number(
+                raw.get(axis, 0), 0, POSITION_LIMITS[0], POSITION_LIMITS[1],
+                path=f"{path}.{axis}", report=report, label=axis)
     # `groupAlign` is the retired round-6 switch. It is accepted (a file that
     # still has it must load) but never written back: the group-position model
     # replaces it, so the key is ignored rather than preserved.
     extra = set(raw) - {"anchor", "edge", "d", "unit", "target",
-                        "targetPoint", "axis", "groupAlign"}
+                        "targetPoint", "axis", "groupAlign",
+                        "canvasPoint", "x", "y"}
     if extra:
         report.note(path, "ignoring unknown edge position keys",
                     sorted(extra))

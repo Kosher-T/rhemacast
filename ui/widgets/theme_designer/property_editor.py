@@ -245,10 +245,9 @@ CONTAINER_LAYOUT = [
     # Position is a compound control (mode switch, pin grid, pin fields), so it
     # builds its own rows instead of naming one spec per key. Same tier rules:
     # inline controls sit in the shared value column, wide ones span the row.
+    # Prompt O: every group control (including Share background and the group
+    # position) lives on the Group page, never here.
     {"group": "Position", "state_key": "position", "builder": "position"},
-    # A group is derived from the tie tree; only its position is stored. The
-    # section is hidden unless the selected container is a group trunk.
-    {"group": "Group", "state_key": "group", "builder": "group_position"},
     {"group": "Fill", "state_key": "fill", "rows": [
         {"path": ("container_background",), "label": "Container bg",
          "kind": "paint", "full": True},
@@ -288,6 +287,11 @@ CONTAINER_LAYOUT = [
 # members plus padding. Paint rows are the group's own style, not the trunk's
 # shared background (which keeps its old meaning for older files).
 GROUP_LAYOUT = [
+    # Prompt O: the group selector sits above every section, so the page can
+    # switch groups without leaving it.
+    {"group": "Group", "state_key": "group.pick", "rows": [
+        {"kind": "group_selector"},
+    ]},
     {"group": "Identity", "state_key": "group.identity", "rows": [
         {"path": ("name",), "label": "Name", "kind": "text"},
     ]},
@@ -318,6 +322,11 @@ GROUP_LAYOUT = [
         {"path": ("padding",), "label": "Padding", "kind": "length",
          "units": ["px"]},
     ]},
+    # Share background is stored on the trunk container (`group_background`,
+    # `group_padding`, `group_padding_px`) and moved here from the container
+    # Position section (Prompt O); the paths are unchanged.
+    {"group": "Share background", "state_key": "group.share",
+     "builder": "group_background"},
     {"group": "Position", "state_key": "group.position",
      "builder": "group_position"},
 ]
@@ -570,6 +579,8 @@ class ThemePropertyEditor(QWidget):
     theme_changed = pyqtSignal(dict)
     #: Request only: the Designer tab owns the actual selected container.
     container_selected = pyqtSignal(str)
+    #: Request only: the Group page's own dropdown chose another trunk.
+    group_selected = pyqtSignal(str)
     #: Request only: the Animations panel target follows this block.
     block_selected = pyqtSignal(str)
 
@@ -824,9 +835,16 @@ class ThemePropertyEditor(QWidget):
                     if tuple(path)[:1] == ("groups",):
                         path[1] = trunk
                         self._set_widget_value(widget, spec, self._get(path))
+                # Share background is stored on the trunk container, so its
+                # mutable prefix follows the group selection too (Prompt O).
+                index = self._trunk_index()
+                if self._group_bg is not None and index is not None:
+                    self._group_bg["prefix"][1] = int(index)
             finally:
                 self._loading = False
+            self._sync_group_background()
             self._sync_group_position()
+            self._sync_group_selector()
 
     def document_group_ids(self) -> list[str]:
         if self._document is not None:
@@ -834,6 +852,48 @@ class ThemePropertyEditor(QWidget):
         from ui.widgets.theme_designer import container_geometry as geometry
         groups = geometry.nested_groups(self._containers())
         return [trunk for trunk, members in groups.items() if len(members) > 1]
+
+    def _trunk_index(self) -> Optional[int]:
+        """The container index of the selected group's trunk."""
+        trunk = str(self._selected_group or "")
+        for index, container in enumerate(self._containers()):
+            if isinstance(container, dict) \
+                    and str(container.get("id", "")) == trunk:
+                return index
+        return None
+
+    def _add_group_selector(self, section: PropertySection) -> None:
+        """A dropdown of every group, so the page can switch without leaving."""
+        selector = CompactDropdown([], self._selected_group, variant="field")
+        row = PropertyRow("Group", selector, label_width=76, full_width=True)
+        row.set_disclosure(False, reserve=True)
+        section.add_row(row)
+        self._group_selector = selector
+        selector.changed.connect(self._on_group_selector_changed)
+        self._sync_group_selector()
+
+    def _sync_group_selector(self) -> None:
+        selector = self._group_selector
+        if selector is None:
+            return
+        options = []
+        for trunk in self.document_group_ids():
+            style = self._group_style(trunk)
+            name = str(style.get("name") or trunk)
+            options.append(ChoiceOption(trunk, name))
+        value = self._selected_group
+        if value and value not in [option.value for option in options]:
+            options.append(ChoiceOption(value, value))
+        selector.set_options(options, value=value)
+
+    def _on_group_selector_changed(self, trunk: str) -> None:
+        if self._loading:
+            return
+        trunk = str(trunk or "")
+        if not trunk or trunk == self._selected_group:
+            return
+        self.set_selected_group(trunk)
+        self.group_selected.emit(trunk)
 
     def selected_block(self) -> str:
         return self._block
@@ -969,6 +1029,7 @@ class ThemePropertyEditor(QWidget):
         self._type_controls = {}
         self._group_bg: Optional[dict] = None
         self._group_position: Optional[dict] = None
+        self._group_selector: Optional[Any] = None
         #: Text page only: mutable bindings rebound on selection (Prompt J).
         self._bound_paths: list[list] = []
         self._bound_widgets: list[tuple[QWidget, dict, list]] = []
@@ -1300,6 +1361,8 @@ class ThemePropertyEditor(QWidget):
                 self._add_position_rows(section, prefix)
             elif entry.get("builder") == "group_position":
                 self._add_group_position_rows(section)
+            elif entry.get("builder") == "group_background":
+                self._add_group_background_rows(section, self._trunk_index())
             for spec in entry.get("rows") or []:
                 self._add_container_item(section, spec, prefix)
             self._layout.addWidget(section)
@@ -1317,6 +1380,9 @@ class ThemePropertyEditor(QWidget):
             return
         if kind == "content_type":
             self._add_type_block(section, prefix)
+            return
+        if kind == "group_selector":
+            self._add_group_selector(section)
             return
         # A member of a group that shares its background paints none of its
         # own: say where the look comes from instead of offering dead controls
@@ -1560,14 +1626,21 @@ class ThemePropertyEditor(QWidget):
             return members[0]
         return ""
 
-    def _add_group_background_rows(self, section: PropertySection) -> None:
+    def _add_group_background_rows(self, section: PropertySection,
+                                   trunk_index: Optional[int] = None) -> None:
         """Share the group's look, with optional padding.
 
-        The rows exist on every container and are shown only on a group root
-        with members; that keeps selection a value rebind (Prompt J).
+        Prompt O: the controls moved from the container Position section to the
+        Group page, but the values are still stored on the **trunk container**
+        (``group_background``, ``group_padding``, ``group_padding_px``), so no
+        file migration is involved. ``trunk_index`` is the mutable container
+        index the group page currently points at.
         """
-        prefix = self._container_prefixes[0] if self._container_prefixes \
-            else list(self._prefix())
+        if trunk_index is not None:
+            prefix = ["containers", int(trunk_index)]
+        else:
+            prefix = (self._container_prefixes[0]
+                      if self._container_prefixes else list(self._prefix()))
         share = Switch(bool(self._get(
             self._joined_path(prefix, ("group_background",)))))
         stored_pad = self._get(
@@ -1585,6 +1658,8 @@ class ThemePropertyEditor(QWidget):
         for row in (share_row, pad_row, px_row):
             row.set_disclosure(False, reserve=True)
             section.add_row(row)
+        self._page_rows.append(share_row)
+        self._page_rows.append(pad_row)
         self._page_rows.append(px_row)
         self._group_bg = {
             "prefix": prefix, "share": share, "pad": pad, "px": pad_px,
@@ -1592,12 +1667,8 @@ class ThemePropertyEditor(QWidget):
         }
 
         def sync_visible() -> None:
-            members = geometry.group_members(self._containers(),
-                                             self.container_id())
-            root = bool(members and members[0] == self.container_id()
-                        and len(members) > 1)
-            share_row.setVisible(root)
-            on = root and bool(share.value())
+            # On the Group page the selected trunk always has members.
+            on = bool(share.value())
             pad_row.setVisible(on)
             px_row.setVisible(on and bool(pad.value()))
 
@@ -1638,12 +1709,7 @@ class ThemePropertyEditor(QWidget):
         value = self._get(self._joined_path(prefix, ("group_padding_px",)))
         controls["px"].set_value(
             schema.GROUP_PADDING_DEFAULT if value is None else value)
-        members = geometry.group_members(self._containers(),
-                                         self.container_id())
-        root = bool(members and members[0] == self.container_id()
-                    and len(members) > 1)
-        controls["share_row"].setVisible(root)
-        on = root and bool(controls["share"].value())
+        on = bool(controls["share"].value())
         controls["pad_row"].setVisible(on)
         controls["px_row"].setVisible(on and bool(controls["pad"].value()))
 
@@ -1678,28 +1744,42 @@ class ThemePropertyEditor(QWidget):
         ("bottom_left", "Bottom left"), ("bottom", "Bottom"),
         ("bottom_right", "Bottom right"),
     )
+    #: Prompt O: the nine canvas targets, named in full for the Edge controls.
+    #: Order is fixed: Top left, Top center, Top right, Middle left, Center,
+    #: Middle right, Bottom left, Bottom center, Bottom right.
+    _CANVAS_POINT_LABELS = (
+        ("top_left", "Top left"), ("top", "Top center"),
+        ("top_right", "Top right"), ("left", "Middle left"),
+        ("center", "Center"), ("right", "Middle right"),
+        ("bottom_left", "Bottom left"), ("bottom", "Bottom center"),
+        ("bottom_right", "Bottom right"),
+    )
     _EDGE_LABELS = (("top", "Top"), ("bottom", "Bottom"),
                     ("left", "Left"), ("right", "Right"))
 
     def _add_position_rows(self, section: PropertySection,
                            prefix: tuple) -> None:
-        """Mode switch, 3×3 align grid, pin point, pin coordinates.
+        """Mode switch, align grid, canvas target and pin coordinates.
 
-        The section writes ``position.mode``/``canvas``/``edge`` as one object,
-        so every edit — including a mode switch — is a single change. A legacy
-        file has no payload: its live rectangle is shown as a top-left pin and
-        the first edit freezes that pin into the document.
+        Canvas mode (Prompt O): the Align grid alone names the canvas point
+        **and** the matching container point, so there is no second Point
+        dropdown. Edge mode with a canvas target names a nine-point canvas
+        point plus X/Y; Edge mode with a container target is the tie. The
+        section writes ``position.mode``/``canvas``/``edge`` as one object, so
+        every edit — including a mode switch — is a single change.
         """
         mode = SegmentedToggle([ChoiceOption("canvas", "Canvas"),
                                 ChoiceOption("edge", "Edge")], "canvas")
         grid = AnchorPicker("top_left", allow_fill=False, dormant=True,
                             accessible_name="Align position")
         point = CompactDropdown(
-            [ChoiceOption(value, label) for value, label in self._POINT_LABELS],
+            [ChoiceOption(value, label)
+             for value, label in self._CANVAS_POINT_LABELS],
             "top_left", variant="field")
-        edge = CompactDropdown(
-            [ChoiceOption(value, label) for value, label in self._EDGE_LABELS],
-            "left", variant="field")
+        canvas_point = CompactDropdown(
+            [ChoiceOption(value, label)
+             for value, label in self._CANVAS_POINT_LABELS],
+            "top_left", variant="field")
         low, high = schema.POSITION_LIMITS
         x_field = NumberField(0, minimum=low, maximum=high, step=1,
                               label="Pin x")
@@ -1734,11 +1814,6 @@ class ThemePropertyEditor(QWidget):
                 self._page_rows.append(row)
             rows[key] = row
 
-        # Shared group background: the toggle lives on the trunk, directly
-        # under the marker, and only when there is a group to share with.
-        # Built for every container and hidden off the trunk, so a selection
-        # never changes the Position section's row structure.
-        self._add_group_background_rows(section)
         add("Mode", mode, full=True, key="mode")
         # A note, not a control: it has no row chrome and never takes width
         # from the fields (docs/PANEL_ORGANIZATION.md §2).
@@ -1746,7 +1821,7 @@ class ThemePropertyEditor(QWidget):
         add("Tie to", tie, full=True, key="tie")
         add("Align", grid, key="align")
         add("Point", point, full=True, key="point")
-        add("Edge", edge, full=True, key="edge")
+        add("Canvas point", canvas_point, full=True, key="canvas_point")
         add("X", x_field, key="x")
         add("Y", y_field, key="y")
         add("Target point", target_point, full=True, key="target_point")
@@ -1754,14 +1829,14 @@ class ThemePropertyEditor(QWidget):
         add("Distance", distance, key="distance")
 
         self._position = {"mode": mode, "grid": grid, "point": point,
-                          "edge": edge, "x": x_field, "y": y_field,
-                          "distance": distance, "tie": tie,
+                          "canvas_point": canvas_point, "x": x_field,
+                          "y": y_field, "distance": distance, "tie": tie,
                           "target_point": target_point, "axis": axis,
                           "marker": marker, "rows": rows}
         mode.changed.connect(self._on_position_mode)
         grid.activated.connect(self._on_position_align)
         point.changed.connect(self._on_position_point)
-        edge.changed.connect(self._on_position_edge)
+        canvas_point.changed.connect(self._on_position_canvas_point)
         tie.changed.connect(self._on_position_tie)
         target_point.changed.connect(self._on_position_target_point)
         axis.changed.connect(self._on_position_axis)
@@ -1894,25 +1969,29 @@ class ThemePropertyEditor(QWidget):
     def _sync_position(self) -> None:
         ui = self._position
         if ui is None:
+            self._sync_group_position()
             return
         state = self._position_state()
         canvas, edge = state["canvas"], state["edge"]
         mode = state["mode"]
         aligned = canvas.get("aligned")
         offset_mode = bool(canvas.get("offsets"))
+        tied = bool(state["tied"])
+        on_canvas = mode == "canvas"
+        edge_canvas = mode == "edge" and not tied
         ui["mode"].set_value(mode)
         ui["grid"].set_value(aligned if aligned in geometry.FRACTIONS else "")
-        # The pin point belongs to the active payload. Edge mode must read
-        # `edge.anchor`; the canvas payload still carries a (stale) default
-        # anchor and used to win the `or` chain, so "My point" always showed
-        # Top left whatever was picked (Prompt K). Canvas mode reads the
-        # container point, which is no longer the same thing as the canvas
-        # anchor (Prompt N).
-        point_value = (edge.get("anchor") if mode == "edge"
-                       else canvas.get("anchor"))
-        ui["point"].set_value(str(point_value or "top_left"))
-        ui["edge"].set_value(str(edge.get("edge") or "left"))
-        if aligned in geometry.FRACTIONS and not offset_mode:
+        # Canvas mode hides the Point control (Prompt O): the grid names both
+        # points. Edge mode still reads `edge.anchor`.
+        ui["point"].set_value(str(
+            (edge.get("anchor") if not on_canvas else canvas.get("anchor"))
+            or "top_left"))
+        point_name, edge_x, edge_y = geometry.edge_canvas_values(
+            edge, self._canvas_extents())
+        ui["canvas_point"].set_value(str(point_name))
+        if edge_canvas:
+            shown_x, shown_y = edge_x, edge_y
+        elif aligned in geometry.FRACTIONS and not offset_mode:
             # A pre-Prompt-N aligned pin is derived from the canvas, so the
             # fields show where it sits now and follow a canvas resize
             # (docs §3). Offset payloads show the offsets themselves.
@@ -1925,27 +2004,26 @@ class ThemePropertyEditor(QWidget):
         ui["y"].set_value(_clean_number(shown_y))
         ui["distance"].set_value(_distance_text(edge))
         rows = ui["rows"]
-        on_canvas = mode == "canvas"
         rows["align"].setVisible(on_canvas)
-        rows["x"].setVisible(on_canvas)
-        rows["y"].setVisible(on_canvas)
+        rows["point"].setVisible(not on_canvas)
+        rows["canvas_point"].setVisible(edge_canvas)
+        rows["x"].setVisible(on_canvas or edge_canvas)
+        rows["y"].setVisible(on_canvas or edge_canvas)
         # Caption only when it fits the shared label column; otherwise the
         # tooltip carries the sign convention (Prompt N).
         metrics = ui["x"].fontMetrics()
         caption_ok = max(metrics.horizontalAdvance("Offset X"),
                          metrics.horizontalAdvance("Offset Y")) <= 84
+        labelled = offset_mode and on_canvas
         rows["x"].set_label(
-            ("Offset X" if caption_ok else "X") if offset_mode else "X")
+            ("Offset X" if caption_ok else "X") if labelled else "X")
         rows["y"].set_label(
-            ("Offset Y" if caption_ok else "Y") if offset_mode else "Y")
+            ("Offset Y" if caption_ok else "Y") if labelled else "Y")
         hint = ("Offset from the canvas anchor; positive points inward"
-                if offset_mode else "")
+                if labelled else "")
         ui["x"].setToolTip(hint)
         ui["y"].setToolTip(hint)
-        rows["edge"].setVisible(not on_canvas)
-        rows["distance"].setVisible(not on_canvas)
-        pinned = str(edge.get("edge") or "left")
-        tied = bool(state["tied"])
+        rows["distance"].setVisible(tied)
         options = [ChoiceOption(schema.POSITION_TARGET_DEFAULT, "Canvas")]
         for other in state["containers"]:
             other_id = str(other.get("id", ""))
@@ -1974,29 +2052,22 @@ class ThemePropertyEditor(QWidget):
         rows["point"].set_label("My point" if tied else "Point")
         rows["target_point"].setVisible(tied)
         rows["direction"].setVisible(tied)
-        rows["edge"].setVisible(not on_canvas and not tied)
-        rows["distance"].set_label(
-            "d" if tied else ("X" if pinned in ("left", "right") else "Y"))
+        rows["distance"].set_label("d")
         self._sync_group_position()
 
     def _position_pin(self, state: dict, anchor: str = "") -> tuple[float, float]:
-        """The pin this container's position rule actually moves.
+        """The pin this container's position rule moves.
 
-        A root places its group's bounding box, not its own box, so a
-        "keep it where it is" edit has to read the box's pin. Every other
-        container — and every lone one — pins its own rectangle (round 6).
+        Prompt O: a container's position places **its own box**, so the pin is
+        always a point of this container's rectangle. The group box is derived
+        by the resolver and is never positioned from here.
         """
         ax, ay = geometry.fractions(
             anchor or (state["edge"] if state["mode"] == "edge"
                        else state["canvas"]).get("anchor") or "top_left")
         rect = state["rect"]
-        box = geometry.group_bounds(state["containers"],
-                                    self._canvas_extents(), state["id"])
-        if box is None:
-            return (float(rect["x"]) + ax * state["width"],
-                    float(rect["y"]) + ay * state["height"])
-        return (float(rect["x"]) + box["x"] + ax * box["width"],
-                float(rect["y"]) + box["y"] + ay * box["height"])
+        return (float(rect["x"]) + ax * state["width"],
+                float(rect["y"]) + ay * state["height"])
 
     def _on_position_mode(self, mode: str) -> None:
         """Switch modes without moving the pin.
@@ -2022,8 +2093,14 @@ class ThemePropertyEditor(QWidget):
                 # Edge restores it instead of reseeding from the canvas pin.
                 self._write_position(edge=edge, mode="edge")
                 return
-            edge.update({"anchor": anchor, "edge": "left",
-                         "d": _clean_number(pin_x), "unit": "px",
+            # Prompt O: seed the shared nine-point shape so the box does not
+            # move — the top-left canvas point plus the pin's own coordinates.
+            # The old four-edge keys are dropped, never left stale beside it.
+            edge.pop("edge", None)
+            edge.pop("d", None)
+            edge.update({"anchor": anchor, "canvasPoint": "top_left",
+                         "x": _clean_number(pin_x),
+                         "y": _clean_number(pin_y), "unit": "px",
                          "target": schema.POSITION_TARGET_DEFAULT})
         else:
             # Canvas mode keeps the canvas anchor; x/y become signed offsets
@@ -2044,20 +2121,22 @@ class ThemePropertyEditor(QWidget):
         self._write_position(canvas=canvas, edge=edge, mode=mode)
 
     def _on_position_align(self, point: str) -> None:
-        """The 3×3 grid names the **canvas** anchor; offsets start at zero.
+        """The 3×3 grid names the canvas point **and** the matching box point.
 
-        The container point (`canvas.anchor`) is a separate choice and is left
-        alone, so the grid and the Point control are two independent picks
-        (Prompt N).
+        Prompt O removed the separate Point dropdown from Canvas mode, so one
+        click sets both. Offsets start at zero, which is what makes the two
+        points coincide. An older file whose stored point differed keeps
+        rendering exactly as it did until this edit lands.
         """
         if self._loading:
             return
         canvas = dict(self._position_state()["canvas"])
-        canvas.update({"aligned": point, "offsets": True, "x": 0, "y": 0})
+        canvas.update({"aligned": point, "anchor": point, "offsets": True,
+                       "x": 0, "y": 0})
         self._write_position(canvas=canvas, mode="canvas")
 
     def _on_position_point(self, point: str) -> None:
-        """Choosing the pin sets the container point; the canvas anchor stays."""
+        """Choosing the pin sets the container point (Edge) or the box point."""
         if self._loading:
             return
         state = self._position_state()
@@ -2075,11 +2154,46 @@ class ThemePropertyEditor(QWidget):
             canvas.update({"offsets": True, "x": 0, "y": 0})
         self._write_position(canvas=canvas, mode="canvas")
 
-    def _on_position_xy(self, axis: str, value: Any) -> None:
-        """Editing a coordinate edits an offset; the canvas anchor stays."""
+    def _on_position_canvas_point(self, point: str) -> None:
+        """Edge mode: move the pin to another of the nine canvas points.
+
+        The offsets are kept, so the box keeps its distance from the chosen
+        point (Prompt O). The canvas point is stored even for a payload that
+        still uses the old four-edge shape, which then stops using it.
+        """
         if self._loading:
             return
-        canvas = dict(self._position_state()["canvas"])
+        state = self._position_state()
+        if state["mode"] != "edge":
+            return
+        edge = dict(state["edge"])
+        _name, offset_x, offset_y = geometry.edge_canvas_values(
+            edge, self._canvas_extents())
+        edge.pop("edge", None)
+        edge.pop("d", None)
+        edge.update({"canvasPoint": str(point or "top_left"),
+                     "x": _clean_number(offset_x),
+                     "y": _clean_number(offset_y)})
+        self._write_position(edge=edge, mode="edge")
+
+    def _on_position_xy(self, axis: str, value: Any) -> None:
+        """Editing a coordinate edits an offset; the target point stays."""
+        if self._loading:
+            return
+        state = self._position_state()
+        if state["mode"] == "edge":
+            edge = dict(state["edge"])
+            point, offset_x, offset_y = geometry.edge_canvas_values(
+                edge, self._canvas_extents())
+            edge.pop("edge", None)
+            edge.pop("d", None)
+            edge["canvasPoint"] = point
+            edge["x"] = _clean_number(offset_x)
+            edge["y"] = _clean_number(offset_y)
+            edge[axis] = _clean_number(value)
+            self._write_position(edge=edge, mode="edge")
+            return
+        canvas = dict(state["canvas"])
         if canvas.get("aligned") in geometry.FRACTIONS \
                 and not canvas.get("offsets"):
             canvas.update({"offsets": True, "x": 0, "y": 0})
@@ -2151,11 +2265,11 @@ class ThemePropertyEditor(QWidget):
         edge["d"], edge["unit"] = number, unit
         self._write_position(edge=edge, mode="edge")
 
-    # ── Group position (Prompt L) ──────────────────────────────────────────
-    # A group is the trunk plus its whole subtree. Its position is stored in
-    # `groups.<trunk>` and is used only while `positionDriver` is "group";
-    # otherwise the trunk's own position places the box and this panel shows
-    # the pin that placement implies. Editing here makes the group the driver.
+    # ── Group position (Prompt O) ──────────────────────────────────────────
+    # A group is the trunk plus its whole subtree, and its box is **derived**.
+    # The page shows a nine-point grid and two offsets; the grid cell pins the
+    # matching virtual group point to the same canvas point, and an offset edit
+    # translates the trunk. Nothing is written to `groups.<trunk>.position`.
     def _group_position_state(self) -> dict:
         containers = [c for c in self._containers() if isinstance(c, dict)]
         canvas_size = self._canvas_extents()
@@ -2171,69 +2285,30 @@ class ThemePropertyEditor(QWidget):
             return {}
         position = geometry.resolved_group_position(
             containers, canvas_size, styles, trunk, scene, layout)
-        model = geometry.position_model(position)
-        if model is not None:
-            canvas = dict(model.get("canvas") or {})
-            edge = dict(model.get("edge") or {})
-            mode = str(model.get("mode") or "canvas")
-        else:
-            canvas = {"aligned": None, "anchor": "top_left",
-                      "x": _clean_number(rect["x"]),
-                      "y": _clean_number(rect["y"])}
-            edge = {"anchor": "top_left", "edge": "left",
-                    "d": _clean_number(rect["x"]), "unit": "px",
-                    "target": schema.POSITION_TARGET_DEFAULT}
-            mode = "canvas"
+        model = geometry.position_model(position) or {}
+        canvas = dict(model.get("canvas") or {})
         canvas.setdefault("aligned", None)
         canvas.setdefault("anchor", "top_left")
         canvas.setdefault("x", 0)
         canvas.setdefault("y", 0)
-        edge.setdefault("anchor", "top_left")
-        edge.setdefault("edge", "left")
-        edge.setdefault("d", 0)
-        edge.setdefault("unit", "px")
-        edge.setdefault("target", schema.POSITION_TARGET_DEFAULT)
-        target = str(edge.get("target") or schema.POSITION_TARGET_DEFAULT)
-        style = self._group_style(trunk)
-        return {
-            "mode": mode, "canvas": canvas, "edge": edge, "rect": rect,
-            "trunk": trunk, "containers": containers, "scene": scene,
-            "target": target, "tied": mode == "edge"
-            and target != schema.POSITION_TARGET_DEFAULT,
-            "targetPoint": edge.get("targetPoint") or edge.get("anchor")
-            or "top_left",
-            "axis": str(edge.get("axis") or "x"),
-            "driver": str(style.get("positionDriver") or "trunk"),
-        }
+        return {"canvas": canvas, "rect": rect, "trunk": trunk,
+                "containers": containers, "scene": scene,
+                "width": float(rect["width"]),
+                "height": float(rect["height"])}
 
     def _add_group_position_rows(self, section: PropertySection) -> None:
-        mode = SegmentedToggle([ChoiceOption("canvas", "Canvas"),
-                                ChoiceOption("edge", "Edge")], "canvas")
+        """Nine-point grid plus offsets; no mode, point or edge control.
+
+        The grid pins the matching virtual group point (``anchor == aligned``);
+        the fields are offsets from that point (Prompt O).
+        """
         grid = AnchorPicker("top_left", allow_fill=False, dormant=True,
-                            accessible_name="Group align position")
-        point = CompactDropdown(
-            [ChoiceOption(value, label) for value, label in self._POINT_LABELS],
-            "top_left", variant="field")
-        edge = CompactDropdown(
-            [ChoiceOption(value, label) for value, label in self._EDGE_LABELS],
-            "left", variant="field")
+                            accessible_name="Group position")
         low, high = schema.POSITION_LIMITS
         x_field = NumberField(0, minimum=low, maximum=high, step=1,
-                              label="Group x")
+                              label="Group offset x")
         y_field = NumberField(0, minimum=low, maximum=high, step=1,
-                              label="Group y")
-        distance = NumberField(
-            0, minimum=low, maximum=high, step=1, units=["px", "%"],
-            unit_ranges=schema.offset_limits(self._canvas_extents()[0]),
-            label="Distance")
-        tie = CompactDropdown(
-            [ChoiceOption(schema.POSITION_TARGET_DEFAULT, "Canvas")],
-            schema.POSITION_TARGET_DEFAULT, variant="field")
-        target_point = CompactDropdown(
-            [ChoiceOption(value, label) for value, label in self._POINT_LABELS],
-            "top_left", variant="field")
-        axis = SegmentedToggle([ChoiceOption("x", "X"), ChoiceOption("y", "Y")],
-                               "x")
+                              label="Group offset y")
         note = self._note_label("")
 
         rows: dict[str, PropertyRow] = {}
@@ -2249,57 +2324,53 @@ class ThemePropertyEditor(QWidget):
             rows[key] = row
 
         section.add_widget(note)
-        add("Mode", mode, full=True, key="mode")
         add("Align", grid, key="align")
-        add("Point", point, full=True, key="point")
-        add("Edge", edge, full=True, key="edge")
-        add("X", x_field, key="x")
-        add("Y", y_field, key="y")
-        add("Tie to", tie, full=True, key="tie")
-        add("Target point", target_point, full=True, key="target_point")
-        add("Direction", axis, key="direction")
-        add("Distance", distance, key="distance")
+        add("Offset X", x_field, key="x")
+        add("Offset Y", y_field, key="y")
 
         self._group_position = {
-            "mode": mode, "grid": grid, "point": point, "edge": edge,
-            "x": x_field, "y": y_field, "distance": distance, "tie": tie,
-            "target_point": target_point, "axis": axis, "note": note,
+            "grid": grid, "x": x_field, "y": y_field, "note": note,
             "rows": rows, "section": section,
         }
-        mode.changed.connect(self._on_group_mode)
-        grid.changed.connect(self._on_group_align)
-        point.changed.connect(self._on_group_point)
-        edge.changed.connect(self._on_group_edge)
-        tie.changed.connect(self._on_group_tie)
-        target_point.changed.connect(self._on_group_target_point)
-        axis.changed.connect(self._on_group_axis)
+        grid.activated.connect(self._on_group_align)
         x_field.changed.connect(lambda value: self._on_group_xy("x", value))
         y_field.changed.connect(lambda value: self._on_group_xy("y", value))
-        distance.changed.connect(self._on_group_distance)
-        for field in (x_field, y_field, distance):
+        for field in (x_field, y_field):
             field.preview.connect(self._preview_group_position)
         self._sync_group_position()
 
-    def _write_group_position(self, *, canvas: Optional[dict] = None,
-                              edge: Optional[dict] = None,
-                              mode: Optional[str] = None) -> None:
-        """Write the group position and make the group the driver."""
+    def _write_group_position(self, *, canvas: Optional[dict] = None) -> None:
+        """Translate the trunk so the group box lands on the requested rect.
+
+        The group's own stored position is never written (Prompt O); the box is
+        derived from the trunk, so moving the trunk moves the box by the same
+        delta and the members follow their ties.
+        """
         state = self._group_position_state()
         if not state:
             return
-        position = {"mode": mode or state["mode"],
-                    "canvas": dict(state["canvas"] if canvas is None
-                                   else canvas),
-                    "edge": dict(state["edge"] if edge is None else edge)}
+        canvas = dict(state["canvas"] if canvas is None else canvas)
+        width = float(state["width"])
+        height = float(state["height"])
+        origin_x, origin_y = geometry.resolve_origin(
+            {"mode": "canvas", "canvas": canvas}, width, height,
+            self._canvas_extents())
+        rect = {"x": origin_x, "y": origin_y,
+                "width": width, "height": height}
         trunk = state["trunk"]
-        edits = [(("groups", trunk, "position"), position),
-                 (("groups", trunk, "positionDriver"), "group")]
         if self._document is not None:
-            self._document.set_many(edits, source=self)
+            self._document.set_group_rect(trunk, rect, source=self)
             self._doc = self._document.snapshot()
         else:
-            self._write(("groups", trunk, "position"), position)
-            self._write(("groups", trunk, "positionDriver"), "group")
+            index = self._trunk_index()
+            if index is None:
+                return
+            path = ("containers", int(index))
+            container = self._get(path)
+            container = dict(container) if isinstance(container, dict) else {}
+            container["position"] = geometry.position_from_rect(
+                container.get("position"), rect, self._canvas_extents())
+            self._write(path, container)
         self._after_edit("position")
 
     def _sync_group_position(self) -> None:
@@ -2313,179 +2384,32 @@ class ThemePropertyEditor(QWidget):
         state = self._group_position_state()
         if not state:
             return
-        canvas, edge = state["canvas"], state["edge"]
-        mode = state["mode"]
+        canvas = state["canvas"]
         aligned = canvas.get("aligned")
-        ui["mode"].set_value(mode)
         ui["grid"].set_value(aligned if aligned in geometry.FRACTIONS else "")
-        point_value = (edge.get("anchor") if mode == "edge"
-                       else (aligned or canvas.get("anchor")))
-        ui["point"].set_value(str(point_value or "top_left"))
-        ui["edge"].set_value(str(edge.get("edge") or "left"))
-        if aligned in geometry.FRACTIONS:
-            ax, ay = geometry.fractions(aligned)
-            width_total, height_total = self._canvas_extents()
-            shown_x, shown_y = ax * width_total, ay * height_total
-        else:
-            shown_x, shown_y = canvas.get("x"), canvas.get("y")
-        ui["x"].set_value(_clean_number(shown_x))
-        ui["y"].set_value(_clean_number(shown_y))
-        ui["distance"].set_value(_distance_text(edge))
-        rows = ui["rows"]
-        on_canvas = mode == "canvas"
-        rows["align"].setVisible(on_canvas)
-        rows["x"].setVisible(on_canvas)
-        rows["y"].setVisible(on_canvas)
-        rows["edge"].setVisible(not on_canvas)
-        rows["distance"].setVisible(not on_canvas)
-        pinned = str(edge.get("edge") or "left")
-        tied = bool(state["tied"])
-        options = [ChoiceOption(schema.POSITION_TARGET_DEFAULT, "Canvas")]
-        for other in state["containers"]:
-            other_id = str(other.get("id", ""))
-            if not other_id:
-                continue
-            options.append(ChoiceOption(
-                other_id, other_id,
-                disabled_reason=geometry.group_tie_reason(
-                    state["containers"], self._styles(), state["trunk"],
-                    other_id)))
-        target = state["target"]
-        if target != schema.POSITION_TARGET_DEFAULT \
-                and target not in [option.value for option in options]:
-            options.append(ChoiceOption(target, target,
-                                        disabled_reason="no such container"))
-        ui["tie"].set_options(options, value=target)
-        ui["target_point"].set_value(str(state["targetPoint"]))
-        ui["axis"].set_value(str(state["axis"]))
-        ui["note"].setText(
-            "Position set here (this group drives)"
-            if state["driver"] == "group"
-            else f"Set by trunk {state['trunk']}")
-        rows["tie"].setVisible(state["tied"] or not on_canvas)
-        rows["point"].set_label("My point" if tied else "Point")
-        rows["target_point"].setVisible(tied)
-        rows["direction"].setVisible(tied)
-        rows["distance"].set_label(
-            "d" if tied else ("X" if pinned in ("left", "right") else "Y"))
-
-    def _on_group_mode(self, mode: str) -> None:
-        if self._loading or self._group_position is None:
-            return
-        state = self._group_position_state()
-        if not state or mode == state["mode"]:
-            return
-        canvas = dict(state["canvas"])
-        edge = dict(state["edge"])
-        anchor = (canvas.get("anchor") if mode == "edge"
-                  else edge.get("anchor")) or "top_left"
-        ax, ay = geometry.fractions(anchor)
-        rect = state["rect"]
-        pin_x = float(rect["x"]) + ax * float(rect["width"])
-        pin_y = float(rect["y"]) + ay * float(rect["height"])
-        if mode == "edge":
-            edge.update({"anchor": anchor, "edge": "left",
-                         "d": _clean_number(pin_x), "unit": "px",
-                         "target": schema.POSITION_TARGET_DEFAULT})
-        else:
-            canvas.update({"aligned": None, "anchor": anchor,
-                           "x": _clean_number(pin_x),
-                           "y": _clean_number(pin_y)})
-        self._write_group_position(canvas=canvas, edge=edge, mode=mode)
+        ui["x"].set_value(_clean_number(canvas.get("x")))
+        ui["y"].set_value(_clean_number(canvas.get("y")))
+        ui["note"].setText("")
 
     def _on_group_align(self, point: str) -> None:
+        """Pin the matching virtual group point to the same canvas point."""
         if self._loading:
             return
-        width_total, height_total = self._canvas_extents()
-        ax, ay = geometry.fractions(point)
         canvas = dict(self._group_position_state()["canvas"])
-        canvas.update({"aligned": point, "anchor": point,
-                       "x": _clean_number(ax * width_total),
-                       "y": _clean_number(ay * height_total)})
-        self._write_group_position(canvas=canvas, mode="canvas")
-
-    def _on_group_point(self, point: str) -> None:
-        if self._loading:
-            return
-        state = self._group_position_state()
-        if state["mode"] == "edge":
-            edge = dict(state["edge"])
-            edge["anchor"] = point
-            self._write_group_position(edge=edge, mode="edge")
-            return
-        canvas = dict(state["canvas"])
-        canvas.update({"anchor": point, "aligned": None})
-        self._write_group_position(canvas=canvas, mode="canvas")
+        canvas.update({"aligned": point, "anchor": point, "offsets": True,
+                       "x": 0, "y": 0})
+        self._write_group_position(canvas=canvas)
 
     def _on_group_xy(self, axis: str, value: Any) -> None:
+        """An offset edit translates the group box; the grid cell stays."""
         if self._loading:
             return
         canvas = dict(self._group_position_state()["canvas"])
+        if canvas.get("aligned") in geometry.FRACTIONS \
+                and not canvas.get("offsets"):
+            canvas.update({"offsets": True, "x": 0, "y": 0})
         canvas[axis] = _clean_number(value)
-        canvas["aligned"] = None
-        self._write_group_position(canvas=canvas, mode="canvas")
-
-    def _on_group_edge(self, edge_name: str) -> None:
-        if self._loading:
-            return
-        edge = dict(self._group_position_state()["edge"])
-        edge["edge"] = str(edge_name or "left")
-        self._write_group_position(edge=edge, mode="edge")
-
-    def _on_group_distance(self, *_args) -> None:
-        if self._loading or self._group_position is None:
-            return
-        edge = dict(self._group_position_state()["edge"])
-        number, unit = _distance_parts(self._group_position["distance"].value())
-        edge["d"], edge["unit"] = number, unit
-        self._write_group_position(edge=edge, mode="edge")
-
-    def _on_group_target_point(self, point: str) -> None:
-        if self._loading or self._group_position is None:
-            return
-        edge = dict(self._group_position_state()["edge"])
-        edge["targetPoint"] = str(point or "top_left")
-        self._write_group_position(edge=edge, mode="edge")
-
-    def _on_group_axis(self, axis: str) -> None:
-        if self._loading or self._group_position is None:
-            return
-        edge = dict(self._group_position_state()["edge"])
-        edge["axis"] = "y" if str(axis) == "y" else "x"
-        self._write_group_position(edge=edge, mode="edge")
-
-    def _on_group_tie(self, target: str) -> None:
-        if self._loading or self._group_position is None:
-            return
-        state = self._group_position_state()
-        target = str(target or schema.POSITION_TARGET_DEFAULT)
-        if target == state["target"]:
-            return
-        edge = dict(state["edge"])
-        if target == schema.POSITION_TARGET_DEFAULT:
-            edge["target"] = schema.POSITION_TARGET_DEFAULT
-            self._write_group_position(edge=edge, mode="edge")
-            return
-        if geometry.group_tie_reason(state["containers"], self._styles(),
-                                     state["trunk"], target):
-            self._sync_group_position()
-            return
-        target_rect = state["scene"].get(target)
-        if target_rect is None:
-            self._sync_group_position()
-            return
-        anchor = str(edge.get("anchor") or "top_left")
-        ax, ay = geometry.fractions(anchor)
-        rect = state["rect"]
-        pin_x = float(rect["x"]) + ax * float(rect["width"])
-        pin_y = float(rect["y"]) + ay * float(rect["height"])
-        tx, ty = geometry.fractions(anchor)
-        point_x = float(target_rect["x"]) + tx * float(target_rect["width"])
-        point_y = float(target_rect["y"]) + ty * float(target_rect["height"])
-        edge.update({"target": target, "targetPoint": anchor, "axis": "x",
-                     "anchor": anchor, "d": _clean_number(pin_x - point_x),
-                     "unit": "px"})
-        self._write_group_position(edge=edge, mode="edge")
+        self._write_group_position(canvas=canvas)
 
     def _preview_group_position(self, *_args) -> None:
         ui = self._group_position
@@ -2495,18 +2419,24 @@ class ThemePropertyEditor(QWidget):
         if not state:
             return
         canvas = dict(state["canvas"])
-        edge = dict(state["edge"])
-        if str(ui["mode"].value() or "canvas") == "edge":
-            number, unit = _distance_parts(ui["distance"].value())
-            edge["d"], edge["unit"] = number, unit
-        else:
-            canvas["x"] = _clean_number(ui["x"].numeric_value())
-            canvas["y"] = _clean_number(ui["y"].numeric_value())
-            canvas["aligned"] = None
-        position = {"mode": str(ui["mode"].value() or "canvas"),
-                    "canvas": canvas, "edge": edge}
-        self._document.preview(("groups", state["trunk"], "position"),
-                               position, source=self)
+        canvas["x"] = _clean_number(ui["x"].numeric_value())
+        canvas["y"] = _clean_number(ui["y"].numeric_value())
+        width = float(state["width"])
+        height = float(state["height"])
+        origin_x, origin_y = geometry.resolve_origin(
+            {"mode": "canvas", "canvas": canvas}, width, height,
+            self._canvas_extents())
+        rect = {"x": origin_x, "y": origin_y, "width": width, "height": height}
+        index = self._trunk_index()
+        if index is None:
+            return
+        container = self._get(("containers", int(index)))
+        container = container if isinstance(container, dict) else {}
+        self._document.preview(
+            ("containers", int(index), "position"),
+            geometry.position_from_rect(container.get("position"), rect,
+                                        self._canvas_extents()),
+            source=self)
 
     def _preview_position(self, *_args) -> None:
         """Follow a drag without committing it (document preview only)."""
@@ -2517,8 +2447,15 @@ class ThemePropertyEditor(QWidget):
         canvas = dict(state["canvas"])
         edge = dict(state["edge"])
         if str(ui["mode"].value() or "canvas") == "edge":
-            number, unit = _distance_parts(ui["distance"].value())
-            edge["d"], edge["unit"] = number, unit
+            if state["tied"]:
+                number, unit = _distance_parts(ui["distance"].value())
+                edge["d"], edge["unit"] = number, unit
+            else:
+                point_name, _x, _y = geometry.edge_canvas_values(
+                    edge, self._canvas_extents())
+                edge["canvasPoint"] = point_name
+                edge["x"] = _clean_number(ui["x"].numeric_value())
+                edge["y"] = _clean_number(ui["y"].numeric_value())
         else:
             canvas["x"] = _clean_number(ui["x"].numeric_value())
             canvas["y"] = _clean_number(ui["y"].numeric_value())

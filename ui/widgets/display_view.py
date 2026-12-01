@@ -703,45 +703,70 @@ function _edgeDistance(edge, canvasW, canvasH) {
     return resolved == null ? 0 : resolved;
 }
 
+// A Prompt O edge payload stores `canvasPoint` + `x`/`y`; an older one stores
+// `edge` + `d`. The old four values map to that edge's midpoint with a free-axis
+// offset that reproduces the exact same rectangle (no jump on load).
+function _edgeCanvasValues(edge, canvasW, canvasH) {
+    if (_RC_POINT_FRACTIONS[edge.canvasPoint]) {
+        return { point: edge.canvasPoint,
+                 x: Number(edge.x) || 0, y: Number(edge.y) || 0 };
+    }
+    const af = _pointFraction(edge.anchor || "top_left");
+    const pinned = edge.edge || "left";
+    const distance = _edgeDistance(edge, canvasW, canvasH);
+    if (pinned === "top") {
+        return { point: "top", x: (af[0] - 0.5) * canvasW, y: distance };
+    }
+    if (pinned === "bottom") {
+        return { point: "bottom", x: (af[0] - 0.5) * canvasW, y: distance };
+    }
+    if (pinned === "left") {
+        return { point: "left", x: distance, y: (af[1] - 0.5) * canvasH };
+    }
+    return { point: "right", x: distance, y: (af[1] - 0.5) * canvasH };
+}
+
+// One arithmetic for Canvas mode and Edge mode with a canvas target: the box's
+// anchor point sits on the canvas point plus a signed offset (Prompt O).
+function _canvasTargetOrigin(anchor, canvasPoint, offsetX, offsetY,
+                             width, height, canvasW, canvasH) {
+    const af = _pointFraction(anchor);
+    const pf = _pointFraction(canvasPoint);
+    const pinX = pf[0] * canvasW + _axisSign(pf[0]) * offsetX;
+    const pinY = pf[1] * canvasH + _axisSign(pf[1]) * offsetY;
+    return { left: pinX - af[0] * width, top: pinY - af[1] * height };
+}
+
 function _modelPosition(pos, width, height, canvasW, canvasH) {
     const canvas = pos.canvas || {};
     const edge = pos.edge || {};
     if ((pos.mode || "canvas") === "edge") {
-        const af = _pointFraction(edge.anchor || canvas.anchor || "top_left");
-        const pinned = edge.edge || "left";
-        const distance = _edgeDistance(edge, canvasW, canvasH);
-        let pinX = af[0] * canvasW;
-        let pinY = af[1] * canvasH;
-        if (pinned === "left") pinX = distance;
-        else if (pinned === "right") pinX = canvasW - distance;
-        else if (pinned === "top") pinY = distance;
-        else if (pinned === "bottom") pinY = canvasH - distance;
-        return { left: pinX - af[0] * width, top: pinY - af[1] * height };
+        const anchor = edge.anchor || canvas.anchor || "top_left";
+        const values = _edgeCanvasValues(edge, canvasW, canvasH);
+        return _canvasTargetOrigin(anchor, values.point, values.x, values.y,
+                                   width, height, canvasW, canvasH);
     }
-    const af = _pointFraction(canvas.anchor || "top_left");
-    let pinX = 0;
-    let pinY = 0;
+    const anchor = canvas.anchor || "top_left";
     const aligned = _RC_POINT_FRACTIONS[canvas.aligned];
     if (aligned) {
+        let offsetX = 0;
+        let offsetY = 0;
         if (canvas.offsets) {
             // Prompt N: the anchor is the canvas point; x/y are signed
             // offsets from it, positive pointing inward from an edge anchor.
-            const offsetX = _resolveLength(
+            offsetX = _resolveLength(
                 canvas.x != null ? canvas.x : 0, canvasW) || 0;
-            const offsetY = _resolveLength(
+            offsetY = _resolveLength(
                 canvas.y != null ? canvas.y : 0, canvasH) || 0;
-            pinX = aligned[0] * canvasW + _axisSign(aligned[0]) * offsetX;
-            pinY = aligned[1] * canvasH + _axisSign(aligned[1]) * offsetY;
-        } else {
-            // Pre-Prompt-N: an aligned pin sits exactly on the canvas point
-            // and x/y are ignored, so old files render as they always did.
-            pinX = aligned[0] * canvasW;
-            pinY = aligned[1] * canvasH;
         }
-    } else {
-        pinX = canvas.x != null ? (Number(canvas.x) || 0) : 0;
-        pinY = canvas.y != null ? (Number(canvas.y) || 0) : 0;
+        // Without `offsets`, the pin sits exactly on the canvas point and x/y
+        // are ignored, so old files render as they always did.
+        return _canvasTargetOrigin(anchor, canvas.aligned, offsetX, offsetY,
+                                   width, height, canvasW, canvasH);
     }
+    const pinX = canvas.x != null ? (Number(canvas.x) || 0) : 0;
+    const pinY = canvas.y != null ? (Number(canvas.y) || 0) : 0;
+    const af = _pointFraction(anchor);
     return { left: pinX - af[0] * width, top: pinY - af[1] * height };
 }
 
@@ -984,9 +1009,10 @@ function _resolveScene(containers, canvasW, canvasH, hidden, styles) {
     };
     const isModel = position => !!(position && (position.canvas ||
                                                 position.edge));
-    // Where the group box goes: the group's own position while it drives,
-    // otherwise the trunk's position. The driver is the only authority; the
-    // other side is computed, never stored twice.
+    // Where a group that stores its own position puts its box. A `"group"`
+    // driver still wins for old files so they do not jump on load. `null`
+    // means the group is placed by its trunk (Prompt O): the trunk's own box
+    // is resolved by its own position and the group box is derived around it.
     const groupOrigin = (root, boxW, boxH) => {
         const style = styleOf(root);
         const driver = style.positionDriver === "group" ? "group" : "trunk";
@@ -1010,8 +1036,7 @@ function _resolveScene(containers, canvasW, canvasH, hidden, styles) {
             // A rejected group tie falls back to the trunk, as a container
             // tie falls back to the canvas.
         }
-        return _computePosition(byId[root].position, boxW, boxH,
-                                canvasW, canvasH);
+        return null;
     };
     const place = root => {
         if (placed[root] || placing[root]) return;
@@ -1057,7 +1082,15 @@ function _resolveScene(containers, canvasW, canvasH, hidden, styles) {
         });
         const boxW = maxX - minX + pad * 2;
         const boxH = maxY - minY + pad * 2;
-        const origin = groupOrigin(root, boxW, boxH);
+        let origin = groupOrigin(root, boxW, boxH);
+        if (!origin) {
+            // Prompt O: the trunk's own position places its own box; the group
+            // box is the union derived around it.
+            const tsize = sizes[root];
+            const tp = _computePosition(byId[root].position, tsize.w, tsize.h,
+                                        canvasW, canvasH);
+            origin = {left: tp.left + minX - pad, top: tp.top + minY - pad};
+        }
         memberIds.forEach(id => {
             const r = localRect(id);
             rects[id] = {left: origin.left + r.left - minX + pad,

@@ -84,6 +84,86 @@ def _clamped(value: float, minimum: Any, maximum: Any,
     return value
 
 
+def _number(value: Any) -> float:
+    """A stored number, tolerant of a string or a missing key."""
+    if isinstance(value, bool) or value is None:
+        return 0.0
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+#: The canvas point an old four-edge payload maps onto. The free axis keeps
+#: the anchor's own coordinate, so the mapping reproduces the old rectangle.
+_EDGE_CANVAS_POINT = {"top": "top", "bottom": "bottom",
+                      "left": "left", "right": "right"}
+
+
+def edge_canvas_values(edge: dict, canvas_size: tuple[float, float]) \
+        -> tuple[str, float, float]:
+    """The nine-point canvas target and signed offsets for an edge payload.
+
+    A Prompt O payload stores ``canvasPoint`` plus ``x``/``y``. An older one
+    stores ``edge`` plus ``d``: it maps to that edge's midpoint, with an
+    offset on the free axis that keeps the rendered rectangle identical. The
+    free-axis offset is zero whenever the old anchor was centred on that axis,
+    which is the common case and the one the migration table documents.
+    """
+    point = edge.get("canvasPoint")
+    if point in FRACTIONS:
+        return str(point), _number(edge.get("x")), _number(edge.get("y"))
+    width_total, height_total = float(canvas_size[0]), float(canvas_size[1])
+    ax, ay = fractions(edge.get("anchor"))
+    pinned = str(edge.get("edge") or "left")
+    distance = _edge_distance(edge, canvas_size)
+    if pinned == "top":
+        return "top", (ax - 0.5) * width_total, distance
+    if pinned == "bottom":
+        return "bottom", (ax - 0.5) * width_total, distance
+    if pinned == "left":
+        return "left", distance, (ay - 0.5) * height_total
+    return "right", distance, (ay - 0.5) * height_total
+
+
+def _canvas_target_origin(anchor: Any, canvas_point: Any,
+                          offset_x: float, offset_y: float,
+                          width: float, height: float,
+                          canvas_size: tuple[float, float]
+                          ) -> tuple[float, float]:
+    """Place the box's ``anchor`` point at ``canvas_point + sign·offset``.
+
+    One function for Canvas mode and Edge mode with a canvas target: they are
+    the same arithmetic, only the stored payload differs (Prompt O).
+    """
+    ax, ay = fractions(anchor)
+    alx, aly = fractions(canvas_point)
+    width_total, height_total = float(canvas_size[0]), float(canvas_size[1])
+    pin_x = alx * width_total + offset_sign(alx) * float(offset_x)
+    pin_y = aly * height_total + offset_sign(aly) * float(offset_y)
+    return pin_x - ax * width, pin_y - ay * height
+
+
+def edge_canvas_from_rect(edge: dict, rect: dict[str, Any],
+                          canvas_size: tuple[float, float]) -> None:
+    """Write ``canvasPoint``/``x``/``y`` so ``edge`` resolves to ``rect``.
+
+    Used by a drag and by :func:`position_from_rect`. The canvas point is kept
+    from the payload (or the old edge's midpoint), so a drag edits the offsets
+    only and never moves the target (Prompt O).
+    """
+    width_total, height_total = float(canvas_size[0]), float(canvas_size[1])
+    anchor = str(edge.get("anchor") or "top_left")
+    ax, ay = fractions(anchor)
+    canvas_point, _x, _y = edge_canvas_values(edge, canvas_size)
+    alx, aly = fractions(canvas_point)
+    pin_x = float(rect["x"]) + ax * float(rect["width"])
+    pin_y = float(rect["y"]) + ay * float(rect["height"])
+    edge["canvasPoint"] = canvas_point
+    edge["x"] = _clean((pin_x - alx * width_total) * offset_sign(alx))
+    edge["y"] = _clean((pin_y - aly * height_total) * offset_sign(aly))
+
+
 def _edge_distance(edge_payload: dict, canvas_size: tuple[float, float]) \
         -> float:
     """Resolve ``d`` to design pixels: px as-is, percent of the tied axis."""
@@ -107,45 +187,40 @@ def resolve_origin(position: Any, width: float, height: float,
         -> tuple[float, float]:
     """Top-left origin of the pin model, in design pixels.
 
-    Canvas mode: the pin is the aligned canvas point, or the stored ``x``/``y``.
-    Edge mode: one axis is a distance in from a canvas edge, the other follows
-    the anchor. Floats throughout; the caller rounds at paint. Nothing is
-    clamped, so off-canvas positions are valid.
+    Canvas mode and Edge mode with a canvas target are one arithmetic
+    (Prompt O): the box's ``anchor`` point sits on a canvas point plus a signed
+    offset, so ``origin = pin − anchor·size``. Edge mode with a container
+    target is a tie and is resolved by :func:`_tie_rect` instead. Floats
+    throughout; the caller rounds at paint. Nothing is clamped, so off-canvas
+    positions are valid.
     """
-    width_total, height_total = float(canvas_size[0]), float(canvas_size[1])
     position = position if isinstance(position, dict) else {}
     canvas = position.get("canvas") if isinstance(position.get("canvas"),
                                                   dict) else {}
     edge = position.get("edge") if isinstance(position.get("edge"), dict) else {}
     if str(position.get("mode") or "canvas") == "edge" and edge:
         anchor = edge.get("anchor") or canvas.get("anchor") or "top_left"
-        ax, ay = fractions(anchor)
-        pinned_edge = str(edge.get("edge") or "left")
-        distance = _edge_distance(edge, canvas_size)
-        pin_x = distance if pinned_edge == "left" else (
-            width_total - distance if pinned_edge == "right" else ax * width_total)
-        pin_y = distance if pinned_edge == "top" else (
-            height_total - distance if pinned_edge == "bottom" else ay * height_total)
-        return pin_x - ax * width, pin_y - ay * height
+        canvas_point, offset_x, offset_y = edge_canvas_values(edge, canvas_size)
+        return _canvas_target_origin(anchor, canvas_point, offset_x, offset_y,
+                                     width, height, canvas_size)
     anchor = canvas.get("anchor") or "top_left"
     ax, ay = fractions(anchor)
     aligned = canvas.get("aligned")
     if aligned in FRACTIONS:
-        alx, aly = fractions(aligned)
         if canvas.get("offsets"):
             # Prompt N: the anchor is the canvas point; x/y are signed
             # offsets from it, positive pointing inward from an edge anchor.
-            offset_x = resolve_length(canvas.get("x"), width_total, 0.0)
-            offset_y = resolve_length(canvas.get("y"), height_total, 0.0)
-            pin_x = alx * width_total + offset_sign(alx) * offset_x
-            pin_y = aly * height_total + offset_sign(aly) * offset_y
+            offset_x = resolve_length(canvas.get("x"), canvas_size[0], 0.0)
+            offset_y = resolve_length(canvas.get("y"), canvas_size[1], 0.0)
         else:
             # Pre-Prompt-N: an aligned pin sits exactly on the canvas point
             # and x/y are ignored, so old files render as they always did.
-            pin_x, pin_y = alx * width_total, aly * height_total
-    else:
-        pin_x = float(canvas.get("x") or 0.0)
-        pin_y = float(canvas.get("y") or 0.0)
+            offset_x = offset_y = 0.0
+        return _canvas_target_origin(anchor, aligned, offset_x, offset_y,
+                                     width, height, canvas_size)
+    # A free pin stores the pin's absolute canvas coordinates.
+    pin_x = _number(canvas.get("x"))
+    pin_y = _number(canvas.get("y"))
     return pin_x - ax * width, pin_y - ay * height
 
 
@@ -369,9 +444,9 @@ def apply_rect(container: dict, rect: dict[str, Any],
     """
     anchor = _anchor(container)
     if position_model(container.get("position")) is not None:
-        # A drag/resize on the canvas is a manual pin: it clears `aligned` and
-        # moves both axes together in canvas mode. Edge mode only rewrites the
-        # distance on its tied axis; the other axis follows the anchor.
+        # A drag/resize on the canvas is a manual pin. Prompt O: the position
+        # places **this container's own box**; a group box is derived by the
+        # resolver and is never written from a container edit.
         position = container["position"]
         width = float(rect["width"])
         height = float(rect["height"])
@@ -380,18 +455,6 @@ def apply_rect(container: dict, rect: dict[str, Any],
         before = container_rect(container, canvas_size, containers)
         width_changed = _moved(before, rect, "width")
         height_changed = _moved(before, rect, "height")
-        # A container that roots a group is moved by its group's bounding box:
-        # the pin is the box's pin, not this one member's (round 6).
-        box = (group_bounds(containers, canvas_size,
-                            str(container.get("id", "")))
-               if containers is not None else None)
-
-        def box_pin(fx: float, fy: float) -> tuple[float, float]:
-            if box is None:
-                return left + fx * width, top + fy * height
-            return (left + box["x"] + fx * box["width"],
-                    top + box["y"] + fy * box["height"])
-
         tied = tie_edge(position)
         if tied is not None and containers is not None:
             target = resolve_scene(containers, canvas_size).get(
@@ -405,7 +468,8 @@ def apply_rect(container: dict, rect: dict[str, Any],
                 axis = str(tied.get("axis") or "x")
                 extent = (target["width"] if axis == "x"
                           else target["height"])
-                pin_x, pin_y = box_pin(ax, ay)
+                pin_x = left + ax * width
+                pin_y = top + ay * height
                 distance = (pin_x if axis == "x" else pin_y)
                 distance -= point_x if axis == "x" else point_y
                 if str(tied.get("unit") or "px") == "percent":
@@ -422,31 +486,18 @@ def apply_rect(container: dict, rect: dict[str, Any],
         if str(position.get("mode") or "canvas") == "edge":
             edge = position.get("edge") if isinstance(position.get("edge"),
                                                        dict) else {}
-            ax, ay = fractions(edge.get("anchor") or "top_left")
-            pinned = str(edge.get("edge") or "left")
-            width_total, height_total = (float(canvas_size[0]),
-                                         float(canvas_size[1]))
-            pin_x, pin_y = box_pin(ax, ay)
-            if pinned in ("left", "right"):
-                pin = pin_x
-                extent = width_total
-                distance = pin if pinned == "left" else width_total - pin
-            else:
-                pin = pin_y
-                extent = height_total
-                distance = pin if pinned == "top" else height_total - pin
-            if str(edge.get("unit") or "px") == "percent":
-                edge["d"] = _clean(distance / extent * 100.0 if extent
-                                   else 0.0)
-            else:
-                edge["d"] = _clean(distance)
+            # A canvas-targeted edge is the same pin arithmetic as canvas mode:
+            # a nine-point canvas point plus X/Y (Prompt O). Only the offsets
+            # change, so the target point never moves.
+            edge_canvas_from_rect(edge, rect, canvas_size)
             edge.setdefault("target", schema.POSITION_TARGET_DEFAULT)
             position["edge"] = edge
         else:
             canvas = position.get("canvas") if isinstance(
                 position.get("canvas"), dict) else {}
             ax, ay = fractions(canvas.get("anchor") or "top_left")
-            pin_x, pin_y = box_pin(ax, ay)
+            pin_x = left + ax * width
+            pin_y = top + ay * height
             aligned = canvas.get("aligned")
             if aligned in FRACTIONS:
                 # Prompt N: a drag edits the offsets only. The canvas anchor
@@ -475,18 +526,9 @@ def apply_rect(container: dict, rect: dict[str, Any],
     position = container.get("position")
     if not isinstance(position, dict):
         position = {"anchor": anchor}
-    # A legacy container can root a group too (a child may tie to it): its
-    # own rule then places the group's box, so the drag is measured on that
-    # box, exactly as the pin branch does (round 6).
-    box = (group_bounds(containers, canvas_size,
-                        str(container.get("id", "")))
-           if containers is not None else None)
-    measured = rect if box is None else {
-        "x": float(rect["x"]) + box["x"],
-        "y": float(rect["y"]) + box["y"],
-        "width": box["width"], "height": box["height"],
-    }
-    x, y = _offsets(measured, anchor, canvas_size, position)
+    # Prompt O: a legacy container that roots a group also places only its own
+    # box; the group box is derived by the resolver.
+    x, y = _offsets(rect, anchor, canvas_size, position)
     width_changed = _moved(before, rect, "width")
     height_changed = _moved(before, rect, "height")
     if _moved(before, rect, "x") or (
@@ -918,16 +960,11 @@ def position_from_rect(payload: Any, rect: dict[str, Any],
             extent = (float(target_rect["width"]) if axis == "x"
                       else float(target_rect["height"]))
             distance = (pin_x - point_x) if axis == "x" else (pin_y - point_y)
+            edge["d"] = _clean(distance / extent * 100.0 if percent and extent
+                               else distance)
         else:
-            pinned = str(edge.get("edge") or "left")
-            if pinned in ("left", "right"):
-                extent = width_total
-                distance = pin_x if pinned == "left" else width_total - pin_x
-            else:
-                extent = height_total
-                distance = pin_y if pinned == "top" else height_total - pin_y
-        edge["d"] = _clean(distance / extent * 100.0 if percent and extent
-                           else distance)
+            # Canvas target: the shared nine-point pin arithmetic (Prompt O).
+            edge_canvas_from_rect(edge, rect, canvas_size)
         position["edge"] = edge
         position["mode"] = "edge"
     else:
@@ -959,18 +996,20 @@ def resolved_group_position(containers: list,
                             styles: Optional[dict], trunk: str,
                             scene: dict[str, dict],
                             layout: Optional[dict] = None) -> dict[str, Any]:
-    """The group position currently in force, in the group panel's terms.
+    """The group position in force, in the Group tab's terms.
 
-    When the group drives, that is its stored payload. When the trunk drives,
-    it is derived from the group box the trunk placed, seeded with the stored
-    mode/anchor/tie so the panel keeps showing the same kind of control.
+    Prompt O: the group tab shows only a nine-point canvas grid and offsets, so
+    the state is always derived from the resolved group box. The stored group
+    payload seeds the grid cell and point (so old files show what they had and
+    do not jump), but the rect comes from the resolver. The grid cell is the
+    matching virtual group point: ``anchor == aligned`` whenever a cell is
+    selected.
     """
     styles = styles if isinstance(styles, dict) else {}
     style = styles.get(str(trunk or ""))
     style = style if isinstance(style, dict) else {}
     stored = style.get("position")
     stored = stored if isinstance(stored, dict) else {}
-    driver = str(style.get("positionDriver") or "trunk")
     if layout is None:
         layout = group_layout(containers, canvas_size, trunk, styles=styles)
     if layout is None:
@@ -978,14 +1017,16 @@ def resolved_group_position(containers: list,
     rect = group_rect_from_scene(scene, layout, trunk)
     if rect is None:
         return dict(stored)
-    if driver == "group" and position_model(stored) is not None:
-        return dict(stored)
-    target_rect = None
-    edge = tie_edge(stored)
-    if edge is not None:
-        target_rect = scene.get(str(edge.get("target")))
-    return position_from_rect(stored, rect, canvas_size,
-                              target_rect=target_rect)
+    canvas = dict(stored.get("canvas") or {})
+    aligned = canvas.get("aligned")
+    if aligned in FRACTIONS:
+        canvas["anchor"] = aligned
+        canvas["offsets"] = True
+    else:
+        canvas["anchor"] = canvas.get("anchor") or "top_left"
+        canvas.pop("offsets", None)
+    return position_from_rect({"mode": "canvas", "canvas": canvas}, rect,
+                              canvas_size)
 
 
 def resolved_container_position(containers: list,
@@ -1064,12 +1105,14 @@ def resolve_scene(containers: list, canvas_size: tuple[float, float],
 
     Each group is placed once (memoised). Its members are laid out locally
     around the trunk; the group box is the union of the visible members plus
-    the trunk's padding. The driver decides where the box goes:
+    the trunk's padding. Where the box goes:
 
-    * ``trunk`` (the default) — the trunk's own position places the box, which
-      reproduces every pre-Prompt-L file;
-    * ``group`` — the group's stored position places it, either on the canvas
-      or tied to a container outside the group's own tree.
+    * ``trunk`` (the default) — the trunk's **own box** is placed by the
+      trunk's position; the group box is derived around it. A container edit
+      therefore moves only that container and never the group (Prompt O);
+    * ``group`` — a legacy stored group position still places the whole box,
+      so old files render identically. New group edits translate the trunk and
+      write the trunk driver instead (Group tab).
 
     A member whose tie cannot be applied — a missing target, or a loop in the
     data — falls back to its own canvas arithmetic and leaves the group. The
@@ -1102,8 +1145,14 @@ def resolve_scene(containers: list, canvas_size: tuple[float, float],
         return rect
 
     def group_origin(root: str, box_width: float, box_height: float
-                     ) -> tuple[float, float]:
-        """Where the group box goes, or a sentinel ``None`` tuple."""
+                     ) -> Optional[tuple[float, float]]:
+        """Where a group that stores its own position puts its box.
+
+        Returns ``None`` when the group is placed by its trunk: Prompt O makes
+        the trunk's position place the trunk's own box, and the group box is
+        derived around it (``place`` does that). A stored ``positionDriver`` of
+        ``"group"`` still wins for old files, so they do not jump on load.
+        """
         style = styles.get(root)
         style = style if isinstance(style, dict) else {}
         driver = str(style.get("positionDriver") or "trunk")
@@ -1125,11 +1174,7 @@ def resolve_scene(containers: list, canvas_size: tuple[float, float],
             if errors is not None:
                 errors.setdefault(root, TIE_LOOP
                                   if target_root == root else TIE_MISSING)
-        container = by_id[root]
-        if position_model(container.get("position")) is not None:
-            return resolve_origin(container.get("position"), box_width,
-                                  box_height, canvas)
-        return _legacy_origin(container, box_width, box_height, canvas)
+        return None
 
     def place(root: str) -> None:
         if root in placed or root in placing:
@@ -1167,7 +1212,25 @@ def resolve_scene(containers: list, canvas_size: tuple[float, float],
         box_height = max(float(rect["y"]) + float(rect["height"])
                          for rect in members) - min_y + pad * 2
 
-        box_x, box_y = group_origin(root, box_width, box_height)
+        origin = group_origin(root, box_width, box_height)
+        if origin is None:
+            # Prompt O: the trunk's own position places its own box; the group
+            # box is the union derived around that box. `min_x - pad` is the
+            # group box's local offset from the trunk, so the trunk lands
+            # exactly on its own resolved origin and the branches follow.
+            trunk_width, trunk_height = sizes[root]
+            trunk = by_id[root]
+            trunk_position = trunk.get("position")
+            if position_model(trunk_position) is not None:
+                trunk_x, trunk_y = resolve_origin(
+                    trunk_position, trunk_width, trunk_height, canvas)
+            else:
+                trunk_x, trunk_y = _legacy_origin(
+                    trunk, trunk_width, trunk_height, canvas)
+            box_x = trunk_x + min_x - pad
+            box_y = trunk_y + min_y - pad
+        else:
+            box_x, box_y = origin
 
         for cid in member_ids:
             rect = local_rect(cid)
