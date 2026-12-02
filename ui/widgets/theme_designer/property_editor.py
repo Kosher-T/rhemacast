@@ -112,29 +112,6 @@ def _clean_number(value: Any) -> Any:
     return int(number) if float(number).is_integer() else number
 
 
-def _distance_parts(text: Any) -> tuple[Any, str]:
-    """Split a distance field into the stored number and its unit."""
-    raw = str(text or "").strip()
-    if raw.endswith("%"):
-        number, unit = raw[:-1], "percent"
-    elif raw.endswith("px"):
-        number, unit = raw[:-2], "px"
-    else:
-        number, unit = raw, "px"
-    try:
-        return _clean_number(float(number)), unit
-    except (TypeError, ValueError):
-        return 0, "px"
-
-
-def _distance_text(edge: dict) -> str:
-    """The distance field's text: the stored number with its unit."""
-    suffix = "%" if str(edge.get("unit") or "px") == "percent" else "px"
-    value = edge.get("d")
-    number = float(value) if isinstance(value, (int, float)) else 0.0
-    return f"{number:g}{suffix}"
-
-
 def _widget_value(widget: Any) -> Any:
     for name in ("value", "values", "text", "currentText"):
         method = getattr(widget, name, None)
@@ -878,13 +855,31 @@ class ThemePropertyEditor(QWidget):
             return
         options = []
         for trunk in self.document_group_ids():
-            style = self._group_style(trunk)
-            name = str(style.get("name") or trunk)
-            options.append(ChoiceOption(trunk, name))
+            # Prompt Q4/B: clear name from the trunk's display name; no
+            # repeated "name · trunk". Group style stays keyed by trunk id;
+            # stored data is not changed.
+            options.append(ChoiceOption(trunk, self._group_display_name(trunk)))
         value = self._selected_group
         if value and value not in [option.value for option in options]:
             options.append(ChoiceOption(value, value))
         selector.set_options(options, value=value)
+
+    def _group_display_name(self, trunk: str) -> str:
+        style = self._group_style(trunk)
+        style_name = str(style.get("name") or "").strip()
+        trunk_label = trunk
+        for container in self._containers():
+            if isinstance(container, dict) and \
+                    str(container.get("id", "")) == str(trunk):
+                trunk_label = str(container.get("label") or
+                                  container.get("name") or trunk)
+                break
+        # A stored group name that is just the trunk id is not a clear name.
+        base = style_name if (style_name and style_name != str(trunk)) \
+            else trunk_label
+        if base.lower().endswith("group"):
+            return base
+        return f"{base} group"
 
     def _on_group_selector_changed(self, trunk: str) -> None:
         if self._loading:
@@ -1738,10 +1733,12 @@ class ThemePropertyEditor(QWidget):
     # One pin per container: a point of its own box, placed on the canvas. The
     # rules are in docs/PANEL_ORGANIZATION.md §3; the arithmetic lives in
     # container_geometry (Python) and _modelPosition (both JS renderers).
+    # Prompt Q4/D: nine-point labels identical to `_CANVAS_POINT_LABELS`.
     _POINT_LABELS = (
-        ("top_left", "Top left"), ("top", "Top"), ("top_right", "Top right"),
-        ("left", "Left"), ("center", "Center"), ("right", "Right"),
-        ("bottom_left", "Bottom left"), ("bottom", "Bottom"),
+        ("top_left", "Top left"), ("top", "Top center"),
+        ("top_right", "Top right"), ("left", "Middle left"),
+        ("center", "Center"), ("right", "Middle right"),
+        ("bottom_left", "Bottom left"), ("bottom", "Bottom center"),
         ("bottom_right", "Bottom right"),
     )
     #: Prompt O: the nine canvas targets, named in full for the Edge controls.
@@ -1785,20 +1782,14 @@ class ThemePropertyEditor(QWidget):
                               label="Pin x")
         y_field = NumberField(0, minimum=low, maximum=high, step=1,
                               label="Pin y")
-        distance = NumberField(
-            0, minimum=low, maximum=high, step=1, units=["px", "%"],
-            unit_ranges=schema.offset_limits(self._canvas_extents()[0]),
-            label="Distance")
-        # Tie rows (round 5): the target is the canvas or another container;
-        # `targetPoint` is the point on the target, `axis` the way d is spent.
+        # Tie rows (Prompt P/Q4): target is canvas or another container;
+        # `targetPoint` is the point on the target; X/Y carry both axes.
         tie = CompactDropdown(
             [ChoiceOption(schema.POSITION_TARGET_DEFAULT, "Canvas")],
             schema.POSITION_TARGET_DEFAULT, variant="field")
         target_point = CompactDropdown(
             [ChoiceOption(value, label) for value, label in self._POINT_LABELS],
             "top_left", variant="field")
-        axis = SegmentedToggle([ChoiceOption("x", "X"), ChoiceOption("y", "Y")],
-                               "x")
         marker = self._note_label("")
 
         rows: dict[str, PropertyRow] = {}
@@ -1810,10 +1801,7 @@ class ThemePropertyEditor(QWidget):
             # Keep the empty chevron gutter so labels share one left edge.
             row.set_disclosure(False, reserve=True)
             section.add_row(row)
-            # Prompt P: the removed `d` box and Direction toggle are kept as
-            # hidden, never-mounted controls only for compatibility; they are
-            # not on any page and not in the row registry.
-            if not full and key not in ("distance", "direction"):
+            if not full:
                 self._page_rows.append(row)
             rows[key] = row
 
@@ -1828,13 +1816,11 @@ class ThemePropertyEditor(QWidget):
         add("X", x_field, key="x")
         add("Y", y_field, key="y")
         add("Target point", target_point, full=True, key="target_point")
-        add("Direction", axis, key="direction")
-        add("Distance", distance, key="distance")
 
         self._position = {"mode": mode, "grid": grid, "point": point,
                           "canvas_point": canvas_point, "x": x_field,
-                          "y": y_field, "distance": distance, "tie": tie,
-                          "target_point": target_point, "axis": axis,
+                          "y": y_field, "tie": tie,
+                          "target_point": target_point,
                           "marker": marker, "rows": rows}
         mode.changed.connect(self._on_position_mode)
         grid.activated.connect(self._on_position_align)
@@ -1842,11 +1828,9 @@ class ThemePropertyEditor(QWidget):
         canvas_point.changed.connect(self._on_position_canvas_point)
         tie.changed.connect(self._on_position_tie)
         target_point.changed.connect(self._on_position_target_point)
-        axis.changed.connect(self._on_position_axis)
         x_field.changed.connect(lambda value: self._on_position_xy("x", value))
         y_field.changed.connect(lambda value: self._on_position_xy("y", value))
-        distance.changed.connect(self._on_position_distance)
-        for field in (x_field, y_field, distance):
+        for field in (x_field, y_field):
             field.preview.connect(self._preview_position)
         self._sync_position()
 
@@ -2005,7 +1989,6 @@ class ThemePropertyEditor(QWidget):
             shown_x, shown_y = canvas.get("x"), canvas.get("y")
         ui["x"].set_value(_clean_number(shown_x))
         ui["y"].set_value(_clean_number(shown_y))
-        ui["distance"].set_value(_distance_text(edge))
         if tied:
             _scene_target = state["scene"].get(state["target"]) or {}
             _off_x, _off_y = geometry.tie_offsets(edge, _scene_target)
@@ -2032,7 +2015,6 @@ class ThemePropertyEditor(QWidget):
                 if labelled else "")
         ui["x"].setToolTip(hint)
         ui["y"].setToolTip(hint)
-        rows["distance"].setVisible(False)
         options = [ChoiceOption(schema.POSITION_TARGET_DEFAULT, "Canvas")]
         for other in state["containers"]:
             other_id = str(other.get("id", ""))
@@ -2052,7 +2034,6 @@ class ThemePropertyEditor(QWidget):
                                         disabled_reason="no such container"))
         ui["tie"].set_options(options, value=target)
         ui["target_point"].set_value(str(state["targetPoint"]))
-        ui["axis"].set_value(str(state["axis"]))
         ui["marker"].setText(
             "Tie not applied: " + state["tie_error"] if state["tie_error"]
             else "")
@@ -2061,8 +2042,6 @@ class ThemePropertyEditor(QWidget):
         rows["point"].set_label("My point" if tied else "Point")
         rows["target_point"].setVisible(tied)
         # Prompt P: no Direction toggle; X/Y cover both axes.
-        rows["direction"].setVisible(False)
-        rows["distance"].set_label("d")
         self._sync_group_position()
 
     def _position_pin(self, state: dict, anchor: str = "") -> tuple[float, float]:
@@ -2269,23 +2248,11 @@ class ThemePropertyEditor(QWidget):
         edge["targetPoint"] = str(point or "top_left")
         self._write_position(edge=edge, mode="edge")
 
-    def _on_position_axis(self, axis: str) -> None:
-        """Prompt P: the Direction toggle is removed; `axis` is legacy-only."""
-        return
-
     def _on_position_edge(self, edge_name: str) -> None:
         if self._loading:
             return
         edge = dict(self._position_state()["edge"])
         edge["edge"] = str(edge_name or "left")
-        self._write_position(edge=edge, mode="edge")
-
-    def _on_position_distance(self, *_args) -> None:
-        if self._loading or self._position is None:
-            return
-        edge = dict(self._position_state()["edge"])
-        number, unit = _distance_parts(self._position["distance"].value())
-        edge["d"], edge["unit"] = number, unit
         self._write_position(edge=edge, mode="edge")
 
     # ── Group position (Prompt O) ──────────────────────────────────────────

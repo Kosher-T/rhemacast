@@ -152,3 +152,9 @@ Prompt P (pending owner acceptance; keyed updates only, no rebuild; diagonal no-
 | Date | Action | Build / commit | Method | Before (ms) | After (ms) | Accepted by owner |
 |---|---|---|---|---|---|---|
 | 2026-12-01 | Diagonal tied-container drag, real mouse, 60 steps | Prompt P uncommitted | one `revision`; marker==text; `test_diagonal_drag...` | axis-locked; `d` rewrite | both axes; X/Y rewrite; one undo | pending |
+
+Prompt Q1 (pending owner acceptance; no panel rebuild during drag; keyed updates; resize `resize_with_pin` + once-per-frame `QScreen.refreshRate` coalescing, no fixed 16ms/60Hz cap):
+
+| Date | Action | Build / commit | Method | Before (ms) | After (ms) | Accepted by owner |
+|---|---|---|---|---|---|---|
+| 2026-12-01 | 120-step resize drag, `_update_drag`, offscreen Qt, `_update_drag` instrumented | Q1 uncommitted on 26bbae8 | `QTest` 120 moves + `qWait(1)`; median/p95 of `_update_drag` | 120 calls; median 0.868; p95 1.244 | ~9 calls (coalesced/frame); median 0.938; p95 1.125 | pending |

@@ -95,6 +95,26 @@ def _point(rect: dict, fractions: tuple[float, float]) -> QPointF:
                    float(rect["y"]) + fractions[1] * float(rect["height"]))
 
 
+def canvas_end(edge: dict, canvas_w: float, canvas_h: float) -> QPointF:
+    """Prompt Q2: the single source for a canvas-tied rope's canvas end.
+
+    The end sits at the nine-point canvas point chosen in "Canvas point"
+    (``edge.canvasPoint``; Prompt O, falling back to the legacy ``edge.edge``
+    mapping) on the canvas rect ``(0,0,canvas_w,canvas_h)``. It is independent
+    of the container's position/size, drags, resizes, canvas resize and zoom.
+    Container-target ties use the target's chosen point instead (see
+    ``_build_ropes``). Rope hover stays read-only.
+    """
+    canvas_rect = {"x": 0.0, "y": 0.0, "width": float(canvas_w),
+                   "height": float(canvas_h)}
+    try:
+        canvas_point, _x, _y = geometry.edge_canvas_values(
+            edge, (float(canvas_w), float(canvas_h)))
+    except Exception:
+        canvas_point = str(edge.get("canvasPoint") or "top_left")
+    return _point(canvas_rect, geometry.fractions(canvas_point))
+
+
 def _distance_text(edge: dict) -> str:
     value = edge.get("d")
     if isinstance(value, (int, float)) and not isinstance(value, bool):
@@ -128,6 +148,9 @@ class StageSurface(QWidget):
     group_selected = pyqtSignal(str)
     group_changed = pyqtSignal(str, object)
     group_preview = pyqtSignal(str, object)
+    # Prompt Q3: explicit double-click requests (single click unchanged).
+    container_double_clicked = pyqtSignal(str)
+    group_double_clicked = pyqtSignal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -145,6 +168,13 @@ class StageSurface(QWidget):
         self._hover_rope: Optional[StageRope] = None
         self._hover_id = ""
         self._drag: Optional[dict[str, Any]] = None
+        # Prompt Q1: coalesce to the latest mouse position once per display
+        # frame, driven by the screen's real refresh rate. No fixed 60 Hz /
+        # 16 ms cap.
+        self._frame_timer = QTimer(self)
+        self._frame_timer.setSingleShot(True)
+        self._frame_timer.timeout.connect(self._flush_drag)
+        self._pending_pos: Optional[QPointF] = None
         self._cycle: tuple[tuple[str, ...], QPointF, int] | None = None
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -157,6 +187,9 @@ class StageSurface(QWidget):
         self._canvas_w = max(1.0, float(width))
         self._canvas_h = max(1.0, float(height))
         self.updateGeometry()
+        # Prompt Q2: rebuild ropes so the canvas end follows the new canvas
+        # size, not the container.
+        self._ropes = self._build_ropes()
         self.update()
 
     def set_zoom(self, zoom: float) -> None:
@@ -305,12 +338,10 @@ class StageSurface(QWidget):
             ax, ay = geometry.fractions(edge.get("anchor"))
             start = _point(rect, (ax, ay))
             pinned = str(edge.get("edge") or "left")
-            if pinned in ("left", "right"):
-                end = QPointF(0.0 if pinned == "left" else self._canvas_w,
-                              start.y())
-            else:
-                end = QPointF(start.x(),
-                              0.0 if pinned == "top" else self._canvas_h)
+            # Prompt Q2: the canvas end is the chosen canvas point, fixed on
+            # the canvas. It never projects the container's pinned point onto
+            # a canvas edge, and it does not move with the container.
+            end = canvas_end(edge, self._canvas_w, self._canvas_h)
             ropes.append(StageRope(
                 owner=cid, target=schema.POSITION_TARGET_DEFAULT,
                 start=start, end=end,
@@ -692,6 +723,7 @@ class StageSurface(QWidget):
                            .height(), reverse=True)
                 self._selected_group = inner[0]
                 self.group_selected.emit(inner[0])
+                self.group_double_clicked.emit(inner[0])
                 self.update()
                 event.accept()
                 return
@@ -701,8 +733,18 @@ class StageSurface(QWidget):
             if box.id != self._selected:
                 self.set_selected(box.id, emit=True)
             self._drilled = True
+            # Prompt Q3: exact branch/container id, not trunk, not group.
+            self.container_double_clicked.emit(box.id)
         else:
-            self.update()
+            # No container under the cursor: a double click on the group
+            # itself selects that exact group (not a branch).
+            trunk = self._selected_group or (groups[0] if groups else "")
+            if trunk:
+                self._selected_group = trunk
+                self.group_selected.emit(trunk)
+                self.group_double_clicked.emit(trunk)
+            else:
+                self.update()
         event.accept()
 
     def _begin_group_drag(self, trunk: str, position: QPointF) -> None:
@@ -785,7 +827,8 @@ class StageSurface(QWidget):
                               else Qt.CursorShape.SizeAllCursor)
             self.setCursor(cursor)
             return
-        self._update_drag(position)
+        self._pending_pos = QPointF(position)
+        self._schedule_frame()
         event.accept()
 
     def leaveEvent(self, event) -> None:
@@ -817,6 +860,32 @@ class StageSurface(QWidget):
         group drags, which is a separate path.
         """
         return ""
+
+    def _frame_interval_ms(self) -> int:
+        screen = self.screen()
+        rate = 60.0
+        if screen is not None:
+            try:
+                rate = float(screen.refreshRate()) or 60.0
+            except Exception:
+                rate = 60.0
+        return max(1, int(round(1000.0 / rate)))
+
+    def _schedule_frame(self) -> None:
+        if not self._frame_timer.isActive():
+            self._frame_timer.start(self._frame_interval_ms())
+
+    def _flush_drag(self) -> None:
+        pos = self._pending_pos
+        self._pending_pos = None
+        if pos is not None and self._drag is not None:
+            self._update_drag(pos)
+
+    def _pinned_fractions(self, box_id: str) -> tuple[float, float]:
+        for container in self._containers:
+            if str(container.get("id", "")) == box_id:
+                return geometry.pinned_fractions(container)
+        return (0.0, 0.0)
 
     def _update_drag(self, position: QPointF) -> None:
         drag = self._drag
@@ -861,19 +930,20 @@ class StageSurface(QWidget):
             rect = self._clamp_rect(rect)
         else:
             low_w, low_h, high_w, high_h = self._constraints(drag["id"])
-            rect = self._resize_rect(origin, drag["handle"], point,
-                                     max(1.0, low_w), max(1.0, low_h))
-            width = min(max(rect.width(), low_w), high_w)
-            height = min(max(rect.height(), low_h), high_h)
-            if "w" in drag["handle"]:
-                rect.setLeft(rect.right() - width)
-            else:
-                rect.setWidth(width)
-            if "n" in drag["handle"]:
-                rect.setTop(rect.bottom() - height)
-            else:
-                rect.setHeight(height)
-            rect = self._clamp_rect(rect)
+            pin_fx, pin_fy = self._pinned_fractions(drag["id"])
+            move_x = point.x() - start.x()
+            move_y = point.y() - start.y()
+            new_rect, _off_dx, _off_dy = geometry.resize_with_pin(
+                {"x": origin.x(), "y": origin.y(), "width": origin.width(),
+                 "height": origin.height()},
+                pin_fx, pin_fy, drag["handle"], move_x, move_y,
+                min_width=max(1.0, low_w), min_height=max(1.0, low_h),
+                max_width=max(high_w, max(1.0, low_w)),
+                max_height=max(high_h, max(1.0, low_h)))
+            rect = QRectF(new_rect["x"], new_rect["y"], new_rect["width"],
+                          new_rect["height"])
+            # Prompt Q1: no `_clamp_rect` on resize; only min/max size is
+            # clamped inside `resize_with_pin`, so the pin cannot move.
         drag["live"] = rect
         drag["changed"] = (
             round(rect.x()) != round(origin.x())
@@ -888,6 +958,8 @@ class StageSurface(QWidget):
     def mouseReleaseEvent(self, event) -> None:
         if event.button() != Qt.MouseButton.LeftButton:
             return
+        self._frame_timer.stop()
+        self._flush_drag()
         drag = self._drag
         self._drag = None
         if drag is not None:
@@ -909,6 +981,8 @@ class StageSurface(QWidget):
 
     def keyPressEvent(self, event) -> None:
         if event.key() == Qt.Key.Key_Escape and self._drag is not None:
+            self._frame_timer.stop()
+            self._pending_pos = None
             drag = self._drag
             self._drag = None
             # Restore the renderer to the pre-drag frame too: no document
@@ -1017,6 +1091,8 @@ class StageView(QWidget):
     preview = pyqtSignal(str, object)
     group_selected = pyqtSignal(str)
     group_changed = pyqtSignal(str, object)
+    container_double_clicked = pyqtSignal(str)
+    group_double_clicked = pyqtSignal(str)
     group_preview = pyqtSignal(str, object)
     zoom_changed = pyqtSignal(float)
 
@@ -1048,6 +1124,9 @@ class StageView(QWidget):
         self.surface.changed.connect(self.changed)
         self.surface.preview.connect(self.preview)
         self.surface.group_selected.connect(self.group_selected)
+        self.surface.container_double_clicked.connect(
+            self.container_double_clicked)
+        self.surface.group_double_clicked.connect(self.group_double_clicked)
         self.surface.group_changed.connect(self.group_changed)
         self.surface.group_preview.connect(self.group_preview)
         self._scroll.setWidget(self._host)

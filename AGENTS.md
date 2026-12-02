@@ -152,3 +152,5 @@ Shutdown cascade: poison pills pushed through Queue A → B → DB queue.
 - If the measured time is under 150 ms, do not optimize it.
 - Target for UI settling and render updates: under 100 ms, and 50 ms where possible.
 - Maintain `docs/PERF_LOG.md`. Every time you take a measurement, add a row. Never skip this. When an optimization brings an action under its target, and the owner has accepted the result, also record what the action was doing wrong (the cause, in one or two lines). Do not record causes for fixes the owner has not accepted.
+
+The real window runs about 2x slower than the offscreen Qt harness. Judge targets with that factor, and report harness numbers as measured, not scaled.

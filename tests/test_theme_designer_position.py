@@ -385,7 +385,7 @@ def test_the_position_heading_shows_the_canvas_controls(qapp):
     # Prompt O: Canvas mode has no Point row, no Edge row and no Distance.
     assert not ui["rows"]["point"].isVisibleTo(editor)
     assert not ui["rows"]["canvas_point"].isVisibleTo(editor)
-    assert not ui["rows"]["distance"].isVisibleTo(editor)
+    assert "distance" not in ui["rows"]
     editor.close()
 
 
@@ -517,7 +517,7 @@ def test_switching_back_to_canvas_keeps_the_other_axis(qapp):
     ui = _position(editor)
     ui["mode"].changed.emit("edge")
     qapp.processEvents()
-    ui["distance"].set_value("40px", emit=True)
+    ui["x"].set_value(40, emit=True)
     qapp.processEvents()
     before = editor._position_state()["rect"]
 
@@ -563,7 +563,7 @@ def test_edge_mode_shows_the_canvas_point_and_offsets(qapp):
     assert ui["rows"]["x"].isVisibleTo(editor)
     assert ui["rows"]["y"].isVisibleTo(editor)
     assert not ui["rows"]["align"].isVisibleTo(editor)
-    assert not ui["rows"]["distance"].isVisibleTo(editor)
+    assert "distance" not in ui["rows"]
     editor.close()
 
 

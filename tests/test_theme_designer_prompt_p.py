@@ -128,10 +128,8 @@ def test_no_d_box_and_no_direction_toggle(qapp):
     rows = ui["rows"]
     # Both X and Y are visible together for a tie; no d; no Direction.
     assert rows["x"].isVisibleTo(editor) and rows["y"].isVisibleTo(editor)
-    assert not rows["distance"].isVisibleTo(editor)
-    assert not rows["direction"].isVisibleTo(editor)
-    assert not ui["distance"].isVisibleTo(editor)
-    assert not ui["axis"].isVisibleTo(editor)
+    assert "distance" not in rows and "direction" not in rows
+    assert "distance" not in ui and "axis" not in ui
     labels = {str(r.label()).lower() for r in editor._page_rows}
     assert "d" not in labels and "distance" not in labels
     assert "direction" not in labels

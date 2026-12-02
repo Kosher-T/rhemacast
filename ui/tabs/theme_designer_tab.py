@@ -380,6 +380,10 @@ class ThemeDesignerTab(QWidget):
         self._workspace.preview_changed.connect(self._on_workspace_preview)
         self._workspace.container_selected.connect(self._on_container_selected)
         self._workspace.group_selected.connect(self._on_group_selected)
+        self._workspace.canvas.container_double_clicked.connect(
+            self._on_container_double_clicked)
+        self._workspace.canvas.group_double_clicked.connect(
+            self._on_group_double_clicked)
         center_layout.setContentsMargins(8, 6, 8, 6)
         center_layout.addWidget(self._workspace, 1)
 
@@ -944,6 +948,23 @@ class ThemeDesignerTab(QWidget):
         panel.set_selected_container(container_id)
         self._workspace.set_selected(container_id)
         self._animations_panel.set_container(container_id)
+
+    def _on_container_double_clicked(self, container_id: str):
+        """Prompt Q3: double click selects exact container, Container tab."""
+        if not container_id or container_id not in self._container_ids():
+            return
+        self._on_container_selected(container_id)
+        panel = self._properties_panel
+        panel._pages.set_value("container")
+        panel.set_selected_container(container_id)
+        panel._on_page("container")
+        self._workspace.set_selected(container_id)
+
+    def _on_group_double_clicked(self, trunk_id: str):
+        """Prompt Q3: double click selects exact group, Group tab."""
+        if not trunk_id or trunk_id not in self._container_ids():
+            return
+        self._on_group_selected(trunk_id)
 
     def _on_group_selected(self, trunk_id: str):
         if not trunk_id:

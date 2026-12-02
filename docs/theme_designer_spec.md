@@ -975,3 +975,59 @@ Everything else is either editable now or explicitly preserve-only/raw.
 - [x] Mirrors byte-identical; parity passes.
 - [x] Drag p95 ≤16 ms; selection settle ≤50 ms.
 - [x] No regression (position, tie, cycle, group, highlight, drag popup).
+
+### 9.8.1 Prompt Q1 — Resize keeps the pinned point (checklist)
+
+Success checklist (written before coding; ticked at end):
+
+1. [ ] Investigated `stage_view.py` `StageSurface` `_update_drag`, `_resize_rect`, `_clamp_rect`, `_handle_points`, `_handle_rects`, `_constraints`, `_DRAG_THRESHOLD_PX`, resize handles; `_begin_drag`.
+2. [ ] Investigated `container_workspace.py` `_on_canvas_preview`, `_apply_canvas`, `_sync_canvas`, `_emit_preview`, `preview_changed`.
+3. [ ] Investigated `container_geometry.py` `resolve_origin`, `apply_rect`, `position_from_rect`, `_offsets`, `_canvas_target_origin`, `_tie_rect`, `fractions`, `position_model`, `tie_edge`, `_anchor`, `resolve_scene`, `container_rect`.
+4. [ ] Investigated `core/theme_schema.py` bounds (`POSITION_LIMITS`, schema-validated `min_width`/`min_height`/`max_width`/`max_height`).
+5. [ ] Confirmed names exist; no parallel copies; report names that differed.
+6. [ ] Answered in plain words: (a) resize writes explicit concrete px for changed axes, `auto`→explicit px for resized axis, offsets recomputed; percent preserved on move-only, pixelised on resize; (b) per-mouseMove emit + `update()`, **no** fixed 60Hz/16ms cap currently, no explicit coalescing; (c) rect→offsets is `apply_rect` (and `position_from_rect`, `edge_canvas_from_rect`, `_offsets`).
+7. [ ] Resize writes size; auto→explicit px on resized axis (confirmed behavior kept).
+8. [ ] Pinned point f (0/0.5/1) per axis: Canvas=aligned/anchor; Edge-canvas=edge.anchor; tie=edge.anchor; legacy `_anchor`.
+9. [ ] ONE pure function `container_geometry.resize_with_pin(old_rect, pin_fx, pin_fy, handle, move_x, move_y, *, min_width, min_height, max_width=None, max_height=None)` returns `(new_rect, offset_dx, offset_dy)`. Drag calls it. No duplicated logic.
+10. [ ] Rule 1 f==s: side+pin move by d, size+d, offsets recomputed.
+11. [ ] Rule 2 f!=s & f!=0.5: pin fixed, size+d, offsets unchanged.
+12. [ ] Rule 3 f==0.5: grow both sides, size+2d, pin fixed, offsets unchanged.
+13. [ ] Rule 4: handle on other axis does not touch this axis; corner handles apply per-axis separately.
+14. [ ] Example: Align centre + any side → centre stays canvas centre every frame. Pin top-left X200 Y20: right/bottom drag leaves 200/20; left/top drag changes X/Y.
+15. [ ] Applies in Canvas mode, Edge→canvas, Edge→container. (_clamp_rect NOT applied to resize; only min/max size clamp so pin cannot move.)
+16. [ ] Minimum size from central bounds table (schema min_width/min_height; `_constraints`; `POSITION_LIMITS`; no popup; min clamp keeps pin rules where possible).
+17. [ ] One drag = one undo. Click-no-move = 0. Escape = 0 + restore pre-drag.
+18. [ ] No fixed 60Hz/16ms cap; coalesce latest mouse pos once per display frame; `QScreen.refreshRate()` (Qt6) or paint event; flush on release/escape. Report method.
+19. [ ] No popup/tooltip during drag (Prompt N guard stays).
+20. [ ] Preview, marker, handles, X/Y boxes, size boxes update every frame from one resolved rect; keyed updates; no panel rebuild during drag.
+21. [ ] Renderer mirrors `display/display.js` + `display_view.py` byte-identical + same math (resize is stage-side; no renderer change needed; verify).
+22. [ ] Tests pure fn: 9 pins × 8 handles, pin moved per rules 0.01px.
+23. [ ] Tests real QTest mouse press + ≥60 moves + release; centre-pin center stays canvas centre each sampled frame; top-left pin right/bottom leave X,Y unchanged. New tests FAIL on old code; shown.
+24. [ ] Undo=1; click=0; Escape=0.
+25. [ ] Marker vs renderer `tests/test_highlight_alignment.py` 0.5px rest /1px frame.
+26. [ ] Frame time median+p95 120-step resize, before & after; p95<16 target, aim<7; PERF_LOG row; print where time goes if preview-limited.
+27. [ ] Perf: keyed updates; no rebuild during drag; no per-move disk; PERF_LOG.
+28. [ ] Docs updated where describing resize/drag (only if needed; no unrelated).
+29. [ ] Known failing tests `test_external_edit_*` separate, untouched. (Prompt Q1 changes nothing in those paths.)
+30. [ ] No commit/push. Uncommitted. Unrelated untouched.
+
+### 9.8.2 Prompt Q2 — Canvas end of the tie line stays fixed (checklist)
+
+1. [ ] Investigated `stage_view.py` `_build_ropes`, `_rope_points`, `_paint_ropes`, `_rope_at`, `StageRope`, `canvas_end`, `set_canvas_size`, `set_zoom`, `set_scene`.
+2. [ ] `tie_edge` container-target branch end = target's chosen `targetPoint` (already follows target); bug is canvas-target branch.
+3. [ ] Root cause reported: canvas end projected container pinned point onto canvas edge (`start.x/start.y`) instead of canvas point.
+4. [ ] Canvas-tied end = nine-point canvas point (`edge.canvasPoint`, legacy map); `canvas_end` single source.
+5. [ ] End independent of container pos/size, drag, resize, canvas resize, zoom; container end = pinned `edge.anchor`.
+6. [ ] Container-target end = target chosen point, follows target not tied container.
+7. [ ] Cause removed, not patched; rope hover read-only; no popup.
+8. [ ] Real-mouse ≥60-step drag; Top left/Bottom right/Center; canvas end stays canvas corner/point every sampled frame; +zoom case; fails on old code.
+9. [ ] Canvas resize rebuilds ropes. No commit/push. Unrelated untouched. Two known-failing selector tests separate untouched.
+
+### 9.8.3 Prompt Q3 — Double click selects exact item (checklist)
+
+1. [ ] Investigated `mouseDoubleClickEvent`, `mousePressEvent`, `set_selected`, `_on_container_selected`, `_on_group_selected`, `_on_page`, `_pages`, `set_selected_container`, `set_selected_group`.
+2. [ ] Root cause: `mouseDoubleClickEvent` did not request a sidebar page; `_on_container_selected` only switched Group→Container, never →Container on double click.
+3. [ ] `StageSurface.container_double_clicked` + `group_double_clicked`; `StageView` forwards; `ContainerWorkspace`; tab `_on_container_double_clicked`/`_on_group_double_clicked`.
+4. [ ] Double-click container→Container exact id; group→Group exact trunk; branch→Container branch not trunk/group; `_on_page`. `_drilled`. settled synchronously (no rebuild beyond allowed `_rebuild`/`_on_page`).
+5. [ ] Single click unchanged. No popup. No extra panel rebuild.
+6. [ ] Real `QTest` mouseDClick; container+branch tests fail on old. Known-failing selector tests untouched. No commit/push.

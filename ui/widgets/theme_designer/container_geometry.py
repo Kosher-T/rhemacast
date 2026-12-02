@@ -1319,3 +1319,114 @@ def tie_cycle_reason(containers: list, source: str, target: str) -> str:
             return "would create a loop"
         node = nxt if nxt in ids else None
     return ""
+
+
+# ─── Prompt Q1: resize keeps the pinned point ───────────────────────────────
+
+def _resize_axis(p: float, length: float, f: float, s: Optional[int],
+                 d: float, min_len: float, max_len: Optional[float]
+                 ) -> tuple[float, float]:
+    """One axis of :func:`resize_with_pin`. Returns ``(new_p, new_len)``."""
+    if s is None:
+        return p, length
+    if f == 0.5:
+        # Rule 3: grow both sides -> size grows by 2d, pinned centre fixed.
+        raw_len = length + 2.0 * d
+    else:
+        raw_len = length + d
+    new_len = max(min_len, raw_len)
+    if max_len is not None:
+        new_len = min(new_len, max(min_len, max_len))
+    actual_d = new_len - length
+    if f == 0.5:
+        # Rule 3: pinned centre fixed, grow both sides.
+        pinned = p + 0.5 * length
+        new_p = pinned - 0.5 * new_len
+    elif f == s:
+        # Rule 1: pinned side is the dragged side; it moves with it.
+        new_p = (p - actual_d) if s == 0 else p
+    else:
+        # Rule 2: pinned opposite side fixed.
+        new_p = (p - actual_d) if s == 0 else p
+    return new_p, new_len
+
+
+def resize_with_pin(old_rect: dict[str, Any], pin_fx: float, pin_fy: float,
+                    handle: str, move_x: float, move_y: float, *,
+                    min_width: float = 1.0, min_height: float = 1.0,
+                    max_width: Optional[float] = None,
+                    max_height: Optional[float] = None
+                    ) -> tuple[dict[str, float], float, float]:
+    """Prompt Q1: resize one side/corner keeping the pinned point.
+
+    ``old_rect`` is ``{x, y, width, height}`` in design px. ``pin_fx``/``pin_fy``
+    are the pinned point fractions on each axis (0 / 0.5 / 1). ``handle`` is
+    one of ``nw n ne e se s sw w``. ``move_x``/``move_y`` is the cursor
+    movement since drag start in design px. ``d`` (movement of the dragged
+    side outward) is derived per axis; a handle on one axis does not touch the
+    other (rule 4). Corner handles apply both axes separately.
+
+    Rules per axis (``f`` pinned fraction, ``s`` dragged side 0/1, ``d``
+    outward size growth):
+    1. ``f == s``: side moves by ``d``, size ``+d``, pin moves with side.
+    2. ``f != s`` and ``f != 0.5``: pin fixed, size ``+d``.
+    3. ``f == 0.5``: grow both sides, size ``+2d``, pinned centre fixed,
+       offsets do not change.
+    4. other axis untouched.
+
+    Returns ``(new_rect, offset_dx, offset_dy)``: the new rect and the pin
+    movement on each axis (what offsets must absorb). Size is clamped to
+    ``min_width``/``min_height`` (central bounds; no popup). Nothing is
+    clamped to the canvas here, so the pin rules are exact.
+    """
+    x = float(old_rect["x"]); y = float(old_rect["y"])
+    w = float(old_rect["width"]); h = float(old_rect["height"])
+    fx = float(pin_fx); fy = float(pin_fy)
+    name = str(handle or "")
+
+    s_x: Optional[int]
+    s_y: Optional[int]
+    d_x = 0.0
+    d_y = 0.0
+    s_x = s_y = None
+    if "w" in name:
+        s_x = 0; d_x = -float(move_x)
+    elif "e" in name:
+        s_x = 1; d_x = float(move_x)
+    if "n" in name:
+        s_y = 0; d_y = -float(move_y)
+    elif "s" in name:
+        s_y = 1; d_y = float(move_y)
+
+    pin_x_before = x + fx * w
+    pin_y_before = y + fy * h
+
+    nx, nw = _resize_axis(x, w, fx, s_x, d_x, float(min_width),
+                          None if max_width is None else float(max_width))
+    ny, nh = _resize_axis(y, h, fy, s_y, d_y, float(min_height),
+                          None if max_height is None else float(max_height))
+
+    new_rect = {"x": nx, "y": ny, "width": nw, "height": nh}
+    pin_x_after = nx + fx * nw
+    pin_y_after = ny + fy * nh
+    return new_rect, pin_x_after - pin_x_before, pin_y_after - pin_y_before
+
+
+def pinned_fractions(container: dict) -> tuple[float, float]:
+    """Pinned point fractions for a container (Prompt Q1).
+
+    Canvas mode: ``canvas.aligned``/``anchor``; Edge mode: ``edge.anchor``
+    (tied to canvas or container); legacy: ``_anchor``.
+    """
+    position = container.get("position")
+    position = position if isinstance(position, dict) else {}
+    mode = str(position.get("mode") or "canvas")
+    if mode == "edge":
+        edge = position.get("edge") if isinstance(position.get("edge"),
+                                                   dict) else {}
+        point = edge.get("anchor") or "top_left"
+        return fractions(point)
+    canvas = position.get("canvas") if isinstance(position.get("canvas"),
+                                                   dict) else {}
+    point = canvas.get("anchor") or _anchor(container)
+    return fractions(point)

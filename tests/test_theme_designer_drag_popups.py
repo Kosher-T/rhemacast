@@ -155,7 +155,7 @@ def test_one_offset_edit_is_keyed_and_cheap(qapp, monkeypatch):
     editor._on_page("container")
     qapp.processEvents()
 
-    keys = ("mode", "grid", "point", "canvas_point", "x", "y", "distance", "tie")
+    keys = ("mode", "grid", "point", "canvas_point", "x", "y", "tie")
     before_controls = {key: id(editor._position[key]) for key in keys}
     rebuilds = [0]
     original = pe.ThemePropertyEditor._rebuild
