@@ -810,25 +810,12 @@ class StageSurface(QWidget):
         return 12.0, 12.0, self._canvas_w, self._canvas_h
 
     def _drag_axis(self, box_id: str) -> str:
-        """The only axis a drag may edit: the tie's axis, or the pinned one.
+        """Prompt P: no axis lock. A drag always moves X and Y together.
 
-        A tie (container or canvas) fixes the untied axis, so the pointer is
-        projected onto the axis the tie edits. A canvas pin with no tie moves
-        both axes.
+        Editing X/Y only ever rewrites offsets; My point, Target point,
+        Align and the tie target never move. `_group_axis` still applies to
+        group drags, which is a separate path.
         """
-        for container in self._containers:
-            if str(container.get("id", "")) != box_id:
-                continue
-            position = container.get("position")
-            position = position if isinstance(position, dict) else {}
-            tied = geometry.tie_edge(position)
-            if tied is not None:
-                return str(tied.get("axis") or "x")
-            if str(position.get("mode") or "canvas") == "edge":
-                edge = position.get("edge") if isinstance(
-                    position.get("edge"), dict) else {}
-                pinned = str(edge.get("edge") or "left")
-                return "x" if pinned in ("left", "right") else "y"
         return ""
 
     def _update_drag(self, position: QPointF) -> None:

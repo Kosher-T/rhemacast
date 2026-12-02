@@ -546,12 +546,17 @@ Min/Max**:
 
 ```
 point = (target.x + tx·target.width, target.y + ty·target.height)
-origin = point − (ax·w, ay·h) + (d, 0)    when axis = x
-origin = point − (ax·w, ay·h) + (0, d)    when axis = y
+origin = point − (ax·w, ay·h) + (X, Y)
 ```
 
-`d` is measured on the target: a percent `d` is that fraction of the target's
-width (`axis: x`) or height (`axis: y`), not of the canvas. The rule is
+**Prompt P:** a container tie stores `x` and `y`; **pin = target point +
+(X, Y)**; positive X is right, positive Y is down; `d` and `axis` are not
+written. Both axes are clamped −10000–10000 from the central bounds table.
+**Old → new:** `axis: x` + `d = n` → `x = n, y = 0`; `axis: y` + `d = n` →
+`x = 0, y = n`; identical rects; a percent `d` is that fraction of the tied
+target axis; `axis` (Direction) is accepted on load and ignored, not rewritten.
+`schema_version` is **not** bumped; no other migration. A percent is of the
+target's width (x) or height (y), not of the canvas. The rule is
 translation invariant — moving the target by `Δ` moves the tied box by the same
 `Δ`, which is what makes a chain work.
 

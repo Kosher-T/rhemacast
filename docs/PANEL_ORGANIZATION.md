@@ -211,8 +211,7 @@ Position      Mode                             [parameter, stacked: Canvas / Edg
                                                 edge + canvas: edge.x / edge.y;
                                                 −10000–10000, clamped, no popup]
               Target point                     [parameter, stacked; tie only]
-              Direction                        [parameter, inline: X / Y; tie only]
-              Distance                         [parameter, inline: d; tie only]
+              X / Y                            [tie: both visible together; Prompt P replaces d + Direction]
 (Prompt O: no Group section and no Share background on the Container page; no
  group Mode/Point/Edge here.)
 Fill          Container bg                     [parameter, stacked paint]

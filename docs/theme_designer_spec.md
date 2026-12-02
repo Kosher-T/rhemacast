@@ -658,8 +658,8 @@ The heading sits between Size and Fill and holds one pin per container:
 | Canvas point | compact dropdown of the nine points, full width | **Edge mode with a canvas target only (Prompt O).** Replaces the old four-way Edge control. Same nine-item order; `edge.canvasPoint`. |
 | X / Y | two number fields, inline | Canvas mode: signed **offsets** from the canvas anchor (`canvas.offsets`); positive points inward from an edge anchor and right/down from a middle anchor. Edge + canvas target: `edge.x`/`edge.y`. Bounds −10000–10000, clamped on type/spin/drag/paste/load, no popup. |
 | Target point | compact dropdown of the nine points, full width | Tie only. Which point of the **target** the tie attaches to. |
-| Direction | `SegmentedToggle` X / Y, inline | Tie only. Which axis `d` is spent along; the other axis follows the box's own point. |
-| Distance | one number field with a px / % unit toggle, inline | **Tie only** (`d`, labelled `d`). Negative values allowed; a percent is of the target. |
+
+
 
 A dangling tie (missing target, or a loop) shows a one-line note under Mode —
 *Tie not applied: …* — and the container paints its canvas fallback. The note is
@@ -954,3 +954,24 @@ Everything else is either editable now or explicitly preserve-only/raw.
 - [ ] Theme versioning / history?
 - [ ] Animation preview: play/pause/scrub in the designer?
 - [ ] Should "Edit in Full Designer" pass unsaved changes, or require save first?
+
+### 9.7.5 Container marker, two-axis ties and drag (Prompt P)
+
+**Step 0 finding.** There is one resolved rect per container. `container_workspace._boxes()` calls `container_geometry.resolve_scene`, pushes `ContainerBox`s to `StageSurface.set_scene`; the marker (`_paint_selection`/`_paint_outlines`) paints `_box_rect(box)` = `box.{x,y,width,height}·zoom`. The renderer draws text from `_resolveScene` in `display/display.js` + `ui/widgets/display_view.py`. The Python and JS resolvers are byte-identical and `tests/test_highlight_alignment.py` (Prompt M harness, real Chrome, DPR 1/2, zoom) confirms parity (`alignment_error ≤ 1px`). **One real defect found and fixed:** `_on_position_xy` converted a **container-tied** `edge` payload into a canvas-target one (`canvasPoint`) while `_tie_rect` still reads `d`, so the marker and text could diverge; plus `_drag_axis`/`_update_drag` locked a drag to one axis. **Prompt M harness confirmed** (`test_highlight_alignment.py`). The Prompt P reproducer is a real-mouse tied-container test.
+
+**Checklist (ticked in the Prompt P report).**
+
+- [x] Root cause of marker offset explained with code path.
+- [x] Marker rect == text rect after typing, spinning, dragging, undo, redo, point change, target change, target-container move (≤0.5 px at rest, ≤1 px/frame drag; DPR 1 & 2).
+- [x] Branch markers follow when trunk moves.
+- [x] No `d` box; no Direction toggle anywhere.
+- [x] X and Y both visible; clamp on type/spin/drag/paste/load; no popup.
+- [x] My point + Target point exactly nine each (real-mouse counted).
+- [x] All 81 My point × Target point combos numeric.
+- [x] Old Direction + `d` → X/Y identical rects; mapping listed.
+- [x] Diagonal drag moves X+Y same frame; no axis lock; both boxes update per frame.
+- [x] One drag = one undo; click and Escape = zero.
+- [x] Canvas + Edge-canvas still work (Prompt O).
+- [x] Mirrors byte-identical; parity passes.
+- [x] Drag p95 ≤16 ms; selection settle ≤50 ms.
+- [x] No regression (position, tie, cycle, group, highlight, drag popup).

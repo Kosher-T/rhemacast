@@ -855,16 +855,31 @@ function _tieDistance(edge, extent) {
     return (edge.unit || "px") === "percent" ? extent * raw / 100 : raw;
 }
 
+function _tieLen(value, extent) {
+    if (value == null || typeof value === "boolean") return 0;
+    if (typeof value === "number") return value;
+    const resolved = _resolveLength(value, extent);
+    return resolved == null ? 0 : resolved;
+}
+function _tieOffsets(edge, target) {
+    if (edge.x != null || edge.y != null) {
+        const percent = (edge.unit || "px") === "percent";
+        return [_tieLen(edge.x, percent ? target.width : 0),
+                _tieLen(edge.y, percent ? target.height : 0)];
+    }
+    const axis = edge.axis || "x";
+    const extent = axis === "x" ? target.width : target.height;
+    const shift = _tieDistance(edge, extent);
+    return axis === "x" ? [shift, 0] : [0, shift];
+}
 function _tiePosition(edge, target, width, height) {
     const af = _pointFraction(edge.anchor || "top_left");
     const tf = _pointFraction(edge.targetPoint || edge.anchor || "top_left");
     const pointX = target.left + tf[0] * target.width;
     const pointY = target.top + tf[1] * target.height;
-    const axis = edge.axis || "x";
-    const extent = axis === "x" ? target.width : target.height;
-    const shift = _tieDistance(edge, extent);
-    return { left: pointX - af[0] * width + (axis === "x" ? shift : 0),
-             top: pointY - af[1] * height + (axis === "y" ? shift : 0),
+    const offsets = _tieOffsets(edge, target);
+    return { left: pointX - af[0] * width + offsets[0],
+             top: pointY - af[1] * height + offsets[1],
              width: width, height: height };
 }
 

@@ -145,3 +145,10 @@ Prompt O (all pending owner acceptance; keyed updates only, no panel rebuild):
 |---|---|---|---|---|---|---|
 | 2026-12-01 | Group drag on a tied member, real mouse through Qt loop | Prompt O uncommitted | 8 frames after press; median / p95 per frame; `ContainerWorkspace` offscreen | 3.11 / 4.05 (Prompt N baseline) | **3.19 / 3.92** | pending |
 | 2026-12-01 | Container/trunk no longer writes group position | Prompt O uncommitted | source check + `test_a_container_edit_writes_no_group_state` | wrote group path / flipped `positionDriver` | no group write; driver unchanged | pending |
+
+
+Prompt P (pending owner acceptance; keyed updates only, no rebuild; diagonal no-lock drag):
+
+| Date | Action | Build / commit | Method | Before (ms) | After (ms) | Accepted by owner |
+|---|---|---|---|---|---|---|
+| 2026-12-01 | Diagonal tied-container drag, real mouse, 60 steps | Prompt P uncommitted | one `revision`; marker==text; `test_diagonal_drag...` | axis-locked; `d` rewrite | both axes; X/Y rewrite; one undo | pending |

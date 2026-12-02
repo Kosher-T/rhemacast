@@ -1810,7 +1810,10 @@ class ThemePropertyEditor(QWidget):
             # Keep the empty chevron gutter so labels share one left edge.
             row.set_disclosure(False, reserve=True)
             section.add_row(row)
-            if not full:
+            # Prompt P: the removed `d` box and Direction toggle are kept as
+            # hidden, never-mounted controls only for compatibility; they are
+            # not on any page and not in the row registry.
+            if not full and key not in ("distance", "direction"):
                 self._page_rows.append(row)
             rows[key] = row
 
@@ -2003,12 +2006,18 @@ class ThemePropertyEditor(QWidget):
         ui["x"].set_value(_clean_number(shown_x))
         ui["y"].set_value(_clean_number(shown_y))
         ui["distance"].set_value(_distance_text(edge))
+        if tied:
+            _scene_target = state["scene"].get(state["target"]) or {}
+            _off_x, _off_y = geometry.tie_offsets(edge, _scene_target)
+            ui["x"].set_value(_clean_number(_off_x))
+            ui["y"].set_value(_clean_number(_off_y))
         rows = ui["rows"]
         rows["align"].setVisible(on_canvas)
         rows["point"].setVisible(not on_canvas)
         rows["canvas_point"].setVisible(edge_canvas)
-        rows["x"].setVisible(on_canvas or edge_canvas)
-        rows["y"].setVisible(on_canvas or edge_canvas)
+        xy_visible = on_canvas or edge_canvas or tied
+        rows["x"].setVisible(xy_visible)
+        rows["y"].setVisible(xy_visible)
         # Caption only when it fits the shared label column; otherwise the
         # tooltip carries the sign convention (Prompt N).
         metrics = ui["x"].fontMetrics()
@@ -2023,7 +2032,7 @@ class ThemePropertyEditor(QWidget):
                 if labelled else "")
         ui["x"].setToolTip(hint)
         ui["y"].setToolTip(hint)
-        rows["distance"].setVisible(tied)
+        rows["distance"].setVisible(False)
         options = [ChoiceOption(schema.POSITION_TARGET_DEFAULT, "Canvas")]
         for other in state["containers"]:
             other_id = str(other.get("id", ""))
@@ -2051,7 +2060,8 @@ class ThemePropertyEditor(QWidget):
         rows["tie"].setVisible(not on_canvas and state["count"] > 1)
         rows["point"].set_label("My point" if tied else "Point")
         rows["target_point"].setVisible(tied)
-        rows["direction"].setVisible(tied)
+        # Prompt P: no Direction toggle; X/Y cover both axes.
+        rows["direction"].setVisible(False)
         rows["distance"].set_label("d")
         self._sync_group_position()
 
@@ -2183,6 +2193,18 @@ class ThemePropertyEditor(QWidget):
         state = self._position_state()
         if state["mode"] == "edge":
             edge = dict(state["edge"])
+            if state["tied"]:
+                # Prompt P: a container tie has X and Y in screen direction;
+                # pin = target point + (X, Y). `d`/`axis` are dropped, never
+                # converted to a canvas target, and no point ever moves.
+                off_x, off_y = geometry.tie_offsets(edge, state["scene"].get(
+                    state["target"]) or {})
+                edge.pop("d", None)
+                edge["x"] = _clean_number(off_x)
+                edge["y"] = _clean_number(off_y)
+                edge[axis] = _clean_number(value)
+                self._write_position(edge=edge, mode="edge")
+                return
             point, offset_x, offset_y = geometry.edge_canvas_values(
                 edge, self._canvas_extents())
             edge.pop("edge", None)
@@ -2228,12 +2250,16 @@ class ThemePropertyEditor(QWidget):
             self._sync_position()
             return
         anchor = str(edge.get("anchor") or "top_left")
-        pin_x, _pin_y = self._position_pin(state, anchor)
-        tx, _ty = geometry.fractions(anchor)
+        pin_x, pin_y = self._position_pin(state, anchor)
+        tx, ty = geometry.fractions(anchor)
         point_x = float(target_rect["x"]) + tx * float(target_rect["width"])
-        edge.update({"target": target, "targetPoint": anchor, "axis": "x",
-                     "anchor": anchor, "d": _clean_number(pin_x - point_x),
-                     "unit": "px"})
+        point_y = float(target_rect["y"]) + ty * float(target_rect["height"])
+        # Prompt P: seed X and Y so nothing jumps; `d`/`axis` are not written.
+        edge.pop("d", None)
+        edge.update({"target": target, "targetPoint": anchor,
+                     "anchor": anchor, "unit": "px",
+                     "x": _clean_number(pin_x - point_x),
+                     "y": _clean_number(pin_y - point_y)})
         self._write_position(edge=edge, mode="edge")
 
     def _on_position_target_point(self, point: str) -> None:
@@ -2244,11 +2270,8 @@ class ThemePropertyEditor(QWidget):
         self._write_position(edge=edge, mode="edge")
 
     def _on_position_axis(self, axis: str) -> None:
-        if self._loading or self._position is None:
-            return
-        edge = dict(self._position_state()["edge"])
-        edge["axis"] = "y" if str(axis) == "y" else "x"
-        self._write_position(edge=edge, mode="edge")
+        """Prompt P: the Direction toggle is removed; `axis` is legacy-only."""
+        return
 
     def _on_position_edge(self, edge_name: str) -> None:
         if self._loading:
@@ -2448,8 +2471,15 @@ class ThemePropertyEditor(QWidget):
         edge = dict(state["edge"])
         if str(ui["mode"].value() or "canvas") == "edge":
             if state["tied"]:
-                number, unit = _distance_parts(ui["distance"].value())
-                edge["d"], edge["unit"] = number, unit
+                # Prompt P: preview both axes from the X/Y boxes; `d`/`axis`
+                # are not written.
+                off_x, off_y = geometry.tie_offsets(edge, state["scene"].get(
+                    state["target"]) or {})
+                edge.pop("d", None)
+                edge["x"] = _clean_number(off_x)
+                edge["y"] = _clean_number(off_y)
+                edge["x"] = _clean_number(ui["x"].numeric_value())
+                edge["y"] = _clean_number(ui["y"].numeric_value())
             else:
                 point_name, _x, _y = geometry.edge_canvas_values(
                     edge, self._canvas_extents())

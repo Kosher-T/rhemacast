@@ -465,18 +465,21 @@ def apply_rect(container: dict, rect: dict[str, Any],
                                    or tied.get("anchor"))
                 point_x = target["x"] + tx * target["width"]
                 point_y = target["y"] + ty * target["height"]
-                axis = str(tied.get("axis") or "x")
-                extent = (target["width"] if axis == "x"
-                          else target["height"])
                 pin_x = left + ax * width
                 pin_y = top + ay * height
-                distance = (pin_x if axis == "x" else pin_y)
-                distance -= point_x if axis == "x" else point_y
+                # Prompt P: a drag writes only X/Y (screen direction), never
+                # `d`, never `axis`, never My point / Target point.
+                shift_x = pin_x - point_x
+                shift_y = pin_y - point_y
                 if str(tied.get("unit") or "px") == "percent":
-                    tied["d"] = _clean(distance / extent * 100.0 if extent
-                                        else 0.0)
+                    tied["x"] = _clean(shift_x / target["width"] * 100.0
+                                       if target["width"] else 0.0)
+                    tied["y"] = _clean(shift_y / target["height"] * 100.0
+                                       if target["height"] else 0.0)
                 else:
-                    tied["d"] = _clean(distance)
+                    tied["x"] = _clean(shift_x)
+                    tied["y"] = _clean(shift_y)
+                tied.pop("d", None)
                 position["edge"] = tied
                 if width_changed:
                     container["width"] = _clean(width)
@@ -597,22 +600,54 @@ def _distance(edge: dict, extent: float) -> float:
     return number
 
 
+def tie_offsets(edge: dict, target_rect: dict) -> tuple[float, float]:
+    """The (X, Y) shift for a container tie, in screen direction.
+
+    **Prompt P:** ``pin = target point + (X, Y)``; positive X is right,
+    positive Y is down. A stored `x`/`y` is read; an old payload maps its
+    legacy `d` onto `X`/`Y` by `axis` (`x`→`(d,0)`, `y`→`(0,d)`); a percent
+    `d` is still a fraction of the tied target axis; `axis` is ignored going
+    forward. Both renderer mirrors use the same arithmetic.
+    """
+    if edge.get("x") is not None or edge.get("y") is not None:
+        width_total = float(target_rect.get("width") or 0.0)
+        height_total = float(target_rect.get("height") or 0.0)
+        off_x = edge.get("x")
+        off_y = edge.get("y")
+        percent = str(edge.get("unit") or "px") == "percent"
+        dx = _tie_len(off_x, width_total if percent else 0.0)
+        dy = _tie_len(off_y, height_total if percent else 0.0)
+        return dx, dy
+    # Legacy: one `d`, `axis` picks which side it lands on.
+    axis = str(edge.get("axis") or "x")
+    extent = float(target_rect.get("width" if axis == "x" else "height")
+                   or 0.0)
+    shift = _distance(edge, extent)
+    return (shift, 0.0) if axis == "x" else (0.0, shift)
+
+
+def _tie_len(value: Any, extent: float) -> float:
+    if isinstance(value, bool) or value is None:
+        return 0.0
+    if isinstance(value, (int, float)):
+        return float(value)
+    return resolve_length(value, extent, 0.0)
+
+
 def _tie_rect(target_rect: dict, width: float, height: float, edge: dict
               ) -> dict[str, Any]:
-    """Stick this box to a point of ``target_rect``, then shift by ``d``.
+    """Stick this box to a point of ``target_rect``, then shift by (X, Y).
 
-    The point is a screen direction, not an inward distance: positive x moves
-    right, positive y moves down. The axis that is not chosen gets no shift.
+    The point is a screen direction, not an inward distance: positive X moves
+    right, positive Y moves down (Prompt P).
     """
     ax, ay = fractions(edge.get("anchor"))
     tx, ty = fractions(edge.get("targetPoint") or edge.get("anchor"))
     point_x = target_rect["x"] + tx * target_rect["width"]
     point_y = target_rect["y"] + ty * target_rect["height"]
-    axis = str(edge.get("axis") or "x")
-    extent = target_rect["width"] if axis == "x" else target_rect["height"]
-    shift = _distance(edge, extent)
-    left = point_x - ax * width + (shift if axis == "x" else 0.0)
-    top = point_y - ay * height + (shift if axis == "y" else 0.0)
+    shift_x, shift_y = tie_offsets(edge, target_rect)
+    left = point_x - ax * width + shift_x
+    top = point_y - ay * height + shift_y
     return {"x": left, "y": top, "width": width, "height": height,
             "fill": False}
 
@@ -956,12 +991,15 @@ def position_from_rect(payload: Any, rect: dict[str, Any],
                 target_rect["width"])
             point_y = float(target_rect["y"]) + ty * float(
                 target_rect["height"])
-            axis = str(edge.get("axis") or "x")
-            extent = (float(target_rect["width"]) if axis == "x"
-                      else float(target_rect["height"]))
-            distance = (pin_x - point_x) if axis == "x" else (pin_y - point_y)
-            edge["d"] = _clean(distance / extent * 100.0 if percent and extent
-                               else distance)
+            shift_x = pin_x - point_x
+            shift_y = pin_y - point_y
+            if percent and target_rect.get("width"):
+                shift_x = shift_x / float(target_rect["width"]) * 100.0
+            if percent and target_rect.get("height"):
+                shift_y = shift_y / float(target_rect["height"]) * 100.0
+            edge["x"] = _clean(shift_x)
+            edge["y"] = _clean(shift_y)
+            edge.pop("d", None)
         else:
             # Canvas target: the shared nine-point pin arithmetic (Prompt O).
             edge_canvas_from_rect(edge, rect, canvas_size)
