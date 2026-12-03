@@ -728,3 +728,23 @@ A refined panel is done when every line is true.
 Prompt Q5: a press on a container starts `_begin_drag` (tied containers included); a group drag calls `translate_trunk` to move only the trunk, branches follow; no `groups.position`/`positionDriver`; `press_target` decides container/group/handle; move cursor only on `container`/`group`.
 
 Prompt Q6 modes: Viewing (nothing selected, zero markers), Hover, Group editing, Container editing; single→group/container, double drills, empty/Escape→Viewing; markers Stage-only.
+
+## Group Position (C1-C5) + auto size (E4)
+
+Group tab **Position** is the shared `_add_position_rows(subject="group")`
+builder (replaces `_add_group_position_rows`). Controls: Mode, Align (nine),
+My point (nine), Canvas point (nine), Target, Target point (nine), X, Y with
+central bounds, plus **Clear**. Caption "Pins the group box." only if it fits.
+Unset: current resolved box, quiet style, caption "Positioned by its lead
+container."; first edit writes group position + `positionDriver:"group"`, one
+revision, one undo. Clear (shown only when `positionDriver:"group"`): driver
+-> trunk + trunk re-pinned, one revision, no rect changes > 0.01 px. Locked
+trunk Position disabled caption "Positioned by its group."; nested lock
+caption "A group inside or around this one is already positioned." Keyed
+updates; no panel rebuild.
+
+Auto size (container Size): **Grows** (`autoOrder`) disabled when both axes
+explicit AND when **Lock ratio** on (caption "Ratio lock sets the growth.");
+**Lock ratio** stores current W/H; **Ratio** 0.1..10 clamp, no popup;
+**At a limit** (`ratioLimit`) shown only when lock on + >=1 axis auto; caption
+"Ratio not possible with these limits." when infeasible. Keyed; no rebuild.
