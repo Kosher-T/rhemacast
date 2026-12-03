@@ -218,6 +218,15 @@ CONTAINER_LAYOUT = [
          ]},
         {"path": ("overflow",), "label": "Overflow", "kind": "enum",
          "options": schema.OVERFLOWS, "chips": True},
+        # Prompt R3: auto-size growth order + ratio lock (no popups).
+        {"path": ("autoOrder",), "label": "Grows", "kind": "enum",
+         "options": ("width-first", "height-first"), "chips": True},
+        {"path": ("aspectLock",), "label": "Lock ratio", "kind": "bool"},
+        {"path": ("aspectRatio",), "label": "Ratio", "kind": "number",
+         "minimum": schema.ASPECT_RATIO_MIN, "maximum": schema.ASPECT_RATIO_MAX,
+         "step": 0.1},
+        {"path": ("ratioLimit",), "label": "At a limit", "kind": "enum",
+         "options": ("stop", "continue"), "chips": True},
     ]},
     # Position is a compound control (mode switch, pin grid, pin fields), so it
     # builds its own rows instead of naming one spec per key. Same tier rules:

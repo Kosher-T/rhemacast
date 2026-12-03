@@ -108,6 +108,7 @@ FieldLimit = tuple[Optional[float], Optional[float], float]
 ASPECT_RATIO_MIN = 0.1
 ASPECT_RATIO_MAX = 10.0
 FIELD_LIMITS: dict[str, dict[str, FieldLimit]] = {
+    "aspectRatio": {"": (ASPECT_RATIO_MIN, ASPECT_RATIO_MAX, 0.1)},
     # canvas / container page
     "width": {"": (320, 7680, 10), "px": (0, 7680, 1.0),
               "%": (0.0, 100.0, 1.0)},
