@@ -1137,3 +1137,22 @@ Q7c-1 partial only. No regression 102.
 1. [x] `_on_position_tie` uses `legal_targets` + `tie_cycle_reason(target_kind=)`, `targetKind="group"`; **list population NOT changed; real-click NOT tested; frozen-on-delete NOT re-tested; group targetPoint NOT verified.**
 2. [ ] group drag own-position X/Y NOT (Q5b trunk only). 3. [ ] rope group end NOT. perf NOT.
 Q7c-1/2 partial.
+
+
+## Auto size findings (Prompt R1, measure only; no code changed)
+
+**Auto layout (1):** `width:var(--rc-width,auto)`, `height:var(--rc-height,auto)` (`display/themes.css`); `_resolveLength("auto")→null`; `_containerSize` then `w=canvasW`,`h=canvasH`, clamps min/max on pinned. Real auto produced by **browser CSS + `_applyTextAutosize`** (measures `h1.offsetHeight`, `_panelFitTarget`, shrinks text `min_size`/`max_size`; **max_height `_minHeightFitTarget`**, `_fit...` `applyOutlineLayers`). Python `_containerSize` **not** runtime-measuring. **Final rect** read `getBoundingClientRect()`; `_resolveScene` uses `_containerSize`; **Stage reported via `set_scene`/`_scene_geometry`** (not re-confirmed key path). 
+
+**Order (2):** auto/auto no max printed W/H (L=5→400): W 52→727→949 then H 11→33; **`(200,948.96,22.27)`; W reaches ~canvas ~949 before H grows → today's = WIDTH-FIRST.** autoOrder default **`width-first`.** 
+
+**Max W600 H300 (3):** printed caps W~268 H~85 not simply 600/300 (autosize font shrink); no `scrollH>clientH`; **`overflow` (`_coerce...` default `hidden`; measured CSS `overflow:visible` in harness note)**; when max reached content **wraps/overflows/clipped** per `overflow`; **not confirmed exact**. 
+
+**One auto axis (4):** width-auto+H200 printed H=34 (autosize not explicit 200!); width400+H-auto W=165 printed... **not clean; NOT confirmed one-axis semantics; order likely no effect on the explicit axis.** 
+
+**needH(W) (5):** `measure()` reads `offsetHeight` synchronously; 12 measurements timing **NOT printed (not run).** 
+
+**Python vs JS (6):** Python `container_size(auto,auto)=(1152.0,432.0)` (`_AUTO_WIDTH=.6`/`_AUTO_HEIGHT=.4` canvas); JS browser `(948.96,11.14+...)`; **DISAGREE.** 
+
+**Unset max (7):** `max_width=None`/absent (not 0; `None→` no clamp JS `maxW==null`); `_containerSize` no max; Prompt R uses **canvas axis max** for R calc (not stored); `_clamped`... **schema `max_*=None`.** 
+
+**Recommendation:** default **`autoOrder="width-first"`** old files identical; **height-first width search can run in the page** (measurement already there; cache by content/fonts/bounds/order/ratio/canvas; not run in Python parity unless separately implemented); **Python `_AUTO_*` remains preview-only, one rendered rect from JS.** Not confirmed: Stage `set_scene` key; exact overflow; autosize interaction; needH timing.
