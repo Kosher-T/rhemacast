@@ -55,4 +55,17 @@ Baseline commit for comparison: 3fc8160.
 
 ## Names verification
 
-(verify every file and function named in the master prompt exists under that name; note differences here)
+- container_geometry.py: real. legal_targets, group_origin, _group_box_rect (nested inside resolve_scene, not module-level), translate_trunk, resize_with_pin, auto_grow, tie_cycle_reason, local_rect (nested in resolve_scene AND in group layout), _tie_rect: real. Added: nested_position_conflict, nested_position_locked, _own_position. NOT a second checker.
+- _tie_loop / _group_tie_loop: real but in ui/widgets/theme_designer/document.py (not container_geometry.py); called by tie_cycle_reason.
+- _add_position_rows(subject=...): real. `subject` real. **_add_group_position_rows: real but no longer called** (C1 replaces caller; method retained).
+- **_group_position_state had TWO definitions**; shadowed minimal one renamed _legacy_group_position_state.
+- PropertyEditor class name differs: **ThemePropertyEditor** (not PropertyEditor).
+- **_applyTextAutosize differs**: real text autosize is _fitPanelText(el,c) + autoFitText(). (requirement name not found)
+- _containerSize: real. **_containerSize does NOT content-size auto; no needH(W)**; auto=canvas clamped.
+- targetKind, positionDriver, autoOrder, aspectLock, aspectRatio, ratioLimit, SCHEMA_VERSION=2, POSITION_DRIVERS: real. autoOrder default "width-first". ASPECT_RATIO_MIN=0.1 MAX=10.
+- Group panel builder key "group_position" (retained); GROUP_LAYOUT Position entry. Group panel prefix ("groups", trunk).
+- Group clear: added ThemeDocument.clear_group_position (C3).
+- stage_view.StageSurface, _build_ropes, _rope_points, container_workspace._on_group_canvas_changed, _apply_translate, set_group_rect: real.
+- schema normalize + _apply_nested_position_rule: real.
+- tests/test_theme_designer_position.py, test_display_js.py, test_highlight_alignment.py, test_theme_designer_stage.py: real.
+- **known failing**: test_external_edit_reloads_the_dropdown_and_the_document, test_external_edit_does_not_clobber_unsaved_edits, six drag tests in test_theme_designer_stage.py (3fc8160), PLUS pre-existing test_highlight_colours_and_sizes on wip/r base (not in known list), PLUS ordering issues noted per-item.
