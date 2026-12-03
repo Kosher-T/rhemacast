@@ -2856,7 +2856,9 @@ class ThemePropertyEditor(QWidget):
         somewhere else, the authored value stays and the row carries the
         marker "Renders as <value>" instead.
         """
+        prefix = list(self._container_prefixes[0]) if self._container_prefixes else None
         if self._page() != "container":
+            self._refresh_aspect_controls(prefix or ())
             return
         for axis in ("width", "height"):
             row = self._size_rows.get(axis)
@@ -2868,6 +2870,55 @@ class ThemePropertyEditor(QWidget):
                 row.set_warning("")
             else:
                 row.set_warning(f"Renders as {rendered:g}px")
+        self._refresh_aspect_controls(prefix)
+
+    def _refresh_aspect_controls(self, prefix: tuple) -> None:
+        """E4: Grows/At-a-limit enable rules + caption + Ratio clamp."""
+        def find(leaf):
+            return self._field_widgets.get(tuple(prefix) + (leaf,))
+        grows = find("autoOrder")
+        lock = find("aspectLock")
+        ratio = find("aspectRatio")
+        limit = find("ratioLimit")
+        width = find("width"); height = find("height")
+        both_explicit = True
+        for w in (width, height):
+            if w is None:
+                continue
+            kw = getattr(w, "keyword", lambda: None)()
+            both_explicit = both_explicit and (kw not in ("auto", None, ""))
+        def find_row(widget):
+            if widget is None:
+                return None
+            for row in self._page_rows:
+                try:
+                    if row._widget is widget or widget.isAncestorOf(row._widget):
+                        return row
+                except Exception:
+                    pass
+            return None
+        lock_on = bool(getattr(lock, "value", lambda: False)() if lock else False)
+        if hasattr(lock, "isChecked"):
+            lock_on = lock.isChecked()
+        # Grows disabled when both axes explicit OR Lock ratio on.
+        if grows is not None:
+            grows.setEnabled(not both_explicit and not lock_on)
+            r = find_row(grows)
+            if r is not None:
+                r.setToolTip("Ratio lock sets the growth." if lock_on else "")
+        if ratio is not None:
+            # ratio box clamps 0.1..10, no popup.
+            ratio.setEnabled(lock_on)
+        if limit is not None:
+            any_auto = not both_explicit
+            limit.setEnabled(lock_on and any_auto)
+            limit.setVisible(lock_on and any_auto)
+        # caption "Ratio lock sets the growth." when Grows disabled by lock.
+        cap = find_row(grows)
+        if cap is not None and lock_on:
+            cap.set_warning("Ratio lock sets the growth.")
+        elif cap is not None:
+            cap.set_warning("")
 
     def _add_specs(self, specs: list[dict], prefix: tuple,
                    section: Optional[PropertySection] = None) -> None:
@@ -3068,6 +3119,15 @@ class ThemePropertyEditor(QWidget):
             return [*prefix, *tuple(relative)]
         return tuple(prefix) + tuple(relative)
 
+    def _store_current_ratio(self, prefix: tuple) -> None:
+        """E4: aspectRatio = current W/H, clamped 0.1..10, no rewrite of lock."""
+        schema_lo = schema.ASPECT_RATIO_MIN; schema_hi = schema.ASPECT_RATIO_MAX
+        wv = self._rendered_size("width"); hv = self._rendered_size("height")
+        if wv is None or hv is None or hv == 0:
+            return
+        ratio = max(schema_lo, min(schema_hi, wv / hv))
+        self._write(tuple(prefix) + ("aspectRatio",), round(ratio, 4))
+
     def _bind(self, widget: QWidget, path: Any, spec: dict) -> None:
         if isinstance(path, list):
             # Prompt J: text-page bindings stay mutable so a selection can
@@ -3084,7 +3144,12 @@ class ThemePropertyEditor(QWidget):
                 # preferred value move each other (docs §2, size semantics).
                 self._write_size(leaf, path, widget)
                 return
-            self._write(path, self._doc_value(spec, widget))
+            value = self._doc_value(spec, widget)
+            self._write(path, value)
+            if leaf == "aspectLock" and value is True:
+                # E4: Lock ratio stores current W divided by H (one revision
+                # already; set ratio in same edit).
+                self._store_current_ratio(path[:-1])
             self._after_edit(leaf)
 
         _connect(widget, changed)

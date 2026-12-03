@@ -1516,7 +1516,8 @@ def resize_with_pin(old_rect: dict[str, Any], pin_fx: float, pin_fy: float,
                     handle: str, move_x: float, move_y: float, *,
                     min_width: float = 1.0, min_height: float = 1.0,
                     max_width: Optional[float] = None,
-                    max_height: Optional[float] = None
+                    max_height: Optional[float] = None,
+                    aspect_ratio: Optional[float] = None
                     ) -> tuple[dict[str, float], float, float]:
     """Prompt Q1: resize one side/corner keeping the pinned point.
 
@@ -1568,8 +1569,51 @@ def resize_with_pin(old_rect: dict[str, Any], pin_fx: float, pin_fy: float,
                           None if max_height is None else float(max_height))
 
     new_rect = {"x": nx, "y": ny, "width": nw, "height": nh}
-    pin_x_after = nx + fx * nw
-    pin_y_after = ny + fy * nh
+    if aspect_ratio and float(aspect_ratio) > 0:
+        # E5: keep W/H == ratio. Corner handles use both axes; side handles
+        # drive one axis and the other follows, symmetric about the pin when
+        # the pin is in the middle on that axis. Stops at first wall.
+        r = float(aspect_ratio)
+        min_w = float(min_width); min_h = float(min_height)
+        max_w = None if max_width is None else float(max_width)
+        max_h = None if max_height is None else float(max_height)
+        corner = s_x is not None and s_y is not None
+        if corner:
+            # drive by the larger relative change, then lock ratio
+            kw = nw / w if w else 1.0
+            kh = nh / h if h else 1.0
+            k = kw if abs(kw - 1.0) >= abs(kh - 1.0) else kh
+            tw = w * k; th = tw / r
+        elif s_x is not None:
+            tw = nw; th = tw / r
+        else:
+            th = nh; tw = th * r
+        # clamp to walls (first wall wins); keep ratio if possible
+        tw = max(min_w, tw); th = max(min_h, th)
+        if max_w is not None:
+            tw = min(tw, max(min_w, max_w))
+        if max_h is not None:
+            th = min(th, max(min_h, max_h))
+        # re-lock ratio against walls: hold wall hit first, grow other
+        if max_w is not None and tw >= max(min_w, max_w) - 1e-9 and th > tw / r:
+            th = max(min_h, tw / r)
+            if max_h is not None:
+                th = min(th, max(min_h, max_h))
+        if max_h is not None and th >= max(min_h, max_h) - 1e-9 and tw > th * r:
+            tw = max(min_w, th * r)
+            if max_w is not None:
+                tw = min(tw, max(min_w, max_w))
+        nw = tw; nh = th
+        # re-apply pin rules to recover nx, ny from pinned point
+        pin_x_before = x + fx * w
+        pin_y_before = y + fy * h
+        # hold pinned point per Q1: pinned side fixed etc. recompute via
+        # _resize_axis semantics on target size.
+        nx = pin_x_before - fx * nw if not (fx == 0.5) else pin_x_before - 0.5 * nw
+        ny = pin_y_before - fy * nh if not (fy == 0.5) else pin_y_before - 0.5 * nh
+        new_rect = {"x": nx, "y": ny, "width": nw, "height": nh}
+    pin_x_after = new_rect["x"] + fx * new_rect["width"]
+    pin_y_after = new_rect["y"] + fy * new_rect["height"]
     return new_rect, pin_x_after - pin_x_before, pin_y_after - pin_y_before
 
 
