@@ -1010,8 +1010,22 @@ function _resolveScene(containers, canvasW, canvasH, hidden, styles) {
         if (roots[id] === id) {
             rect = {left: 0, top: 0, width: size.w, height: size.h};
         } else {
-            rect = _tiePosition(edge, localRect(String(edge.target)),
-                                size.w, size.h);
+            const targetName = String(edge.target);
+            if (edge.targetKind === "group") {
+                const troot = roots[targetName] || targetName;
+                if (byId[targetName] && groups[troot] &&
+                    groups[troot].length > 1 && troot !== roots[id] &&
+                    !placing[troot]) {
+                    place(troot);
+                    const grect = _groupBoxRect(troot);
+                    if (grect) {
+                        rect = _tiePosition(edge, grect, size.w, size.h);
+                        local[id] = rect;
+                        return rect;
+                    }
+                }
+            }
+            rect = _tiePosition(edge, localRect(targetName), size.w, size.h);
         }
         local[id] = rect;
         return rect;
@@ -1024,6 +1038,19 @@ function _resolveScene(containers, canvasW, canvasH, hidden, styles) {
     };
     const isModel = position => !!(position && (position.canvas ||
                                                 position.edge));
+    const _groupBoxRect = root => {
+        const memberIds = (groups[root] || [root]).filter(
+            m => !empty[m] || true);
+        const rs = memberIds.map(m => rects[m]).filter(Boolean);
+        if (!rs.length) return null;
+        const minX = Math.min.apply(null, rs.map(r => r.left));
+        const minY = Math.min.apply(null, rs.map(r => r.top));
+        const maxX = Math.max.apply(null, rs.map(r => r.left + r.width));
+        const maxY = Math.max.apply(null, rs.map(r => r.top + r.height));
+        const pad = _groupPaddingFor(byId[root], styleOf(root));
+        return {left: minX - pad, top: minY - pad,
+                width: (maxX - minX) + pad * 2, height: (maxY - minY) + pad * 2};
+    };
     // Where a group that stores its own position puts its box. A `"group"`
     // driver still wins for old files so they do not jump on load. `null`
     // means the group is placed by its trunk (Prompt O): the trunk's own box
@@ -1042,7 +1069,8 @@ function _resolveScene(containers, canvasW, canvasH, hidden, styles) {
             if (byId[targetId] && targetRoot != null && targetRoot !== root
                     && !placing[targetRoot]) {
                 place(targetRoot);
-                const targetRect = rects[targetId];
+                let targetRect = rects[targetId];
+                if (edge.targetKind === "group") targetRect = _groupBoxRect(targetRoot);
                 if (targetRect) {
                     const box = _tiePosition(edge, targetRect, boxW, boxH);
                     return {left: box.left, top: box.top};
