@@ -2154,23 +2154,23 @@ class ThemePropertyEditor(QWidget):
                 if labelled else "")
         ui["x"].setToolTip(hint)
         ui["y"].setToolTip(hint)
+        # D1: legal targets only (exclusions enforced), groups listed;
+        # `targetKind:"group"` stores trunk id. Single checker.
         options = [ChoiceOption(schema.POSITION_TARGET_DEFAULT, "Canvas")]
-        for other in state["containers"]:
-            other_id = str(other.get("id", ""))
-            if not other_id:
-                continue
-            # Also greyed, never hidden: the loop reason is the user's answer
-            # to "why is this one not offered".
-            options.append(ChoiceOption(
-                other_id, other_id,
-                disabled_reason=geometry.tie_cycle_reason(
-                    state["containers"], state["id"], other_id)))
+        legal = geometry.legal_targets(state["containers"], self._styles(),
+                                       state["id"])
+        for opt in legal:
+            options.append(ChoiceOption(opt["id"], opt["label"]))
         target = state["target"]
         if target != schema.POSITION_TARGET_DEFAULT \
                 and target not in [option.value for option in options]:
-            # A dangling target stays visible so the marker has a subject.
-            options.append(ChoiceOption(target, target,
-                                        disabled_reason="no such container"))
+            # D1: a stored group target that stops being a group (or a
+            # dangling target) stays visible so the marker has a subject;
+            # rejected ones are excluded by legal_targets.
+            stored_kind = "group"
+            options.append(ChoiceOption(
+                target, target,
+                disabled_reason="not a legal target"))
         ui["tie"].set_options(options, value=target)
         ui["target_point"].set_value(str(state["targetPoint"]))
         ui["marker"].setText(
