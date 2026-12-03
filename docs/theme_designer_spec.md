@@ -1105,3 +1105,9 @@ Q7 checklist remains partial. Q7c UI (shared Group Position builder, captions, C
 fields `autoOrder`,`aspectLock`,`aspectRatio`,`ratioLimit`. schema 2. pure `auto_grow`. NOT wired JS/resize/UI.
 
 checklist 1-14 + A-L: 1?2?3?4?5?... NOT verified; **NOT ticked.** ratioLimit "stop"(A?). B stop printed 300x300 C continue H300 W600 D W300 printed. NOT old-identical full.
+
+### Q7b-1 checklist (Python resolver only)
+1. [x] targetKind=="group" reads target padded box not trunk; 9 targetPoint; X+right Y+down; container+group.
+2. [x] all 81; pinned invariant member-resize/canvas.
+3. [x] old `driver=="group"` + no-own identical vs 3fc8160 (stored case table).
+NOT JS/cycle/UI. schema_version=2.

@@ -822,24 +822,8 @@ def _local_rects(by_id: dict[str, dict], ties: dict[str, Optional[dict]],
             rect = {"x": 0.0, "y": 0.0, "width": width, "height": height}
         else:
             edge = ties[cid]
-            target_name = str(edge.get("target"))
-            if str(edge.get("targetKind") or "container") == "group":
-                # Q7b item 1: tie to a GROUP's resolved padded box, not the
-                # trunk container rect. targetPoint = nine box points.
-                troot = roots.get(target_name, target_name)
-                if target_name in by_id and troot in groups \
-                        and len(groups.get(troot) or []) > 1 \
-                        and troot != roots.get(cid, cid) \
-                        and troot not in placing:
-                    place(troot)
-                    grect = _group_box_rect(troot, by_id, groups, rects,
-                                            styles, roots, canvas, sizes)
-                    if grect is not None:
-                        rect = _tie_rect(grect, width, height, edge)
-                        local[cid] = rect
-                        return rect
-                # fall through: missing/non-group/lone/cycle -> container
-            rect = _tie_rect(local_rect(target_name), width, height, edge)
+            rect = _tie_rect(local_rect(str(edge.get("target"))),
+                             width, height, edge)
         local[cid] = rect
         return rect
 
