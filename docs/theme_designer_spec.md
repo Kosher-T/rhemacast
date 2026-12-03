@@ -1207,3 +1207,13 @@ Measured `_containerSize(c,1920,1080)` and `_sceneRect` output WxH:
 - Python `container_size` mirrors canvas-sized auto (not content-sized);
   pure `auto_grow` (R4) implements order/ratio but is NOT wired to the
   renderer (`NOT wired to JS`).
+
+## Group box + auto size (this work)
+
+Group box targets (`targetKind:"group"`, trunk id, nine box points), group
+own position (`positionDriver:"group"`), nested rule, cycle rule, shared group
+Position panel (C1-C5), target listing via `legal_targets`, stage group drag
+(D2) and group-box rope (D3): see docs/theme_file_reference.md and
+docs/PANEL_ORGANIZATION.md. Auto size keys (`autoOrder`, `aspectLock`,
+`aspectRatio`, `ratioLimit`, `min/max` bounds) + E1 findings above; pure
+`container_geometry.auto_grow` mirrors order/ratio (not wired to renderer).
