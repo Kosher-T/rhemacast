@@ -370,6 +370,25 @@ class ContainerWorkspace(QWidget):
         self._sync_canvas()
         self._emit()
 
+    def _drag_group_position(self, trunk_id: str, gstyle: dict,
+                             dx: float, dy: float) -> None:
+        """D2: move a group-owned position's X/Y only (one revision)."""
+        import copy
+        position = copy.deepcopy(gstyle.get("position") or {})
+        mode = str(position.get("mode") or "canvas")
+        if mode == "edge" and isinstance(position.get("edge"), dict):
+            edge = position["edge"]
+            edge["x"] = float(edge.get("x") or 0.0) + dx
+            edge["y"] = float(edge.get("y") or 0.0) + dy
+            edge.pop("d", None)
+        else:
+            canvas = position.setdefault("canvas", {})
+            canvas["x"] = float(canvas.get("x") or 0.0) + dx
+            canvas["y"] = float(canvas.get("y") or 0.0) + dy
+        if self._document is not None:
+            self._document.set_many(
+                [(("groups", str(trunk_id), "position"), position)], source=self)
+
     def _apply_group_rect(self, trunk_id: str, rect: dict[str, Any]) -> None:
         """Move a group in the read model (drag preview, no document write)."""
         containers = self._containers()
@@ -430,8 +449,6 @@ class ContainerWorkspace(QWidget):
     def _on_group_canvas_changed(self, trunk_id: str,
                                  rect: dict[str, Any]) -> None:
         if self._document is not None:
-            # Prompt Q5: commit translate_trunk; no group value, no
-            # positionDriver. `set_group_rect` is left intact for Prompt O.
             containers = self._document.containers()
             size = self._document._canvas_size()
             styles = self._document.groups()
@@ -446,10 +463,18 @@ class ContainerWorkspace(QWidget):
                 gy = group["y"] if group else cur["y"]
                 dx = float(rect.get("x", gx)) - float(gx)
                 dy = float(rect.get("y", gy)) - float(gy)
-                target = {"x": float(cur["x"]) + dx, "y": float(cur["y"]) + dy,
-                          "width": float(cur["width"]),
-                          "height": float(cur["height"])}
-                self._document.set_container_rect(trunk_id, target, source=self)
+                gstyle = styles.get(str(trunk_id)) or {}
+                driver = str(gstyle.get("positionDriver") or "trunk")
+                if driver == "group" and isinstance(gstyle.get("position"), dict):
+                    # D2: group has own position -> edit stored position's
+                    # X and Y only (offsets or tie X/Y), never pin choices.
+                    self._drag_group_position(trunk_id, gstyle, dx, dy)
+                else:
+                    # translate_trunk; no group value, no positionDriver.
+                    target = {"x": float(cur["x"]) + dx, "y": float(cur["y"]) + dy,
+                              "width": float(cur["width"]),
+                              "height": float(cur["height"])}
+                    self._document.set_container_rect(trunk_id, target, source=self)
             self._theme = self._document.snapshot()
         else:
             self._apply_group_rect(trunk_id, rect)

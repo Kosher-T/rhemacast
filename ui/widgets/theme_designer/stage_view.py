@@ -302,6 +302,19 @@ class StageSurface(QWidget):
                          "height": box.height, "fill": box.fill}
                 for box in self._boxes}
 
+    def _group_box_for(self, trunk_id: str):
+        """QRectF-like group padded box for a trunk (D3 rope ends)."""
+        containers = self._containers
+        canvas = self._canvas_w, self._canvas_h
+        styles = getattr(self, "_groups", None) or {}
+        layout = geometry.any_group_layout(containers, canvas, trunk_id,
+                                           styles=styles)
+        scene = self._rects()
+        rect = geometry.group_rect_from_scene(scene, layout, trunk_id)
+        if rect is None:
+            return None
+        return rect
+
     def _build_ropes(self) -> list[StageRope]:
         rects = self._rects()
         ropes: list[StageRope] = []
@@ -324,7 +337,14 @@ class StageSurface(QWidget):
                 else:
                     tx, ty = geometry.fractions(
                         tied.get("targetPoint") or tied.get("anchor"))
-                    end = _point(target, (tx, ty))
+                    end_target = target
+                    if str(tied.get("targetKind") or "container") == "group":
+                        # D3: rope to a group box ends at chosen box point,
+                        # follows the box, not the tied item.
+                        gb = self._group_box_for(target_id)
+                        if gb is not None:
+                            end_target = gb
+                    end = _point(end_target, (tx, ty))
                 axis = str(tied.get("axis") or "x")
                 label = (reason_label(reason) if reason else
                          f"{axis} · d {_distance_text(tied)}")
