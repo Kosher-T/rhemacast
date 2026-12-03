@@ -239,8 +239,16 @@ def test_page_switch_leaves_no_old_rows_visible(qapp):
     # the folded Body padding).
     expected = sum(1 for spec in block_specs("text")
                    if spec["kind"] != "sides") + 2
+    # S1: rows live inside collapsible sections; open every section first,
+    # then count all rows on the page (not just direct children of _host).
+    from ui.theme_kit import PropertySection
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtTest import QTest
+    for section in text._host.findChildren(PropertySection):
+        if not section.header._expanded:
+            QTest.mouseClick(section.header, Qt.MouseButton.LeftButton)
     rows = [w for w in text._host.findChildren(PropertyRow)
-            if w.parent() is text._host and not w.isHidden()]
+            if not w.isHidden()]
     assert len(rows) >= expected
     text.close()
 

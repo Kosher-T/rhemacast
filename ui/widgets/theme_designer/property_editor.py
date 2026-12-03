@@ -375,6 +375,30 @@ _COMMON_BLOCK = [
 ]
 
 
+def _text_spec_key(spec: dict) -> str:
+    """Stable key for grouping a text-page spec (sides keyed by base)."""
+    if spec.get("kind") == "sides":
+        return str(spec.get("base", ""))
+    return ".".join(str(p) for p in spec.get("path", ()))
+
+
+# S1: proposed grouping of the text page. (title, state_key, leaves, expanded)
+# Leaves match _text_spec_key; every block_specs("text") row appears once.
+TEXT_SECTIONS = [
+    ("Visibility", "text.visibility", ("visible", "opacity"), False),
+    ("Font", "text.font",
+     ("font_family", "weight", "font_style", "size", "min_size", "max_size",
+      "autosize"), True),
+    ("Color", "text.color", ("color",), False),
+    ("Spacing", "text.spacing",
+     ("line_height", "letter_spacing", "word_spacing", "max_lines"), False),
+    ("Text style", "text.style",
+     ("text_transform", "text_align", "text_decoration", "direction"), False),
+    ("Effects", "text.effects", ("text_shadow", "text_outline"), False),
+    ("Box", "text.box", ("margin", "padding"), False),
+]
+
+
 def block_specs(block: str) -> list[dict]:
     if block == "body":
         return [
@@ -1089,19 +1113,75 @@ class ThemePropertyEditor(QWidget):
             "This container shows no text. The stored text style is "
             "kept and returns when the type changes.")
         self._layout.addWidget(self._text_none_note)
-        self._add_specs(block_specs("text"), prefix)
+        # S1: text parameters grouped into collapsible PropertySections,
+        # same component/behaviour as the left pane. No row is added or
+        # dropped; only which section it sits in changes.
+        text_specs = block_specs("text")
+        used = set()
+        for title, key, leaves, expanded in TEXT_SECTIONS:
+            specs = [s for s in text_specs if _text_spec_key(s) in leaves]
+            used.update(id(s) for s in specs)
+            self._add_text_section(title, key, specs, prefix, expanded)
+        leftovers = [s for s in text_specs if id(s) not in used
+                     and s["kind"] != "note"]
+        if leftovers:  # safety: never silently drop a row
+            self._add_text_section("Other", "text.other", leftovers, prefix,
+                                   False)
         if "text" in schema.SPLIT_BLOCKS:
             self._add_split_editor(prefix)
         self._add_text_layout_section()
         # Verse numbers are a sub-style of the verse text. It is built for
         # every content type and hidden when the type is not `verse`, so a
         # verse -> translation selection needs no rebuild.
-        section = PropertySection("Verse numbers", expanded=True)
-        for spec in VERSE_NUM_SPECS:
-            self._add_container_item(section, spec, prefix)
+        verse_expanded = panel_state.is_open(
+            "container", "Verse numbers", default=True)
+        section = PropertySection("Verse numbers", state_key="Verse numbers",
+                                  expanded=verse_expanded)
+        section.expanded_changed.connect(self._on_group_toggled)
+        verse_built = [False]
+
+        def build_verse() -> None:
+            if verse_built[0]:
+                return
+            verse_built[0] = True
+            for spec in VERSE_NUM_SPECS:
+                self._add_container_item(section, spec, prefix)
+
+        if verse_expanded:
+            build_verse()
+        else:
+            section.expanded_changed.connect(
+                lambda _k, is_open: build_verse() if is_open else None)
         self._layout.addWidget(section)
         self._text_verse_section = section
         self._sync_text_type_rows()
+
+    def _add_text_section(self, title: str, key: str, specs: list,
+                          prefix: list, expanded_default: bool) -> PropertySection:
+        """S1: one collapsible PropertySection; rows built lazily on open.
+
+        Reuses the left pane's section component; open/closed state is
+        remembered per section key (panel_state) across containers/tabs.
+        """
+        expanded = panel_state.is_open("container", key,
+                                       default=expanded_default)
+        section = PropertySection(title, state_key=key, expanded=expanded)
+        section.expanded_changed.connect(self._on_group_toggled)
+        built = [False]
+
+        def build() -> None:
+            if built[0]:
+                return
+            built[0] = True
+            self._add_specs(specs, prefix, section=section)
+
+        if expanded:
+            build()
+        else:
+            section.expanded_changed.connect(
+                lambda _k, is_open: build() if is_open else None)
+        self._layout.addWidget(section)
+        return section
 
     def _sync_text_type_rows(self) -> None:
         """Show the rows that belong to the selected container's type.
@@ -1249,12 +1329,28 @@ class ThemePropertyEditor(QWidget):
         """
         prefix = ["containers", self._container_index, "blocks", "body"]
         self._text_prefixes.append(prefix)
-        section = PropertySection("Layout", expanded=True)
+        expanded = panel_state.is_open("container", "Layout", default=True)
+        section = PropertySection("Layout", state_key="Layout",
+                                  expanded=expanded)
+        section.expanded_changed.connect(self._on_group_toggled)
         specs = [spec for spec in block_specs("body")
                  if spec["kind"] != "note"]
-        self._add_specs(specs, prefix, section=section)
-        section.add_widget(self._note_label(
-            "Align places the text inside the container; padding insets it."))
+        built = [False]
+
+        def build() -> None:
+            if built[0]:
+                return
+            built[0] = True
+            self._add_specs(specs, prefix, section=section)
+            section.add_widget(self._note_label(
+                "Align places the text inside the container; padding insets "
+                "it."))
+
+        if expanded:
+            build()
+        else:
+            section.expanded_changed.connect(
+                lambda _k, is_open: build() if is_open else None)
         self._layout.addWidget(section)
 
     def _align_page_rows(self) -> None:
