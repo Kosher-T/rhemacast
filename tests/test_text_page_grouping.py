@@ -167,12 +167,22 @@ def test_collapsed_section_lazy_build(qapp):
                if s.header._title == "Effects"][0]
     # collapsed by default; no rows built yet
     assert not section.header._expanded
-    built_before = len(section.findChildren(PropertyRow))
-    assert built_before == 0, built_before
+    counter = {"calls": 0, "rows": 0}
+    orig_add_specs = text._add_specs
+
+    def counting_add_specs(specs, prefix, section=None, *a, **k):
+        if section is target_section:
+            counter["calls"] += 1
+        return orig_add_specs(specs, prefix, section=section, *a, **k)
+
+    target_section = section
+    text._add_specs = counting_add_specs
+    counter["rows"] = len(section.findChildren(PropertyRow))
+    assert counter["calls"] == 0 and counter["rows"] == 0, counter
     QTest.mouseClick(section.header, Qt.MouseButton.LeftButton)
     app.processEvents()
-    built_after = len(section.findChildren(PropertyRow))
-    assert built_after > 0, built_after
+    counter["rows"] = len(section.findChildren(PropertyRow))
+    assert counter["calls"] >= 1 and counter["rows"] > 0, counter
     text.close()
 
 
