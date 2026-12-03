@@ -1168,3 +1168,42 @@ pure `auto_grow` partial printed stop300x300 continue600x300 W300H600 infeasible
 
 ### R5 checklist (NOT done)
 1. [ ] resize_with_pin aspect NOT. 2. [ ] real-drag NOT. 3. [ ] undo/perf NOT. Q1 unaffected 5.
+
+## Auto size findings
+
+E1 (measure-only, headless Chrome `google-chrome --headless=new`, real
+`display.js`, canvas 1920x1080, container `type:"verse"`, text block
+`autosize:true`, 10 text lengths 5/10/20/40/60/100/150/200/300/400 chars,
+text size 24; width="auto" height="auto"). No product code changed.
+
+Measured `_containerSize(c,1920,1080)` and `_sceneRect` output WxH:
+
+- **Today's behavior is NOT width-first growth.** With width="auto" and
+  height="auto" and no max, `_containerSize` returns the canvas size for an
+  auto axis (`_resolveLength("auto")` -> null -> `w=canvasW`/`h=canvasH`),
+  i.e. W=1920 H=1080 for every text length; rendered rect W=1920 H=1080.
+  There is no content measurement and no `needH(W)` in `_containerSize`.
+- With `max_width:600` + `max_height:300`, auto axes clamp to W=600 H=300
+  for every length (`min/max` applied in `_containerSize` when a position
+  model exists). One auto axis: auto width -> canvasW (or maxW); explicit
+  height stays; explicit width + auto height -> canvasH (or maxH).
+- **Name differs:** requirement names `_applyTextAutosize`; the real text
+  autosize function is `_fitPanelText(el, c)` (plus `autoFitText()`). It
+  binary-searches **font size** in `[minPx,maxPx]` (0.5 step, `while hi-lo>0.5`)
+  so text fits `_panelFitTarget`, ending `Math.floor(lo)`; it does **not**
+  size the container. `_containerSize` is the container size source.
+- **needH(W) type:** no `needH(W)` is exposed in the renderer; no 12-measure
+  timing could be taken against a `needH(W)` callback. (not confirmed)
+- **Unset max width or height means the canvas size.** Confirmed in
+  `_containerSize`: `if (w==null) w=canvasW; if (h==null) h=canvasH`; only
+  max clamps when a position model exists. schema `max_width`/`max_height`
+  default unset.
+- **Default `autoOrder`:** schema `autoOrder` default `"width-first"`
+  (`coerce_enum(raw.get("autoOrder","width-first"), ("width-first",
+  "height-first"), ...)`). Because the renderer currently applies no growth
+  order, **`autoOrder: "width-first"` keeps today's rendering identical**
+  (and matches the pure `auto_grow(order="width-first")` default; Python
+  container_size has no order and produces canvas-sized auto too).
+- Python `container_size` mirrors canvas-sized auto (not content-sized);
+  pure `auto_grow` (R4) implements order/ratio but is NOT wired to the
+  renderer (`NOT wired to JS`).
