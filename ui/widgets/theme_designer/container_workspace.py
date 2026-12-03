@@ -398,10 +398,29 @@ class ContainerWorkspace(QWidget):
         style["position"] = position
         style["positionDriver"] = "group"
 
+    def _apply_translate(self, trunk_id: str, rect: dict[str, Any]) -> None:
+        """Prompt Q5: preview translate_trunk; no group value written."""
+        containers = self._containers()
+        size = self._canvas()
+        styles = self._groups()
+        scene = geometry.resolve_scene(containers, size, styles=styles)
+        box = scene.get(str(trunk_id))
+        layout = geometry.any_group_layout(containers, size, trunk_id,
+                                            styles=styles)
+        if box is None or layout is None:
+            return
+        group = geometry.group_rect_from_scene(scene, layout, trunk_id)
+        gx = group["x"] if group else box["x"]; gy = group["y"] if group else box["y"]
+        dx = float(rect.get("x", gx)) - float(gx)
+        dy = float(rect.get("y", gy)) - float(gy)
+        geometry.translate_trunk(scene, trunk_id, dx, dy,
+                                 containers=containers, canvas_size=size)
+
     def _on_group_canvas_preview(self, trunk_id: str,
                                  rect: dict[str, Any]) -> None:
         if rect:
-            self._apply_group_rect(trunk_id, rect)
+            # Prompt Q5 step 4: `_apply_translate`, not `_apply_group_rect`.
+            self._apply_translate(trunk_id, rect)
             self._sync_canvas()
         elif self._document is not None:
             self._theme = self._document.snapshot()
@@ -411,7 +430,26 @@ class ContainerWorkspace(QWidget):
     def _on_group_canvas_changed(self, trunk_id: str,
                                  rect: dict[str, Any]) -> None:
         if self._document is not None:
-            self._document.set_group_rect(trunk_id, rect, source=self)
+            # Prompt Q5: commit translate_trunk; no group value, no
+            # positionDriver. `set_group_rect` is left intact for Prompt O.
+            containers = self._document.containers()
+            size = self._document._canvas_size()
+            styles = self._document.groups()
+            scene = geometry.resolve_scene(containers, size, styles=styles)
+            layout = geometry.any_group_layout(containers, size, trunk_id,
+                                                styles=styles)
+            cur = scene.get(str(trunk_id))
+            group = geometry.group_rect_from_scene(scene, layout, trunk_id) \
+                if layout is not None else None
+            if cur is not None:
+                gx = group["x"] if group else cur["x"]
+                gy = group["y"] if group else cur["y"]
+                dx = float(rect.get("x", gx)) - float(gx)
+                dy = float(rect.get("y", gy)) - float(gy)
+                target = {"x": float(cur["x"]) + dx, "y": float(cur["y"]) + dy,
+                          "width": float(cur["width"]),
+                          "height": float(cur["height"])}
+                self._document.set_container_rect(trunk_id, target, source=self)
             self._theme = self._document.snapshot()
         else:
             self._apply_group_rect(trunk_id, rect)

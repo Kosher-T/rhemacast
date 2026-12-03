@@ -167,6 +167,10 @@ class StageSurface(QWidget):
         self._ropes: list[StageRope] = []
         self._hover_rope: Optional[StageRope] = None
         self._hover_id = ""
+        # Prompt Q6: hovered item (same `_select_at` hit-test as click).
+        self._hover_item: Optional[tuple[str, str]] = None
+        # Prompt Q6b
+        self._last_hover_pos: Optional[QPointF] = None
         self._drag: Optional[dict[str, Any]] = None
         # Prompt Q1: coalesce to the latest mouse position once per display
         # frame, driven by the screen's real refresh rate. No fixed 60 Hz /
@@ -400,6 +404,15 @@ class StageSurface(QWidget):
     def paintEvent(self, event) -> None:
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        # Prompt Q6/Q6b: VIEWING mode paints ZERO marker pixels; hover or
+        # editing shows markers. Stage overlay only, never display renderer.
+        editing = bool(self._selected or self._selected_group
+                       or self._drag is not None)
+        hover = self._hover_item or (
+            (("container", self._hover_id) if self._hover_id else None))
+        if not editing and not hover and self._hover_rope is None:
+            painter.end()
+            return
         self._paint_outlines(painter)
         self._paint_groups(painter)
         self._paint_ropes(painter)
@@ -443,7 +456,10 @@ class StageSurface(QWidget):
         return found
 
     def _paint_groups(self, painter: QPainter) -> None:
+        scope = self._paint_scope()
         for trunk in self._groups:
+            if scope is not None and trunk not in scope:
+                continue
             if trunk == self._selected_group:
                 continue
             rect = self._group_rect(trunk)
@@ -499,8 +515,20 @@ class StageSurface(QWidget):
         group = self._groups.get(str(trunk)) or {}
         return str(group.get("axis") or "")
 
+    def _paint_scope(self):
+        """Q6b: None in editing (paint all); in viewing only hovered keys."""
+        if self._selected or self._selected_group or self._drag is not None:
+            return None
+        scope = set()
+        if self._hover_item:  # exactly the item a click would select
+            scope.add(self._hover_item[1])
+        return scope
+
     def _paint_outlines(self, painter: QPainter) -> None:
+        scope = self._paint_scope()
         for box in sorted(self._boxes, key=lambda b: (b.layer, b.id)):
+            if scope is not None and box.id not in scope:
+                continue
             if box.id == self._selected or not box.visible:
                 continue
             rect = self._box_rect(box)
@@ -519,7 +547,11 @@ class StageSurface(QWidget):
         return False
 
     def _paint_ropes(self, painter: QPainter) -> None:
+        scope = self._paint_scope()
         for rope in self._ropes:
+            if scope is not None and rope.owner not in scope \
+                    and rope.target not in scope:
+                continue
             selected = self._selected in (rope.owner, rope.target)
             colour = QColor(*(_ROPE_BRIGHT if selected else
                               _ROPE if rope.applied else _ROPE_FAINT))
@@ -646,6 +678,61 @@ class StageSurface(QWidget):
         painter.drawText(chip, int(Qt.AlignmentFlag.AlignCenter), label)
 
     # ── interaction ─────────────────────────────────────────────────────────
+    def hit_item(self, position: QPointF, level_hint=None):
+        """Prompt Q6b: pure hit-test. No side effects.
+
+        Returns ``("group", trunk_id)``, ``("container", id)`` or ``None``.
+        Same geometry as `press_target`. Outermost group under cursor wins;
+        empty space inside a group box counts as that group; a container not
+        in any group -> ``("container", id)``. Never touches `_cycle`,
+        `_selected`, `_selected_group`, `_drilled`, never emits.
+        ``level_hint`` may force ``"container"`` / ``"group"``.
+        """
+        point = QPointF(position)
+        groups = self._groups_at(point)
+        box = self._box_at(point)
+        container = box if (box is not None and not box.fill) else None
+        if level_hint == "container":
+            return ("container", container.id) if container is not None else None
+        if level_hint == "group":
+            return ("group", groups[0]) if groups else None
+        if groups:
+            return ("group", groups[0])
+        if container is not None:
+            return ("container", container.id)
+        return None
+
+    def press_target(self, position: QPointF) -> Optional[str]:
+        """Prompt Q5: single decision for what a press will start.
+
+        Returns ``"container"``, ``"group"``, ``"handle"`` or ``None``.
+        `mousePressEvent` and the cursor code both call this. Move cursor is
+        shown only for ``"container"`` / ``"group"``.
+        """
+        # group editing mode owns the pointer inside its box
+        if self._selected_group:
+            group_rect = self._group_rect(self._selected_group)
+            if group_rect is not None and group_rect.contains(position):
+                return "group"
+        selected = self._selected_box()
+        if selected is not None and not selected.fill and not self._selected_group:
+            for _handle, rect in self._handle_rects(selected).items():
+                if rect.contains(position):
+                    return "handle"
+            if self._drilled and self._box_rect(selected).contains(position):
+                return "container"
+        point = QPointF(position)
+        if not self._selected_group:
+            hit = self._box_at(point)
+            if hit is not None and hit.id == self._selected and not hit.fill:
+                return "container"
+        if self._groups_at(point):
+            return "group"
+        hit = self._box_at(point)
+        if hit is not None and not hit.fill:
+            return "container"
+        return None
+
     def mousePressEvent(self, event) -> None:
         if event.button() != Qt.MouseButton.LeftButton:
             return
@@ -673,6 +760,17 @@ class StageSurface(QWidget):
                 self._begin_drag(selected, "move", "", position)
                 event.accept()
                 return
+        # Prompt Q5 (step 3): in container editing mode, a press on the
+        # SELECTED container starts a container move, never `_begin_group_drag`.
+        if not self._selected_group:
+            hit = self._box_at(position)
+            # Q5b routing only shadows `if groups`; a lone (non-grouped)
+            # container still goes through `_select_at` so click-cycling works.
+            if hit is not None and hit.id == self._selected and not hit.fill \
+                    and self._groups_at(position):
+                self._begin_drag(hit, "move", "", position)
+                event.accept()
+                return
         groups = self._groups_at(position)
         if groups:
             trunk = groups[0]
@@ -690,6 +788,11 @@ class StageSurface(QWidget):
             self.update()
         box = self._select_at(position)
         if box is None:
+            # Q6b rule 8: click on empty canvas returns to viewing mode.
+            self._hover_item = None; self._hover_id = ""; self._hover_rope = None
+            if self._selected_group:
+                self._selected_group = ""; self._drilled = False
+                self.group_selected.emit("")
             self.set_selected("", emit=True)
             event.accept()
             return
@@ -709,6 +812,19 @@ class StageSurface(QWidget):
         groups = self._groups_at(position)
         if self._selected_group:
             current = self._group_rect(self._selected_group)
+            # Q6b rule 5: double click on any other group (not an ancestor
+            # of the current one) goes straight to editing that group.
+            for trunk in groups:
+                if trunk == self._selected_group:
+                    continue
+                other = self._group_rect(trunk)
+                if current is not None and other is not None \
+                        and other.contains(current):
+                    continue  # ancestor; not "another" group to dive into
+                self._selected_group = trunk
+                self.group_selected.emit(trunk)
+                self.group_double_clicked.emit(trunk)
+                self.update(); event.accept(); return
             inner = []
             for trunk in groups:
                 if trunk == self._selected_group:
@@ -808,23 +924,26 @@ class StageSurface(QWidget):
             if hover_id != self._hover_id:
                 self._hover_id = hover_id
                 self.update()
+            # Q6b: hover uses hit_item; repaint only when result changes.
+            item = self.hit_item(position)
+            self._last_hover_pos = QPointF(position)
+            if item != self._hover_item:
+                self._hover_item = item
+                self.update()
             selected = self._selected_box()
             cursor = Qt.CursorShape.ArrowCursor
-            if self._selected_group:
-                rect = self._group_rect(self._selected_group)
-                if rect is not None and rect.contains(position):
-                    cursor = Qt.CursorShape.SizeAllCursor
-            if cursor == Qt.CursorShape.ArrowCursor and not self._selected_group \
-                    and selected is not None and not selected.fill:
+            # Prompt Q5: move cursor exactly when `press_target` returns
+            # container/group; resize handles keep their own cursor.
+            target = self.press_target(position)
+            if not self._selected_group and selected is not None \
+                    and not selected.fill:
                 for handle, rect in self._handle_rects(selected).items():
                     if rect.contains(position):
                         cursor = _HANDLE_CURSORS[handle]
                         break
             if cursor == Qt.CursorShape.ArrowCursor:
-                box = self._box_at(position)
-                if box is not None:
-                    cursor = (Qt.CursorShape.ArrowCursor if box.fill
-                              else Qt.CursorShape.SizeAllCursor)
+                if target in ("container", "group"):
+                    cursor = Qt.CursorShape.SizeAllCursor
             self.setCursor(cursor)
             return
         self._pending_pos = QPointF(position)
@@ -832,8 +951,13 @@ class StageSurface(QWidget):
         event.accept()
 
     def leaveEvent(self, event) -> None:
-        if self._hover_rope is not None:
-            self._hover_rope = None
+        # Q6b rule 9: mouse leave clears hover markers at once, repaint once.
+        changed = (self._hover_item is not None or bool(self._hover_id)
+                   or self._hover_rope is not None)
+        self._hover_item = None
+        self._hover_id = ""
+        self._hover_rope = None
+        if changed:
             self.update()
         super().leaveEvent(event)
 
@@ -902,11 +1026,7 @@ class StageSurface(QWidget):
         dx = point.x() - start.x()
         dy = point.y() - start.y()
         if drag.get("kind") == "group":
-            axis = self._group_axis(drag["id"])
-            if axis == "x":
-                dy = 0.0
-            elif axis == "y":
-                dx = 0.0
+            # Prompt Q5: no axis lock; groups move in X and Y together.
             rect = QRectF(origin)
             rect.translate(dx, dy)
             rect = self._clamp_rect(rect)
@@ -992,6 +1112,21 @@ class StageSurface(QWidget):
             else:
                 self.preview.emit(drag["id"], {})
             self.update()
+            event.accept()
+            return
+        if event.key() == Qt.Key.Key_Escape and self._drag is None:
+            # Q6b rule 8/13: Escape with no drag returns to viewing mode.
+            had = bool(self._selected or self._selected_group)
+            self._drilled = False
+            self._hover_item = None; self._hover_id = ""; self._hover_rope = None
+            if self._selected_group:
+                self._selected_group = ""
+                self.group_selected.emit("")
+            if self._selected:
+                self._selected = ""
+                self.selected.emit("")
+            if had:
+                self.update()
             event.accept()
             return
         if self._selected_group and event.key() in (

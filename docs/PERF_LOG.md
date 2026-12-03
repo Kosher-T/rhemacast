@@ -158,3 +158,4 @@ Prompt Q1 (pending owner acceptance; no panel rebuild during drag; keyed updates
 | Date | Action | Build / commit | Method | Before (ms) | After (ms) | Accepted by owner |
 |---|---|---|---|---|---|---|
 | 2026-12-01 | 120-step resize drag, `_update_drag`, offscreen Qt, `_update_drag` instrumented | Q1 uncommitted on 26bbae8 | `QTest` 120 moves + `qWait(1)`; median/p95 of `_update_drag` | 120 calls; median 0.868; p95 1.244 | ~9 calls (coalesced/frame); median 0.938; p95 1.125 | pending |
+| Q6b hover→repaint (offscreen Qt, 200 real `QTest.mouseMove`, `ContainerWorkspace`, keyed `_hover_item`, no scene rebuild/reload) | 0.86 ms | 0.98 ms | hover==click `hit_item`, `update()` only on change; zero marker pixels in viewing |

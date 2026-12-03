@@ -19,6 +19,8 @@ form and a rectangle; the canvas, strip and exact fields cannot drift.
 
 from __future__ import annotations
 
+import copy
+import json
 import re
 from typing import Any, Optional
 
@@ -820,8 +822,24 @@ def _local_rects(by_id: dict[str, dict], ties: dict[str, Optional[dict]],
             rect = {"x": 0.0, "y": 0.0, "width": width, "height": height}
         else:
             edge = ties[cid]
-            rect = _tie_rect(local_rect(str(edge.get("target"))),
-                             width, height, edge)
+            target_name = str(edge.get("target"))
+            if str(edge.get("targetKind") or "container") == "group":
+                # Q7b item 1: tie to a GROUP's resolved padded box, not the
+                # trunk container rect. targetPoint = nine box points.
+                troot = roots.get(target_name, target_name)
+                if target_name in by_id and troot in groups \
+                        and len(groups.get(troot) or []) > 1 \
+                        and troot != roots.get(cid, cid) \
+                        and troot not in placing:
+                    place(troot)
+                    grect = _group_box_rect(troot, by_id, groups, rects,
+                                            styles, roots, canvas, sizes)
+                    if grect is not None:
+                        rect = _tie_rect(grect, width, height, edge)
+                        local[cid] = rect
+                        return rect
+                # fall through: missing/non-group/lone/cycle -> container
+            rect = _tie_rect(local_rect(target_name), width, height, edge)
         local[cid] = rect
         return rect
 
@@ -1177,10 +1195,46 @@ def resolve_scene(containers: list, canvas_size: tuple[float, float],
                     "fill": False}
         else:
             edge = ties[cid]
-            rect = _tie_rect(local_rect(str(edge.get("target"))),
-                             width, height, edge)
+            target_name = str(edge.get("target"))
+            if str(edge.get("targetKind") or "container") == "group":
+                # Q7b item 1: tie to a GROUP's resolved padded box, not the
+                # trunk container rect. targetPoint = nine box points.
+                troot = roots.get(target_name, target_name)
+                if target_name in by_id and troot in groups \
+                        and len(groups.get(troot) or []) > 1 \
+                        and troot != roots.get(cid, cid) \
+                        and troot not in placing:
+                    place(troot)
+                    grect = _group_box_rect(troot, by_id, groups, rects,
+                                            styles, roots, canvas, sizes)
+                    if grect is not None:
+                        rect = _tie_rect(grect, width, height, edge)
+                        local[cid] = rect
+                        return rect
+                # fall through: missing/non-group/lone/cycle -> container
+            rect = _tie_rect(local_rect(target_name), width, height, edge)
         local[cid] = rect
         return rect
+
+    def _group_box_rect(root: str, by_id, groups, rects, styles, roots,
+                        canvas, sizes):
+        """Q7b: target group's resolved padded box (union visible + pad)."""
+        trunk = root
+        members = groups.get(root) or [root]
+        visible = [m for m in members if by_id.get(m, {}).get("visible")
+                   is not False] or members
+        rs = [rects.get(m) for m in visible]
+        rs = [r for r in rs if r is not None]
+        if not rs:
+            return None
+        min_x = min(float(r["x"]) for r in rs)
+        min_y = min(float(r["y"]) for r in rs)
+        max_x = max(float(r["x"]) + float(r["width"]) for r in rs)
+        max_y = max(float(r["y"]) + float(r["height"]) for r in rs)
+        pad = group_padding(by_id.get(trunk) or {}, styles.get(trunk))
+        return {"x": min_x - pad, "y": min_y - pad,
+                "width": (max_x - min_x) + pad * 2,
+                "height": (max_y - min_y) + pad * 2, "fill": False}
 
     def group_origin(root: str, box_width: float, box_height: float
                      ) -> Optional[tuple[float, float]]:
@@ -1206,6 +1260,10 @@ def resolve_scene(containers: list, canvas_size: tuple[float, float],
                     and target_root != root and target_root not in placing:
                 place(target_root)
                 target_rect = rects.get(target_id)
+                if str(edge.get("targetKind") or "container") == "group":
+                    target_rect = _group_box_rect(
+                        target_root, by_id, groups, rects,
+                        styles, roots, canvas, sizes)
                 if target_rect is not None:
                     box = _tie_rect(target_rect, box_width, box_height, edge)
                     return float(box["x"]), float(box["y"])
@@ -1430,3 +1488,183 @@ def pinned_fractions(container: dict) -> tuple[float, float]:
                                                    dict) else {}
     point = canvas.get("anchor") or _anchor(container)
     return fractions(point)
+
+
+def translate_trunk(scene: dict, trunk_id: str, dx: float, dy: float, *,
+                    containers: Optional[list] = None,
+                    canvas_size: tuple[float, float] = (1920.0, 1080.0)
+                    ) -> bool:
+    """Prompt Q5: translate ONLY the trunk's own box by ``(dx, dy)``.
+
+    ``scene`` is :func:`resolve_scene` output. Picks ``trunk_id``; branches
+    follow through their ties. Edits exactly one kind of the trunk's own
+    positioning:
+
+    - Canvas mode: its canvas ``x``/``y`` offsets;
+    - Edge-to-canvas: its ``edge.x``/``edge.y``;
+    - container tie: its ``edge.x``/``edge.y`` (tie to a container; My point,
+      Target point, target never change; cycle checks unchanged).
+
+    Writes **no** group value, **not** ``positionDriver``, **no** branch.
+    Reuses :func:`apply_rect`. Returns whether anything changed.
+    """
+    trunk = str(trunk_id or "")
+    current = scene.get(trunk) if isinstance(scene, dict) else None
+    if current is None:
+        return False
+    source = list(containers) if containers is not None else []
+    container = next((c for c in source if isinstance(c, dict)
+                      and str(c.get("id", "")) == trunk), None)
+    if container is None:
+        return False
+    target = {"x": float(current["x"]) + float(dx),
+              "y": float(current["y"]) + float(dy),
+              "width": float(current["width"]),
+              "height": float(current["height"])}
+    before = json.dumps(container, sort_keys=True, default=str)
+    apply_rect(container, target, canvas_size, source)
+    return json.dumps(container, sort_keys=True, default=str) != before
+
+
+def legal_targets(containers: list, styles: Optional[dict], source: str
+                  ) -> list[dict]:
+    """Prompt Q7: legal tie targets for a container or group ``source``.
+
+    One function for both tabs. Returns list of ``{"id","kind","label"}``.
+    ``kind`` is ``"container"`` or ``"group"``. A group appears only if it
+    has >=1 branch. Excludes: X itself, X's own group, every group X belongs
+    to or leads, every member of X's group, anything that would create a
+    cycle. Lone container listed as container only. Group label = trunk label
+    (+"group"), matching `_group_display_name`. `targetKind:"group"` storage
+    uses the trunk id. No scene rebuild side effects.
+    """
+    src = str(source or "")
+    containers = [c for c in (containers or []) if isinstance(c, dict)]
+    styles = styles if isinstance(styles, dict) else {}
+    by_id, _ties, _reasons, roots, groups = group_tree(containers)
+    labels = {cid: str((by_id.get(cid) or {}).get("label")
+                       or (by_id.get(cid) or {}).get("name") or cid)
+              for cid in by_id}
+
+    def gname(trunk: str) -> str:
+        st = styles.get(trunk); st = st if isinstance(st, dict) else {}
+        name = str(st.get("name") or "").strip()
+        base = name if (name and name != trunk) else labels.get(trunk, trunk)
+        return base if base.lower().endswith("group") else f"{base} group"
+
+    own_group = roots.get(src, src)
+    my_group_members = set(groups.get(own_group) or [own_group])
+    # groups source leads or belongs to
+    my_groups = {own_group}
+    for trunk, members in groups.items():
+        if src in (members or []) or src == trunk:
+            my_groups.add(trunk)
+
+    out: list[dict] = []
+    # containers
+    for cid in sorted(by_id):
+        if cid == src:
+            continue
+        if cid in my_group_members:
+            continue
+        if roots.get(cid, cid) in my_groups:
+            continue
+        if tie_cycle_reason(containers, src, cid):
+            continue
+        out.append({"id": cid, "kind": "container", "label": labels[cid]})
+    # groups: >=1 branch; not self/own; not source member/lead; no cycle
+    for trunk in sorted(groups):
+        members = [m for m in (groups.get(trunk) or []) if m != trunk]
+        if not members:
+            continue  # lone container -> container only
+        if trunk == src or trunk == own_group:
+            continue
+        if trunk in my_groups or trunk in my_group_members:
+            continue
+        if any(m in my_group_members for m in members):
+            continue
+        if tie_cycle_reason(containers, src, trunk):
+            continue
+        # group box target depends on members; reject if member cycle
+        out.append({"id": trunk, "kind": "group", "label": gname(trunk)})
+    return out
+
+
+def auto_grow(need_h, w_min, w_max, h_min, h_max, *,
+              order="width-first", ratio=None, ratio_limit="stop",
+              w_explicit=False, h_explicit=False, w=0.0, h=0.0):
+    """Prompt R + addendum pure auto-size. needH(W)->H. One resolved size.
+
+    Explicit axes never change. `order` only when >=1 auto axis. ratio lock:
+    ratio = W/H; feasible segment; `ratio_limit` stop|continue. Canvas-max
+    handled by caller via w_max/h_max. Pure; cached by caller. NOT wired to JS.
+    """
+    if w_explicit and h_explicit:
+        return float(w), float(h)
+    if w_explicit:
+        W = float(w); H = max(float(h_min), float(need_h(W)))
+        H = min(H, float(h_max)) if h_max is not None else H
+        return W, H
+    if h_explicit:
+        H = float(h); W = float(w_min)
+        W = max(W, _min_width_for(need_h, H, w_min, w_max))
+        return W, H
+    if ratio:
+        r = float(ratio)
+        seg_lo = max(float(w_min), r * float(h_min))
+        seg_hi = min(float(w_max), r * float(h_max))
+        if seg_lo > seg_hi:  # infeasible
+            return min(max(float(w_min), seg_lo), float(w_max)), \
+                   min(max(float(h_min), seg_lo / r), float(h_max))
+        W = seg_lo; H = W / r
+        if float(need_h(W)) > H:
+            lo = W; hi = seg_hi
+            for _ in range(12):
+                mid = (lo + hi) / 2.0
+                if need_h(mid) <= mid / r: hi = mid
+                else: lo = mid
+                if hi - lo <= 0.5: break
+            W = min(seg_hi, hi); H = W / r
+        if need_h(W) > H + 1e-6:
+            if W >= seg_hi - 1e-6:  # wall reached
+                if ratio_limit == "continue":
+                    if W >= float(w_max) - 1e-6:  # width wall first
+                        H = min(float(h_max), max(H, float(need_h(W))))
+                    elif H >= float(h_max) - 1e-6:  # height wall first
+                        W = min(float(w_max), _min_width_for(need_h, float(h_max), W, float(w_max)))
+                        H = float(h_max)
+                    return W, H
+                return W, H
+        return W, H
+    # no ratio lock
+    if order == "height-first":
+        W = float(w_min); H = max(float(h_min), float(need_h(W)))
+        while H > float(h_max) and W < float(w_max):
+            W += max(0.5, (float(w_max) - W) / 12.0)
+            H = max(float(h_min), float(need_h(W)))
+            if W >= float(w_max):
+                W = float(w_max); H = max(float(h_min), float(need_h(W))); break
+        H = min(H, float(h_max)) if h_max is not None else H
+        return W, H
+    # width-first: W grows to Wmax, then H grows with wrap at Wmax
+    W = max(float(w_min), float(w_min)); 
+    # content may need W larger; width-first: prefer grow W until Wmax then H
+    W = float(w_min); H = max(float(h_min), float(need_h(W)))
+    while H > float(h_max) and W < float(w_max):
+        W = min(float(w_max), W + max(0.5, (float(w_max) - W) / 12.0))
+        H = max(float(h_min), float(need_h(W)))
+    if W >= float(w_max):
+        H = max(float(h_min), float(need_h(float(w_max))))
+    H = min(H, float(h_max)) if h_max is not None else H
+    return W, H
+
+
+def _min_width_for(need_h, height, w_min, w_max):
+    lo = float(w_min); hi = float(w_max)
+    if float(need_h(lo)) <= height: return lo
+    for _ in range(12):
+        mid = (lo + hi) / 2.0
+        if need_h(mid) <= height: hi = mid
+        else: lo = mid
+        if hi - lo <= 0.5: break
+    return min(float(w_max), hi)

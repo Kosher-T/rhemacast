@@ -724,3 +724,7 @@ A refined panel is done when every line is true.
       `test_theme_designer_discrepancy_fixes.py`,
       `test_theme_designer_stage2.py`, `test_theme_designer_stage4.py`,
       `test_theme_designer_m1.py`, and the preview suites.
+
+Prompt Q5: a press on a container starts `_begin_drag` (tied containers included); a group drag calls `translate_trunk` to move only the trunk, branches follow; no `groups.position`/`positionDriver`; `press_target` decides container/group/handle; move cursor only on `container`/`group`.
+
+Prompt Q6 modes: Viewing (nothing selected, zero markers), Hover, Group editing, Container editing; single→group/container, double drills, empty/Escape→Viewing; markers Stage-only.

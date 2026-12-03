@@ -105,6 +105,8 @@ FieldLimit = tuple[Optional[float], Optional[float], float]
 #: leaf name. The fields and the validator are meant to share these numbers;
 #: a widget never invents a range of its own. Canvas-dependent lengths come
 #: from :func:`size_limits` / :func:`offset_limits` instead.
+ASPECT_RATIO_MIN = 0.1
+ASPECT_RATIO_MAX = 10.0
 FIELD_LIMITS: dict[str, dict[str, FieldLimit]] = {
     # canvas / container page
     "width": {"": (320, 7680, 10), "px": (0, 7680, 1.0),
@@ -1503,9 +1505,16 @@ def _validate_edge_position(raw: Any, *, path: str,
     # `groupAlign` is the retired round-6 switch. It is accepted (a file that
     # still has it must load) but never written back: the group-position model
     # replaces it, so the key is ignored rather than preserved.
+    # Q7: a tie target that is a group box stores the group's trunk ID in
+    # `target` plus `targetKind: "group"`. Absent/"container" = container;
+    # old files unchanged. Additive optional key; no schema_version bump.
+    if raw.get("targetKind") is not None:
+        out["targetKind"] = coerce_enum(
+            raw.get("targetKind"), ("container", "group"), "container",
+            path=f"{path}.targetKind", report=report)
     extra = set(raw) - {"anchor", "edge", "d", "unit", "target",
                         "targetPoint", "axis", "groupAlign",
-                        "canvasPoint", "x", "y"}
+                        "canvasPoint", "x", "y", "targetKind"}
     if extra:
         report.note(path, "ignoring unknown edge position keys",
                     sorted(extra))
@@ -2115,6 +2124,24 @@ def _validate_container(raw: Any, index: int, *, theme_kind: str,
         # so switching back restores it.
         out_blocks["text"] = _text_defaults()
     out["blocks"] = out_blocks
+    # Prompt R: auto-size growth order + aspect lock. Additive optional;
+    # SCHEMA_VERSION stays 2; old files identical. aspectRatio = W/H.
+    out["autoOrder"] = coerce_enum(raw.get("autoOrder", "width-first"),
+        ("width-first", "height-first"), "width-first",
+        path=f"{path}.autoOrder", report=report)
+    out["aspectLock"] = bool(raw.get("aspectLock", False))
+    if out["aspectLock"]:
+        ratio = coerce_number(raw.get("aspectRatio", 1.0), 1.0,
+            ASPECT_RATIO_MIN, ASPECT_RATIO_MAX, path=f"{path}.aspectRatio",
+            report=report, label="aspectRatio")
+        out["aspectRatio"] = ratio
+    elif raw.get("aspectRatio") is not None:
+        out["aspectRatio"] = coerce_number(raw.get("aspectRatio", 1.0), 1.0,
+            ASPECT_RATIO_MIN, ASPECT_RATIO_MAX, path=f"{path}.aspectRatio",
+            report=report, label="aspectRatio")
+    out["ratioLimit"] = coerce_enum(raw.get("ratioLimit", "stop"),
+        ("stop", "continue"), "stop", path=f"{path}.ratioLimit",
+        report=report)
     return out
 
 

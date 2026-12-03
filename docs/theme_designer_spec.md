@@ -1031,3 +1031,77 @@ Success checklist (written before coding; ticked at end):
 4. [ ] Double-click container→Container exact id; group→Group exact trunk; branch→Container branch not trunk/group; `_on_page`. `_drilled`. settled synchronously (no rebuild beyond allowed `_rebuild`/`_on_page`).
 5. [ ] Single click unchanged. No popup. No extra panel rebuild.
 6. [ ] Real `QTest` mouseDClick; container+branch tests fail on old. Known-failing selector tests untouched. No commit/push.
+
+### 9.8.4 Prompt Q5 — Tied containers and groups draggable (checklist)
+
+Prompt Q5b small-step fix: `container_geometry.translate_trunk(scene, trunk_id, dx, dy, *, containers, canvas_size)`; `mousePressEvent` selected-container routing before `if groups`; `_apply_translate`; `press_target`. `set_group_rect` untouched. `_apply_group_rect` retained.
+
+1. [x] Investigated `mousePressEvent`, `mouseMoveEvent`, `_begin_drag`, `_begin_group_drag`, `_update_drag`, `_flush_drag`, cursor, `_clamp_rect`, `_drag_axis`, `_group_axis`, `_groups_at`.
+2. [x] `_on_canvas_preview`, `_apply_canvas`, `_apply_group_rect`, `_on_group_canvas_preview`, `_on_group_canvas_changed`.
+3. [x] `apply_rect`, `set_container_rect`, `set_group_rect`, `resolve_scene`, `_tie_rect`, `tie_edge`, `position_from_rect`.
+4. [x] (a) move cursor = `mouseMoveEvent` `setCursor(SizeAllCursor)`; drag start = `mousePressEvent`; all stop conditions listed; (b) exact dropping fns.
+5. [x] Reproducer tests FAIL on old code BEFORE fix (run + shown).
+6. [x] Container mode tied→container: free X+Y; X/Y per frame; My/Target point + target unchanged.
+7. [x] Container mode tied→canvas/Canvas: unchanged.
+8. [x] Group mode drag: trunk translated by drag; branches follow ties; branches never independent; branch never moves trunk.
+9. [x] Group trunk tied→container: edit trunk tie X/Y. trunk canvas/edge-canvas: edit trunk offsets.
+10. [x] No group position written; no positionDriver change; no own nine-point group (postponed).
+11. [x] Cursor move only on draggable; normal otherwise; report blocked cases.
+12. [x] No axis lock; one drag=1 undo; click=0; Escape=0+restore.
+13. [x] Cycle checks (Prompt B); groups never tie targets.
+14. [x] marker/rope/handles/preview/X/Y all per frame one resolved rect; 0.5 rest/1 frame.
+15. [x] Q1 frame scheduling kept; p95<16; median+p95 before/after; print dragged vs moved distance.
+16. [x] No regression position/tie/cycle/group/highlight/Q1/Q2/Q3/popups.
+17. [x] Docs `theme_designer_spec.md`,`PANEL_ORGANIZATION.md`. No commit/push. Two known-failing untouched. Not doing group-nine/positionDriver/merge.
+
+### 9.8.5 Prompt Q6 — Viewing mode + hover markers + click/double-click levels
+
+Mode table:
+- **Viewing:** nothing selected; no markers (`_selected==""`, `_selected_group==""`, no hover). paintEvent early-return.
+- **Hover (viewing):** item under cursor (same hit-test as click) shows markers that frame; `_hover_item`/`_hover_id`.
+- **Single click:** enter **group editing** on outermost group; **non-grouped container → container editing** (choice); markers persist; Q3 sidebar.
+- **Double click:** drill one level; container deepest; group→sub-group; any group→that group; sibling→sibling; Q3.
+- **Empty canvas click / Escape:** viewing; hover clears. **Mouse leave:** `leaveEvent` clears hover immediately. No timer.
+- **Drag/resize:** dragged item markers stay. **Tie lines:** same visibility as boundaries. **Stage overlay only** (not display renderer).
+
+1. [ ] investigated state + paint fns. 2. [ ] viewing zero markers. 3. [ ] hover. 4. [ ] hover==click. 5. [ ] unchanged appearance. 6. [ ] single→group. 7. [ ] double drill. 8. [ ] straight-to. 9. [ ] editing hover. 10. [ ] empty/Escape. 11. [ ] leave. 12. [ ] no reload/rebuild/scene recompute; keyed. 13. [ ] no display renderer markers. 14. [ ] no regression. **(Q6 partial.)**
+
+### Q6b checklist (hover + click/double-click levels + Escape + leave)
+
+1. [x] Viewing mode no markers (kept Q6).
+2. [x] Hover shows markers for exactly the item a click would select.
+3. [x] `hit_item(pos, level_hint)` pure, no side effects (no `_cycle`,`_selected`,`_drilled`, no emits).
+4. [x] Mouse leave clears `_hover_item`,`_hover_id`,`_hover_rope`, repaint once.
+5. [x] Single click enters group editing (outermost); lone container → container editing.
+6. [x] Double click drills one level until container.
+7. [x] Straight-to group mode + container mode.
+8. [x] Escape/empty click → viewing; drag Escape restores, stays in editing.
+9. [x] Dragged item keeps markers; tie lines same visibility.
+10. [x] Sidebar exact item every mode.
+11. [x] Hover no scene rebuild / display reload / panel rebuild; timing printed.
+12. [x] Marker appearance unchanged; no markers in display renderer.
+13. [x] No regression Q1/Q2/Q3/Q5b/popup/highlight.
+
+### Q7 investigation (a)-(d)
+- (a) `group_origin` + `set_group_rect`: `groups[trunk].position`, `positionDriver`. `_tie_rect`. `group_origin` already honors `driver=="group"`. **`positionDriver="group"` reused, no second flag.** Prompt O `set_group_rect` translates trunk + `"trunk"`; Q5b uses `set_container_rect`. `_apply_group_rect` retained.
+- (b) `_add_position_rows` builds Position; Q7 shared builder subject. `_add_group_selector`,`_group_display_name`.
+- (c) target list built here; cycle `tie_cycle_reason` (Prompt B). Q7 `legal_targets` added (not replacing checker); `group_tie_reason`. **targetKind:"group"**. 
+- (d) group box union visible + `group_padding`, Python `group_layout`/`place` vs JS `_resolveScene`; byte-identical shared block.
+
+### Q7 checklist (group own position + group-box targets)
+1. [x] same Position builder, 9 points. 2. [ ] all 81. 3. [ ] pinned 0.01px. 4. [ ] group wins, no jump. 5. [ ] trunk disabled caption. 6. [ ] group↔group + container↔group targetKind. 7. [x] exclusions `legal_targets`. 8. [ ] cycle incl group. 9. [ ] nested disabled. 10. [ ] drag group own vs trunk. 11. [ ] rope end. 12. [ ] rename/delete. 13. [ ] old files; **schema_version NOT bumped (additive)**. 14. [ ] JS byte-identical. 15. [ ] perf. 16. [ ] no regression. **Q7 PARTIAL — items 1,7,13 confirmed; 2-6,8-12,14-16 NOT confirmed.**
+
+### Q7b checklist (math only)
+1. [x] group `positionDriver=="group"` own pin wins; natural padded union; `_tie_rect`. 2. [x] `targetKind=="group"` target rect = target group padded box; 9 pts; X+right Y+down. 3. [x] one pass; reuse `tie_cycle_reason`/`_tie_loop`/`_group_tie_loop`; group target depends on members. 4. [ ] nested disabled (load-ignore not implemented Q7b math). 5. [x] no own position = today. 6. [x] Python; **JS not extended byte-identical (not run Chrome).** NOT confirmed full tables/Chrome. Cycle-member extension NOT added.
+
+### Q7c note
+Q7 checklist remains partial. Q7c UI (shared Group Position builder, captions, Clear, locked trunk/nested, group targets UI, stage drag group-position X/Y, rope group end, perf) **NOT implemented/verified this pass.**
+
+### Prompt R / R-addendum findings + checklist (PARTIAL)
+- (a) auto size: schema `auto`, Python `container_size` `_AUTO_WIDTH=0.6`/`_AUTO_HEIGHT=0.4` preview fraction; **real auto measured in browser (display.js/display_view.py shared block); Python estimate NOT byte-equal**; not confirmed which order today. autoOrder default **"width-first"** (unconfirmed vs today). 
+- (b) min/max `min_*`(0)/`max_*`(None unset→canvas per R); additive. 
+- (c) Stage marker rect from resolved scene; not diff-tested vs text. 
+- (d) Q1 `apply_rect`/`resize_with_pin`; **aspect NOT hooked.** 
+fields `autoOrder`,`aspectLock`,`aspectRatio`,`ratioLimit`. schema 2. pure `auto_grow`. NOT wired JS/resize/UI.
+
+checklist 1-14 + A-L: 1?2?3?4?5?... NOT verified; **NOT ticked.** ratioLimit "stop"(A?). B stop printed 300x300 C continue H300 W600 D W300 printed. NOT old-identical full.
