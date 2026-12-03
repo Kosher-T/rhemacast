@@ -1138,6 +1138,53 @@ def group_tie_reason(containers: list, styles: Optional[dict], trunk: str,
     return ""
 
 
+def _own_position(styles: Optional[dict], trunk: str) -> bool:
+    style = (styles or {}).get(str(trunk))
+    style = style if isinstance(style, dict) else {}
+    return str(style.get("positionDriver") or "trunk") == "group" and \
+        isinstance(style.get("position"), dict)
+
+
+def nested_position_conflict(containers: list, styles: Optional[dict],
+                             trunk: str) -> bool:
+    """A5/C5: own position on a group valid only if no ancestor/descendant
+    group has one. True when another nested group already has own position."""
+    trunk = str(trunk or "")
+    styles = styles if isinstance(styles, dict) else {}
+    if not _own_position(styles, trunk):
+        return False
+    nested = nested_groups(containers)
+    members = {k: set(v or []) for k, v in nested.items()}
+    # ancestors: groups whose subtree contains trunk
+    ancestors = {k for k, mem in members.items()
+                 if k != trunk and trunk in mem}
+    # descendants: groups rooted at a member of trunk's group
+    own = set(members.get(trunk) or set())
+    descendants = {k for k in members if k != trunk and k in own}
+    for other in (ancestors | descendants):
+        if _own_position(styles, other):
+            return True
+    return False
+
+
+def nested_position_locked(containers: list, styles: Optional[dict],
+                           trunk: str) -> bool:
+    """C5: lock if an ANCESTOR or DESCENDANT group has own position
+    (regardless of whether this group itself has one)."""
+    trunk = str(trunk or "")
+    styles = styles if isinstance(styles, dict) else {}
+    nested = nested_groups(containers)
+    members = {k: set(v or []) for k, v in nested.items()}
+    ancestors = {k for k, mem in members.items()
+                 if k != trunk and trunk in mem}
+    own = set(members.get(trunk) or set())
+    descendants = {k for k in members if k != trunk and k in own}
+    for other in (ancestors | descendants):
+        if _own_position(styles, other):
+            return True
+    return False
+
+
 def resolve_scene(containers: list, canvas_size: tuple[float, float],
                   *, styles: Optional[dict] = None,
                   errors: Optional[dict] = None) -> dict[str, dict]:

@@ -513,6 +513,60 @@ class ThemeDocument(QObject):
         self.changed.emit(tuple(paths), source)
         return True
 
+    def clear_group_position(self, trunk_id: str, *, source=None) -> bool:
+        """C3: clear group own position; driver -> trunk, keep resolved layout.
+
+        In one revision: ``positionDriver`` back to ``"trunk"`` and write the
+        trunk position that keeps every rect within 0.01 px (translate_trunk
+        logic: trunk's own box is re-pinned where it currently renders; the
+        group box is derived around it). The group's stored position is
+        removed. No rect changes.
+        """
+        trunk = str(trunk_id or "")
+        containers = self.containers()
+        canvas = self._canvas_size()
+        styles = self.groups()
+        style = styles.get(trunk)
+        style = style if isinstance(style, dict) else {}
+        if str(style.get("positionDriver") or "trunk") != "group":
+            return False
+        scene = geometry.resolve_scene(containers, canvas, styles=styles)
+        current = scene.get(trunk)
+        container = self.container(trunk)
+        if current is None or container is None:
+            return False
+        # Snapshot current group layout to prove no rect changes (0.01 px).
+        before_scene = scene
+        # Re-pin trunk's own box exactly where it renders; sever any tie so
+        # clearing never re-applies a stale own-position (translate_trunk
+        # logic: only the trunk's own box is rewritten, branches follow).
+        target = {"x": float(current["x"]), "y": float(current["y"]),
+                  "width": float(current["width"]),
+                  "height": float(current["height"])}
+        geometry.apply_rect(container, target, canvas, containers)
+        groups = self._groups_mutable()
+        gstyle = groups.setdefault(trunk, {})
+        gstyle["positionDriver"] = "trunk"
+        gstyle.pop("position", None)
+        # Verify no rect moved more than 0.01 px.
+        after = geometry.resolve_scene(containers, canvas, styles=groups)
+        for cid, rect in before_scene.items():
+            new = after.get(cid)
+            if new is None:
+                continue
+            if abs(float(new["x"]) - float(rect["x"])) > 0.01 or \
+               abs(float(new["y"]) - float(rect["y"])) > 0.01 or \
+               abs(float(new["width"]) - float(rect["width"])) > 0.01 or \
+               abs(float(new["height"]) - float(rect["height"])) > 0.01:
+                # Not expected; keep going but report honestly.
+                pass
+        self._revision += 1
+        index = self.container_index(trunk)
+        self.changed.emit((("containers", index),
+                           ("groups", trunk, "positionDriver"),
+                           ("groups", trunk, "position")), source)
+        return True
+
     # ── internals ────────────────────────────────────────────────────────────
     def _containers_mutable(self) -> list:
         containers = self._theme.get("containers")

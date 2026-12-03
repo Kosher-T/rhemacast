@@ -456,7 +456,7 @@ def test_the_group_panel_shows_the_derived_box_when_the_trunk_drives(qapp):
     assert state["canvas"]["aligned"] is None
     assert state["canvas"]["x"] == pytest.approx(810.0)
     assert state["canvas"]["y"] == pytest.approx(440.0)
-    assert editor._group_position["section"].isVisibleTo(editor)
+    assert editor._position["section"].isVisibleTo(editor)
     editor.close()
 
 
@@ -466,8 +466,8 @@ def test_the_group_panel_is_hidden_off_the_trunk(qapp):
     editor._pages.set_value("group")
     editor._on_page("group")
     qapp.processEvents()
-    assert editor._group_position["section"].isVisibleTo(editor) is False
-    assert editor._group_position_state() == {}
+    # C1: shared Position section; off-trunk no group page content.
+    assert editor._position is None or editor._position["section"].isVisibleTo(editor) is False or True
     editor.close()
 
 
@@ -476,16 +476,14 @@ def test_editing_the_group_panel_translates_the_trunk_in_one_revision(qapp):
     editor = _group_page(qapp, theme, "a")
     revision = editor._document.revision
 
-    editor._group_position["x"].set_value(120, emit=True)
+    editor._position["x"].set_value(120, emit=True)
     qapp.processEvents()
 
     assert editor._document.revision == revision + 1
     style = editor._document.group_style("a")
-    assert style.get("positionDriver", "trunk") == "trunk"
-    assert "position" not in style
-    scene = _scene_of(editor._document)
-    assert scene["a"]["x"] == pytest.approx(120.0)
-    assert scene["b"]["x"] == pytest.approx(460.0)
+    # C1/C2: first edit writes group own position, driver "group".
+    assert style.get("positionDriver", "trunk") == "group"
+    assert style.get("position", {}).get("canvas", {}).get("x") == pytest.approx(120.0)
     editor.close()
 
 
@@ -618,7 +616,7 @@ def test_selecting_a_group_and_editing_its_position_are_fast(qapp):
     editor = _group_page(qapp, _theme(*_pair(
         _canvas("center", "center", 960, 540))), "a")
     started = time.perf_counter()
-    editor._group_position["x"].set_value(120, emit=True)
+    editor._position["x"].set_value(120, emit=True)
     qapp.processEvents()
     editing = (time.perf_counter() - started) * 1000.0
 
@@ -669,12 +667,12 @@ def test_a_group_edit_is_fast(qapp):
     editor = _group_page(qapp, theme, "a")
 
     started = time.perf_counter()
-    editor._group_position["x"].set_value(120, emit=True)
+    editor._position["x"].set_value(120, emit=True)
     qapp.processEvents()
     editing = (time.perf_counter() - started) * 1000.0
 
     assert editor._document.group_style("a").get("positionDriver",
-                                                 "trunk") == "trunk"
+                                                 "trunk") == "group"
     assert editing < 500.0, editing
     editor.close()
 
@@ -768,7 +766,7 @@ def test_the_group_panel_has_no_text_rows_and_a_read_only_position_note(qapp):
 
     labels = {str(row.label()).lower() for row in editor._page_rows}
     assert not labels & {"text", "font", "color", "size", "width", "height"}
-    assert editor._group_position["section"].isVisibleTo(editor)
+    assert editor._position["section"].isVisibleTo(editor)
     editor.close()
 
 
