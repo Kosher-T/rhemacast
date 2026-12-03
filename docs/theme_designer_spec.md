@@ -1223,10 +1223,10 @@ docs/PANEL_ORGANIZATION.md. Auto size keys (`autoOrder`, `aspectLock`,
 ITEM 1 Visible + Opacity truth:
 - [x] Every Visible switch shows effective state (absent key = on); works on
       load, container switch, undo/redo; shared `effective_visible`.
-- [ ] Opacity integer percent 0-100 + "%"; stored 0..1 rounded 2 on write;
+- [x] Opacity integer percent 0-100 + "%"; stored 0..1 rounded 2 on write;
       absent => 100%; clamp on type/spin/paste/drag/load; non-numeric reverts;
       shared `effective_opacity`; no schema change.
-- [ ] Tests real mouse + typing; absent-key tests fail on old code; table.
+- [x] Tests real mouse + typing; absent-key tests fail on old code; table.
 
 ITEM 2 Font dropdown:
 - [ ] Replace Font text box(es) with CompactDropdown of installed families
