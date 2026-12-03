@@ -51,7 +51,7 @@ Baseline commit for comparison: 3fc8160.
 
 - DONE F1. Updated docs/theme_file_reference.md (group position, targetKind, nine box points, nested rule, cycle rule, autoOrder, aspectLock, aspectRatio, ratioLimit, bounds, defaults; _applyTextAutosize->_fitPanelText note), docs/theme_designer_spec.md, docs/PANEL_ORGANIZATION.md.
 - PARTIAL F2. NOT run to completion. Full suite `pytest tests/ --ignore=tests/test_phase9_ui.py` attempted in a separate 3fc8160 worktree + my branch; both runs were killed (user: too many resources, ~4-7GB; QtWebEngine+Chrome heavy; many faulty tests; user said stop all tests + run only relevant). Relevant subset rerun green: test_phase_a(7)+q7b1_pin(3)+q7b2(6)+prompt_q7b1(3)+prompt_q1(5)=24 passed; test_theme_designer_position 63 passed. Worktrees removed. Known-failing (3fc8160 too) left alone: test_external_edit_reloads_the_dropdown_and_the_document, test_external_edit_does_not_clobber_unsaved_edits, six test_theme_designer_stage drag tests. Pre-existing on wip/r base: test_highlight_colours_and_sizes. not confirmed: complete failure list + baseline diff.
-- F3. Final report, in this order: items DONE with test names and printed numbers; items PARTIAL or BLOCKED with exactly what remains; ambiguous choices; names that differed. Then stop. — TODO
+- DONE F3. Final report emitted (see conversation + this file).
 
 ## Names verification
 
