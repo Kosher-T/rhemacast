@@ -591,6 +591,23 @@ bar beside the Stage changed.
   in the sidebar's Container page (Position / Size / Visibility). The bar does
   not repeat them.
 
+### Opacity + Font truth (S2)
+
+- **Opacity** is an integer percent, `0`-`100`, with a `"%"` suffix; stored
+  value stays a number `0`-`1`, rounded to two decimals on write
+  (50% stores `0.5`, 33% stores `0.33`); absent key renders `1` and shows
+  `100%`; clamped `0`-`100`; non-numeric reverts; no schema change. Shared
+  `core.theme_schema.effective_opacity`. Applies to `containers.N.opacity`,
+  `groups.X.opacity`, `blocks.*.opacity`, `blocks.text.verse_num.opacity`.
+- **Visible** shows effective state: absent key = visible = on; shared
+  `core.theme_schema.effective_visible`; renderer agrees. `visible` absent
+  on old raw docs no longer reads off.
+- **Font** is a searchable `CompactDropdown` of installed `QFontDatabase`
+  families (de-duplicated, sorted, no `@`/hidden; built once per session);
+  stored value is a CSS font stack; picking keeps the fallback tail; an
+  uninstalled first family shows `(not installed)`; never rewritten on load.
+  Replaces the Font text box (kind `font_family`, not `text`).
+
 ### Stage text panel sections (S1)
 
 The Stage bar text panel groups its `blocks.text.*` / `blocks.body.*` rows

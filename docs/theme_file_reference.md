@@ -337,6 +337,12 @@ border visible. A container with no border width skips the track.
 | `border_shadow` | string / object / shared | `"none"` | Shadow of the **border layer's shape**: follows `border_padding` and `border_radius`, is inset like the layer, and paints on the canvas outside the container so `overflow: hidden` cannot clip it. Painted only while `container_background` has no paint. See §5.3. |
 | `backdrop_filter` | string | `"none"` | `"none"`, `"off"`, or a validated function list; see §5.4. |
 | `opacity` | number | `1` | 0–1 for the whole container. |
+
+S2: `opacity` is stored as a number `0`-`1`, rounded to two decimals on
+write; absent renders `1` (effective default `1`); displayed in the panel as
+an integer percent `0`-`100` with `%`. `visible` absent means `true`
+(effective default `true`, painted); panel reads effective value. Shared
+`effective_opacity` / `effective_visible`. No schema change.
 | `overflow` | enum | `hidden` | `hidden` or `visible`. |
 | `animation` | assignment | absent | Container-level phases; see §4. A container split is dropped. |
 | `group_background` | boolean | `false` | Draw the whole group as one container: the root's own Container bg / Border / Shadow / Backdrop are painted once over the union box, beneath every member. See §5.6. |
