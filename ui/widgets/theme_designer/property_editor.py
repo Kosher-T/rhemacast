@@ -1414,6 +1414,7 @@ class ThemePropertyEditor(QWidget):
         row = PropertyRow(spec["label"], widget, label_width=76,
                           full_width=self._stacked(spec, widget))
         self._bind(widget, path, spec)
+        self._field_widgets[tuple(path)] = widget
         if isinstance(widget, NumberField):
             self._field_widgets[tuple(path)] = widget
         leaf = str(spec["path"][-1])
@@ -1453,6 +1454,7 @@ class ThemePropertyEditor(QWidget):
         group.add_row(row)
         row.set_disclosure(False, reserve=True)
         self._bind(widget, path, spec)
+        self._field_widgets[tuple(path)] = widget
         if isinstance(widget, NumberField):
             self._field_widgets[tuple(path)] = widget
         leaf = str(spec["path"][-1])
@@ -3067,6 +3069,13 @@ class ThemePropertyEditor(QWidget):
             return NumberField(0.0 if initial is None else initial,
                                step=spec.get("step", 0.1),
                                unit_ranges=ranges)
+        if kind == "number":
+            # e.g. aspectRatio: numeric, central bounds, no units.
+            lo = spec.get("minimum"); hi = spec.get("maximum")
+            return NumberField(0.0 if initial is None else initial,
+                               step=spec.get("step", 0.1),
+                               minimum=lo, maximum=hi,
+                               unit_ranges=schema.limits_for(leaf))
         if kind in ("length", "length_null"):
             units = list(spec.get("units", ["px", "em"]))
             ranges, converter = self._length_limits(leaf, units)
@@ -3119,14 +3128,13 @@ class ThemePropertyEditor(QWidget):
             return [*prefix, *tuple(relative)]
         return tuple(prefix) + tuple(relative)
 
-    def _store_current_ratio(self, prefix: tuple) -> None:
-        """E4: aspectRatio = current W/H, clamped 0.1..10, no rewrite of lock."""
+    def _current_ratio_value(self, prefix: tuple):
+        """E4: current W/H clamped 0.1..10, or None if unknown."""
         schema_lo = schema.ASPECT_RATIO_MIN; schema_hi = schema.ASPECT_RATIO_MAX
         wv = self._rendered_size("width"); hv = self._rendered_size("height")
         if wv is None or hv is None or hv == 0:
-            return
-        ratio = max(schema_lo, min(schema_hi, wv / hv))
-        self._write(tuple(prefix) + ("aspectRatio",), round(ratio, 4))
+            return None
+        return round(max(schema_lo, min(schema_hi, wv / hv)), 4)
 
     def _bind(self, widget: QWidget, path: Any, spec: dict) -> None:
         if isinstance(path, list):
@@ -3145,11 +3153,17 @@ class ThemePropertyEditor(QWidget):
                 self._write_size(leaf, path, widget)
                 return
             value = self._doc_value(spec, widget)
-            self._write(path, value)
-            if leaf == "aspectLock" and value is True:
-                # E4: Lock ratio stores current W divided by H (one revision
-                # already; set ratio in same edit).
-                self._store_current_ratio(path[:-1])
+            if leaf == "aspectLock" and value is True and self._document is not None:
+                # FIX1/E4: Lock ratio stores current W/H; aspectLock +
+                # aspectRatio in ONE revision + ONE undo step.
+                edits = [(tuple(path), value)]
+                ratio = self._current_ratio_value(path[:-1])
+                if ratio is not None:
+                    edits.append((tuple(path[:-1]) + ("aspectRatio",), ratio))
+                self._document.set_many(edits, source=self)
+                self._doc = self._document.snapshot()
+            else:
+                self._write(path, value)
             self._after_edit(leaf)
 
         _connect(widget, changed)
