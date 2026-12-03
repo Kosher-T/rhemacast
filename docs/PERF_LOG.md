@@ -9,6 +9,7 @@ inside the tab. Unless a row says otherwise, one warm-up run is discarded.
 
 | Date | Action | Build / commit | Method | Before (ms) | After (ms) | Accepted by owner |
 |---|---|---|---|---|---|---|
+| 2026-12-03 | S1: select a different container with the text page visible | wip/text-groups | Offscreen Qt 6, real `ThemePropertyEditor(text_only=True)`, `set_selected_container` to the other of two verse containers, `app.processEvents`, 10 runs after 2 warm-ups, `time.perf_counter`; before = wip/main-queue worktree, after = wip/text-groups; median | 4.16 (median; 4.33 earlier in-place baseline) | 2.05 (median) | pending |
 | 2026-12-03 | Phase A-E verification runs (offscreen harness) | wip/main-queue | Offscreen Qt 6 real ThemeDesignerTab + QTest; Chrome `--headless=new` renderer_rects | — | test-only measurements; Phase D3 perf not measured in numbers (not confirmed); accepted as-is by owner | accepted |
 | 2026-11-24 | Container tab → Containers list: click Translation while Verse is selected, to last panel repaint (baseline) | `9531508` + uncommitted working tree | Offscreen Qt 6, real tab + QtWebEngine; `QTest.mouseClick` on `_StripRow`; 10 runs after 1 warm-up; 300 ms event drain; last tab `Paint` | — | 1052.6 (min 1019.5, max 1175.1); handler 814.8 | accepted |
 | 2026-11-24 | Step 2a: lazy Split body + Stage text-panel rebind (same click/harness) | working tree | Same harness; 10 runs after 1 warm-up; 300 ms drain | 1052.6 | 429.2 (min 414.8, max 519.1); handler 274.1 | accepted |
