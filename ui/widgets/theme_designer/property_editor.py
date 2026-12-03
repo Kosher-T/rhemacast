@@ -163,7 +163,7 @@ VERSE_NUM_SPECS = [
     {"path": ("verse_num", "weight"), "label": "Weight", "kind": "int",
      "step": 100},
     {"path": ("verse_num", "opacity"), "label": "Opacity",
-     "kind": "float", "step": 0.05},
+     "kind": "opacity"},
     {"path": ("verse_num", "color"), "label": "Color", "kind": "color"},
     {"path": ("verse_num", "vertical_align"), "label": "V align",
      "kind": "enum", "options": schema.VERTICAL_ALIGNS},
@@ -192,8 +192,7 @@ CONTAINER_LAYOUT = [
     {"group": "Visibility", "state_key": "visibility", "rows": [
         {"path": ("visible",), "label": "Visible", "kind": "bool"},
         {"path": ("layer",), "label": "Layer", "kind": "int"},
-        {"path": ("opacity",), "label": "Opacity", "kind": "float",
-         "step": 0.05, "default": 1.0},
+        {"path": ("opacity",), "label": "Opacity", "kind": "opacity"},
     ]},
     {"group": "Size", "state_key": "size", "rows": [
         {"path": ("width",), "label": "Width", "kind": "length",
@@ -288,8 +287,7 @@ GROUP_LAYOUT = [
         {"path": ("layer",), "label": "Layer", "kind": "int"},
     ]},
     {"group": "Opacity", "state_key": "group.opacity", "rows": [
-        {"path": ("opacity",), "label": "Opacity", "kind": "float",
-         "minimum": 0.0, "maximum": 1.0, "step": 0.05},
+        {"path": ("opacity",), "label": "Opacity", "kind": "opacity"},
     ]},
     {"group": "Fill", "state_key": "group.fill", "rows": [
         {"path": ("fill",), "label": "Fill", "kind": "paint", "full": True},
@@ -336,7 +334,7 @@ GROUP_SPECS = _flatten_layout(GROUP_LAYOUT)
 _COMMON_BLOCK = [
     {"path": ("visible",), "label": "Visible", "kind": "bool"},
     {"path": ("color",), "label": "Color", "kind": "color"},
-    {"path": ("font_family",), "label": "Font", "kind": "text"},
+    {"path": ("font_family",), "label": "Font", "kind": "font_family"},
     {"path": ("size",), "label": "Size", "kind": "length",
      "units": ["px", "em"]},
     {"path": ("min_size",), "label": "Min size", "kind": "length",
@@ -362,7 +360,7 @@ _COMMON_BLOCK = [
      "options": schema.FONT_STYLES, "chips": True},
     {"path": ("text_decoration",), "label": "Decoration", "kind": "enum",
      "options": schema.TEXT_DECORATIONS},
-    {"path": ("opacity",), "label": "Opacity", "kind": "float", "step": 0.05},
+    {"path": ("opacity",), "label": "Opacity", "kind": "opacity"},
     {"path": ("max_lines",), "label": "Max lines", "kind": "int_null"},
     {"path": ("direction",), "label": "Direction", "kind": "enum",
      "options": schema.DIRECTIONS, "chips": True},
@@ -451,12 +449,11 @@ def block_specs(block: str) -> list[dict]:
              "units": ["px", "em"]},
             {"path": ("weight",), "label": "Weight", "kind": "int",
              "step": 100},
-            {"path": ("opacity",), "label": "Opacity", "kind": "float",
-             "step": 0.05},
+            {"path": ("opacity",), "label": "Opacity", "kind": "opacity"},
             {"path": ("line_height",), "label": "Line height",
              "kind": "float", "step": 0.05},
             {"path": ("color",), "label": "Color", "kind": "color"},
-            {"path": ("font_family",), "label": "Font", "kind": "text"},
+            {"path": ("font_family",), "label": "Font", "kind": "font_family"},
         ]
     # Block enum rows use the compact dropdown: at 240 px even two chips
     # clip their labels, and these options are words, not short tokens.
@@ -1272,6 +1269,23 @@ class ThemePropertyEditor(QWidget):
         if previous != self._container_index:
             self._align_page_rows()
 
+    def _make_font_dropdown(self, initial: str) -> QWidget:
+        widget = CompactDropdown([], None, searchable=True)
+        self._set_font_value(widget, initial)
+        return widget
+
+    def _set_font_value(self, widget: QWidget, initial: str) -> None:
+        """Select first family; add '(not installed)' extra; never rewrite."""
+        first, tail = _font_stack_parts(initial)
+        widget._font_tail = tail  # fallback tail preserved on pick
+        widget._font_original = initial
+        installed = _installed_families()
+        options = []
+        if first and first not in installed:
+            options.append(ChoiceOption(first, first + " (not installed)"))
+        options.extend(ChoiceOption(fam, fam) for fam in installed)
+        widget.set_options(options, value=first or None, emit=False)
+
     def _set_widget_value(self, widget: QWidget, spec: dict,
                           initial: Any) -> None:
         """Load one bound widget without emitting a change."""
@@ -1283,7 +1297,11 @@ class ThemePropertyEditor(QWidget):
         elif kind in ("length", "length_null"):
             value = _length_text(initial)
         elif kind == "bool":
-            value = bool(initial)
+            leaf = str(spec.get("path", [""])[-1] or "")
+            value = (schema.effective_visible(initial) if leaf == "visible"
+                     else bool(initial))
+        elif kind == "opacity":
+            value = round(schema.effective_opacity(initial) * 100)
         elif kind == "enum":
             options = spec.get("options") or []
             value = initial if initial in options else (
@@ -1296,6 +1314,9 @@ class ThemePropertyEditor(QWidget):
             value = str(initial or "")
         else:
             value = initial
+        if kind == "font_family":
+            self._set_font_value(widget, str(initial or ""))
+            return
         if hasattr(widget, "set_value"):
             try:
                 widget.set_value(value, emit=False)
@@ -3185,7 +3206,18 @@ class ThemePropertyEditor(QWidget):
                 unit_ranges=ranges, unit_converter=converter,
                 placeholder=placeholder)
         if kind == "bool":
+            # S2: a Visible switch shows the EFFECTIVE state; absent key =
+            # renderer draws it = on. Other bools default off when absent.
+            if leaf == "visible":
+                return Switch(schema.effective_visible(initial))
             return Switch(bool(initial))
+        if kind == "opacity":
+            # S2: integer percent 0..100 + "%", stored 0..1 rounded 2 on
+            # write; effective opacity when key absent; clamp; no popup.
+            return NumberField(
+                round(schema.effective_opacity(initial) * 100),
+                minimum=0, maximum=100, integer=True, step=1,
+                suffix="%")
         if kind == "enum":
             options = [_option(value) for value in spec["options"]]
             current = initial if initial in spec["options"] else (
@@ -3216,6 +3248,8 @@ class ThemePropertyEditor(QWidget):
             return BackdropField(initial if initial is not None else "none")
         if kind in ("text", "font"):
             return TextInput(str(initial or ""))
+        if kind == "font_family":
+            return self._make_font_dropdown(str(initial or ""))
         return None
 
     @staticmethod
@@ -3298,8 +3332,19 @@ class ThemePropertyEditor(QWidget):
             return _length_doc(widget.value())
         if kind == "bool":
             return bool(_widget_value(widget))
+        if kind == "opacity":
+            # integer percent 0..100 -> stored 0..1, rounded to two decimals,
+            # clamped; non-numeric reverts (widget never emits it).
+            number = widget.numeric_value()
+            if number is None:
+                return None
+            number = max(0.0, min(100.0, float(number)))
+            return round(number / 100.0, 2)
         if kind in ("border", "shadow", "shadow_no_shared", "backdrop"):
             return widget.value()
+        if kind == "font_family":
+            return _build_font_stack(_widget_value(widget),
+                                     getattr(widget, "_font_tail", ""))
         value = _widget_value(widget)
         if value is None or str(value).strip() == "":
             return None
@@ -3345,3 +3390,78 @@ class ThemePropertyEditor(QWidget):
         self._refresh_size_markers()
         self._sync_position()
         self.theme_changed.emit(self.get_theme())
+
+
+def _font_stack_parts(value: str) -> tuple[str, str]:
+    """(first_family, tail) of a CSS font stack. Quotes stripped from first."""
+    value = (value or "").strip()
+    if not value:
+        return "", ""
+    # split on first top-level comma (not inside quotes)
+    quote = None
+    for i, ch in enumerate(value):
+        if quote:
+            if ch == quote:
+                quote = None
+        elif ch in "'\"":
+            quote = ch
+        elif ch == ",":
+            first = value[:i].strip()
+            tail = value[i + 1:].strip()
+            break
+    else:
+        first = value
+        tail = ""
+    if len(first) >= 2 and first[0] in "'\"" and first[-1] == first[0]:
+        first = first[1:-1].strip()
+    return first, tail
+
+
+def _quote_family(family: str) -> str:
+    if not family:
+        return family
+    if any(c.isspace() for c in family) or "," in family:
+        return "'" + family.replace("'", "") + "'"
+    return family
+
+
+def _build_font_stack(family: Any, tail: str) -> str:
+    """Picked family first; keep existing fallback tail (or sans-serif)."""
+    fam = str(family or "").strip()
+    # strip a trailing marker if a "(not installed)" label slipped through
+    fam = fam.replace(" (not installed)", "").strip()
+    if len(fam) >= 2 and fam[0] in "'\"" and fam[-1] == fam[0]:
+        fam = fam[1:-1].strip()
+    head = _quote_family(fam)
+    tail = (tail or "").strip()
+    return f"{head}, {tail}" if tail else f"{head}, sans-serif"
+
+
+_font_families_cache: Optional[list[str]] = None
+
+
+def _installed_families() -> list[str]:
+    """Installed font families, de-duplicated, sorted, no @/hidden. Built
+    once per session and cached."""
+    global _font_families_cache
+    if _font_families_cache is not None:
+        return list(_font_families_cache)
+    from PyQt6.QtGui import QFontDatabase
+    try:
+        raw = QFontDatabase.families()
+    except Exception:
+        raw = []
+    seen = set()
+    fams = []
+    for fam in raw:
+        name = str(fam).strip()
+        if not name or name.startswith("@"):
+            continue
+        key = name.casefold()
+        if key in seen:
+            continue
+        seen.add(key)
+        fams.append(name)
+    fams.sort(key=str.casefold)
+    _font_families_cache = fams
+    return list(fams)

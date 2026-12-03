@@ -1217,3 +1217,27 @@ Position panel (C1-C5), target listing via `legal_targets`, stage group drag
 docs/PANEL_ORGANIZATION.md. Auto size keys (`autoOrder`, `aspectLock`,
 `aspectRatio`, `ratioLimit`, `min/max` bounds) + E1 findings above; pure
 `container_geometry.auto_grow` mirrors order/ratio (not wired to renderer).
+
+## PROMPT S2 checklist (wip/text-groups)
+
+ITEM 1 Visible + Opacity truth:
+- [x] Every Visible switch shows effective state (absent key = on); works on
+      load, container switch, undo/redo; shared `effective_visible`.
+- [ ] Opacity integer percent 0-100 + "%"; stored 0..1 rounded 2 on write;
+      absent => 100%; clamp on type/spin/paste/drag/load; non-numeric reverts;
+      shared `effective_opacity`; no schema change.
+- [ ] Tests real mouse + typing; absent-key tests fail on old code; table.
+
+ITEM 2 Font dropdown:
+- [ ] Replace Font text box(es) with CompactDropdown of installed families
+      (QFontDatabase.families, de-dup, sorted, no @/hidden); searchable.
+- [ ] Stored CSS font stack; pick => family first + fallback tail (or
+      sans-serif); load => select first family; uninstalled first family
+      extra "(not installed)" at top; never rewrite stored on load.
+- [ ] Arrow/hover no write; pick one revision/undo; preview same frame.
+- [ ] Build list once per session cached; open <= 50 ms @500 families; print.
+- [ ] Preview uses same installed fonts (QtWebEngine); test computed style.
+- [ ] Tests lists match QFontDatabase; pick stack; uninstalled; one undo.
+
+ITEM 3 repaint only what changed:
+- [ ] See prompt (truncated in this session); not confirmed / not done.

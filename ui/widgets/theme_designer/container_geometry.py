@@ -847,7 +847,7 @@ def _layout(by_id: dict[str, dict], ties: dict[str, Optional[dict]],
     local = _local_rects(by_id, ties, members, root_id, canvas)
     pad = group_padding(by_id[root_id], style)
     visible = [cid for cid in members
-               if by_id[cid].get("visible") is not False]
+               if schema.effective_visible(by_id[cid])]
     box_ids = visible or members
     rects = [local[cid] for cid in box_ids]
     min_x = min(float(rect["x"]) for rect in rects)
@@ -1252,8 +1252,8 @@ def resolve_scene(containers: list, canvas_size: tuple[float, float],
         """Q7b: target group's resolved padded box (union visible + pad)."""
         trunk = root
         members = groups.get(root) or [root]
-        visible = [m for m in members if by_id.get(m, {}).get("visible")
-                   is not False] or members
+        visible = [m for m in members
+                   if schema.effective_visible(by_id.get(m, {}))] or members
         rs = [rects.get(m) for m in visible]
         rs = [r for r in rs if r is not None]
         if not rs:
@@ -1329,7 +1329,7 @@ def resolve_scene(containers: list, canvas_size: tuple[float, float],
             return
 
         visible = [cid for cid in member_ids
-                   if by_id[cid].get("visible") is not False]
+                   if schema.effective_visible(by_id[cid])]
         box_ids = visible or member_ids
         members = [local_rect(cid) for cid in box_ids]
         min_x = min(float(rect["x"]) for rect in members)

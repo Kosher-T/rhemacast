@@ -2580,3 +2580,48 @@ def _safe_theme() -> dict:
 
 
 SAFE_THEME = _safe_theme()
+
+
+def effective_visible(obj: Any) -> bool:
+    """Effective visibility: absent/missing key means visible. Single shared
+    truth for panels and the resolver. Accepts a container/block/group dict
+    (reads its `visible`), or a raw `visible` scalar. A stored false (or
+    0/"false"/"no") hides; anything else, incl. missing, shows."""
+    if obj is None:
+        return True
+    if isinstance(obj, bool):
+        return obj
+    if isinstance(obj, dict):
+        if "visible" not in obj:
+            return True
+        obj = obj.get("visible")
+        if obj is None:
+            return True
+    if isinstance(obj, bool):
+        return obj
+    if isinstance(obj, str) and obj.strip().lower() in ("true", "false"):
+        return obj.strip().lower() == "true"
+    if isinstance(obj, (int, float)) and not isinstance(obj, bool):
+        return obj != 0
+    return True
+
+
+def effective_opacity(obj: Any) -> float:
+    """Effective opacity 0.0..1.0: absent key means 1.0; non-numeric means
+    1.0; clamped. Shared by panels + resolver. Accepts a container/block/
+    group dict (reads `opacity`) or a raw `opacity` scalar."""
+    if obj is None:
+        return 1.0
+    if isinstance(obj, dict):
+        if "opacity" not in obj or obj.get("opacity") is None:
+            return 1.0
+        obj = obj.get("opacity")
+    if isinstance(obj, bool):
+        return 1.0
+    try:
+        value = float(obj)
+    except (TypeError, ValueError):
+        return 1.0
+    if value != value:  # NaN
+        return 1.0
+    return max(0.0, min(1.0, value))
