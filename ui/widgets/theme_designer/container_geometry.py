@@ -1332,34 +1332,106 @@ def resolve_scene(containers: list, canvas_size: tuple[float, float],
     return rects
 
 
-def tie_cycle_reason(containers: list, source: str, target: str) -> str:
+def tie_cycle_reason(containers: list, source: str, target: str,
+                     *, target_kind: str = "container") -> str:
     """Why ``source`` cannot tie to ``target``, or ``""`` when it can.
 
-    Used by the target picker (greyed options) and by every document write, so
-    the UI and the data can never disagree about what is allowed.
+    Single checker (Prompt B + Q7b-2). A group-box target
+    (``targetKind=="group"``) depends on EVERY member of that group and on
+    whatever the group's own position depends on. Rejects loops incl through
+    group targets. `_tie_loop`/`_group_tie_loop` call this. `target_kind`
+    lets the in-progress edge kind be checked before it is stored.
     """
     target = str(target or "")
     if not target or target == schema.POSITION_TARGET_DEFAULT:
         return ""
+    src = str(source or "")
     ids = {str(c.get("id", "")) for c in containers or []
            if isinstance(c, dict)}
     if target not in ids:
         return TIE_MISSING
-    if target == str(source or ""):
+    if target == src:
         return "would create a loop"
     by_id = {str(c.get("id", "")): c for c in containers or []
              if isinstance(c, dict)}
-    seen: set[str] = set()
-    node: Optional[str] = target
-    while node and node not in seen:
+    _b, _t, _r, roots, groups = group_tree(containers)
+
+    def kind_of(edge):
+        return str((edge or {}).get("targetKind") or "container")
+
+    def raw_edge(node):
+        return tie_edge((by_id.get(node) or {}).get("position"))
+
+    def group_trunk(node):
+        return roots.get(node, node)
+
+    # Build dependency closure. depends(X) = nodes X needs.
+    def deps(node, src_override_kind=None, src_override_target=None,
+             seen=None):
+        seen = set() if seen is None else seen
+        if node in seen:
+            return set()
         seen.add(node)
-        edge = tie_edge((by_id.get(node) or {}).get("position"))
-        if edge is None:
-            return ""
-        nxt = str(edge.get("target") or schema.POSITION_TARGET_DEFAULT)
-        if nxt == str(source or ""):
-            return "would create a loop"
-        node = nxt if nxt in ids else None
+        out = set()
+        edge = raw_edge(node)
+        kind = src_override_kind if node == src and src_override_kind             else kind_of(edge)
+        tgt = src_override_target if node == src and src_override_target             else str((edge or {}).get("target") or schema.POSITION_TARGET_DEFAULT)
+        # own position dependency
+        if tgt != schema.POSITION_TARGET_DEFAULT and tgt in ids:
+            out.add(tgt)
+            out |= deps(tgt, seen=seen)
+            if kind == "group":
+                tr = group_trunk(tgt)
+                # group box depends on every member + own-position target
+                for m in groups.get(tr, []):
+                    out.add(m)
+                    out |= deps(m, seen=seen)
+                gedge = raw_edge(tr)
+                if gedge is not None:
+                    gt = str(gedge.get("target") or schema.POSITION_TARGET_DEFAULT)
+                    if gt != schema.POSITION_TARGET_DEFAULT and gt in ids:
+                        out.add(gt)
+                        out |= deps(gt, seen=seen)
+                        if kind_of(gedge) == "group":
+                            gtr = group_trunk(gt)
+                            for m in groups.get(gtr, []):
+                                out.add(m); out |= deps(m, seen=seen)
+                # group members' ties
+                for m in groups.get(tr, []):
+                    out |= deps(m, seen=seen)
+        return out
+
+    # proposed: source depends on target(+kind). reject if target depends on source.
+    needed = {target}
+    tr = group_trunk(target)
+    kind = target_kind
+    if kind == "group":
+        for m in groups.get(tr, []):
+            needed.add(m)
+    closure = set()
+    for n in list(needed):
+        closure.add(n)
+        closure |= deps(n, seen=set())
+    # also source is inside target group -> loop
+    src_root = roots.get(src, src)
+    if src in closure:
+        return "would create a loop"
+    # target GROUP-BOX contains source? (only when kind=="group")
+    if kind == "group" and (src in groups.get(tr, []) or src == tr):
+        return "would create a loop"
+    # any member of target group depends on source?
+    if kind == "group":
+        for m in groups.get(tr, []):
+            mclosure = {m} | deps(m, seen=set())
+            if src in mclosure:
+                return "would create a loop"
+    # existing source->... chain already includes target-deps to source?
+    src_closure = deps(src, seen=set())
+    if target in src_closure and target != src:
+        pass
+    # does target depend on source already in file?
+    if src in (deps(target, seen=set()) | {target}):
+        return "would create a loop"
     return ""
 
 
@@ -1567,9 +1639,8 @@ def legal_targets(containers: list, styles: Optional[dict], source: str
             continue
         if any(m in my_group_members for m in members):
             continue
-        if tie_cycle_reason(containers, src, trunk):
-            continue
-        # group box target depends on members; reject if member cycle
+        if tie_cycle_reason(containers, src, trunk, target_kind="group"):
+            continue  # Q7b-2: same checker incl group-box members
         out.append({"id": trunk, "kind": "group", "label": gname(trunk)})
     return out
 

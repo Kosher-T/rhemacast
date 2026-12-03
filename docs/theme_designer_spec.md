@@ -1111,3 +1111,8 @@ checklist 1-14 + A-L: 1?2?3?4?5?... NOT verified; **NOT ticked.** ratioLimit "st
 2. [x] all 81; pinned invariant member-resize/canvas.
 3. [x] old `driver=="group"` + no-own identical vs 3fc8160 (stored case table).
 NOT JS/cycle/UI. schema_version=2.
+
+### Q7b-2 checklist
+1. [x] single checker `tie_cycle_reason` extended; group target depends on members + own-pos; reject member->own group, A->B box + member->A, group->containing; convoy/two-convoy pass. `_tie_loop`->checker. `_group_tie_loop`/`group_tie_reason` kept. 
+2. [x] nested own-pos ignore inner + soft `report.warn`; file not rewritten. 
+3. [x] legal_targets uses same checker `target_kind`. `schema_version=2`. NOT JS.
