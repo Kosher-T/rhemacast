@@ -1156,3 +1156,6 @@ Q7c-1/2 partial.
 **Unset max (7):** `max_width=None`/absent (not 0; `None→` no clamp JS `maxW==null`); `_containerSize` no max; Prompt R uses **canvas axis max** for R calc (not stored); `_clamped`... **schema `max_*=None`.** 
 
 **Recommendation:** default **`autoOrder="width-first"`** old files identical; **height-first width search can run in the page** (measurement already there; cache by content/fonts/bounds/order/ratio/canvas; not run in Python parity unless separately implemented); **Python `_AUTO_*` remains preview-only, one rendered rect from JS.** Not confirmed: Stage `set_scene` key; exact overflow; autosize interaction; needH timing.
+
+### R2 checklist (NOT done)
+1. [ ] JS order rule NOT; default order-first preserved; no Chrome table. 2. [ ] cache NOT; counter NOT. 3. [ ] tables NOT; auto_grow NOT browser-matched. pure `auto_grow` partial. 
