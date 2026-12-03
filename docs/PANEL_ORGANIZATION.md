@@ -590,6 +590,38 @@ bar beside the Stage changed.
 - **Geometry removed**: Anchor, X, Y, Width, Height, Layer and Visible are all
   in the sidebar's Container page (Position / Size / Visibility). The bar does
   not repeat them.
+
+### Stage text panel sections (S1)
+
+The Stage bar text panel groups its `blocks.text.*` / `blocks.body.*` rows
+into seven collapsible **`PropertySection`** Tier-1 headings (same component,
+look and remembered open state as the left pane; key namespace
+`ui.designer.panel.container`, `text.*` keys). No row is added, removed or
+re-valued; only which section it sits in changes. Cold sections build their
+rows lazily on first open. Selecting another container rebinds bound rows by
+key; sections are not rebuilt; open/closed state survives switching containers
+and tabs in the session. Then **SPLIT**, **LAYOUT** and **VERSE NUMBERS** are
+kept unchanged below these, in that order (SPLIT = collapsible `Split`, lazy
+`SplitEditor`, expanded iff a `split` is stored; LAYOUT = `blocks.body.*`;
+VERSE NUMBERS = `blocks.text.verse_num.*`, verse only; the three keep their
+current defaults + remembered state). Order within a group follows the table.
+
+| # | Section (header) | `state_key` | Default | Rows (label → stored path) |
+|---|---|---|---|---|
+| 1 | **Visibility** | `text.visibility` | collapsed | Visible → `blocks.text.visible`; Opacity → `blocks.text.opacity` |
+| 2 | **Font** | `text.font` | **expanded** | Font → `blocks.text.font_family`; Weight → `blocks.text.weight`; Style → `blocks.text.font_style`; Size → `blocks.text.size`; Min size → `blocks.text.min_size`; Max size → `blocks.text.max_size`; Autosize → `blocks.text.autosize` |
+| 3 | **Color** | `text.color` | collapsed | Color → `blocks.text.color` |
+| 4 | **Spacing** | `text.spacing` | collapsed | Line height → `blocks.text.line_height`; Letter space → `blocks.text.letter_spacing`; Word space → `blocks.text.word_spacing`; Max lines → `blocks.text.max_lines` |
+| 5 | **Text style** | `text.style` | collapsed | Transform → `blocks.text.text_transform`; Align → `blocks.text.text_align`; Decoration → `blocks.text.text_decoration`; Direction → `blocks.text.direction` |
+| 6 | **Effects** | `text.effects` | collapsed | Shadow → `blocks.text.text_shadow`; Outline → `blocks.text.text_outline` |
+| 7 | **Box** | `text.box` | collapsed | Margins → `blocks.text.margin{,_top,_right,_bottom,_left}`; Padding → `blocks.text.padding{,_top,_right,_bottom,_left}` |
+| 8 | **SPLIT** | `Split` | expanded iff `blocks.text.animation.split` set | (unchanged SplitEditor; `blocks.text.animation.split`) |
+| 9 | **LAYOUT** | `Layout` | expanded | Align → `blocks.body.valign`; Gap → `blocks.body.gap`; Padding → `blocks.body.padding{,_top,_right,_bottom,_left}` |
+| 10 | **VERSE NUMBERS** | `Verse numbers` | expanded; shown only for `verse` | Mode → `blocks.text.verse_num.mode`; Size; Weight; Opacity; Color; V align → `blocks.text.verse_num.vertical_align`; Margin right → `blocks.text.verse_num.margin_right` (all `blocks.text.verse_num.*`) |
+
+`TEXT_SECTIONS` in `property_editor.py` is the source of truth for sections
+1–7; `_text_spec_key` matches each `block_specs("text")` row to exactly one
+section (unlisted rows fall into a hidden "Other", never dropped).
 - **Scrolling**: the strip is fixed-height (five rows max); the text panel is
   the scroller and fills the rest. At the smallest window
   (`DESIGNER_PREVIEW_MIN_WIDTH` = 460) the canvas keeps ~200 px beside the
