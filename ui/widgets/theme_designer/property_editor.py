@@ -2876,8 +2876,9 @@ class ThemePropertyEditor(QWidget):
 
     def _refresh_aspect_controls(self, prefix: tuple) -> None:
         """E4: Grows/At-a-limit enable rules + caption + Ratio clamp."""
+        prefix = tuple(prefix) if prefix else ()
         def find(leaf):
-            return self._field_widgets.get(tuple(prefix) + (leaf,))
+            return self._field_widgets.get(prefix + (leaf,))
         grows = find("autoOrder")
         lock = find("aspectLock")
         ratio = find("aspectRatio")
