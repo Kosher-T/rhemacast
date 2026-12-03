@@ -49,7 +49,7 @@ Baseline commit for comparison: 3fc8160.
 
 ## FINISHING
 
-- F1. Update docs: theme_file_reference.md (group position, targetKind, nine box points, nested rule, autoOrder, aspectLock, aspectRatio, ratioLimit, bounds, defaults), theme_designer_spec.md, PANEL_ORGANIZATION.md. — TODO
+- DONE F1. Updated docs/theme_file_reference.md (group position, targetKind, nine box points, nested rule, cycle rule, autoOrder, aspectLock, aspectRatio, ratioLimit, bounds, defaults; _applyTextAutosize->_fitPanelText note), docs/theme_designer_spec.md, docs/PANEL_ORGANIZATION.md.
 - F2. Run the full test suite once (ignore tests/test_phase9_ui.py if it aborts headless). List every failure and mark which also fail at commit 3fc8160 (use a separate git worktree, then remove it). — TODO
 - F3. Final report, in this order: items DONE with test names and printed numbers; items PARTIAL or BLOCKED with exactly what remains; ambiguous choices; names that differed. Then stop. — TODO
 
