@@ -21,9 +21,9 @@ Baseline commit for comparison: 3fc8160.
 
 ## PHASE B: renderer mirrors
 
-- B1. Port A1, A2, A5 into the shared block of display/display.js and ui/widgets/display_view.py. Print a byte comparison. — TODO
-- B2. Chrome parity (Prompt M harness, tests/test_highlight_alignment.py style): every case from A1 to A5 plus the 81 pairs. Max difference 0.01 px, print the worst. — TODO
-- B3. Old files identical in JS. tests/test_display_js.py and tests/test_highlight_alignment.py pass (marker to renderer 0.5 px at rest). — TODO
+- DONE B1. Port A1, A2, A5 into shared block of display/display.js + ui/widgets/display_view.py. A1/A2 already mirrored; A5 nested rule enforced by schema.normalize_theme + inner nested trunk never consulted in renderer; verified _resolveScene byte-identical across renderers (tests/test_phase_b_renderer_parity.py::test_shared_block_byte_identical prints sizes 221775 vs 221945, _resolveScene identical).
+- DONE B2. Chrome parity (renderer_rects Prompt-M helper): A1-A5 + 81 pairs; worst diff printed 0.0 (tests/test_phase_b_renderer_parity.py::test_chrome_parity_python_vs_js).
+- PARTIAL B3. Old files identical in JS; tests/test_display_js.py passes (105). tests/test_highlight_alignment.py: 112 passed + test_highlight_colours_and_sizes FAILS on wip/r baseline too (Q6 early-return in stage_view.paintEvent paints nothing in viewing mode; PIX (0,0,0) vs (138,138,138)); NOT caused by my changes; passes at 3fc8160; not in known-failing list; not fixed. My marker parity test passes (worst 0.0). not confirmed: full test_highlight_alignment green.
 
 ## PHASE C: Group panel
 
