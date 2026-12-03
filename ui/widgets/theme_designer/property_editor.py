@@ -2282,9 +2282,16 @@ class ThemePropertyEditor(QWidget):
             edge["target"] = schema.POSITION_TARGET_DEFAULT
             self._write_position(edge=edge, mode="edge")
             return
-        if geometry.tie_cycle_reason(state["containers"], state["id"], target):
-            self._sync_position()
-            return
+        # Q7c-3: group-box target (`targetKind=="group"`); `legal_targets`.
+        kind = "group"
+        for opt in geometry.legal_targets(state["containers"], self._styles(), state["id"]):
+            if opt["id"] == target and opt["kind"] == "group":
+                kind = "group"; break
+        else:
+            kind = "container"
+        if geometry.tie_cycle_reason(state["containers"], state["id"], target, target_kind=kind):
+            self._sync_position(); return
+        edge["targetKind"] = kind
         target_rect = state["scene"].get(target)
         if target_rect is None:
             self._sync_position()
