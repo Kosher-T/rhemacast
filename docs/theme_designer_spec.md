@@ -1162,3 +1162,6 @@ Q7c-1/2 partial.
 
 ### R3 checklist (PARTIAL)
 1. [x] Grows rows added (segmented enum); disabled NOT wired. 2. [x] Lock ratio bool + Ratio 0.1..10 schema + central bounds; store current W/H + clamp + clamp-on-load (schema) NOT runtime-verified. 3. [x] At a limit stop/continue row; hide/disable NOT. real-mouse NOT.
+
+### R4 checklist (NOT in renderer)
+pure `auto_grow` partial printed stop300x300 continue600x300 W300H600 infeasible; JS NOT; Chrome NOT; caption NOT; grow-shrink NOT; pin NOT; counter NOT; byte NOT. autoOrder ignored lock in pure fn.
