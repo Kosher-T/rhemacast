@@ -1755,7 +1755,9 @@ class ThemePropertyEditor(QWidget):
                     ("left", "Left"), ("right", "Right"))
 
     def _add_position_rows(self, section: PropertySection,
-                           prefix: tuple) -> None:
+                           prefix: tuple, subject: str = "container",
+                           trunk: str = "") -> None:
+        """Q7c-1: shared Position builder; `subject`="container"|"group"."""
         """Mode switch, align grid, canvas target and pin coordinates.
 
         Canvas mode (Prompt O): the Align grid alone names the canvas point
@@ -1817,6 +1819,8 @@ class ThemePropertyEditor(QWidget):
         add("Y", y_field, key="y")
         add("Target point", target_point, full=True, key="target_point")
 
+        self._position_subject = subject
+        self._position_group_trunk = trunk
         self._position = {"mode": mode, "grid": grid, "point": point,
                           "canvas_point": canvas_point, "x": x_field,
                           "y": y_field, "tie": tie,
@@ -1838,10 +1842,20 @@ class ThemePropertyEditor(QWidget):
         return (schema.canvas_axis(self._doc, "width"),
                 schema.canvas_axis(self._doc, "height"))
 
+    def _pos_prefix(self) -> tuple:
+        """Q7c-1: `_set` prefix for `position`; group -> groups[trunk].position."""
+        if getattr(self, "_position_subject", "container") == "group":
+            trunk = getattr(self, "_position_group_trunk", None) or self.container_id()
+            return ("groups", str(trunk), "position")
+        return self._prefix() + ("position",)
+
     def _position_payload(self) -> dict:
-        container = self._get(self._prefix())
-        position = (container.get("position")
-                    if isinstance(container, dict) else None)
+        prefix = self._pos_prefix()
+        source = self._get(prefix[:-1]) if prefix else None
+        position = (source.get("position") if isinstance(source, dict) else None)
+        if getattr(self, "_position_subject", "container") == "group":
+            source = self._get(("groups", prefix[1])) if len(prefix) >= 2 else None
+            position = (source.get("position") if isinstance(source, dict) else None)
         return dict(position) if isinstance(position, dict) else {}
 
     def _styles(self) -> dict:
@@ -1866,6 +1880,40 @@ class ThemePropertyEditor(QWidget):
             self._containers())
         return roots.get(cid) == cid and len(groups.get(cid) or []) > 1
 
+    def _group_position_state(self) -> dict:
+        """Q7c-1: group-subject `_position_state`; reads groups[trunk].position."""
+        trunk = getattr(self, "_position_group_trunk", None) or self.container_id()
+        canvas_size = self._canvas_extents()
+        containers = [c for c in self._containers() if isinstance(c, dict)]
+        styles = self._styles()
+        scene = (geometry.resolve_scene(containers, canvas_size, styles=styles)
+                 if containers else {})
+        layout = geometry.any_group_layout(containers, canvas_size, trunk, styles=styles)
+        rect = geometry.group_rect_from_scene(scene, layout, trunk) or \
+            {"x": 0.0, "y": 0.0, "width": 1.0, "height": 1.0}
+        position = self._position_payload()
+        model = geometry.position_model(position)
+        unset = (model is None and
+                 str((self._group_style(trunk)).get("positionDriver") or "trunk") != "group")
+        if model is not None:
+            canvas = dict(model.get("canvas") or {}); edge = dict(model.get("edge") or {})
+            mode = str(model.get("mode") or "canvas")
+        else:
+            canvas = {"aligned": None, "anchor": "top_left",
+                      "x": _clean_number(rect["x"]), "y": _clean_number(rect["y"])}
+            edge = {"anchor": "top_left", "edge": "left", "d": 0, "unit": "px",
+                    "target": schema.POSITION_TARGET_DEFAULT}; mode = "canvas"
+        canvas.setdefault("aligned", None); canvas.setdefault("anchor", "top_left")
+        canvas.setdefault("x", 0); canvas.setdefault("y", 0)
+        edge.setdefault("anchor", "top_left"); edge.setdefault("target", schema.POSITION_TARGET_DEFAULT)
+        target = str(edge.get("target") or schema.POSITION_TARGET_DEFAULT)
+        return {"mode": mode, "canvas": canvas, "edge": edge, "rect": rect,
+                "width": float(rect["width"]), "height": float(rect["height"]),
+                "id": trunk, "containers": containers, "scene": scene, "count": len(containers),
+                "target": target, "tied": mode == "edge" and target != schema.POSITION_TARGET_DEFAULT,
+                "targetPoint": edge.get("targetPoint") or edge.get("anchor") or "top_left",
+                "axis": "x", "tie_error": "", "unset": unset}
+
     def _position_state(self) -> dict:
         """Active mode, both payloads, the live rectangle, for the controls.
 
@@ -1874,6 +1922,8 @@ class ThemePropertyEditor(QWidget):
         A group trunk whose group drives shows the pin its resolved rect
         implies, so the two panels can never show two competing truths.
         """
+        if getattr(self, "_position_subject", "container") == "group":
+            return self._group_position_state()
         container = self._get(self._prefix())
         if not isinstance(container, dict):
             container = {}
@@ -1941,14 +1991,25 @@ class ThemePropertyEditor(QWidget):
         style = self._group_style(trunk)
         flip = (self._is_group_trunk(trunk)
                 and str(style.get("positionDriver") or "trunk") == "group")
-        edits = [(self._prefix() + ("position",), position)]
+        pos_prefix = self._pos_prefix()
+        if getattr(self, "_position_subject", "container") == "group":
+            # Q7c-1: write groups[trunk].position; first edit no jump +
+            # driver "group" (one revision); don't flip it off.
+            gtrunk = pos_prefix[1]
+            edits = [(pos_prefix, position),
+                     (("groups", gtrunk, "positionDriver"), "group")]
+            flip = False
+        else:
+            edits = [(pos_prefix, position)]
         if flip:
             edits.append((("groups", trunk, "positionDriver"), "trunk"))
         if self._document is not None:
             self._document.set_many(edits, source=self)
             self._doc = self._document.snapshot()
         else:
-            self._write(self._prefix() + ("position",), position)
+            self._write(pos_prefix, position)
+            if getattr(self, "_position_subject", "container") == "group":
+                self._write(("groups", pos_prefix[1], "positionDriver"), "group")
             if flip:
                 self._write(("groups", trunk, "positionDriver"), "trunk")
         self._after_edit("position")
