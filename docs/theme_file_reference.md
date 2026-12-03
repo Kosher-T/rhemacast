@@ -1066,3 +1066,63 @@ listed, loaded, or offered in a picker.
 - `slide.show_title` controls the freeform title toggle.
 - Verify any new property against `display/display.js` **and**
   `ui/widgets/display_view.py`; both renderers must agree.
+
+## Group box targets, group position, nested rule, auto size (Q7b/Q7c/C/D/E)
+
+### `position.edge.targetKind`
+A tie may name `targetKind`: `"container"` (default, a single target box) or
+`"group"`. `"group"` stores the **trunk id**; the target point is then a
+nine-point **box point** on the target group's padded box. A group is the
+padded union of its visible members (`group_padding`); hidden members keep
+their rect but do not grow the box. `_tie_rect` reads the resolved padded
+group box. Container targets are unchanged. A tie that cannot be applied
+(missing target, loop) falls back and the file is never rewritten.
+
+### Nine box points
+Both `edge.anchor` (My point) and `edge.targetPoint` are one of:
+`top_left`, `top`, `top_right`, `left`, `center`, `right`, `bottom_left`,
+`bottom`, `bottom_right`. Group ties use the same nine on the group box.
+Canvas-mode `canvas.anchor` / `canvas.aligned` use the same nine.
+
+### Group position + `positionDriver`
+Group style is keyed by trunk id. `groups.<trunk>.positionDriver`:
+`"trunk"` (default; trunk's own box places it, group box derived) or
+`"group"` (group has own position; `groups.<trunk>.position` places the whole
+box; trunk own position ignored while set). A group `position` uses the same
+pin model as a container `position` (Canvas or Edge, nine points, X/Y offsets,
+target + `targetKind`, bounds). **Clear** restores `"trunk"` and re-pins the
+trunk so no rect changes > 0.01 px in one revision.
+
+### Nested rule (A5/C5)
+Own position on a group is valid only if **no ancestor or descendant group**
+has one. On load, `core.theme_schema._apply_nested_position_rule` ignores the
+**inner** one, sets `positionDriver` back to `"trunk"`, and emits a soft
+validation warning; the file is **not rewritten**. The Group panel disables
+nested positioning with caption "A group inside or around this one is already
+positioned."
+
+### Cycle rule (A4)
+Single checker `tie_cycle_reason` (+`_tie_loop`/`_group_tie_loop`,
+`legal_targets`). A `"group"` target depends on every member and on the
+group's own position dependencies. Rejects member->own group box; A->B box
+while a B member->A; group->containing group; any loop. Accepts plain convoy
+and two independent convoys tied together. `legal_targets` lists legal
+container + group targets and agrees with the checker.
+
+### Auto size (E)
+Per container, keys (all optional; `SCHEMA_VERSION` stays 2):
+
+| key | type | default | notes |
+|-----|------|---------|-------|
+| `width` / `height` | length \| `auto` \| `%` | `auto` | unset/`auto` axis = canvas size unless max clamps; explicit axis never changed by `autoOrder` |
+| `min_width` / `min_height` | length | unset | lower bound (central bounds; `min` default for growth `Wmin`/`Hmin`) |
+| `max_width` / `max_height` | length \| null | unset | **unset max means canvas size**; `null` clears |
+| `autoOrder` | `"width-first"` \| `"height-first"` | `"width-first"` | growth order for auto axes only; **ignored when `aspectLock` on**; default keeps current rendering identical |
+| `aspectLock` | bool | `false` | lock W/H = `aspectRatio` |
+| `aspectRatio` | number 0.1..10 | `1` | never rewritten by the renderer; clamped on type/spin/paste/load; Lock stores current W/H; infeasible -> clamp independently + caption "Ratio not possible with these limits.", not rewritten |
+| `ratioLimit` | `"stop"` \| `"continue"` | `"stop"` | at feasible-segment end; **ignored for resize drag** (stops at first wall); `"continue"` holds first wall hit, grows other side to its max |
+
+Auto size is measured in the browser. `_containerSize` is the container size
+source; text autosize is `_fitPanelText`/`autoFitText` (requirement name
+`_applyTextAutosize` differs). Python `container_size` previews;
+`container_geometry.auto_grow` is the pure size fn mirroring the rules.
