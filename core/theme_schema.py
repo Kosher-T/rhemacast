@@ -2064,6 +2064,8 @@ def _validate_container(raw: Any, index: int, *, theme_kind: str,
         "type", "slot", "show_verse_numbers", "group_background",
         "group_padding", "group_padding_px",
         "display", "flex_direction", "justify_content", "align_items",
+        # E4/E3 auto size; validated + retained in _validate_container.
+        "autoOrder", "aspectLock", "aspectRatio", "ratioLimit",
     }
     unknown = {key for key in raw
                if key not in known and not key.startswith("padding")}
