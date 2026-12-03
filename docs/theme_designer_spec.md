@@ -1165,3 +1165,6 @@ Q7c-1/2 partial.
 
 ### R4 checklist (NOT in renderer)
 pure `auto_grow` partial printed stop300x300 continue600x300 W300H600 infeasible; JS NOT; Chrome NOT; caption NOT; grow-shrink NOT; pin NOT; counter NOT; byte NOT. autoOrder ignored lock in pure fn.
+
+### R5 checklist (NOT done)
+1. [ ] resize_with_pin aspect NOT. 2. [ ] real-drag NOT. 3. [ ] undo/perf NOT. Q1 unaffected 5.
