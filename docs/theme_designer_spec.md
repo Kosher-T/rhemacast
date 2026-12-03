@@ -1116,3 +1116,9 @@ NOT JS/cycle/UI. schema_version=2.
 1. [x] single checker `tie_cycle_reason` extended; group target depends on members + own-pos; reject member->own group, A->B box + member->A, group->containing; convoy/two-convoy pass. `_tie_loop`->checker. `_group_tie_loop`/`group_tie_reason` kept. 
 2. [x] nested own-pos ignore inner + soft `report.warn`; file not rewritten. 
 3. [x] legal_targets uses same checker `target_kind`. `schema_version=2`. NOT JS.
+
+### Q7b-3 checklist
+1. [x] shared JS block: group own-position `driver=="group"`, `targetKind=="group"` container+group, nested inner-ignored. `_tiePosition`,`_groupBoxRect`,`_groupPaddingFor`,`_resolveScene`. 
+2. [ ] Chrome parity NOT run (no Chrome harness executed); Python↔JS not measured. 
+3. [x] old files render unchanged (no regression test_display_js+highlight 112); byte-identical `_resolveScene`+`_groupPaddingFor` between mirrors. 
+NOT claiming Chrome.
