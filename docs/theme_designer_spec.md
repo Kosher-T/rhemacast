@@ -1240,4 +1240,4 @@ ITEM 2 Font dropdown:
 - [x] Tests lists match QFontDatabase; pick stack; uninstalled; one undo.
 
 ITEM 3 repaint only what changed:
-- [ ] See prompt (truncated in this session); not confirmed / not done.
+- [ ] Measure-first done (Size 5.43 / Visible 3.59 / Opacity 3.18 ms, PERF_LOG); prompt truncated after item 3.1; top-two fix NOT done; not confirmed.
