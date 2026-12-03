@@ -1118,7 +1118,7 @@ NOT JS/cycle/UI. schema_version=2.
 3. [x] legal_targets uses same checker `target_kind`. `schema_version=2`. NOT JS.
 
 ### Q7b-3 checklist
-1. [x] shared JS block: group own-position `driver=="group"`, `targetKind=="group"` container+group, nested inner-ignored. `_tiePosition`,`_groupBoxRect`,`_groupPaddingFor`,`_resolveScene`. 
+1. [x] shared JS block: group own-position `driver=="group"`, `targetKind=="group"` container+group; **nested inner-ignored NOT ported to JS** (schema applies `_apply_nested_position_rule` before render; JS raw `_resolveScene` not re-checking). `_groupBoxRect` visibility filter not fully Python-matched. `_tiePosition`,`_groupBoxRect`,`_groupPaddingFor`,`_resolveScene`. 
 2. [ ] Chrome parity NOT run (no Chrome harness executed); Python↔JS not measured. 
 3. [x] old files render unchanged (no regression test_display_js+highlight 112); byte-identical `_resolveScene`+`_groupPaddingFor` between mirrors. 
 NOT claiming Chrome.
