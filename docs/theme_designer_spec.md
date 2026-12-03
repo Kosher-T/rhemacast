@@ -1159,3 +1159,6 @@ Q7c-1/2 partial.
 
 ### R2 checklist (NOT done)
 1. [ ] JS order rule NOT; default order-first preserved; no Chrome table. 2. [ ] cache NOT; counter NOT. 3. [ ] tables NOT; auto_grow NOT browser-matched. pure `auto_grow` partial. 
+
+### R3 checklist (PARTIAL)
+1. [x] Grows rows added (segmented enum); disabled NOT wired. 2. [x] Lock ratio bool + Ratio 0.1..10 schema + central bounds; store current W/H + clamp + clamp-on-load (schema) NOT runtime-verified. 3. [x] At a limit stop/continue row; hide/disable NOT. real-mouse NOT.
