@@ -1128,3 +1128,7 @@ NOT claiming Chrome.
 2. [ ] Group tab NOT wired to shared builder (existing `_add_group_position_rows` Prompt-O `_write_group_position` kept); caption "Pins the group box." not added.
 3. [ ] unset quiet + "Positioned by its lead container." + first-edit no-jump + one-undo NOT verified (real-mouse not run).
 NOT second copy created; NOT done.
+
+### Q7c-2 checklist (NOT done)
+1. [ ] Clear + translate_trunk no-jump + one-undo NOT implemented. 2. [ ] trunk disabled + caption NOT. 3. [ ] nested disabled + caption NOT. 
+Q7c-1 partial only. No regression 102.
