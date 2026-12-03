@@ -1122,3 +1122,9 @@ NOT JS/cycle/UI. schema_version=2.
 2. [ ] Chrome parity NOT run (no Chrome harness executed); Python↔JS not measured. 
 3. [x] old files render unchanged (no regression test_display_js+highlight 112); byte-identical `_resolveScene`+`_groupPaddingFor` between mirrors. 
 NOT claiming Chrome.
+
+### Q7c-1 checklist (PARTIAL)
+1. [x] `_add_position_rows(section,prefix,subject,trunk)`, `_pos_prefix`, `_position_payload`,`_position_state`,`_group_position_state`,`_write_position` group `("groups",trunk,"position")` + driver group. container unchanged (102 passed).
+2. [ ] Group tab NOT wired to shared builder (existing `_add_group_position_rows` Prompt-O `_write_group_position` kept); caption "Pins the group box." not added.
+3. [ ] unset quiet + "Positioned by its lead container." + first-edit no-jump + one-undo NOT verified (real-mouse not run).
+NOT second copy created; NOT done.
