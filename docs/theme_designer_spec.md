@@ -1132,3 +1132,8 @@ NOT second copy created; NOT done.
 ### Q7c-2 checklist (NOT done)
 1. [ ] Clear + translate_trunk no-jump + one-undo NOT implemented. 2. [ ] trunk disabled + caption NOT. 3. [ ] nested disabled + caption NOT. 
 Q7c-1 partial only. No regression 102.
+
+### Q7c-3 checklist (PARTIAL)
+1. [x] `_on_position_tie` uses `legal_targets` + `tie_cycle_reason(target_kind=)`, `targetKind="group"`; **list population NOT changed; real-click NOT tested; frozen-on-delete NOT re-tested; group targetPoint NOT verified.**
+2. [ ] group drag own-position X/Y NOT (Q5b trunk only). 3. [ ] rope group end NOT. perf NOT.
+Q7c-1/2 partial.
