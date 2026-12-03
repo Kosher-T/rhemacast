@@ -466,8 +466,11 @@ def test_highlight_colours_and_sizes(qapp, monkeypatch):
     tab._document.replace(copy.deepcopy(GROUP_THEME), source=tab)
     qapp.processEvents()
     surf = _surface(tab)
+    # FIX1/Q6: viewing mode paints nothing; hover first (read-only) so the
+    # passive outlines render. (Do not sample a cleared/unselected surface.)
     surf.set_selected("")
     surf.set_selected_group("")
+    surf._hover_item = ("container", "b"); surf._hover_id = "b"
     qapp.processEvents()
 
     def pixel(image, x, y):
