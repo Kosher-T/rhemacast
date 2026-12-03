@@ -2363,6 +2363,11 @@ def _validate_top(raw: dict, *, kind: str, name: str,
                 if validated:
                     groups[key] = validated
             if groups:
+                # Q7b-2 nested rule: own position on a group valid only if
+                # no ancestor group and no descendant group has one. On
+                # violation ignore the inner one (trunk driven) + soft warn;
+                # file not rewritten.
+                _apply_nested_position_rule(groups, containers, report)
                 out["groups"] = groups
 
     for index, container in enumerate(containers):
@@ -2397,6 +2402,41 @@ def _validate_top(raw: dict, *, kind: str, name: str,
     if unknown:
         report.note("", "ignoring unknown top-level keys", sorted(unknown))
     return out
+
+
+def _apply_nested_position_rule(groups: dict, containers: list,
+                                report: "ThemeReport") -> None:
+    """Q7b-2: no ancestor/descendant pair both with `positionDriver=="group"`."""
+    try:
+        from ui.widgets.theme_designer.container_geometry import group_tree
+        _b, _t, _r, _roots, gtree = group_tree(containers)
+    except Exception:
+        return
+    positioned = {k for k, v in groups.items()
+                  if isinstance(v, dict)
+                  and str(v.get("positionDriver") or "trunk") == "group"}
+    members = {k: set(v or []) for k, v in gtree.items()}
+
+    def ancestors_of(trunk):
+        out = set()
+        for g, mem in members.items():
+            if g != trunk and trunk in mem:
+                out.add(g)
+        return out
+
+    def descendants_of(trunk):
+        out = set(members.get(trunk, set()))
+        return {m for m in out if m in members and m != trunk}
+
+    for trunk in sorted(positioned):
+        anc = ancestors_of(trunk)
+        desc = descendants_of(trunk)
+        clash = (anc | desc) & positioned
+        if clash:
+            groups[trunk]["positionDriver"] = "trunk"
+            report.warn(f"groups.{trunk}.positionDriver",
+                        "nested own-position group; inner ignored",
+                        "group", "trunk")
 
 
 def normalize_theme(raw: Any, kind: Optional[str] = None,
