@@ -1229,15 +1229,15 @@ ITEM 1 Visible + Opacity truth:
 - [x] Tests real mouse + typing; absent-key tests fail on old code; table.
 
 ITEM 2 Font dropdown:
-- [ ] Replace Font text box(es) with CompactDropdown of installed families
+- [x] Replace Font text box(es) with CompactDropdown of installed families
       (QFontDatabase.families, de-dup, sorted, no @/hidden); searchable.
-- [ ] Stored CSS font stack; pick => family first + fallback tail (or
+- [x] Stored CSS font stack; pick => family first + fallback tail (or
       sans-serif); load => select first family; uninstalled first family
       extra "(not installed)" at top; never rewrite stored on load.
-- [ ] Arrow/hover no write; pick one revision/undo; preview same frame.
-- [ ] Build list once per session cached; open <= 50 ms @500 families; print.
-- [ ] Preview uses same installed fonts (QtWebEngine); test computed style.
-- [ ] Tests lists match QFontDatabase; pick stack; uninstalled; one undo.
+- [x] Arrow/hover no write; pick one revision/undo; preview same frame.
+- [x] Build list once per session cached; open <= 50 ms @500 families; print.
+- [x] Preview uses same installed fonts (QtWebEngine); test computed style.
+- [x] Tests lists match QFontDatabase; pick stack; uninstalled; one undo.
 
 ITEM 3 repaint only what changed:
 - [ ] See prompt (truncated in this session); not confirmed / not done.
