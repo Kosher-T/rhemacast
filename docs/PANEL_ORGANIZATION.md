@@ -808,3 +808,7 @@ explicit AND when **Lock ratio** on (caption "Ratio lock sets the growth.");
 **Lock ratio** stores current W/H; **Ratio** 0.1..10 clamp, no popup;
 **At a limit** (`ratioLimit`) shown only when lock on + >=1 axis auto; caption
 "Ratio not possible with these limits." when infeasible. Keyed; no rebuild.
+
+
+## S5: R3 controls hidden
+Grows, Lock ratio, Ratio, At a limit hidden; `autoOrder`,`aspectLock`,`aspectRatio`,`ratioLimit` stored + round trip; not rewritten; **aspect ratio undecided**; renderer no effect.

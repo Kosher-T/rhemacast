@@ -1167,3 +1167,6 @@ set => on; not rewritten; no schema change; panels-only. Text **`autosize_
 order`** `"font-first"`|`"container-first"`; min size + order shown only when
 `autosize` on, lazy; caption. FIX1 `aspectLock`/`aspectRatio`/`ratioLimit`/
 `autoOrder` survive; Lock ratio one revision.
+
+## S5
+`autoOrder`,`aspectLock`,`aspectRatio`,`ratioLimit` stored-only (not removed); controls hidden; no renderer; **aspect ratio undecided**.

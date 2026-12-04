@@ -1354,3 +1354,7 @@ highlight verified no change.
   container `autosize`/`max_height` not read; `_deckTextSize`,`max_lines`.
 - cache could live module-level `_fitCache` reset on theme change (not
   implemented S4a findings only).
+
+
+## S5 checklist
+- [x] D1 hide 4; [x] D2; [x] D3; aspect ratio undecided. Phase B/C not done honestly in WORK_QUEUE.
