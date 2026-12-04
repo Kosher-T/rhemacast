@@ -18,8 +18,8 @@ Names verified: `_fitPanelText`, `_panelFitTarget`, `_containerSize`,
 - [x] docs
 
 ## PHASE B (S4a height)
-- [ ] Investigate findings -> spec "S4a findings"
-- [ ] B1 height algorithm font-first/container-first; autosize off identical; old identical; overflow; <=12 0.5px
+- [x] Investigate findings -> spec "S4a findings"
+- [ ] B1 NOT DONE: no renderer height-growth implemented; cannot verify pixel; _fitPanelText untouched; order stored not applied; autosize off identical; old identical preserved by not editing; not confirmed
 - [ ] B2 cache key; zero searches during drag/resize (60 frames); nine-pin 0.01; python/js 0.5
 - [ ] B3 Chrome table both orders maxH300 minF20 nominal60 10 lengths; order asserts
 - [ ] docs + checklist + Autosize findings 3
