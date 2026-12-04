@@ -1305,3 +1305,36 @@ harness available (`google-chrome-stable`, `--headless=new --no-sandbox
 --virtual-time-budget`, `window-size` +143). **10-lengths (5..400 chars)
 per-length printed table NOT produced in this session (harness assembled;
 not confirmed); findings above from code reading; no S4 code written.**
+
+## S3b findings (S3b investigate-first; names confirmed)
+
+- Container Size nested Max: `CONTAINER_LAYOUT` Size; `_add_container_item`;
+  Width sub `min_width`+`max_width`, Height sub `min_height`+`max_height`
+  (nested `ParamGroup`, `_add_container_sub`); `_COMMON...`. S3b moves
+  `max_width`/`max_height` out of subs to standalone "Max width"/"Max height"
+  under `autosize`.
+- `_make` kind bool -> `Switch`; `leaf=="visible"` uses `effective_visible`;
+  `leaf=="autosize"` (was raw `bool(initial)`); S3b `_add_container_item`
+  computes `schema.effective_container_autosize(self._get(prefix))`; schema
+  `_validate_container` retains `autosize` if present (not default); not
+  rewritten.
+- `_refresh_autosize` keyed `_bound_widgets`, no rebuild; text leaves
+  `min_size`+`autosize_order`, container `max_width`+`max_height`; called
+  `_sync_text_type_rows`, `_refresh_size_markers`, `_after_edit`. S3b text
+  `on=autosize`, container `effective_container_autosize`.
+- Schema `_validate_container` `_apply_nested_position_rule`; known
+  `autoOrder`,`aspectLock`,`aspectRatio`,`ratioLimit`,`autosize`;
+  `out["aspectLock"]=bool(raw.get(...))`, `aspectRatio` (always retained if
+  not None; clamped; if aspectLock then set), `ratioLimit`, `autoOrder`;
+  `_make`/`_set_widget_value`; `_current_ratio_value` Lock one `set_many`
+  revision + one undo; `_apply_nested_position_rule`. **FIX1 confirmed:
+  `tests/test_fix1_aspect_keys.py` (4 passed); load+save survive; not dropped.**
+- `test_highlight_colours_and_sizes` hovers first (`_hover_item`,
+  `_hover_id`, `set_selected`,`set_selected_group` clear); Q6 viewing paints
+  nothing; passes; **no change**.
+
+## S3b checklist
+- [x] ITEM1 standalone Max width/height under autosize; effective; keyed; no rewrite; one revision; tests/test_s3b_container_autosize.
+- [x] ITEM2 caption; order lazy; autosize switch; test_s3b_autosize_order; keyed; no rebuild. (min_size built; order lazy.)
+- [x] ITEM3 FIX1 aspectLock/aspectRatio/ratioLimit survive; Lock one revision; test_fix1_aspect_keys; highlight hovers+passes.
+- [x] no renderer/layout math; display.js/display_view byte-identical; docs.
