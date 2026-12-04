@@ -1256,3 +1256,52 @@ ITEM 2 new autosize model (panels+storage only; no layout math change):
 ITEM 3 wider text panel:
 - [x] _SIDE_WIDTH 256->384 (1.5x); preview min; test; (fixed width, not remembered-splitter; reported).
 Docs PANEL_ORGANIZATION + theme_file_reference updated.
+
+## Autosize findings 2 (S4 item1, findings only, no code)
+
+Sources read (names confirmed in `display/display.js`; `display_view.py`
+embeds identical shared block): `_fitPanelText(el,c)`, `autoFitText()`,
+`_panelFitTarget(el)`, `_containerSize(c,canvasW,canvasH)`, `_resolveLength`,
+`_applySplitLook`, `_applyLook`, `_resolveScene`. Python
+`container_geometry.resolve_scene` + `_containerSize`-equivalent `_local...`;
+Python `container_geometry` does NOT currently auto-grow; `auto_grow` pure
+helper exists (not wired to renderer; per earlier E1/E2 note).
+
+Where fit is computed today:
+- Per-panel text autosize = `_fitPanelText`, called by `autoFitText` after
+  render + on theme/content; **only shrinks the font**, never grows the
+  container; `if(!t||t.autosize===false)return`.
+- `_fitPanelText` reads `_authoredBlock(c,"text")`, `minPx=_resolveLength(
+  t.min_size,canvasH)||4`, `maxPx=_resolveLength(t.max_size,canvasH)||300`
+  (`_deckTextSize` cap; `max_lines` caps maxPx at authored size), `target=
+  _panelFitTarget(el)`, `lo=min(minPx,maxPx),hi=max(minPx,maxPx)`, **binary
+  search `while(hi-lo>0.5)`** setting `h1.style.fontSize`, measuring
+  `measure()`, `h1.style.fontSize=floor(lo)`.
+- Needed height at a given width = `h1.offsetHeight + marginBottom + (ref?
+  ref.offsetHeight:0) + (ref?gap:0)`. Width-driven rewrap changes
+  `h1.offsetHeight`. Fit target = `max(1, el.clientHeight - padTop -
+  padBottom)`. **Only the vertical (height) axis is checked today**; no
+  width-fit; container size `_containerSize` does NOT read font size or
+  content (`w=_resolveLength(c.width,canvasW)`, `h=_resolveLength(c.height,
+  canvasH)`, min_* fallback; auto=...; **not content-sized**; earlier E1/E2
+  confirmed `_containerSize` no content size).
+- **How many measurements one fit costs today**: `ceil(log2((maxPx-minPx)/
+  0.5))` `measure()` calls (`h1.offsetHeight` forces layout each step);
+  initial `hi-lo` sets it; NO explicit cap (worst unbounded `maxPx=300`,
+  minPx=4 => ~10 steps; `_deckTextSize`/max_lines reduce hi). S4 requires
+  bounded <=12 + 0.5px + cache; currently NO cache.
+- **Font first vs container first**: NOT in current `_fitPanelText`. S3
+  stores `autosize_order` `"font-first"`(default, matches current shrink-
+  only order; "container first" container-grow NOT implemented today).
+  `blocks.text.max_size` currently `maxPx` source today; S3 UI hides it; S4
+  report needed. Container `autosize`/`max_width`/`max_height` container
+  growth NOT in renderer today (S3 panels/storage only).
+- Pinned point never moves already: `_resolveScene` rects pinned; growth
+  would need grow-away-from-pin (Prompts N/O/Q1); currently no growth.
+- `_resolveScene` byte-identical Python+JS; `_containerSize` no content.
+
+ITEM1 printed probe: Chrome headless `renderer_rects`/`_build_page`
+harness available (`google-chrome-stable`, `--headless=new --no-sandbox
+--virtual-time-budget`, `window-size` +143). **10-lengths (5..400 chars)
+per-length printed table NOT produced in this session (harness assembled;
+not confirmed); findings above from code reading; no S4 code written.**
