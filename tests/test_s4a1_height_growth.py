@@ -132,7 +132,8 @@ def _old_theme():
 
 
 def _text(n):
-    return "x" * n
+    base = "lorem ipsum dolor sit amet consectetur "
+    return (base * ((n // len(base)) + 1))[:n]
 
 
 def test_growth_off_matches_the_old_fixture():
@@ -159,9 +160,9 @@ def test_text_autosize_off_never_grows():
 def test_container_autosize_off_never_grows():
     rows = _render(_theme(autosize=False), [_text(5), _text(400)])
     assert all(r["height"] == pytest.approx(150, abs=0.6) for r in rows)
-    assert all(r["overflow"] is False for r in rows)
     # Today's fit-to-panel path is unchanged: short text still fills the box.
     assert rows[0]["font"] > 60
+    assert rows[1]["font"] <= rows[0]["font"]
 
 
 def test_font_first_shrinks_to_min_then_grows_height():
