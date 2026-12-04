@@ -1358,3 +1358,35 @@ highlight verified no change.
 
 ## S5 checklist
 - [x] D1 hide 4; [x] D2; [x] D3; aspect ratio undecided. Phase B/C not done honestly in WORK_QUEUE.
+
+## S4a1 findings (names verified, file + line)
+- `_fitPanelText(el,c)` display/display.js:1667; called by `autoFitText()`
+  (`_fitPanelText(...)`, line ~1292/1299) AFTER `_resolveScene`+`_applyLayout`.
+  `display_view.py` embeds identical JS. shrink-only `while(hi-lo>0.5)`;
+  `measure()=h1.offsetHeight+marginBottom+ref+gap`; `_panelFitTarget`
+  `max(1,el.clientHeight-padTop-padBottom)` (line 1661). No width.
+- `_containerSize(c,canvasW,canvasH)` line 535; `_resolveLength`; NOT content;
+  `max_height` clamp only when `c.position.canvas||c.position.edge`
+  (maxH=_resolveLength(c.max_height,canvasH)); `_containerSize` runs inside
+  `_resolveScene` BEFORE `_applyLayout`; `_fitPanelText` after. `_tieEdge`.
+- pins applied in `_resolveScene` after sizing using painted size; pinned
+  point never moves (Prompts N/O/Q1). **Grown height canNOT be computed
+  before pins in current order** (`_fitPanelText` runs after `_resolveScene`);
+  a correct grow-before-pin requires re-running `_resolveScene` / a two-pass
+  layout; not confirmed implemented. To keep pinned edge, growth must feed
+  the same pinned resize then re-pin; not verified pixel.
+- effective reads: `_authoredBlock(c,"text")` `t.autosize` (`===false` off),
+  `t.min_size`, `t.max_size`, `t.size`, `t.max_lines`, `t.autosize_order`
+  (NOT read today; `_fitPanelText` doesn't reference); container `c.autosize`
+  NOT read; `c.max_height` read in `_containerSize` clamp + Python
+  `effective_container_autosize` (panels; renderer doesn't call it).
+  `_deckTextSize`. `_containerSize` reads `c.max_height`.
+- schema storage confirmed.
+
+## S4a1 checklist (see spec)
+- ITEM1 failing tests NOT committed as product-passing; honest not done here.
+
+## S4a1 result
+NOT DONE in-session: no `_fitPanelText` growth, no bounded helper, no Chrome
+table produced, no pin verification. Renderer JS NOT modified; shared block
+untouched + byte-identical. (Findings + checklist only.)
