@@ -1951,24 +1951,20 @@ function _panelFitTarget(el) {
 }
 
 function _effectiveContainerAutosize(c) {
-    // S4a1: mirrors core/theme_schema.effective_container_autosize. An
-    // explicit key wins; absent means on only when a max is authored.
+    // S4a2 ITEM 1: renderer growth needs an EXPLICIT container autosize key.
+    // An absent key means no growth here, even with max_height set. (The UI
+    // switch still shows core.theme_schema.effective_container_autosize,
+    // which treats an absent key + max as on; that is a display effect.)
     if (!c || typeof c !== "object") return false;
-    if (Object.prototype.hasOwnProperty.call(c, "autosize")) {
-        const v = c.autosize;
-        if (typeof v === "boolean") return v;
-        if (typeof v === "string") {
-            const s = v.trim().toLowerCase();
-            if (s === "true") return true;
-            if (s === "false") return false;
-        }
-        return !!v;
+    if (!Object.prototype.hasOwnProperty.call(c, "autosize")) return false;
+    const v = c.autosize;
+    if (typeof v === "boolean") return v;
+    if (typeof v === "string") {
+        const s = v.trim().toLowerCase();
+        if (s === "true") return true;
+        if (s === "false") return false;
     }
-    const set = function (k) {
-        const v = c[k];
-        return v != null && v !== "" && v !== "auto";
-    };
-    return set("max_width") || set("max_height");
+    return !!v;
 }
 
 function _fitFontDown(setFont, fits, minPx, nominalPx) {
