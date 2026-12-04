@@ -386,8 +386,7 @@ def _text_spec_key(spec: dict) -> str:
 # Leaves match _text_spec_key; every block_specs("text") row appears once.
 TEXT_SECTIONS = [
     ("Font", "text.font",
-     ("font_family", "weight", "font_style", "size", "min_size", "autosize",
-      "autosize_order"), True),
+     ("font_family", "weight", "font_style", "size", "min_size", "autosize"), True),
     ("Color", "text.color", ("color",), False),
     ("Spacing", "text.spacing",
      ("line_height", "letter_spacing", "word_spacing", "max_lines"), False),
@@ -418,13 +417,10 @@ def block_specs(block: str) -> list[dict]:
         specs = [sp for sp in specs
                  if sp.get("path") not in (("visible",), ("opacity",),
                                            ("max_size",))]
-        # S3 item2: keep Autosize; hide Min size + order when off (conditional);
-        # autosize_order segmented, default font-first (matches _fitPanelText).
+        # S3b: Autosize kept; min_size + Resize order NOT built when off;
+        # built lazily on first switch-on; caption under Resize order.
         specs.insert(4, {"path": ("autosize",), "label": "Autosize",
                          "kind": "bool"})
-        specs.append({"path": ("autosize_order",), "label": "Resize order",
-                      "kind": "enum", "options": ("font-first", "container-first"),
-                      "chips": True, "labels": ("Font first", "Container first")})
     if block in ("reference", "title"):
         specs.insert(1, {"path": ("position",), "label": "Position",
                          "kind": "enum",
@@ -1076,6 +1072,8 @@ class ThemePropertyEditor(QWidget):
         self._text_verse_section: Optional[PropertySection] = None
         self._text_none_note: Optional[QLabel] = None
         self._text_split_section: Optional[PropertySection] = None
+        self._autosize_caption = None
+        self._autosize_section: Optional[PropertySection] = None
         self._split_editor: Optional[SplitEditor] = None
         self._split_prefix: Optional[list] = None
         self._split_builder: Optional[Any] = None
@@ -1128,7 +1126,10 @@ class ThemePropertyEditor(QWidget):
         for title, key, leaves, expanded in TEXT_SECTIONS:
             specs = [s for s in text_specs if _text_spec_key(s) in leaves]
             used.update(id(s) for s in specs)
-            self._add_text_section(title, key, specs, prefix, expanded)
+            sec = self._add_text_section(title, key, specs, prefix, expanded)
+            if key == "text.font":
+                self._autosize_section = sec
+                self._autosize_specs = specs
         leftovers = [s for s in text_specs if id(s) not in used
                      and s["kind"] != "note"]
         if leftovers:  # safety: never silently drop a row
@@ -3013,24 +3014,55 @@ class ThemePropertyEditor(QWidget):
         if self._page() == "container" and self._container_prefixes:
             self._refresh_autosize(tuple(self._container_prefixes[0]))
 
+    def _add_autosize_caption(self, section, prefix) -> None:
+        cap = self._note_label("")
+        cap.setObjectName("autosize_caption")
+        section.add_widget(cap)
+        self._autosize_caption = cap
+
     def _refresh_autosize(self, prefix) -> None:
-        """S3b: keyed visibility; no rebuild. Text (min_size+Resize order)
-        OR container (max_width+max_height) shown only when Autosize on."""
+        """S3b: keyed visibility; no rebuild. Text (min_size + Resize order)
+        OR container (max_width + max_height) shown only when Autosize on."""
         prefix = tuple(prefix)
         obj = self._get(prefix) if isinstance(self._get(prefix), dict) else {}
-        if prefix[-1:] == ("text",) or (len(prefix) >= 1 and prefix[-1] == "text"):
+        is_text = (len(prefix) >= 1 and prefix[-1] == "text")
+        if is_text:
             on = bool(obj.get("autosize", True))
             leaves = ("min_size", "autosize_order")
         else:
             on = schema.effective_container_autosize(obj)
             leaves = ("max_width", "max_height")
         wants = {prefix + (leaf,) for leaf in leaves}
-        for w, _spec, path in self._bound_widgets:
+        if is_text and on and self._autosize_section is not None and not getattr(self, "_adding_autosize", False):
+            self._adding_autosize = True
+            built = {tuple(p) for _w, _s, p in self._bound_widgets}
+            adds = []
+            order_spec = {"path": ("autosize_order",), "label": "Resize order",
+                          "kind": "enum", "options": ("font-first", "container-first"),
+                          "chips": True, "labels": ("Font first", "Container first")}
+            min_spec = next((sp for sp in getattr(self, "_autosize_specs", [])
+                             if sp.get("path") == ("min_size",)),
+                            {"path": ("min_size",), "label": "Min size",
+                             "kind": "length", "units": ["px"]})
+            if prefix + ("autosize_order",) not in built and                     not any(tuple(p) == prefix + ("autosize_order",) for _w, _s, p in self._bound_widgets):
+                adds.append(order_spec)
+            if adds:
+                self._add_specs(adds, list(prefix), section=self._autosize_section)
+                if self._autosize_caption is None:
+                    self._add_autosize_caption(self._autosize_section, prefix)
+            self._adding_autosize = False
+        for w, _spec, path in list(self._bound_widgets):
             if tuple(path) not in wants:
                 continue
             row = w.parentWidget()
             target = row if row is not None else w
             target.setVisible(on)
+        if is_text and getattr(self, "_autosize_caption", None) is not None:
+            order = obj.get("autosize_order", "font-first")
+            cap = ("Font shrinks first." if order == "font-first"
+                   else "Container grows first.")
+            self._autosize_caption.setText(cap if on else "")
+            self._autosize_caption.setVisible(on)
 
     def _refresh_aspect_controls(self, prefix: tuple) -> None:
         """E4: Grows/At-a-limit enable rules + caption + Ratio clamp."""
