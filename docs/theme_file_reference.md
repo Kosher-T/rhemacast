@@ -1170,3 +1170,32 @@ order`** `"font-first"`|`"container-first"`; min size + order shown only when
 
 ## S5
 `autoOrder`,`aspectLock`,`aspectRatio`,`ratioLimit` stored-only (not removed); controls hidden; no renderer; **aspect ratio undecided**.
+
+## Height growth (S4a1, height axis only)
+
+Opt-in. Growth runs only when all three are true: `blocks.text.autosize` is
+not `false`, the container is effectively autosizing, and `max_height` is
+set. Effective container autosize: an explicit `container.autosize` wins;
+when the key is absent, a set `max_width` or `max_height` turns it on; with
+neither, it is off. The stored keys are read, never rewritten.
+
+- `blocks.text.size` is the nominal font size; `blocks.text.min_size` is the
+  floor. The font only shrinks inside that range in growth mode.
+- `container.height` is the nominal box height; `container.max_height` is the
+  ceiling. The box only grows up to it.
+- `blocks.text.autosize_order` selects the order. Absent means
+  `"font-first"`.
+- `font-first`: shrink the font to `min_size` if needed. If the text still
+  overflows, grow the box height up to `max_height`.
+- `container-first`: at the nominal font, grow the box height up to
+  `max_height`. If the text still overflows, shrink the font to `min_size`.
+- Both limits reached: the text overflows and is clipped exactly as today.
+- `blocks.text.autosize` false, or effective container autosize off: the box
+  never grows and the existing fit-to-panel path is unchanged.
+- `blocks.text.max_lines` disables growth: a line clamp cannot spend more
+  room by growing.
+- The grown height is placed by the normal scene pass, so anchored and tied
+  containers keep their pinned edge.
+- The font search is bounded: at most 12 probes, 0.5 px tolerance.
+- Width growth is not implemented in this change; `max_width` only enables
+  effective container autosize, it does not grow the box.

@@ -194,3 +194,18 @@ def test_both_limits_reached_keeps_overflow():
     assert row["font"] == pytest.approx(20, abs=0.6)
     assert row["height"] == pytest.approx(100, abs=0.6)
     assert row["overflow"] is True
+
+
+def test_order_invariants_across_lengths():
+    lengths = [5, 10, 20, 40, 60, 100, 150, 200, 300, 400]
+    texts = [_text(n) for n in lengths]
+    font_first = _render(_theme(order="font-first"), texts)
+    container_first = _render(_theme(order="container-first"), texts)
+    # Font-first only grows the box once the font is already at min.
+    for row in font_first:
+        if row["height"] > 150.5:
+            assert row["font"] <= 20.6, row
+    # Container-first only shrinks the font once the box is at max.
+    for row in container_first:
+        if row["font"] < 59.4:
+            assert row["height"] >= 299.5, row

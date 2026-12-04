@@ -165,3 +165,15 @@ Prompt Q1 (pending owner acceptance; no panel rebuild during drag; keyed updates
 |---|---|---|---|---|---|---|
 | 2026-12-01 | 120-step resize drag, `_update_drag`, offscreen Qt, `_update_drag` instrumented | Q1 uncommitted on 26bbae8 | `QTest` 120 moves + `qWait(1)`; median/p95 of `_update_drag` | 120 calls; median 0.868; p95 1.244 | ~9 calls (coalesced/frame); median 0.938; p95 1.125 | pending |
 | Q6b hover→repaint (offscreen Qt, 200 real `QTest.mouseMove`, `ContainerWorkspace`, keyed `_hover_item`, no scene rebuild/reload) | 0.86 ms | 0.98 ms | hover==click `hit_item`, `update()` only on change; zero marker pixels in viewing |
+
+Prompt S4a1 (height growth; pending owner acceptance):
+
+| Date | Action | Build / commit | Method | Before (ms) | After (ms) | Accepted by owner |
+|---|---|---|---|---|---|---|
+| 2026-12-04 | First render with growth active, length 400 (Chrome headless, harness) | S4a1 `9436299` + item 3 | `tools/autosize_table.py` timing; `performance.now()` around one `handlePayload`, forced layout | not measured before | font-first 25.5; container-first 50.1 | pending |
+| 2026-12-04 | 60 content edits with growth active | same | same | not measured | median 0.0, p95 4.5 (virtual clock does not tick during a task; not usable) | pending |
+
+The 60-edit median is not a usable number: Chrome's `--virtual-time-budget`
+freezes `performance.now()` inside a synchronous task, so only the first
+render is a real wall-clock sample. No cache is added in S4a1; the cache and
+a trustworthy 60-edit timing are S4a2.

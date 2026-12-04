@@ -1400,6 +1400,25 @@ NOT DONE: harness `tools/autosize_table.py` built; rendered `rc-cont-c1` not fou
   (6 tests; 3 invariants pass, 3 growth tests fail on old renderer:
   short text grows font to 125 instead of staying at nominal 60;
   both-limits case fits font at 41 instead of stopping at min 20).
-- [ ] ITEM 2 helper `_fitPanelText` growth, <=12 steps, 0.5 px, both orders,
-  re-pin via `_resolveScene`, display.js + display_view.py identical.
-- [ ] ITEM 3 Chrome table both orders + order asserts + screenshots.
+- [x] ITEM 2 helper `_fitPanelTextGrow`/`_fitFontDown`, <=12 steps, 0.5 px,
+  both orders, re-pin via `_repositionAfterHeight` -> `_resolveScene`,
+  display.js + display_view.py identical.
+- [x] ITEM 3 Chrome table both orders + order asserts + screenshots
+  (`tools/autosize_table.py`, `docs/screenshots/s4a1/`).
+
+## Autosize findings 3 (S4a1)
+- Growth is opt-in and height-only. Active when text autosize is on, the
+  container is effectively autosizing, `max_height` is set, and `max_lines`
+  is absent.
+- `_fitPanelTextGrow` is the new branch. The old binary fit-to-panel path is
+  byte-for-byte unchanged when growth is off.
+- `_fitFontDown` is bounded at 12 probes, 0.5 px. `_repositionAfterHeight`
+  re-runs `_resolveScene` with the grown height, so the anchor/tie pin rules
+  place it; `_resolveScene` math itself is unchanged.
+- Nominal font is `blocks.text.size` (deck size wins when present); nominal
+  height is `container.height`; ceiling is `container.max_height`.
+- Old-file fixture (`themes/scripture/default.json`) renders identically with
+  `autosize:false` and `autosize_order:"font-first"` injected; no max_height
+  is injected because max_height already clamps a canvas-pinned box today.
+- Table: nominal height 150 was chosen because the prompt fixes max_height
+  300 but not the nominal; with nominal 300 there is no room to grow.

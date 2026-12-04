@@ -19,10 +19,10 @@ Names verified: `_fitPanelText`, `_panelFitTarget`, `_containerSize`,
 
 ## PHASE B (S4a height)
 - [x] Investigate findings -> spec "S4a findings"
-- [ ] B1 NOT DONE: no renderer height-growth implemented; cannot verify pixel; _fitPanelText untouched; order stored not applied; autosize off identical; old identical preserved by not editing; not confirmed
-- [ ] B2 NOT DONE: no cache; no zero-search counter; no nine-pin test; python auto_grow not re-wired; not confirmed
-- [ ] B3 NOT DONE: Chrome table not produced in-session; order asserts not added; not confirmed
-- [x] Autosize findings 3 note; docs pending minimal
+- [x] B1 height growth both orders (`_fitPanelTextGrow`, `_fitFontDown`, <=12/0.5); autosize off and old path unchanged; tests/test_s4a1_height_growth.py 7 passed
+- [ ] B2 PARTIAL: no cache (S4a2); no zero-search counter; no nine-pin test; python `auto_grow` not re-wired; pin placement goes through `_resolveScene`, not pixel-verified
+- [x] B3 Chrome table both orders + order asserts PASS; screenshots docs/screenshots/s4a1/; nominal height 150 (prompt fixed max only)
+- [x] Autosize findings 3 + theme_file_reference growth rules + PERF_LOG
 
 ## PHASE C (S4b width + timing)
 - [ ] C1 NOT DONE: no width growth; axis order recorded here; not confirmed
