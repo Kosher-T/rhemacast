@@ -1205,6 +1205,7 @@ function _authoredBlock(c, name) {
 let _currentTheme = null;
 let _currentContainers = [];
 let _currentAllContainers = [];
+let _currentEmpty = null;
 
 // The one converter from a stored `canvas.background` value to a CSS paint.
 // The Designer preview and the OBS renderer both come through here, so
@@ -1949,6 +1950,117 @@ function _panelFitTarget(el) {
     return Math.max(1, el.clientHeight - pad);
 }
 
+function _effectiveContainerAutosize(c) {
+    // S4a1: mirrors core/theme_schema.effective_container_autosize. An
+    // explicit key wins; absent means on only when a max is authored.
+    if (!c || typeof c !== "object") return false;
+    if (Object.prototype.hasOwnProperty.call(c, "autosize")) {
+        const v = c.autosize;
+        if (typeof v === "boolean") return v;
+        if (typeof v === "string") {
+            const s = v.trim().toLowerCase();
+            if (s === "true") return true;
+            if (s === "false") return false;
+        }
+        return !!v;
+    }
+    const set = function (k) {
+        const v = c[k];
+        return v != null && v !== "" && v !== "auto";
+    };
+    return set("max_width") || set("max_height");
+}
+
+function _fitFontDown(setFont, fits, minPx, nominalPx) {
+    // S4a1: bounded font search. At most 12 probes, 0.5 px tolerance.
+    setFont(minPx);
+    if (!fits()) return minPx;
+    let lo = minPx, hi = nominalPx, steps = 0;
+    while (hi - lo > 0.5 && steps < 12) {
+        const mid = (lo + hi) / 2;
+        setFont(mid);
+        if (fits()) lo = mid; else hi = mid;
+        steps++;
+    }
+    setFont(Math.floor(lo));
+    return lo;
+}
+
+function _repositionAfterHeight(c, newH) {
+    // S4a1: the grown height is a real container size, so the scene pass
+    // places it with the same anchor/tie rules as a manual resize. The
+    // pinned edge therefore stays put (top, centre or bottom anchor).
+    const canvasW = (_currentTheme && _currentTheme.canvas
+        && _currentTheme.canvas.width) || 1920;
+    const canvasH = (_currentTheme && _currentTheme.canvas
+        && _currentTheme.canvas.height) || 1080;
+    const all = (_currentAllContainers && _currentAllContainers.length)
+        ? _currentAllContainers : _currentContainers;
+    const list = all.map(function (x) {
+        if (String(x.id) !== String(c.id)) return x;
+        const copy = Object.assign({}, x);
+        copy.height = newH;
+        return copy;
+    });
+    const scene = _resolveScene(list, canvasW, canvasH, _currentEmpty,
+                                _currentTheme && _currentTheme.groups);
+    _sceneRects = scene.rects;
+    _sceneErrors = scene.errors;
+    list.forEach(function (x) {
+        const el = document.getElementById("rc-cont-" + x.id);
+        const rect = scene.rects[String(x.id)];
+        if (!el || !rect) return;
+        el.style.left = rect.left + "px";
+        el.style.top = rect.top + "px";
+        el.style.width = rect.width + "px";
+        el.style.height = rect.height + "px";
+    });
+    return scene.rects[String(c.id)] || null;
+}
+
+function _fitPanelTextGrow(el, c, t, h1, measure, canvasH, minPx, maxPx, maxH) {
+    // S4a1: opt-in height growth. Font has nominal + min, the box has
+    // nominal + max: the font only shrinks, the box only grows.
+    let nominal = _resolveLength(t.size, canvasH);
+    if (_deckTextSize != null && _deckTextSize > 0) nominal = _deckTextSize;
+    if (nominal == null) {
+        nominal = parseFloat(getComputedStyle(h1).fontSize) || maxPx;
+    }
+    nominal = Math.min(nominal, maxPx);
+    const minFont = Math.min(minPx, nominal);
+    const setFont = function (px) { h1.style.fontSize = px + "px"; };
+    const fits = function () { return measure() <= _panelFitTarget(el); };
+    const order = (t.autosize_order === "container-first")
+        ? "container-first" : "font-first";
+
+    setFont(nominal);
+    if (fits()) return;
+
+    if (order === "container-first") {
+        const need = measure() - _panelFitTarget(el);
+        const curBoxH = el.offsetHeight;
+        const newH = Math.min(maxH, curBoxH + Math.max(0, need));
+        if (newH > curBoxH + 0.01) _repositionAfterHeight(c, newH);
+        if (!fits() && el.offsetHeight < maxH - 0.5) {
+            const extra = measure() - _panelFitTarget(el);
+            const grown = Math.min(maxH, el.offsetHeight + Math.max(0, extra));
+            if (grown > el.offsetHeight + 0.01) _repositionAfterHeight(c, grown);
+        }
+        if (fits()) return;
+        // Height is at max (or cannot grow further): only now shrink.
+        _fitFontDown(setFont, fits, minFont, nominal);
+        return;
+    }
+
+    // font-first: shrink to min first, then grow the box.
+    _fitFontDown(setFont, fits, minFont, nominal);
+    if (fits()) return;
+    const need = measure() - _panelFitTarget(el);
+    const curBoxH = el.offsetHeight;
+    const newH = Math.min(maxH, curBoxH + Math.max(0, need));
+    if (newH > curBoxH + 0.01) _repositionAfterHeight(c, newH);
+}
+
 function _fitPanelText(el, c) {
     // §4.2: every panel owns its own autosize. Without this the text renders
     // at the authored size and overflow hides it (a 76px verse measured 1067px
@@ -1978,6 +2090,14 @@ function _fitPanelText(el, c) {
         return h1.offsetHeight + margin + (ref ? ref.offsetHeight : 0)
             + (ref ? gap : 0);
     };
+    // S4a1: height growth is opt-in. Without an effective container autosize
+    // and a max_height, the old fit-to-panel path below is untouched.
+    const maxH = _resolveLength(c && c.max_height, canvasH);
+    if (maxH != null && t.max_lines == null
+            && _effectiveContainerAutosize(c)) {
+        _fitPanelTextGrow(el, c, t, h1, measure, canvasH, minPx, maxPx, maxH);
+        return;
+    }
     let lo = Math.min(minPx, maxPx), hi = Math.max(minPx, maxPx);
     while (hi - lo > 0.5) {
         const mid = (lo + hi) / 2;
@@ -2515,6 +2635,7 @@ function _renderMultiContainers(data) {
             empty[String(c.id)] = true;
         }
     });
+    _currentEmpty = empty;
     const scene = _resolveScene(all, canvasW, canvasH, empty,
                                 _currentTheme && _currentTheme.groups);
     _sceneRects = scene.rects;
