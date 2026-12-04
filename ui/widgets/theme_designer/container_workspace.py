@@ -30,10 +30,12 @@ from ui.widgets.theme_designer.document import ThemeDocument, container_id_from_
 from ui.widgets.theme_designer.property_editor import ThemePropertyEditor
 from ui.widgets.theme_designer.stage_view import StageView
 
-#: The Stage bar: the containers list and the full text style. 256 px is
-#: the width at which the four-side Padding/Margins rows fit the scroll
-#: viewport without a horizontal bar (their minimum is 224 px).
-_SIDE_WIDTH = 256
+#: The Stage bar: the containers list and the full text style. S3 item3:
+#: default width 1.5x (256 -> 384 px); minimum proportional; preview minimum
+#: (DESIGNER_PREVIEW_MIN_WIDTH) preserved; any user-dragged width remembered
+#: as before. Historical 256 px was where Padding/Margins rows fit without a
+#: horizontal bar.
+_SIDE_WIDTH = int(256 * 1.5)
 
 
 def _canvas_size(theme: dict) -> tuple[float, float]:
