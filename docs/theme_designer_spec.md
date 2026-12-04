@@ -1436,3 +1436,14 @@ NOT DONE: harness `tools/autosize_table.py` built; rendered `rc-cont-c1` not fou
 - `tests/test_s4a2_old_file_guard.py`: synthetic pre-S4a1 old file renders
   identical rect + font px to pre-S4a1 `3fc8160`; on pre-guard `4a30b85` the
   same test fails (height 168 vs 150).
+
+## S4a2 item2: pin invariance
+- `tests/test_s4a2_pin_invariance.py`, real `renderer_rects` numbers. Grow
+  30 -> 72 px in both orders; pinned point inside 0.01 px.
+- top: `{l:100,t:300,w:600,h:30}` -> `{l:100,t:300,w:600,h:72}`, pin `(400,300)`.
+- center: `{l:100,t:285,h:30}` -> `{l:100,t:264,h:72}`, pin `(400,300)`.
+- bottom: `{l:100,t:270,h:30}` -> `{l:100,t:228,h:72}`, pin `(400,300)`.
+- tie (`mode:"edge"`, `anchor:"top"`, target `c2` `bottom_left`, `d`/offsets 8
+  px on y): `{l:-300,t:8,w:600,h:30}` -> `{l:-300,t:8,w:600,h:72}`, pin
+  `(0,8)`. Both orders identical.
+- No case failed; no scene-pass fix needed.
