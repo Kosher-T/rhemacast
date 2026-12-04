@@ -608,6 +608,17 @@ bar beside the Stage changed.
   uninstalled first family shows `(not installed)`; never rewritten on load.
   Replaces the Font text box (kind `font_family`, not `text`).
 
+### S3b container autosize + caption
+
+- Container `autosize`: standalone **Max width** / **Max height** under the
+  Autosize switch (moved out of Width/Height subs); reuse `max_width` /
+  `max_height`; shown when on; effective `effective_container_autosize`;
+  old max + no key => on; not rewritten; one revision; Ctrl+Z. No layout
+  math.
+- Text Resize order: one-line caption "Font shrinks first." / "Container
+  grows first."; min size + Resize order not built when Autosize off; built
+  on first switch-on (lazy); keyed; no rebuild.
+
 ### Stage text panel sections (S1)
 
 The Stage bar text panel groups its `blocks.text.*` / `blocks.body.*` rows

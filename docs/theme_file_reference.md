@@ -1158,3 +1158,12 @@ source; text autosize is `_fitPanelText`/`autoFitText` (requirement name
   if `max_width` or `max_height` set, else off; not rewritten on load; no
   layout math change. Old files with max + no autosize render identically.
 - **Text panel width** 1.5x default (256->384).
+
+## S3b
+
+Container **`autosize`**: standalone Max width/height; reuse `max_width`/
+`max_height`; effective `effective_container_autosize`; absent key + max
+set => on; not rewritten; no schema change; panels-only. Text **`autosize_
+order`** `"font-first"`|`"container-first"`; min size + order shown only when
+`autosize` on, lazy; caption. FIX1 `aspectLock`/`aspectRatio`/`ratioLimit`/
+`autoOrder` survive; Lock ratio one revision.
