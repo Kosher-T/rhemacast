@@ -31,6 +31,6 @@ Names verified: `_fitPanelText`, `_panelFitTarget`, `_containerSize`,
 - [x] checklist
 
 ## PHASE D (S5)
-- [ ] D1 hide autoOrder/aspectLock/aspectRatio/ratioLimit UI (not fields); round trip
-- [ ] D2 tests; A1 still works
-- [ ] D3 docs; aspect ratio undecided note
+- [x] D1 hidden (setVisible false, built); fields kept; round trip test_s5_dead_r3
+- [x] D2 test_s5_dead_r3; A1 test_s3b green
+- [x] D3 docs; aspect ratio undecided
