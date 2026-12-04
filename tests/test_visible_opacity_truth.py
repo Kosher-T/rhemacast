@@ -54,10 +54,11 @@ def test_container_visible_false_off(qapp):
     app=_app(); t=_make(app,_theme({"visible":False})); _open_all(app,t)
     w,_=_find(t,"visible","containers.0"); assert not w.isChecked(); t.close()
 
-def test_text_visible_absent_on(qapp):
-    app=_app(); t=_make(app,_theme(),page="text",selected="c1")
+def test_text_visible_removed_but_ignored(qapp):
+    # S3 item1: no blocks.text.visible switch; stored false no longer hides
+    app=_app(); t=_make(app,_theme(text_extra={"visible":False}),page="text",selected="c1")
     _open_all(app,t)
-    w,_=_find(t,"visible","blocks.text"); assert w is not None and w.isChecked(); t.close()
+    w,_=_find(t,"visible","blocks.text"); assert w is None, w; t.close()
 
 def test_opacity_absent_100(qapp):
     app=_app(); t=_make(app,_theme({"opacity":None})); _open_all(app,t)
@@ -83,3 +84,16 @@ def test_opacity_undo_restores(qapp):
     w,_=_find(t,"opacity","containers.0"); before=w.numeric_value(); w.set_value(10, emit=True); app.processEvents()
     t._document.replace(snap, source=object()); app.processEvents(); _open_all(app,t)
     w,_=_find(t,"opacity","containers.0"); assert w.numeric_value()==before, (w.numeric_value(),before); t.close()
+
+def test_text_visible_false_draws_when_container_visible(qapp):
+    """S3 item1: blocks.text.visible=false no longer hides text; resolver
+    (and renderer) ignore it when the container itself is visible."""
+    from ui.widgets.theme_designer import container_geometry
+    c={"id":"c1","label":"c1","type":"verse","visible":True,"layer":0,
+       "position":{"mode":"canvas","anchor":"top_left","canvas":{"x":0,"y":0}},
+       "width":400,"height":300,"blocks":{"text":{"visible":False},"body":{}}}
+    base=dict(c); base["blocks"]={"text":{},"body":{}}
+    r_with=container_geometry.resolve_scene([c],(1920.0,1080.0),styles={})
+    r_without=container_geometry.resolve_scene([base],(1920.0,1080.0),styles={})
+    assert r_with==r_without
+    assert r_with["c1"]["width"]>0 and r_with["c1"]["height"]>0

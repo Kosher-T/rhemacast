@@ -383,7 +383,6 @@ def _text_spec_key(spec: dict) -> str:
 # S1: proposed grouping of the text page. (title, state_key, leaves, expanded)
 # Leaves match _text_spec_key; every block_specs("text") row appears once.
 TEXT_SECTIONS = [
-    ("Visibility", "text.visibility", ("visible", "opacity"), False),
     ("Font", "text.font",
      ("font_family", "weight", "font_style", "size", "min_size", "max_size",
       "autosize"), True),
@@ -413,7 +412,10 @@ def block_specs(block: str) -> list[dict]:
         ]
     specs = list(_COMMON_BLOCK)
     if block == "text":
-        specs.insert(5, {"path": ("autosize",), "label": "Autosize",
+        # S3 item1: text visibility/opacity removed; container controls.
+        specs = [sp for sp in specs
+                 if sp.get("path") not in (("visible",), ("opacity",))]
+        specs.insert(4, {"path": ("autosize",), "label": "Autosize",
                          "kind": "bool"})
     if block in ("reference", "title"):
         specs.insert(1, {"path": ("position",), "label": "Position",

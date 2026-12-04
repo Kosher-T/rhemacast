@@ -22,8 +22,7 @@ TEXT_PREFIX = "containers.0.blocks.text."
 BODY_PREFIX = "containers.0.blocks.body."
 
 EXPECTED_ROWS = frozenset({
-    # 22 text params (blocks.text.*)
-    ("text", "visible"), ("text", "opacity"),
+    # 20 text params (blocks.text.*); S3 removed blocks.text.visible + opacity
     ("text", "font_family"), ("text", "weight"), ("text", "font_style"),
     ("text", "size"), ("text", "min_size"), ("text", "max_size"),
     ("text", "autosize"), ("text", "color"),
@@ -47,7 +46,7 @@ EXPECTED_ROWS = frozenset({
     ("body", "padding_bottom"), ("body", "padding_left"),
 })
 
-SECTION_TITLES = ["Visibility", "Font", "Color", "Spacing", "Text style",
+SECTION_TITLES = ["Font", "Color", "Spacing", "Text style",
                   "Effects", "Box"]
 
 

@@ -1196,7 +1196,7 @@ function applyTheme(theme, slideFormat) {
     if (t.text_decoration) root.style.setProperty("--rc-text-decoration", t.text_decoration);
     if (t.text_transform) root.style.setProperty("--rc-text-transform", t.text_transform);
     if (t.text_align)   root.style.setProperty("--rc-text-align", t.text_align);
-    if (t.visible === false && verseText) {
+    if (false && verseText) {  // S3: blocks.text.visible ignored
         verseText.style.display = "none";
     }
 
