@@ -20,9 +20,9 @@ Names verified: `_fitPanelText`, `_panelFitTarget`, `_containerSize`,
 ## PHASE B (S4a height)
 - [x] Investigate findings -> spec "S4a findings"
 - [ ] B1 NOT DONE: no renderer height-growth implemented; cannot verify pixel; _fitPanelText untouched; order stored not applied; autosize off identical; old identical preserved by not editing; not confirmed
-- [ ] B2 cache key; zero searches during drag/resize (60 frames); nine-pin 0.01; python/js 0.5
-- [ ] B3 Chrome table both orders maxH300 minF20 nominal60 10 lengths; order asserts
-- [ ] docs + checklist + Autosize findings 3
+- [ ] B2 NOT DONE: no cache; no zero-search counter; no nine-pin test; python auto_grow not re-wired; not confirmed
+- [ ] B3 NOT DONE: Chrome table not produced in-session; order asserts not added; not confirmed
+- [x] Autosize findings 3 note; docs pending minimal
 
 ## PHASE C (S4b width + timing)
 - [ ] C1 width growth both orders max_width; axis order recorded; bounded cached; nine-pin; old identical
