@@ -1668,20 +1668,14 @@ function _panelFitTarget(el) {
     return Math.max(1, el.clientHeight - pad);
 }
 
-function _effectiveContainerAutosize(c) {
-    // S4a2 ITEM 1: renderer growth needs an EXPLICIT container autosize key.
-    // An absent key means no growth here, even with max_height set. (The UI
-    // switch still shows core.theme_schema.effective_container_autosize,
-    // which treats an absent key + max as on; that is a display effect.)
+function _containerAutosizeOn(c) {
+    // S6b: container autosize is an explicit key. Absent means OFF. No
+    // effective-from-max inference. (_effectiveContainerAutosize removed.)
     if (!c || typeof c !== "object") return false;
     if (!Object.prototype.hasOwnProperty.call(c, "autosize")) return false;
     const v = c.autosize;
     if (typeof v === "boolean") return v;
-    if (typeof v === "string") {
-        const s = v.trim().toLowerCase();
-        if (s === "true") return true;
-        if (s === "false") return false;
-    }
+    if (typeof v === "string") return v.trim().toLowerCase() === "true";
     return !!v;
 }
 
@@ -1814,11 +1808,14 @@ function _fitPanelText(el, c) {
     const canvasH = (_currentTheme && _currentTheme.canvas
         && _currentTheme.canvas.height) || 1080;
     const minPx = _resolveLength(t.min_size, canvasH) || 4;
-    let maxPx = _resolveLength(t.max_size, canvasH) || 300;
+    // S6b: the font is ALWAYS nominal Size unless it does not fit; it never
+    // exceeds nominal. The legacy max_size growth-above-nominal path is
+    // deleted (S6a removed max_size from UI/schema; renderer ignores it).
+    let maxPx = _resolveLength(t.size, canvasH);
+    if (maxPx == null) maxPx = parseFloat(getComputedStyle(h1).fontSize) || 300;
     if (_deckTextSize != null && _deckTextSize > 0) maxPx = _deckTextSize;
     // A clamped block (max_lines) cannot spend more room by growing: the
-    // clamp reports the same height at any size. Cap growth at the authored
-    // size so autosize never turns a 2-line clamp into two giant lines.
+    // clamp reports the same height at any size. Cap at the authored size.
     if (t.max_lines != null) {
         const authoredPx = _resolveLength(t.size, canvasH);
         if (authoredPx) maxPx = Math.min(maxPx, authoredPx);
@@ -1836,11 +1833,14 @@ function _fitPanelText(el, c) {
     // and a max_height, the old fit-to-panel path below is untouched.
     const maxH = _resolveLength(c && c.max_height, canvasH);
     if (maxH != null && t.max_lines == null
-            && _effectiveContainerAutosize(c)) {
+            && _containerAutosizeOn(c)) {
         _fitPanelTextGrow(el, c, t, h1, measure, canvasH, minPx, maxPx, maxH);
         return;
     }
-    let lo = Math.min(minPx, maxPx), hi = Math.max(minPx, maxPx);
+    // S6b: nominal is the cap. If nominal fits, render exactly nominal.
+    h1.style.fontSize = maxPx + "px";
+    if (measure() <= target) return;
+    let lo = Math.min(minPx, maxPx), hi = maxPx;
     while (hi - lo > 0.5) {
         const mid = (lo + hi) / 2;
         h1.style.fontSize = mid + "px";

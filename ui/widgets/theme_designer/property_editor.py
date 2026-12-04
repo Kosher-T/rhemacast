@@ -1274,8 +1274,7 @@ class ThemePropertyEditor(QWidget):
             for widget, spec, path in self._bound_widgets:
                 if spec.get("kind") == "bool" and tuple(spec.get("path", ())) == ("autosize",):
                     self._set_widget_value(widget, spec,
-                                           schema.effective_container_autosize(
-                                               self._get(tuple(path)[:-1])))
+                                           bool((self._get(tuple(path)[:-1]) or {}).get("autosize")))
                 else:
                     self._set_widget_value(widget, spec, self._get(path))
             if self._identity is not None:
@@ -1549,7 +1548,7 @@ class ThemePropertyEditor(QWidget):
             initial = self._float_default(spec)
         if kind == "bool" and spec["path"] == ("autosize",):
             # S3b: container autosize shows EFFECTIVE value; not rewritten.
-            initial = schema.effective_container_autosize(self._get(prefix))
+            initial = bool((self._get(prefix) or {}).get("autosize"))
         widget = self._make(spec, initial)
         if widget is None:
             return
@@ -3038,7 +3037,7 @@ class ThemePropertyEditor(QWidget):
             on = bool(obj.get("autosize", True))
             leaves = ("min_size", "autosize_order")
         else:
-            on = schema.effective_container_autosize(obj)
+            on = bool(obj.get("autosize"))
             leaves = ("max_width", "max_height")
         wants = {prefix + (leaf,) for leaf in leaves}
         if is_text and on and self._autosize_section is not None and not getattr(self, "_adding_autosize", False):

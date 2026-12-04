@@ -7,7 +7,6 @@ from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication
 from ui.theme_kit import PropertySection, Switch
 from ui.widgets.theme_designer import ThemePropertyEditor
-from core.theme_schema import effective_container_autosize
 
 def _app(): return QApplication.instance() or QApplication([])
 def _theme(extra=None):
@@ -43,17 +42,19 @@ def test_click_autosize_shows_rows_one_revision(qapp):
     assert _vis(t,"max_width") and _vis(t,"max_height")
     t._document.replace(before, source=object()); app.processEvents(); t.close()
 
-def test_old_file_max_set_no_key_shows_on_not_rewritten(qapp):
+def test_old_file_max_set_no_key_shows_off_not_rewritten(qapp):
+    # S6b: absent `autosize` means OFF. max set does not infer on.
     app=_app(); theme=_theme({"max_width":500}); t=_make(app,theme); _open_size(app,t); app.processEvents()
-    w,_=_find(t,"autosize"); assert w.isChecked(), "effective on when max set + no key"
-    assert _vis(t,"max_width")
-    # file unchanged after load (no autosize injected)
+    w,_=_find(t,"autosize"); assert not w.isChecked(), "absent key means off"
+    assert not _vis(t,"max_width")
     assert t._document.get(("containers",0,"autosize")) is None
     t.close()
 
-def test_effective_helper():
-    assert effective_container_autosize({}) is False
-    assert effective_container_autosize({"max_width":1}) is True
-    assert effective_container_autosize({"max_height":1}) is True
-    assert effective_container_autosize({"autosize":False,"max_width":1}) is False
-    assert effective_container_autosize({"autosize":True}) is True
+def test_explicit_key_only():
+    # S6b: effective_container_autosize deleted; read the key directly.
+    def on(obj): return bool((obj or {}).get("autosize"))
+    assert on({}) is False
+    assert on({"max_width":1}) is False
+    assert on({"max_height":1}) is False
+    assert on({"autosize":False,"max_width":1}) is False
+    assert on({"autosize":True}) is True

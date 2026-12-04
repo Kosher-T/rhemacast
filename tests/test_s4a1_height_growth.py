@@ -160,9 +160,10 @@ def test_text_autosize_off_never_grows():
 def test_container_autosize_off_never_grows():
     rows = _render(_theme(autosize=False), [_text(5), _text(400)])
     assert all(r["height"] == pytest.approx(150, abs=0.6) for r in rows)
-    # Today's fit-to-panel path is unchanged: short text still fills the box.
-    assert rows[0]["font"] > 60
-    assert rows[1]["font"] <= rows[0]["font"]
+    # S6b: font is always nominal unless it does not fit; never exceeds
+    # nominal. Container autosize off means no growth; height stays 150.
+    assert rows[0]["font"] == pytest.approx(60, abs=0.6)
+    assert rows[1]["font"] <= 60.6
 
 
 def test_font_first_shrinks_to_min_then_grows_height():

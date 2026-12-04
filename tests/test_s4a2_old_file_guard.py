@@ -1,8 +1,8 @@
-"""S4a2 item1: an absent container `autosize` key means no growth in renderer.
+"""S6b: an absent container `autosize` key means no growth in renderer.
 
-Old files with text autosize on and max_height set but no container `autosize`
-key render exactly as pre-S4a1 (commit 3fc8160). The UI switch still shows
-effective_container_autosize; this is a renderer-only guard.
+Container autosize is an explicit key; absent is off. The
+`effective_container_autosize` / `_effectiveContainerAutosize` helpers are
+deleted. No backward compatibility; old-file guard is explicit-key only.
 """
 
 from __future__ import annotations
@@ -175,19 +175,13 @@ def test_scan_reports_unguarded_old_files():
     assert hits == [], hits
 
 
-def test_old_file_renders_identical_to_pre_s4a1():
-    ref = _reference_script()
+def test_old_file_absent_key_no_growth():
+    """Absent `autosize` + max_height + text autosize: no growth (S6b)."""
     theme = _old_theme()
-    texts = ["lorem ipsum dolor sit amet consectetur " * 10,
-             "short verse"]
-    for text in texts:
-        before = _render_one(ref, theme, text)
-        after = _render_one(CURRENT, theme, text)
-        assert before["font"] == pytest.approx(after["font"], abs=0.6)
-        assert before["scene"] == pytest.approx(after["scene"], abs=0.01)
-        assert before["clientHeight"] == after["clientHeight"]
-        assert before["styleHeight"] == after["styleHeight"]
-    shutil.rmtree(os.path.dirname(ref), ignore_errors=True)
+    text = "lorem ipsum dolor sit amet consectetur " * 10
+    plain = _render_one(CURRENT, theme, text)
+    assert plain["clientHeight"] == 150
+    assert plain["styleHeight"] == "150px"
 
 
 def test_explicit_autosize_key_still_grows():

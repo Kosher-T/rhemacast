@@ -2135,8 +2135,7 @@ def _validate_container(raw: Any, index: int, *, theme_kind: str,
         # so switching back restores it.
         out_blocks["text"] = _text_defaults()
     out["blocks"] = out_blocks
-    # S3b: container autosize (reuses max_width/max_height); not rewritten
-    # when absent; effective value via effective_container_autosize.
+    # S3b/S6b: container autosize; explicit key, absent means off; not rewritten.
     if "autosize" in raw:
         out["autosize"] = coerce_bool(raw["autosize"], True,
                                       path=f"{path}.autosize", report=report)
@@ -2638,21 +2637,3 @@ def effective_opacity(obj: Any) -> float:
     if value != value:  # NaN
         return 1.0
     return max(0.0, min(1.0, value))
-
-
-def effective_container_autosize(container: Any) -> bool:
-    """S3 item2: container autosize on. Explicit `autosize` key wins; absent
-    key + (max_width or max_height set) => on; absent + no max => off.
-    Panels-only; not rewritten on load; no layout math change."""
-    if not isinstance(container, dict):
-        return False
-    if "autosize" in container:
-        v = container.get("autosize")
-        if isinstance(v, bool):
-            return v
-        if isinstance(v, str) and v.strip().lower() in ("true","false"):
-            return v.strip().lower() == "true"
-        return bool(v)
-    def _set(k):
-        return container.get(k) not in (None, "", "auto")
-    return _set("max_width") or _set("max_height")
