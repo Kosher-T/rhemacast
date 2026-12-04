@@ -1390,3 +1390,7 @@ highlight verified no change.
 NOT DONE in-session: no `_fitPanelText` growth, no bounded helper, no Chrome
 table produced, no pin verification. Renderer JS NOT modified; shared block
 untouched + byte-identical. (Findings + checklist only.)
+
+
+## Baseline table (shrink-only)
+NOT DONE: harness `tools/autosize_table.py` built; rendered `rc-cont-c1` not found in headless; no numbers produced (not invented); Chrome command printed. Not confirmed.
