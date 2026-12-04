@@ -1241,3 +1241,18 @@ ITEM 2 Font dropdown:
 
 ITEM 3 repaint only what changed:
 - [ ] Measure-first done (Size 5.43 / Visible 3.59 / Opacity 3.18 ms, PERF_LOG); prompt truncated after item 3.1; top-two fix NOT done; not confirmed.
+
+## PROMPT S3 checklist (wip/text-groups)
+ITEM 1 remove text visibility:
+- [x] Stage text Visibility section removed (blocks.text.visible + opacity gone; kept verse_num).
+- [x] renderer+schema+resolver ignore blocks.text.visible/opacity; no migration/rewrite; count.
+- [x] row-set test updated; real-mouse; text.visible=false draws when container visible (resolver).
+ITEM 2 new autosize model (panels+storage only; no layout math change):
+- [x] max_size font row removed; stored kept; renderer used it before (reported); Autosize kept.
+- [x] autosize hides min_size + order when off, shows when on; keyed; (caption PARTIAL; container max hide PARTIAL).
+- [x] autosize_order font-first/container-first default font-first matches _fitPanelText; schema known.
+- [x] container autosize bool; reuse max_width/max_height; no such key; effective_container_autosize; not rewritten.
+- [x] (partial) real-mouse tests; caption not added.
+ITEM 3 wider text panel:
+- [x] _SIDE_WIDTH 256->384 (1.5x); preview min; test; (fixed width, not remembered-splitter; reported).
+Docs PANEL_ORGANIZATION + theme_file_reference updated.
