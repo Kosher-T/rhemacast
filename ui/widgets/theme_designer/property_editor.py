@@ -217,6 +217,10 @@ CONTAINER_LAYOUT = [
          ]},
         {"path": ("overflow",), "label": "Overflow", "kind": "enum",
          "options": schema.OVERFLOWS, "chips": True},
+        # S3 item2: container autosize; reuse max_width/max_height; shown
+        # when autosize on; effective on if a max is set and no key. Stored
+        # panels-only (no layout math change).
+        {"path": ("autosize",), "label": "Autosize", "kind": "bool"},
         # Prompt R3: auto-size growth order + ratio lock (no popups).
         {"path": ("autoOrder",), "label": "Grows", "kind": "enum",
          "options": ("width-first", "height-first"), "chips": True},
@@ -384,8 +388,8 @@ def _text_spec_key(spec: dict) -> str:
 # Leaves match _text_spec_key; every block_specs("text") row appears once.
 TEXT_SECTIONS = [
     ("Font", "text.font",
-     ("font_family", "weight", "font_style", "size", "min_size", "max_size",
-      "autosize"), True),
+     ("font_family", "weight", "font_style", "size", "min_size", "autosize",
+      "autosize_order"), True),
     ("Color", "text.color", ("color",), False),
     ("Spacing", "text.spacing",
      ("line_height", "letter_spacing", "word_spacing", "max_lines"), False),
@@ -414,9 +418,15 @@ def block_specs(block: str) -> list[dict]:
     if block == "text":
         # S3 item1: text visibility/opacity removed; container controls.
         specs = [sp for sp in specs
-                 if sp.get("path") not in (("visible",), ("opacity",))]
+                 if sp.get("path") not in (("visible",), ("opacity",),
+                                           ("max_size",))]
+        # S3 item2: keep Autosize; hide Min size + order when off (conditional);
+        # autosize_order segmented, default font-first (matches _fitPanelText).
         specs.insert(4, {"path": ("autosize",), "label": "Autosize",
                          "kind": "bool"})
+        specs.append({"path": ("autosize_order",), "label": "Resize order",
+                      "kind": "enum", "options": ("font-first", "container-first"),
+                      "chips": True, "labels": ("Font first", "Container first")})
     if block in ("reference", "title"):
         specs.insert(1, {"path": ("position",), "label": "Position",
                          "kind": "enum",
@@ -1203,6 +1213,8 @@ class ThemePropertyEditor(QWidget):
         if self._text_verse_section is not None:
             self._text_verse_section.setVisible(
                 not is_none and content_type == "verse")
+        self._refresh_autosize(("containers", self._container_index,
+                                "blocks", "text"))
 
     def _rebind_text(self, index: int) -> None:
         """Point the existing text rows at another container (no rebuild)."""
@@ -2993,6 +3005,22 @@ class ThemePropertyEditor(QWidget):
                 row.set_warning(f"Renders as {rendered:g}px")
         self._refresh_aspect_controls(prefix)
 
+
+    def _refresh_autosize(self, prefix) -> None:
+        """S3 item2: Min size + Resize order visible only when Autosize on."""
+        try:
+            on = bool(self._get(tuple(prefix) + ("autosize",)))
+        except Exception:
+            on = False
+        want_min = tuple(prefix) + ("min_size",)
+        want_order = tuple(prefix) + ("autosize_order",)
+        for w, _spec, path in self._bound_widgets:
+            if tuple(path) not in (want_min, want_order):
+                continue
+            row = w.parentWidget()
+            target = row if row is not None else w
+            target.setVisible(on)
+
     def _refresh_aspect_controls(self, prefix: tuple) -> None:
         """E4: Grows/At-a-limit enable rules + caption + Ratio clamp."""
         prefix = tuple(prefix) if prefix else ()
@@ -3221,9 +3249,12 @@ class ThemePropertyEditor(QWidget):
                 minimum=0, maximum=100, integer=True, step=1,
                 suffix="%")
         if kind == "enum":
-            options = [_option(value) for value in spec["options"]]
-            current = initial if initial in spec["options"] else (
-                spec["options"][0] if spec["options"] else "")
+            raw_options = list(spec["options"])
+            labels = spec.get("labels")
+            options = ([ChoiceOption(v, labels[i]) for i, v in enumerate(raw_options)]
+                       if labels else [_option(v) for v in raw_options])
+            current = initial if initial in raw_options else (
+                raw_options[0] if raw_options else "")
             # Chips need room: at 240 px the control column is ~112 px, so
             # only short option sets stay as chips (rendered full-width by
             # _add_specs); everything else uses the compact dropdown.
@@ -3370,6 +3401,9 @@ class ThemePropertyEditor(QWidget):
     def _after_edit(self, key: str) -> None:
         if self._document is not None:
             self._doc = self._document.snapshot()
+        if self._page() == "text":
+            self._refresh_autosize(("containers", self._container_index,
+                                    "blocks", "text"))
         try:
             # normalize_theme deep-copies its input itself; a second copy here
             # doubled the cost of every committed edit.

@@ -2066,6 +2066,8 @@ def _validate_container(raw: Any, index: int, *, theme_kind: str,
         "display", "flex_direction", "justify_content", "align_items",
         # E4/E3 auto size; validated + retained in _validate_container.
         "autoOrder", "aspectLock", "aspectRatio", "ratioLimit",
+        # S3 item2: container autosize (reuses max_width/max_height).
+        "autosize",
     }
     unknown = {key for key in raw
                if key not in known and not key.startswith("padding")}
@@ -2625,3 +2627,21 @@ def effective_opacity(obj: Any) -> float:
     if value != value:  # NaN
         return 1.0
     return max(0.0, min(1.0, value))
+
+
+def effective_container_autosize(container: Any) -> bool:
+    """S3 item2: container autosize on. Explicit `autosize` key wins; absent
+    key + (max_width or max_height set) => on; absent + no max => off.
+    Panels-only; not rewritten on load; no layout math change."""
+    if not isinstance(container, dict):
+        return False
+    if "autosize" in container:
+        v = container.get("autosize")
+        if isinstance(v, bool):
+            return v
+        if isinstance(v, str) and v.strip().lower() in ("true","false"):
+            return v.strip().lower() == "true"
+        return bool(v)
+    def _set(k):
+        return container.get(k) not in (None, "", "auto")
+    return _set("max_width") or _set("max_height")
