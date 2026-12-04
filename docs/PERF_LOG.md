@@ -177,3 +177,10 @@ The 60-edit median is not a usable number: Chrome's `--virtual-time-budget`
 freezes `performance.now()` inside a synchronous task, so only the first
 render is a real wall-clock sample. No cache is added in S4a1; the cache and
 a trustworthy 60-edit timing are S4a2.
+
+Prompt S4a2 item3 (fit cache; pending owner acceptance):
+
+| Date | Action | Build / commit | Method | Before (ms) | After (ms) | Accepted by owner |
+|---|---|---|---|---|---|---|
+| 2026-12-04 | `_rcFitSearchCount`, 60 no-change `_autoFitPanels` | S4a2 `c2df82e` | Chrome `tests/test_s4a2_fit_cache.py` | n/a (no cache) | `{c0:1,c1:1,c2:2,c3:2,c4:3,c5:3}`; +0 over 60 | pending |
+| 2026-12-04 | `tools/autosize_table.py` re-run after cache | same | printed table | S4a1 tables | identical | pending |

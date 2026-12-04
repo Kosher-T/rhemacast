@@ -1447,3 +1447,14 @@ NOT DONE: harness `tools/autosize_table.py` built; rendered `rc-cont-c1` not fou
   px on y): `{l:-300,t:8,w:600,h:30}` -> `{l:-300,t:8,w:600,h:72}`, pin
   `(0,8)`. Both orders identical.
 - No case failed; no scene-pass fix needed.
+
+## S4a2 item3: fit cache + zero searches
+- `_fitCache` keyed on `text + width + nominal + minFont + max_height + order`
+  (joined `\u0001`); stores `{font, height}`. On a hit, sets cached font +
+  `_repositionAfterHeight` if height differs; no `_fitPanelTextGrowCompute`.
+- Cleared on theme change (`applyTheme` `_prevTheme !== theme` ->
+  `_clearFitCache`), not on re-render. `window._clearFitCache` exposed.
+- `window._rcFitSearchCount` counts `_fitPanelTextGrowCompute`.
+- `tests/test_s4a2_fit_cache.py`: 60 no-content-change frames `_autoFitPanels`
+  add zero; content change +1 then cached; width change +1 then cached.
+- Order rules unchanged. `_resolveScene` unchanged.
