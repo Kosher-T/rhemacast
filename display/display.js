@@ -978,7 +978,10 @@ let _deckTextSize = null;
 
 function applyTheme(theme, slideFormat) {
     if (!theme) return;
+    // S4a2: the fit cache is cleared on a theme change, not on re-render.
+    const _prevTheme = _currentTheme;
     _currentTheme = theme;
+    if (_prevTheme !== theme) _clearFitCache();
     resetTheme();
     const root = document.documentElement;
 
@@ -1682,6 +1685,9 @@ function _effectiveContainerAutosize(c) {
     return !!v;
 }
 
+let _fitCache = {};
+function _clearFitCache() { _fitCache = {}; }
+
 function _fitFontDown(setFont, fits, minPx, nominalPx) {
     // S4a1: bounded font search. At most 12 probes, 0.5 px tolerance.
     setFont(minPx);
@@ -1730,8 +1736,8 @@ function _repositionAfterHeight(c, newH) {
 }
 
 function _fitPanelTextGrow(el, c, t, h1, measure, canvasH, minPx, maxPx, maxH) {
-    // S4a1: opt-in height growth. Font has nominal + min, the box has
-    // nominal + max: the font only shrinks, the box only grows.
+    // S4a1: opt-in height growth. S4a2: cached result; font + box need no
+    // re-search when text/width/nominal/min/max_height/order are unchanged.
     let nominal = _resolveLength(t.size, canvasH);
     if (_deckTextSize != null && _deckTextSize > 0) nominal = _deckTextSize;
     if (nominal == null) {
@@ -1739,10 +1745,35 @@ function _fitPanelTextGrow(el, c, t, h1, measure, canvasH, minPx, maxPx, maxH) {
     }
     nominal = Math.min(nominal, maxPx);
     const minFont = Math.min(minPx, nominal);
-    const setFont = function (px) { h1.style.fontSize = px + "px"; };
-    const fits = function () { return measure() <= _panelFitTarget(el); };
     const order = (t.autosize_order === "container-first")
         ? "container-first" : "font-first";
+    const width = h1.clientWidth;
+    const key = [h1.textContent, width, nominal, minFont, maxH, order]
+        .join("\u0001");
+    const cached = _fitCache[key];
+    if (cached) {
+        h1.style.fontSize = cached.font + "px";
+        if (cached.height != null && cached.height !== el.offsetHeight) {
+            _repositionAfterHeight(c, cached.height);
+        }
+        return;
+    }
+    _fitPanelTextGrowCompute(el, c, h1, measure, nominal, minFont, order, maxH);
+    _fitCache[key] = {
+        font: parseFloat(getComputedStyle(h1).fontSize),
+        height: el.offsetHeight
+    };
+}
+
+function _fitPanelTextGrowCompute(el, c, h1, measure, nominal, minFont,
+                                  order, maxH) {
+    // S4a1: font has nominal + min, the box has nominal + max. Font only
+    // shrinks, box only grows. Order rules unchanged (S4a2 does not change).
+    if (typeof window !== "undefined") {
+        window._rcFitSearchCount = (window._rcFitSearchCount || 0) + 1;
+    }
+    const setFont = function (px) { h1.style.fontSize = px + "px"; };
+    const fits = function () { return measure() <= _panelFitTarget(el); };
 
     setFont(nominal);
     if (fits()) return;

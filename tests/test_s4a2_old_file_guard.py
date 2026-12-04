@@ -178,7 +178,7 @@ def test_scan_reports_unguarded_old_files():
 def test_old_file_renders_identical_to_pre_s4a1():
     ref = _reference_script()
     theme = _old_theme()
-    texts = ["lorem ipsum dolor sit amet consectetur" * 4,
+    texts = ["lorem ipsum dolor sit amet consectetur " * 10,
              "short verse"]
     for text in texts:
         before = _render_one(ref, theme, text)
@@ -194,7 +194,7 @@ def test_explicit_autosize_key_still_grows():
     """The guard only blocks an ABSENT key; explicit `autosize: true` grows."""
     theme = _old_theme()
     theme["containers"][0]["autosize"] = True
-    text = "lorem ipsum dolor sit amet consectetur" * 4
+    text = "lorem ipsum dolor sit amet consectetur " * 10
     grown = _render_one(CURRENT, theme, text)
     unguarded = _old_theme()
     plain = _render_one(CURRENT, unguarded, text)
