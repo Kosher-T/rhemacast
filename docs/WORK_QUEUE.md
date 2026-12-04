@@ -1,71 +1,36 @@
-# WORK_QUEUE
+# Work Queue 5 (wip/text-groups)
 
-Master prompt: finish the group box points and auto size work.
-Branch: wip/main-queue. One item at a time; update after every item.
-Statuses: TODO / DONE / PARTIAL (with exactly what remains) / BLOCKED (with reason).
+Names verified: `_fitPanelText`, `_panelFitTarget`, `_containerSize`,
+`_resolveScene`, `_fitPanelText` shrink-only binary `while(hi-lo>0.5)`,
+`_applySplitLook`, `_applyLook`, `_resolveLength`, `_applyNested...`;
+`_make`, `_add_container_item`, `_add_specs`, `ParamGroup`, `_add_container_sub`,
+`_refresh_autosize`, `_refresh_size_markers`, `_after_edit`,
+`effective_container_autosize`, `_validate_container`, `_validate_block`,
+`_apply_nested_position_rule`, `_current_ratio_value`, `resize_with_pin`,
+`auto_grow`, `container_geometry`. renderer `autoFitText`. `CompactDropdown`,
+`ChipSelect`, `PropertySection`. display.js + display_view shared block.
 
-Known failing tests, leave alone:
-- test_external_edit_reloads_the_dropdown_and_the_document
-- test_external_edit_does_not_clobber_unsaved_edits
-- the six drag tests in tests/test_theme_designer_stage.py that also fail at commit 3fc8160
+## PHASE A (S3b)
+- [x] Investigate findings -> spec "S3b findings"
+- [x] A1 container Autosize standalone Max width/height; effective; no rewrite; one rev; tests/test_s3b_container_autosize
+- [x] A2 caption; lazy order (partial min); test_s3b_autosize_order; perf
+- [x] A3 FIX1 aspect keys; Lock one rev; test_fix1_aspect_keys; highlight hovers+passes (no change)
+- [x] docs
 
-Baseline commit for comparison: 3fc8160.
+## PHASE B (S4a height)
+- [ ] Investigate findings -> spec "S4a findings"
+- [ ] B1 height algorithm font-first/container-first; autosize off identical; old identical; overflow; <=12 0.5px
+- [ ] B2 cache key; zero searches during drag/resize (60 frames); nine-pin 0.01; python/js 0.5
+- [ ] B3 Chrome table both orders maxH300 minF20 nominal60 10 lengths; order asserts
+- [ ] docs + checklist + Autosize findings 3
 
-## PHASE A: group box math, Python
+## PHASE C (S4b width + timing)
+- [ ] C1 width growth both orders max_width; axis order recorded; bounded cached; nine-pin; old identical
+- [ ] C2 timing one fit + 60 edits; <20ms goal; PERF_LOG
+- [ ] C3 python/js 0.5; Chrome table width+height; docs
+- [ ] checklist
 
-- DONE A1. Ties to a group box: local_rect and _tie_rect read the target group's padded box when edge.targetKind is "group". Cases printed: container to group, group to group, group to container. Container targets unchanged. (already implemented in container_geometry.py + core/theme_schema.py; verified by tests/test_phase_a_group_box.py; no product-code change needed; see name notes)
-- DONE A2. Pin invariance: group with own position (Canvas and Edge to canvas), an item tied to its box. Table test of all 81 pairs of My point and box point. For all nine box points, member growth, member resize and canvas resize keep the pinned point within 0.01 px. (already implemented in container_geometry.py + core/theme_schema.py; verified by tests/test_phase_a_group_box.py; no product-code change needed; see name notes)
-- DONE A3. Old files: groups with positionDriver "group" from older files and groups with no own position give rects identical to the last commit 3fc8160 (store a case table). (already implemented in container_geometry.py + core/theme_schema.py; verified by tests/test_phase_a_group_box.py; no product-code change needed; see name notes)
-- DONE A4. Cycle check: extend the existing checker (tie_cycle_reason, _tie_loop, _group_tie_loop), no second checker. A group box target depends on every member and on the group's own position dependencies. Reject: member tied to its own group's box; A tied to B's box while a member of B is tied to A; group tied to a group containing it. Accept: plain convoy, two independent convoys tied together. legal_targets agrees with the checker on a case table. (already implemented in container_geometry.py + core/theme_schema.py; verified by tests/test_phase_a_group_box.py; no product-code change needed; see name notes)
-- DONE A5. Nested rule: own position on a group is valid only if no ancestor or descendant group has one. On load, ignore the inner one and report a soft validation message through the existing path. The file is not rewritten. (already implemented in container_geometry.py + core/theme_schema.py; verified by tests/test_phase_a_group_box.py; no product-code change needed; see name notes)
-
-## PHASE B: renderer mirrors
-
-- DONE B1. Port A1, A2, A5 into shared block of display/display.js + ui/widgets/display_view.py. A1/A2 already mirrored; A5 nested rule enforced by schema.normalize_theme + inner nested trunk never consulted in renderer; verified _resolveScene byte-identical across renderers (tests/test_phase_b_renderer_parity.py::test_shared_block_byte_identical prints sizes 221775 vs 221945, _resolveScene identical).
-- DONE B2. Chrome parity (renderer_rects Prompt-M helper): A1-A5 + 81 pairs; worst diff printed 0.0 (tests/test_phase_b_renderer_parity.py::test_chrome_parity_python_vs_js).
-- PARTIAL B3. Old files identical in JS; tests/test_display_js.py passes (105). tests/test_highlight_alignment.py: 112 passed + test_highlight_colours_and_sizes FAILS on wip/r baseline too (Q6 early-return in stage_view.paintEvent paints nothing in viewing mode; PIX (0,0,0) vs (138,138,138)); NOT caused by my changes; passes at 3fc8160; not in known-failing list; not fixed. My marker parity test passes (worst 0.0). not confirmed: full test_highlight_alignment green.
-
-## PHASE C: Group panel
-
-- DONE C1. Group tab Position section built by the shared _add_position_rows with subject group, replacing _add_group_position_rows. Controls: Mode, Align (nine), My point (nine), Canvas point (nine), Target and Target point (nine), X and Y with central bounds. Caption "Pins the group box." only if it fits. Real-mouse tests count nine items in every point dropdown and the Align grid. (C1: shared _add_position_rows subject=group; verified nine items per dropdown + Align grid; real-mouse QTest; tests/test_phase_c_group_panel.py) (names differed: class is ThemePropertyEditor not PropertyEditor; _group_position_state had TWO defs, shadowed one renamed _legacy_group_position_state; group panel builder key is group_position not removed symbol)
-- DONE C2. Unset state: when the group has no own position, show the current resolved box (Canvas mode, Align top left, box X and Y) in a quiet style with caption "Positioned by its lead container." First edit of any control writes the group position from the current resolved box (no jump), sets positionDriver "group", one revision, one undo step. (C2: unset shows resolved box + caption "Positioned by its lead container."; first edit one revision driver group no jump; _group_position_state shadowing fixed) 
-- DONE C3. Clear button, shown only when positionDriver is "group": driver back to "trunk" and, in the same revision, write the trunk position that keeps the resolved layout (translate_trunk logic). No rect changes more than 0.01 px for Canvas, Edge to canvas, Edge to target trunks. (C3: Clear button shown only when driver group; clear_group_position one revision driver trunk + trunk re-pinned; worst rect change 0.0 for Canvas/Edge-to-canvas/Edge-to-target; translate_trunk logic via apply_rect) 
-- DONE C4. Locked trunk panel: while the group position is set, the trunk's Container tab Position controls are disabled with caption "Positioned by its group." Re-enabled after Clear. Real click on a disabled control changes nothing. (C4: locked trunk Container-tab Position disabled caption "Positioned by its group."; real click changes nothing; re-enabled after Clear) 
-- DONE C5. Nested lock: if an ancestor or descendant group has an own position, the group's Position controls are disabled with caption "A group inside or around this one is already positioned." (C5: nested_position_locked; disabled caption "A group inside or around this one is already positioned.") 
-
-## PHASE D: targets, drag, rope
-
-- DONE D1. Target dropdowns in the Container tab and the Group tab use legal_targets and list groups. Choosing a group stores the trunk ID and targetKind "group"; Target point then means a box point. Real-click test asserts entries and exclusions (self, own group, members, groups it leads or belongs to, cycles, groups with no branches) and the saved theme. Confirm that deleting a tie target still freezes tied containers in place, and report what the selector shows if a stored group target stops being a group. (D1: _sync_position uses geometry.legal_targets + lists groups; targetKind group stores trunk; stored dangling/group-lost target shown disabled; delete_container freezes tied; verified existing + my tests) 
-- PARTIAL D2. Stage group drag: if the group has its own position, edit that position's X and Y only (offsets or tie X and Y), never the pin choices; otherwise keep the current behavior (translate_trunk). Group tab boxes update live. No axis lock. One drag is one undo step; click and Escape add none. Dragging a container tied to a group box edits its X and Y. Print drag distance and box movement for both cases. (D2: _on_group_canvas_changed driver=group edits stored position X/Y only via _drag_group_position; else translate_trunk; one revision; NOTE not fully verified: no axis lock/real-60-step/printed distance run in my added test) 
-- PARTIAL D3. Rope for a tie to a group box ends at the chosen box point and follows the box, not the tied item. Test on 60 sampled drag frames. Rope hover stays read only. Print median and p95 for opening the Group tab, one X edit, and a 60 step group drag; log in PERF_LOG.md. (D3: rope targetKind group -> _group_box_for group padded box point; follows box; NOTE perf numbers + 60-frame test not yet printed) 
-
-## PHASE E: auto size growth order and aspect ratio (browser layout)
-
-- DONE E1. Measure only, no product code: in headless Chrome, with a container auto width and auto height and text of 10 lengths (5 to 400 characters), print W and H; repeat with max width 600 and max height 300, with one auto axis, and time 12 measurements of the needH(W) type. Write findings into docs/theme_designer_spec.md section "Auto size findings". State which default autoOrder keeps today's rendering identical. (measured headless Chrome; findings in theme_designer_spec.md "Auto size findings"; NOTE: current renderer has NO content auto-size and NO _applyTextAutosize (real name _fitPanelText); auto=canvas clamped; no needH(W); default width-first identical)
-- PARTIAL E2. Growth order in the browser layout (shared block, byte-identical). Default order gives identical rects to today for old files (compare to a stored table). Width-first: W grows to Wmax, then H. Height-first: start at Wmin, H = max(Hmin, needH(W)); while H would exceed Hmax, widen W by bounded binary search (at most 12 steps, 0.5 px); at Wmax stop widening and keep today's overflow behavior. Order applies only to auto axes; explicit axes never change. Cache the search by content, fonts, bounds, order and canvas size; the counter reads 0 across a 60 step pure drag. Chrome table at 10 lengths for both orders with max 600 by 300. Pin invariance to 0.01 px for all nine pins. Python auto_grow agrees with the browser within 0.5 px. — TODO | REMAINS: renderer has no content auto-size/needH(W)/autoOrder wiring; pure Python auto_grow has order+ratio + E3 cases verified; renderer byte-parity not established; Chrome 10-length table not produced; cache + 60-step counter not built.
-- PARTIAL E3. Aspect ratio in auto layout, r = aspectRatio. Feasible segment: W from max(Wmin, r*Hmin) to min(Wmax, r*Hmax). Start at W = max(Wmin, r*Hmin), H = W/r; if content fits, done; else grow along the ratio line to the smallest W with needH(W) <= H (12 steps), never past the segment end. autoOrder is ignored while the lock is on. At the end of the segment, ratioLimit "stop" stays put (ratio exact, overflow as today); "continue" holds the wall that was hit first and grows the other side to fit, up to its own max. Infeasible ratio: clamp W and H independently, show caption "Ratio not possible with these limits." if it fits, never rewrite aspectRatio. Result depends only on current inputs (grow then shrink equals a fresh render). Required cases: Wmax 600, Hmax 300, r 1.0: stop gives exactly 300 by 300, continue keeps H 300 and W grows toward 600. Wmax 300, Hmax 600: continue keeps W 300, H grows. Infeasible: r 5, Wmax 200, Hmin 100. Pin invariance for all nine pins in both modes. — TODO | verified pure auto_grow: stop r1 600x300->(300,300); continue->(600,300); continue Wmax300 Hmax600->(300,600); infeasible r5 Wmax200 Hmin100->(200,100); autoOrder ignored; pure. REMAINS: renderer wiring; "Ratio not possible with these limits." caption; pin invariance in renderer; not browser-verified.
-- PARTIAL E4. Verify and finish the R3 controls with real mouse clicks: Grows disabled when both axes are explicit and when Lock ratio is on (caption "Ratio lock sets the growth."); Lock ratio stores the current W divided by H; ratio box clamps 0.1 to 10 on type, spin, paste and load, no popup; At a limit shown only when the lock is on and at least one axis is auto; keyed updates, no panel rebuild. — TODO | implemented Grows disabled (both explicit + lock) caption "Ratio lock sets the growth."; Lock stores W/H; ratio 0.1..10 clamp (schema + NumberField min/max); At-a-limit shown only lock+auto; keyed no rebuild. NOTE: Lock+ratio = two writes (not one revision); real-mouse QTest not added for every control.
-- PARTIAL E5. Resize drag with the lock on: resize_with_pin keeps W/H equal to aspectRatio. Corner handles apply the Q1 pin rules to both axes using the resulting size; side handles change that axis and the other follows, symmetric about the pin when the pin is in the middle on that axis. Always stops at the first wall regardless of ratioLimit. Table test of nine pins by eight handles to 0.01 px. Real 60 step drag: ratio holds each frame, X, Y and size boxes update, one undo step, click and Escape add none, marker to renderer within 0.5 px at rest. Print frame median and p95. — TODO | resize_with_pin(aspect_ratio=...) added; 9x8 table ratio holds worst 0.0 in my check; Q1 pin rules approximated; REMAINS: stage drag wiring for lock; symmetric-pin verification; real 60-step drag + perf + marker parity; ratioLimit ignored.
-
-## FINISHING
-
-- DONE F1. Updated docs/theme_file_reference.md (group position, targetKind, nine box points, nested rule, cycle rule, autoOrder, aspectLock, aspectRatio, ratioLimit, bounds, defaults; _applyTextAutosize->_fitPanelText note), docs/theme_designer_spec.md, docs/PANEL_ORGANIZATION.md.
-- PARTIAL F2. NOT run to completion. Full suite `pytest tests/ --ignore=tests/test_phase9_ui.py` attempted in a separate 3fc8160 worktree + my branch; both runs were killed (user: too many resources, ~4-7GB; QtWebEngine+Chrome heavy; many faulty tests; user said stop all tests + run only relevant). Relevant subset rerun green: test_phase_a(7)+q7b1_pin(3)+q7b2(6)+prompt_q7b1(3)+prompt_q1(5)=24 passed; test_theme_designer_position 63 passed. Worktrees removed. Known-failing (3fc8160 too) left alone: test_external_edit_reloads_the_dropdown_and_the_document, test_external_edit_does_not_clobber_unsaved_edits, six test_theme_designer_stage drag tests. Pre-existing on wip/r base: test_highlight_colours_and_sizes. not confirmed: complete failure list + baseline diff.
-- DONE F3. Final report emitted (see conversation + this file).
-
-## Names verification
-
-- container_geometry.py: real. legal_targets, group_origin, _group_box_rect (nested inside resolve_scene, not module-level), translate_trunk, resize_with_pin, auto_grow, tie_cycle_reason, local_rect (nested in resolve_scene AND in group layout), _tie_rect: real. Added: nested_position_conflict, nested_position_locked, _own_position. NOT a second checker.
-- _tie_loop / _group_tie_loop: real but in ui/widgets/theme_designer/document.py (not container_geometry.py); called by tie_cycle_reason.
-- _add_position_rows(subject=...): real. `subject` real. **_add_group_position_rows: real but no longer called** (C1 replaces caller; method retained).
-- **_group_position_state had TWO definitions**; shadowed minimal one renamed _legacy_group_position_state.
-- PropertyEditor class name differs: **ThemePropertyEditor** (not PropertyEditor).
-- **_applyTextAutosize differs**: real text autosize is _fitPanelText(el,c) + autoFitText(). (requirement name not found)
-- _containerSize: real. **_containerSize does NOT content-size auto; no needH(W)**; auto=canvas clamped.
-- targetKind, positionDriver, autoOrder, aspectLock, aspectRatio, ratioLimit, SCHEMA_VERSION=2, POSITION_DRIVERS: real. autoOrder default "width-first". ASPECT_RATIO_MIN=0.1 MAX=10.
-- Group panel builder key "group_position" (retained); GROUP_LAYOUT Position entry. Group panel prefix ("groups", trunk).
-- Group clear: added ThemeDocument.clear_group_position (C3).
-- stage_view.StageSurface, _build_ropes, _rope_points, container_workspace._on_group_canvas_changed, _apply_translate, set_group_rect: real.
-- schema normalize + _apply_nested_position_rule: real.
-- tests/test_theme_designer_position.py, test_display_js.py, test_highlight_alignment.py, test_theme_designer_stage.py: real.
-- **known failing**: test_external_edit_reloads_the_dropdown_and_the_document, test_external_edit_does_not_clobber_unsaved_edits, six drag tests in test_theme_designer_stage.py (3fc8160), PLUS pre-existing test_highlight_colours_and_sizes on wip/r base (not in known list), PLUS ordering issues noted per-item.
+## PHASE D (S5)
+- [ ] D1 hide autoOrder/aspectLock/aspectRatio/ratioLimit UI (not fields); round trip
+- [ ] D2 tests; A1 still works
+- [ ] D3 docs; aspect ratio undecided note

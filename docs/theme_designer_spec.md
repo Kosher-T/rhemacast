@@ -1338,3 +1338,19 @@ not confirmed); findings above from code reading; no S4 code written.**
 - [x] ITEM2 caption; order lazy; autosize switch; test_s3b_autosize_order; keyed; no rebuild. (min_size built; order lazy.)
 - [x] ITEM3 FIX1 aspectLock/aspectRatio/ratioLimit survive; Lock one revision; test_fix1_aspect_keys; highlight hovers+passes.
 - [x] no renderer/layout math; display.js/display_view byte-identical; docs.
+
+## S3b findings (S3b investigate-first; names confirmed; verified S5 queue)
+See WORK_QUEUE.md. `_add_container_item` nested `ParamGroup` Max moved;
+`_make` bool; `effective_container_autosize`; `_refresh_autosize`;
+`_apply_nested_position_rule`. FIX1 verified `tests/test_fix1_aspect_keys.py`;
+highlight verified no change.
+
+## S4a findings (S4a investigate-first; names confirmed)
+- `_fitPanelText(el,c)`, `autoFitText`, `_panelFitTarget`, `_containerSize`,
+  `_resolveScene`, `_resolveLength`, `_applySplitLook`. `_containerSize` no
+  content. pins applied in `_resolveScene` after sizing. effective autosize/
+  min_size/max_* read from `_authoredBlock(c,"text")` + `c`. `_fitPanelText`
+  reads `t.autosize`,`t.min_size`,`t.max_size`; NOT `autosize_order`;
+  container `autosize`/`max_height` not read; `_deckTextSize`,`max_lines`.
+- cache could live module-level `_fitCache` reset on theme change (not
+  implemented S4a findings only).
