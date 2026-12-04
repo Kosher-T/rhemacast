@@ -184,3 +184,9 @@ Prompt S4a2 item3 (fit cache; pending owner acceptance):
 |---|---|---|---|---|---|---|
 | 2026-12-04 | `_rcFitSearchCount`, 60 no-change `_autoFitPanels` | S4a2 `c2df82e` | Chrome `tests/test_s4a2_fit_cache.py` | n/a (no cache) | `{c0:1,c1:1,c2:2,c3:2,c4:3,c5:3}`; +0 over 60 | pending |
 | 2026-12-04 | `tools/autosize_table.py` re-run after cache | same | printed table | S4a1 tables | identical | pending |
+
+Prompt S6b (nominal is the cap; pending owner acceptance):
+
+| Date | Action | Build / commit | Method | Before (ms) | After (ms) | Accepted by owner |
+|---|---|---|---|---|---|---|
+| 2026-12-04 | 60 nominal-size edits (size 40..90px), no content change | S6b uncommitted | Chrome `tools/autosize_table.py`; `performance.now()`, forced layout | n/a | font-first p95 5.8; container-first p95 10.1; median 0.0 (virtual clock) | pending |

@@ -1458,3 +1458,20 @@ NOT DONE: harness `tools/autosize_table.py` built; rendered `rc-cont-c1` not fou
 - `tests/test_s4a2_fit_cache.py`: 60 no-content-change frames `_autoFitPanels`
   add zero; content change +1 then cached; width change +1 then cached.
 - Order rules unchanged. `_resolveScene` unchanged.
+
+## S6b: nominal is the cap
+- Font == nominal Size unless it does not fit; never exceeds nominal. `t.size`
+  (or deck `_deckTextSize`) is `maxPx`; `maxPx` = nominal. 
+- font-first / container-first rules unchanged. `_fitPanelTextGrow` no longer
+  caps nominal by `max_size`. `_fitPanelText` shrink-only `hi=nominal`; if
+  nominal fits, render exactly nominal.
+- Deleted legacy `max_size` growth in `_fitPanelText`. Renderer ignores
+  `t.max_size`. `--rc-text-max-size` no longer influences `_fitPanelText`.
+- Deleted `_effectiveContainerAutosize` (renderer) and
+  `effective_container_autosize` (Python). Container autosize = explicit
+  `autosize` key; absent = off. UI `_refresh_autosize` / `_set_widget_value`
+  read `bool(obj.get("autosize"))`. 
+- Container autosize explicit; absent means no growth. `_containerAutosizeOn`.
+- NOT DONE: `max_size` not removed from `core/theme_schema.py`; `S6a` not in
+  this branch. Bundled `max_size` not rewritten. `autoFitText` legacy single-
+  container path not fully unified. S6a findings section not present.

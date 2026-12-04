@@ -93,12 +93,13 @@ window.__run = async function () {
   const th = window.__timing_theme;
   const baseText = window.__timing_text;
   const times = [];
+  const edit = JSON.parse(JSON.stringify(th));  // 60 nominal-size edits
   for (let i = 0; i < 61; i++) {
-    applyTheme(th);
+    edit.containers[0].blocks.text.size = (40 + (i % 51)) + "px";  // 40..90
+    applyTheme(edit);
     const t0 = performance.now();
-    handlePayload({action: "display", theme_data: th, kind: "scripture",
-                   text: baseText + " " + (i % 7),
-                   reference: "John 11:35", translation: ""},
+    handlePayload({action: "display", theme_data: edit, kind: "scripture",
+                   text: baseText, reference: "John 11:35", translation: ""},
                   true);
     const el = document.getElementById("rc-cont-c1");
     if (el) el.clientHeight;  // force layout before stopping the clock
@@ -243,7 +244,7 @@ def main() -> int:
         median = ordered[len(ordered) // 2]
         p95 = ordered[min(len(ordered) - 1, int(len(ordered) * 0.95))]
         print(f"TIMING {order}: first {times[0]:.1f} ms, "
-              f"60 edits median {median:.1f} ms, p95 {p95:.1f} ms")
+              f"60 nominal-size edits median {median:.1f} ms, p95 {p95:.1f} ms")
     shots = ROOT / "docs/screenshots/s4a1"
     shots.mkdir(parents=True, exist_ok=True)
     for order in ORDERS:
