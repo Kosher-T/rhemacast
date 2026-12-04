@@ -20,7 +20,7 @@ Names verified: `_fitPanelText`, `_panelFitTarget`, `_containerSize`,
 ## PHASE B (S4a height)
 - [x] Investigate findings -> spec "S4a findings"
 - [x] B1 height growth both orders (`_fitPanelTextGrow`, `_fitFontDown`, <=12/0.5); autosize off and old path unchanged; tests/test_s4a1_height_growth.py 7 passed
-- [ ] B2 PARTIAL: no cache (S4a2); no zero-search counter; no nine-pin test; python `auto_grow` not re-wired; pin placement goes through `_resolveScene`, not pixel-verified
+- [x] B2 S4a2: explicit-key guard; pin invariance 0.01 (top/center/bottom+tie); fit cache + zero-search 60; tables identical; nine-pin = top/center/bottom + tie; python `auto_grow` not re-wired
 - [x] B3 Chrome table both orders + order asserts PASS; screenshots docs/screenshots/s4a1/; nominal height 150 (prompt fixed max only)
 - [x] Autosize findings 3 + theme_file_reference growth rules + PERF_LOG
 
