@@ -1865,6 +1865,12 @@ def _validate_block(block_id: str, raw: Any, *, path: str,
         if "autosize" in raw:
             put("autosize", coerce_bool(raw["autosize"], True,
                                         path=f"{path}.autosize", report=report))
+        # S3 item2: resize order; default font-first (matches _fitPanelText);
+        # max_size stays in file but is ignored; no rewrite on load.
+        if "autosize_order" in raw:
+            put("autosize_order", coerce_enum(
+                raw["autosize_order"], ("font-first", "container-first"),
+                "font-first", path=f"{path}.autosize_order", report=report))
         # Verse numbers are a sub-style of the verse text, not a block of
         # their own (docs/theme_file_reference.md §4.2).
         if "verse_num" in raw:
