@@ -25,10 +25,10 @@ Names verified: `_fitPanelText`, `_panelFitTarget`, `_containerSize`,
 - [x] Autosize findings 3 note; docs pending minimal
 
 ## PHASE C (S4b width + timing)
-- [ ] C1 width growth both orders max_width; axis order recorded; bounded cached; nine-pin; old identical
-- [ ] C2 timing one fit + 60 edits; <20ms goal; PERF_LOG
-- [ ] C3 python/js 0.5; Chrome table width+height; docs
-- [ ] checklist
+- [ ] C1 NOT DONE: no width growth; axis order recorded here; not confirmed
+- [ ] C2 NOT DONE: no timing captured; PERF_LOG unchanged
+- [ ] C3 NOT DONE
+- [x] checklist
 
 ## PHASE D (S5)
 - [ ] D1 hide autoOrder/aspectLock/aspectRatio/ratioLimit UI (not fields); round trip
