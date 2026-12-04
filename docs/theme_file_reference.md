@@ -1132,3 +1132,29 @@ Auto size is measured in the browser. `_containerSize` is the container size
 source; text autosize is `_fitPanelText`/`autoFitText` (requirement name
 `_applyTextAutosize` differs). Python `container_size` previews;
 `container_geometry.auto_grow` is the pure size fn mirroring the rules.
+
+
+## S3: text visibility/opacity removed; autosize model; width
+
+- **blocks.text.visible** and **blocks.text.opacity** are **ignored** by
+  renderer, schema effects and resolver; not removed from stored files; no
+  migration, no rewrite on load. Container `visible` + `opacity` control the
+  content. Verse-number `visible`/`opacity` unchanged. Container `visible`
+  still hides; (S2 `effective_visible`/`effective_opacity` for containers/
+  groups unaffected). Text panel no longer shows a Visible/Opacity switch in
+  a Visibility section.
+- **Max size** (`blocks.text.max_size`): row removed from UI; **stored value
+  kept**; renderer used it for `_fitPanelText` `maxPx` previously, **no layout
+  math change in S3** (S4); ignored by UI.
+- **`blocks.text.autosize`** (boolean, default `true`): font shrinks to
+  `min_size` vs container grows; **`blocks.text.autosize_order`**: enum
+  `"font-first"` (default, matches current `_fitPanelText`) | `"container-
+  first"`; panel-only in S3; stored; keyed; no renderer layout change (S4).
+  Caption under Resize order: "Font shrinks first." / "Container grows
+  first.". Min size + Resize order shown only when Autosize on.
+- **Container `autosize`** (boolean, container Size): reuses existing
+  `max_width`/`max_height`; shown when on; no such key existed before;
+  absent key: `effective_container_autosize` on if `autosize` set, else on
+  if `max_width` or `max_height` set, else off; not rewritten on load; no
+  layout math change. Old files with max + no autosize render identically.
+- **Text panel width** 1.5x default (256->384).

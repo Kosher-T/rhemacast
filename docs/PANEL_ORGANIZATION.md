@@ -611,7 +611,7 @@ bar beside the Stage changed.
 ### Stage text panel sections (S1)
 
 The Stage bar text panel groups its `blocks.text.*` / `blocks.body.*` rows
-into seven collapsible **`PropertySection`** Tier-1 headings (same component,
+into six collapsible **`PropertySection`** Tier-1 headings (same component,
 look and remembered open state as the left pane; key namespace
 `ui.designer.panel.container`, `text.*` keys). No row is added, removed or
 re-valued; only which section it sits in changes. Cold sections build their
