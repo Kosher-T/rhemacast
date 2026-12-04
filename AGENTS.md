@@ -154,3 +154,8 @@ Shutdown cascade: poison pills pushed through Queue A → B → DB queue.
 - Maintain `docs/PERF_LOG.md`. Every time you take a measurement, add a row. Never skip this. When an optimization brings an action under its target, and the owner has accepted the result, also record what the action was doing wrong (the cause, in one or two lines). Do not record causes for fixes the owner has not accepted.
 
 The real window runs about 2x slower than the offscreen Qt harness. Judge targets with that factor, and report harness numbers as measured, not scaled.
+
+## Backward compatibility
+
+- The app is not deployed. No backward compatibility is needed unless Kosher says so in the prompt. Delete compatibility code instead of working around it. Rewrite bundled themes, tests/fixtures and data to the new model. SCHEMA_VERSION stays 2.
+- If an item cannot be finished, write NOT DONE with the reason and move to the next item. Do not stop the run.
