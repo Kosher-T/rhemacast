@@ -2135,6 +2135,11 @@ def _validate_container(raw: Any, index: int, *, theme_kind: str,
         # so switching back restores it.
         out_blocks["text"] = _text_defaults()
     out["blocks"] = out_blocks
+    # S3b: container autosize (reuses max_width/max_height); not rewritten
+    # when absent; effective value via effective_container_autosize.
+    if "autosize" in raw:
+        out["autosize"] = coerce_bool(raw["autosize"], True,
+                                      path=f"{path}.autosize", report=report)
     # Prompt R: auto-size growth order + aspect lock. Additive optional;
     # SCHEMA_VERSION stays 2; old files identical. aspectRatio = W/H.
     out["autoOrder"] = coerce_enum(raw.get("autoOrder", "width-first"),

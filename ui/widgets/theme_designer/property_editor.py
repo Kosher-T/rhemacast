@@ -201,9 +201,6 @@ CONTAINER_LAYOUT = [
          "sub": [
              {"path": ("min_width",), "label": "Min", "kind": "length",
               "units": ["px", "%"], "placeholder": "Unset"},
-             {"path": ("max_width",), "label": "Max", "kind": "length",
-              "units": ["px", "%"], "nullable": True,
-              "placeholder": "Unset"},
          ]},
         {"path": ("height",), "label": "Height", "kind": "length",
          "units": ["px", "%"], "keywords": ("auto",), "placeholder": "auto",
@@ -211,16 +208,17 @@ CONTAINER_LAYOUT = [
          "sub": [
              {"path": ("min_height",), "label": "Min", "kind": "length",
               "units": ["px", "%"], "placeholder": "Unset"},
-             {"path": ("max_height",), "label": "Max", "kind": "length",
-              "units": ["px", "%"], "nullable": True,
-              "placeholder": "Unset"},
          ]},
         {"path": ("overflow",), "label": "Overflow", "kind": "enum",
          "options": schema.OVERFLOWS, "chips": True},
-        # S3 item2: container autosize; reuse max_width/max_height; shown
-        # when autosize on; effective on if a max is set and no key. Stored
-        # panels-only (no layout math change).
+        # S3b: container autosize; standalone Max width/height under it
+        # (moved out of Width/Height subs); shown when on; effective value;
+        # not rewritten; no layout math change. Reuses max_width/max_height.
         {"path": ("autosize",), "label": "Autosize", "kind": "bool"},
+        {"path": ("max_width",), "label": "Max width", "kind": "length",
+         "units": ["px", "%"], "nullable": True, "placeholder": "Unset"},
+        {"path": ("max_height",), "label": "Max height", "kind": "length",
+         "units": ["px", "%"], "nullable": True, "placeholder": "Unset"},
         # Prompt R3: auto-size growth order + ratio lock (no popups).
         {"path": ("autoOrder",), "label": "Grows", "kind": "enum",
          "options": ("width-first", "height-first"), "chips": True},
@@ -1269,7 +1267,12 @@ class ThemePropertyEditor(QWidget):
                 if len(path) > 1 and path[0] == "containers":
                     path[1] = self._container_index
             for widget, spec, path in self._bound_widgets:
-                self._set_widget_value(widget, spec, self._get(path))
+                if spec.get("kind") == "bool" and tuple(spec.get("path", ())) == ("autosize",):
+                    self._set_widget_value(widget, spec,
+                                           schema.effective_container_autosize(
+                                               self._get(tuple(path)[:-1])))
+                else:
+                    self._set_widget_value(widget, spec, self._get(path))
             if self._identity is not None:
                 self._identity.set_current(self.container_id())
             self._sync_type_block()
@@ -1539,6 +1542,9 @@ class ThemePropertyEditor(QWidget):
         initial = self._get(path)
         if initial is None and kind == "float":
             initial = self._float_default(spec)
+        if kind == "bool" and spec["path"] == ("autosize",):
+            # S3b: container autosize shows EFFECTIVE value; not rewritten.
+            initial = schema.effective_container_autosize(self._get(prefix))
         widget = self._make(spec, initial)
         if widget is None:
             return
@@ -3004,18 +3010,23 @@ class ThemePropertyEditor(QWidget):
             else:
                 row.set_warning(f"Renders as {rendered:g}px")
         self._refresh_aspect_controls(prefix)
-
+        if self._page() == "container" and self._container_prefixes:
+            self._refresh_autosize(tuple(self._container_prefixes[0]))
 
     def _refresh_autosize(self, prefix) -> None:
-        """S3 item2: Min size + Resize order visible only when Autosize on."""
-        try:
-            on = bool(self._get(tuple(prefix) + ("autosize",)))
-        except Exception:
-            on = False
-        want_min = tuple(prefix) + ("min_size",)
-        want_order = tuple(prefix) + ("autosize_order",)
+        """S3b: keyed visibility; no rebuild. Text (min_size+Resize order)
+        OR container (max_width+max_height) shown only when Autosize on."""
+        prefix = tuple(prefix)
+        obj = self._get(prefix) if isinstance(self._get(prefix), dict) else {}
+        if prefix[-1:] == ("text",) or (len(prefix) >= 1 and prefix[-1] == "text"):
+            on = bool(obj.get("autosize", True))
+            leaves = ("min_size", "autosize_order")
+        else:
+            on = schema.effective_container_autosize(obj)
+            leaves = ("max_width", "max_height")
+        wants = {prefix + (leaf,) for leaf in leaves}
         for w, _spec, path in self._bound_widgets:
-            if tuple(path) not in (want_min, want_order):
+            if tuple(path) not in wants:
                 continue
             row = w.parentWidget()
             target = row if row is not None else w
@@ -3404,6 +3415,8 @@ class ThemePropertyEditor(QWidget):
         if self._page() == "text":
             self._refresh_autosize(("containers", self._container_index,
                                     "blocks", "text"))
+        elif self._page() == "container":
+            self._refresh_autosize(("containers", self._container_index))
         try:
             # normalize_theme deep-copies its input itself; a second copy here
             # doubled the cost of every committed edit.
