@@ -219,15 +219,19 @@ CONTAINER_LAYOUT = [
          "units": ["px", "%"], "nullable": True, "placeholder": "Unset"},
         {"path": ("max_height",), "label": "Max height", "kind": "length",
          "units": ["px", "%"], "nullable": True, "placeholder": "Unset"},
-        # Prompt R3: auto-size growth order + ratio lock (no popups).
+        # S5 D1: hide these four in UI; fields kept; not rewritten. Kept
+        # built but setVisible(False) so schema round trip + code refs intact.
         {"path": ("autoOrder",), "label": "Grows", "kind": "enum",
-         "options": ("width-first", "height-first"), "chips": True},
-        {"path": ("aspectLock",), "label": "Lock ratio", "kind": "bool"},
+         "options": ("width-first", "height-first"), "chips": True,
+         "s5_hidden": True},
+        {"path": ("aspectLock",), "label": "Lock ratio", "kind": "bool",
+         "s5_hidden": True},
         {"path": ("aspectRatio",), "label": "Ratio", "kind": "number",
          "minimum": schema.ASPECT_RATIO_MIN, "maximum": schema.ASPECT_RATIO_MAX,
-         "step": 0.1},
+         "step": 0.1, "s5_hidden": True},
         {"path": ("ratioLimit",), "label": "At a limit", "kind": "enum",
-         "options": ("stop", "continue"), "chips": True},
+         "options": ("stop", "continue"), "chips": True, "s5_hidden": True},
+
     ]},
     # Position is a compound control (mode switch, pin grid, pin fields), so it
     # builds its own rows instead of naming one spec per key. Same tier rules:
@@ -1555,6 +1559,8 @@ class ThemePropertyEditor(QWidget):
         self._field_widgets[tuple(path)] = widget
         if isinstance(widget, NumberField):
             self._field_widgets[tuple(path)] = widget
+        if spec.get("s5_hidden"):
+            row.setVisible(False)  # S5 D1: hidden; field + stored key intact
         leaf = str(spec["path"][-1])
         if leaf in _SIZE_LEAVES:
             self._size_rows[leaf] = row
@@ -1595,6 +1601,8 @@ class ThemePropertyEditor(QWidget):
         self._field_widgets[tuple(path)] = widget
         if isinstance(widget, NumberField):
             self._field_widgets[tuple(path)] = widget
+        if spec.get("s5_hidden"):
+            row.setVisible(False)  # S5 D1: hidden; field + stored key intact
         leaf = str(spec["path"][-1])
         if leaf in _SIZE_LEAVES:
             self._size_rows[leaf] = row
