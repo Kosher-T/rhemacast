@@ -1422,3 +1422,17 @@ NOT DONE: harness `tools/autosize_table.py` built; rendered `rc-cont-c1` not fou
   is injected because max_height already clamps a canvas-pinned box today.
 - Table: nominal height 150 was chosen because the prompt fixes max_height
   300 but not the nominal; with nominal 300 there is no room to grow.
+
+## S4a2 item1: old-file guard
+- Scan of bundled `themes`, `tests/fixtures`, `data` for containers with text
+  autosize on + `max_height` set + no container `autosize` key: NO MATCHES
+  (`UNGUARDED OLD FILES []`). No file list to print.
+- Decision: renderer height growth requires an EXPLICIT `container.autosize`
+  key. Absent key means no growth. UI `effective_container_autosize` still
+  shows the switch on for an absent key + max; that is a display effect.
+- `_effectiveContainerAutosize` (renderer) now returns true only when
+  `hasOwnProperty('autosize')` and the value is truthy. The absent+max clause
+  was removed. `core.theme_schema.effective_container_autosize` unchanged.
+- `tests/test_s4a2_old_file_guard.py`: synthetic pre-S4a1 old file renders
+  identical rect + font px to pre-S4a1 `3fc8160`; on pre-guard `4a30b85` the
+  same test fails (height 168 vs 150).
