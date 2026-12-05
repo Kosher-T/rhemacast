@@ -106,10 +106,11 @@ def test_panel_edit_moves_overlay_without_focus_change(qapp, monkeypatch):
 
 def test_no_overlay_traffic_when_rect_unchanged(qapp, monkeypatch):
     tab = _tab(qapp, monkeypatch, _theme(text_autosize=False))
-    calls = []
-    tab._workspace._on_canvas_preview = lambda *a, **k: calls.append(a)
+    before = tab._workspace._overlay_update_count
     rect = {"c1": {"x": 0, "y": 0, "width": 400, "height": 150}}
     tab._workspace._on_grown_rects(rect)
     tab._workspace._on_grown_rects(rect)  # identical again
-    assert len(calls) == 1, calls
+    # S8: the painted rect is overlay-only, so an update is counted on the
+    # workspace instead of being re-emitted as a preview theme change.
+    assert tab._workspace._overlay_update_count - before == 1
     tab.close()

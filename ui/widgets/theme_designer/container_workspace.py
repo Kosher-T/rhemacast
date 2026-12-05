@@ -69,6 +69,10 @@ class ContainerWorkspace(QWidget):
         self._theme: dict = {}
         self._selected_id = ""
         self._syncing = False
+        # S8: the renderer's painted rects (design px). Overlay-only: they
+        # never enter the document, so a paint cannot feed back as an edit.
+        self._painted_rects: dict[str, tuple] = {}
+        self._overlay_update_count = 0
 
         root = QHBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
@@ -145,6 +149,8 @@ class ContainerWorkspace(QWidget):
     def _refresh_from_document(self, selected_id: str = "") -> None:
         self._theme = (self._document.snapshot()
                        if self._document is not None else {})
+        # Painted rects belong to one theme; edits keep them for the one
+        # frame until the next report, a replaced document drops them.
         ids = self._ids()
         self._selected_id = (selected_id if selected_id in ids else
                              (self._selected_id if self._selected_id in ids
@@ -159,6 +165,8 @@ class ContainerWorkspace(QWidget):
     def _on_document_replaced(self, source) -> None:
         if self._syncing:
             return
+        self._painted_rects = {}
+        self._last_renderer_rects = {}
         self._refresh_from_document()
 
     def theme(self) -> dict:
@@ -242,14 +250,21 @@ class ContainerWorkspace(QWidget):
         # One scene pass: a tied box is drawn where its target puts it, and a
         # group-driven trunk is drawn where its group position puts it.
         scene = geometry.resolve_scene(containers, size, styles=self._groups())
+        painted = getattr(self, "_painted_rects", {})
         boxes = []
         for container in containers:
             if not isinstance(container, dict):
                 continue
-            rect = scene.get(str(container.get("id", ""))) \
-                or geometry.container_rect(container, size)
+            cid = str(container.get("id", ""))
+            rect = scene.get(cid) or geometry.container_rect(container, size)
+            # S8: the renderer's grown rect wins. The overlay must show the
+            # frame OBS shows, not the stored nominal height.
+            shape = painted.get(cid)
+            if shape is not None:
+                rect = {"x": shape[0], "y": shape[1],
+                        "width": shape[2], "height": shape[3]}
             boxes.append(ContainerBox(
-                id=str(container.get("id", "")),
+                id=cid,
                 label=str(container.get("label", "")),
                 x=float(rect["x"]), y=float(rect["y"]),
                 width=float(rect["width"]), height=float(rect["height"]),
@@ -348,24 +363,34 @@ class ContainerWorkspace(QWidget):
                 return
 
     def _on_grown_rects(self, rects: dict) -> None:
-        """S7a: keyed painted rects from the renderer move the overlay only
-        when they change; no rebuild, one update per delivered frame."""
+        """S7a/S8: keyed painted rects from the renderer move the overlay only
+        when they change; no rebuild, one update per delivered frame.
+
+        The rect is overlay-only: writing it into ``_theme`` would make the
+        overlay feed a grown height back into the preview as an edit, and the
+        next panel edit would reset it. Stored values stay untouched.
+        """
         if not isinstance(rects, dict):
             return
         last = getattr(self, "_last_renderer_rects", {})
+        changed = False
+        painted: dict[str, tuple] = {}
         for cid, rect in rects.items():
             if not isinstance(rect, dict):
                 continue
-            shape = (rect.get("x"), rect.get("y"),
-                     rect.get("width"), rect.get("height"))
-            if last.get(cid) == shape:
+            shape = (float(rect.get("x") or 0.0),
+                     float(rect.get("y") or 0.0),
+                     float(rect.get("width") or 0.0),
+                     float(rect.get("height") or 0.0))
+            painted[str(cid)] = shape
+            if last.get(str(cid)) == shape:
                 continue
-            last[cid] = shape
-            self._on_canvas_preview(str(cid), {
-                "x": shape[0], "y": shape[1],
-                "width": shape[2], "height": shape[3],
-            })
-        self._last_renderer_rects = last
+            changed = True
+        self._last_renderer_rects = dict(painted)
+        self._painted_rects = painted
+        if changed:
+            self._overlay_update_count += 1
+            self._sync_canvas()
 
     def _on_canvas_preview(self, container_id: str,
                            rect: dict[str, Any]) -> None:

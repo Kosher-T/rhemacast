@@ -124,6 +124,11 @@ class ThemePreview(QWidget):
             )
             layout.addWidget(self._ar, 1)
 
+    def request_grown_rects(self) -> None:
+        """S8: forward the painted-rect request to the page. The tab checks
+        this method with hasattr; without it the channel never ran."""
+        self._view.request_grown_rects()
+
     def _resolved_theme(self, theme_data: dict) -> dict:
         """Resolve a raw v2 theme for display without mutating the document."""
         if not isinstance(theme_data, dict):

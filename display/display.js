@@ -535,7 +535,9 @@ function _sceneRect(c) {
 function reportGrownRects() {
     // S7a: the one JS-to-Python channel for painted geometry. Python asks
     // after a render; only scene rects that differ from the last push move
-    // the overlay (keyed there).
+    // the overlay (keyed there). S8: the paint serial and the dirty flag let
+    // Python tell "painted" from "still queued", so the overlay lands after
+    // the frame that carries the change, never before it.
     const out = {};
     const all = (_currentAllContainers && _currentAllContainers.length)
         ? _currentAllContainers : _currentContainers;
@@ -544,7 +546,8 @@ function reportGrownRects() {
         if (r) out[String(c.id)] = {x: r.left, y: r.top,
                                     width: r.width, height: r.height};
     });
-    return JSON.stringify(out);
+    return JSON.stringify({serial: _rcPaintSerial, dirty: _rcDirty,
+                           rects: out});
 }
 
 function _containerSize(c, canvasW, canvasH) {
@@ -1422,6 +1425,7 @@ let _rcHeartbeat = 0;
 let _rcActivePaints = 0;
 let _rcIdlePaints = 0;
 let _rcIdleTicks = 0;
+let _rcPaintSerial = 0;
 
 function _rcPreviewActive() {
     return typeof window !== "undefined" && !!window.__RC_PREVIEW;
@@ -1434,6 +1438,7 @@ function _rcClock() {
 
 function _rcPaint() {
     if (_rcLiveTheme === null) return;
+    _rcPaintSerial += 1;
     _rcDirty = false;
     _rcLastPaint = _rcClock();
     applyTheme(_rcLiveTheme, _rcLiveFormat);
@@ -1829,11 +1834,12 @@ function _fitPanelText(el, c) {
         return h1.offsetHeight + margin + (ref ? ref.offsetHeight : 0)
             + (ref ? gap : 0);
     };
-    // S4a1: height growth is opt-in. Without an effective container autosize
-    // and a max_height, the old fit-to-panel path below is untouched.
-    const maxH = _resolveLength(c && c.max_height, canvasH);
-    if (maxH != null && t.max_lines == null
-            && _containerAutosizeOn(c)) {
+    // S4a1: height growth is opt-in. S8: with Autosize on and no Max height,
+    // the canvas is the bound, so a freshly created container grows without
+    // the operator having to type a limit first.
+    let maxH = _resolveLength(c && c.max_height, canvasH);
+    if (maxH == null) maxH = canvasH;
+    if (t.max_lines == null && _containerAutosizeOn(c)) {
         _fitPanelTextGrow(el, c, t, h1, measure, canvasH,
                           t.autosize === false ? maxPx : minPx,
                           maxPx, maxH, t.autosize !== false);

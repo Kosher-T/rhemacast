@@ -2,7 +2,7 @@ import json
 import logging
 
 from core.animation_registry import runtime_defaults_js
-from PyQt6.QtCore import QUrl, Qt, pyqtSignal
+from PyQt6.QtCore import QTimer, QUrl, Qt, pyqtSignal
 from PyQt6.QtGui import QColor
 from PyQt6.QtWebEngineWidgets import QWebEngineView
 from PyQt6.QtWebEngineCore import QWebEnginePage, QWebEngineSettings
@@ -820,7 +820,9 @@ function _sceneRect(c) {
 function reportGrownRects() {
     // S7a: the one JS-to-Python channel for painted geometry. Python asks
     // after a render; only scene rects that differ from the last push move
-    // the overlay (keyed there).
+    // the overlay (keyed there). S8: the paint serial and the dirty flag let
+    // Python tell "painted" from "still queued", so the overlay lands after
+    // the frame that carries the change, never before it.
     const out = {};
     const all = (_currentAllContainers && _currentAllContainers.length)
         ? _currentAllContainers : _currentContainers;
@@ -829,7 +831,8 @@ function reportGrownRects() {
         if (r) out[String(c.id)] = {x: r.left, y: r.top,
                                     width: r.width, height: r.height};
     });
-    return JSON.stringify(out);
+    return JSON.stringify({serial: _rcPaintSerial, dirty: _rcDirty,
+                           rects: out});
 }
 
 function _containerSize(c, canvasW, canvasH) {
@@ -1707,6 +1710,7 @@ let _rcHeartbeat = 0;
 let _rcActivePaints = 0;
 let _rcIdlePaints = 0;
 let _rcIdleTicks = 0;
+let _rcPaintSerial = 0;
 
 function _rcPreviewActive() {
     return typeof window !== "undefined" && !!window.__RC_PREVIEW;
@@ -1719,6 +1723,7 @@ function _rcClock() {
 
 function _rcPaint() {
     if (_rcLiveTheme === null) return;
+    _rcPaintSerial += 1;
     _rcDirty = false;
     _rcLastPaint = _rcClock();
     applyTheme(_rcLiveTheme, _rcLiveFormat);
@@ -2114,11 +2119,12 @@ function _fitPanelText(el, c) {
         return h1.offsetHeight + margin + (ref ? ref.offsetHeight : 0)
             + (ref ? gap : 0);
     };
-    // S4a1: height growth is opt-in. Without an effective container autosize
-    // and a max_height, the old fit-to-panel path below is untouched.
-    const maxH = _resolveLength(c && c.max_height, canvasH);
-    if (maxH != null && t.max_lines == null
-            && _containerAutosizeOn(c)) {
+    // S4a1: height growth is opt-in. S8: with Autosize on and no Max height,
+    // the canvas is the bound, so a freshly created container grows without
+    // the operator having to type a limit first.
+    let maxH = _resolveLength(c && c.max_height, canvasH);
+    if (maxH == null) maxH = canvasH;
+    if (t.max_lines == null && _containerAutosizeOn(c)) {
         _fitPanelTextGrow(el, c, t, h1, measure, canvasH,
                           t.autosize === false ? maxPx : minPx,
                           maxPx, maxH, t.autosize !== false);
@@ -5802,6 +5808,9 @@ class DisplayView(QWebEngineView):
         {action: "display", text, reference, translation, theme_data, ...}
         """
         self._run_payload(payload)
+        # S8: content changes move a grown box too (a longer verse). Ask for
+        # the painted rects after every payload; polling covers the paint.
+        self.request_grown_rects()
 
     def clear(self):
         """Hide the verse container with animation."""
@@ -5840,17 +5849,50 @@ class DisplayView(QWebEngineView):
         self._run_js(js)
 
     def request_grown_rects(self) -> None:
-        """Ask the page for painted scene rects; result comes via grown_rects."""
+        """Ask the page for painted scene rects; result comes via grown_rects.
+
+        S8: an edit only schedules a paint, so the first read can be stale by
+        one frame. Poll once per display frame until the paint serial stops
+        moving and the page reports itself clean. Idle pages get no traffic:
+        every poll is started by an edit, and the loop ends by itself.
+        """
         if not self._page_ready:
+            return
+        token = getattr(self, "_grown_token", 0) + 1
+        self._grown_token = token
+        self._grown_last = None
+        self._grown_attempt = 0
+        self._poll_grown_rects(token)
+
+    def _poll_grown_rects(self, token: int) -> None:
+        if token != getattr(self, "_grown_token", 0) or not self._page_ready:
             return
 
         def _parse(raw):
-            if not raw:
+            if token != getattr(self, "_grown_token", 0) or not raw:
                 return
             try:
-                self.grown_rects.emit(json.loads(raw))
+                data = json.loads(raw)
             except (TypeError, ValueError):
                 return
+            if isinstance(data, dict) and "rects" in data:
+                serial = data.get("serial")
+                dirty = bool(data.get("dirty"))
+                rects = data.get("rects")
+            else:  # a page without the S8 envelope
+                serial, dirty, rects = None, False, data
+            try:
+                self.grown_rects.emit(rects)
+            except (TypeError, ValueError):
+                return
+            previous = getattr(self, "_grown_last", None)
+            self._grown_last = (serial, json.dumps(rects, sort_keys=True))
+            self._grown_attempt += 1
+            settled = (not dirty and previous is not None
+                       and previous[0] == serial)
+            if not settled and self._grown_attempt < 8:
+                QTimer.singleShot(int(1000 / 60),
+                                  lambda: self._poll_grown_rects(token))
 
         self.page().runJavaScript("reportGrownRects()", _parse)
 
@@ -5896,6 +5938,8 @@ class DisplayView(QWebEngineView):
         2 presented frames carry the update (or on page load if the
         view wasn't ready)."""
         self._run_js("refreshPayload(" + json.dumps(payload) + ")", callback)
+        if callback is None:
+            self.request_grown_rects()
 
     def refresh_clear(self, callback=None):
         """Silent blank for tab-switch resync (same frame-ack contract)."""
