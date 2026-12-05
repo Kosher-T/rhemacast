@@ -122,6 +122,11 @@ class _ValueEdit(QLineEdit):
                 return
             super().keyPressEvent(event)
             return
+        if (event.key() == Qt.Key.Key_Z
+                and event.modifiers() & Qt.KeyboardModifier.ControlModifier):
+            self._owner.undo_unit_change()
+            event.accept()
+            return
         if self._owner._key_step(event):
             event.accept()
             return
@@ -207,6 +212,7 @@ class NumberField(QWidget):
         self._value: Optional[float] = None
         self._keyword = ""
         self._last_number = 0.0
+        self._unit_undo = None
         self._unit = (self._units[0] if self._units else
                       (self._fixed_unit or ""))
         self._typing = False
@@ -487,6 +493,10 @@ class NumberField(QWidget):
     def _coerce_commit(self, value: float) -> float:
         if self._integer:
             return float(int(round(value)))
+        if self._unit == "em":
+            return float(round(value, 2))  # S7e: em keeps up to 2 decimals
+        if self._unit == "px":
+            return float(round(value))     # S7e: px is integer
         return float(round(value, 6))
 
     def _adopt(self, value: Any) -> None:
@@ -819,11 +829,27 @@ class NumberField(QWidget):
         event.accept()
 
     # ── unit selector ───────────────────────────────────────────────────────
+    def undo_unit_change(self) -> None:
+        """S7e: restore previous value and unit in one step."""
+        if self._unit_undo is None:
+            return
+        old_value, old_unit = self._unit_undo
+        self._unit_undo = None
+        before = self.value()
+        self._value = old_value
+        self._unit = old_unit
+        self._keyword = ""
+        self._sync_display()
+        after = self.value()
+        if after != before:
+            self.changed.emit(after)
+
     def _on_unit_changed(self, unit: str) -> None:
         before = self.value()
         old_unit = self._unit
         old_value = self._value
         self._unit = unit
+        self._unit_undo = (old_value, old_unit)
         if unit in self._keywords:
             if self._value is not None:
                 self._last_number = self._value
