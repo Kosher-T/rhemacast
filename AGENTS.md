@@ -159,3 +159,4 @@ The real window runs about 2x slower than the offscreen Qt harness. Judge target
 
 - The app is not deployed. No backward compatibility is needed unless Kosher says so in the prompt. Delete compatibility code instead of working around it. Rewrite bundled themes, tests/fixtures and data to the new model. SCHEMA_VERSION stays 2.
 - If an item cannot be finished, write NOT DONE with the reason and move to the next item. Do not stop the run.
+- Queue 6 A0: this standing rule was re-read and confirmed; no backward compatibility work without an explicit Kosher request.
