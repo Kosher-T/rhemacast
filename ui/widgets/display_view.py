@@ -2,7 +2,7 @@ import json
 import logging
 
 from core.animation_registry import runtime_defaults_js
-from PyQt6.QtCore import QUrl, Qt
+from PyQt6.QtCore import QUrl, Qt, pyqtSignal
 from PyQt6.QtGui import QColor
 from PyQt6.QtWebEngineWidgets import QWebEngineView
 from PyQt6.QtWebEngineCore import QWebEnginePage, QWebEngineSettings
@@ -815,6 +815,21 @@ let _sceneErrors = {};
 function _sceneRect(c) {
     if (!c || c.id == null) return null;
     return _sceneRects[String(c.id)] || null;
+}
+
+function reportGrownRects() {
+    // S7a: the one JS-to-Python channel for painted geometry. Python asks
+    // after a render; only scene rects that differ from the last push move
+    // the overlay (keyed there).
+    const out = {};
+    const all = (_currentAllContainers && _currentAllContainers.length)
+        ? _currentAllContainers : _currentContainers;
+    (all || []).forEach(function (c) {
+        const r = _sceneRect(c);
+        if (r) out[String(c.id)] = {x: r.left, y: r.top,
+                                    width: r.width, height: r.height};
+    });
+    return JSON.stringify(out);
 }
 
 function _containerSize(c, canvasW, canvasH) {
@@ -2013,7 +2028,7 @@ function _repositionAfterHeight(c, newH) {
     return scene.rects[String(c.id)] || null;
 }
 
-function _fitPanelTextGrow(el, c, t, h1, measure, canvasH, minPx, maxPx, maxH) {
+function _fitPanelTextGrow(el, c, t, h1, measure, canvasH, minPx, maxPx, maxH, textAutosize) {
     // S4a1: opt-in height growth. S4a2: cached result; font + box need no
     // re-search when text/width/nominal/min/max_height/order are unchanged.
     let nominal = _resolveLength(t.size, canvasH);
@@ -2026,8 +2041,8 @@ function _fitPanelTextGrow(el, c, t, h1, measure, canvasH, minPx, maxPx, maxH) {
     const order = (t.autosize_order === "container-first")
         ? "container-first" : "font-first";
     const width = h1.clientWidth;
-    const key = [h1.textContent, width, nominal, minFont, maxH, order]
-        .join("\u0001");
+    const key = [h1.textContent, width, nominal, minFont, maxH, order,
+                 textAutosize].join("\u0001");
     const cached = _fitCache[key];
     if (cached) {
         h1.style.fontSize = cached.font + "px";
@@ -2036,7 +2051,8 @@ function _fitPanelTextGrow(el, c, t, h1, measure, canvasH, minPx, maxPx, maxH) {
         }
         return;
     }
-    _fitPanelTextGrowCompute(el, c, h1, measure, nominal, minFont, order, maxH);
+    _fitPanelTextGrowCompute(el, c, h1, measure, nominal, minFont,
+                             order, maxH, textAutosize);
     _fitCache[key] = {
         font: parseFloat(getComputedStyle(h1).fontSize),
         height: el.offsetHeight
@@ -2044,7 +2060,7 @@ function _fitPanelTextGrow(el, c, t, h1, measure, canvasH, minPx, maxPx, maxH) {
 }
 
 function _fitPanelTextGrowCompute(el, c, h1, measure, nominal, minFont,
-                                  order, maxH) {
+                                  order, maxH, textAutosize) {
     // S4a1: font has nominal + min, the box has nominal + max. Font only
     // shrinks, box only grows. Order rules unchanged (S4a2 does not change).
     if (typeof window !== "undefined") {
@@ -2055,6 +2071,14 @@ function _fitPanelTextGrowCompute(el, c, h1, measure, nominal, minFont,
 
     setFont(nominal);
     if (fits()) return;
+
+    if (textAutosize === false) {
+        // S7a: font stays exactly nominal; only the box grows.
+        const need = measure() - _panelFitTarget(el);
+        const newH = Math.min(maxH, el.offsetHeight + Math.max(0, need));
+        if (newH > el.offsetHeight + 0.01) _repositionAfterHeight(c, newH);
+        return;
+    }
 
     if (order === "container-first") {
         const need = measure() - _panelFitTarget(el);
@@ -2086,7 +2110,7 @@ function _fitPanelText(el, c) {
     // at the authored size and overflow hides it (a 76px verse measured 1067px
     // in a 780px panel and clipped on both edges).
     const t = _authoredBlock(c, "text");
-    if (!t || t.autosize === false) return;
+    if (!t) return;
     const h1 = el.querySelector(".verse-text");
     if (!h1 || !h1.textContent.trim()) return;
     const canvasH = (_currentTheme && _currentTheme.canvas
@@ -2117,9 +2141,11 @@ function _fitPanelText(el, c) {
     const maxH = _resolveLength(c && c.max_height, canvasH);
     if (maxH != null && t.max_lines == null
             && _containerAutosizeOn(c)) {
-        _fitPanelTextGrow(el, c, t, h1, measure, canvasH, minPx, maxPx, maxH);
+        _fitPanelTextGrow(el, c, t, h1, measure, canvasH, minPx, maxPx, maxH,
+                          t.autosize !== false);
         return;
     }
+    if (t.autosize === false) return;
     // S6b: nominal is the cap. If nominal fits, render exactly nominal.
     h1.style.fontSize = maxPx + "px";
     if (measure() <= target) return;
@@ -5729,6 +5755,8 @@ _DISPLAY_HTML = _DISPLAY_HTML.replace(
 
 
 class DisplayView(QWebEngineView):
+    grown_rects = pyqtSignal(object)
+
     """A web view that renders verses identically to the OBS display.
 
     live_mode=True:  connects to WebSocket (same data as OBS).
@@ -5815,6 +5843,21 @@ class DisplayView(QWebEngineView):
                   "'background');"
                   "document.body.style.removeProperty('background');")
         self._run_js(js)
+
+    def request_grown_rects(self) -> None:
+        """Ask the page for painted scene rects; result comes via grown_rects."""
+        if not self._page_ready:
+            return
+
+        def _parse(raw):
+            if not raw:
+                return
+            try:
+                self.grown_rects.emit(json.loads(raw))
+            except (TypeError, ValueError):
+                return
+
+        self.page().runJavaScript("reportGrownRects()", _parse)
 
     def apply_theme(self, theme_data: dict, *, flush: bool = False):
         """Apply a theme without changing the displayed content.

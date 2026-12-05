@@ -347,6 +347,26 @@ class ContainerWorkspace(QWidget):
                                     self._containers())
                 return
 
+    def _on_grown_rects(self, rects: dict) -> None:
+        """S7a: keyed painted rects from the renderer move the overlay only
+        when they change; no rebuild, one update per delivered frame."""
+        if not isinstance(rects, dict):
+            return
+        last = getattr(self, "_last_renderer_rects", {})
+        for cid, rect in rects.items():
+            if not isinstance(rect, dict):
+                continue
+            shape = (rect.get("x"), rect.get("y"),
+                     rect.get("width"), rect.get("height"))
+            if last.get(cid) == shape:
+                continue
+            last[cid] = shape
+            self._on_canvas_preview(str(cid), {
+                "x": shape[0], "y": shape[1],
+                "width": shape[2], "height": shape[3],
+            })
+        self._last_renderer_rects = last
+
     def _on_canvas_preview(self, container_id: str,
                            rect: dict[str, Any]) -> None:
         if rect:

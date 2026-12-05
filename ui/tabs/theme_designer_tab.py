@@ -377,6 +377,8 @@ class ThemeDesignerTab(QWidget):
             min_width=320, max_width=1920, aspect=None
         )
         self._workspace = ContainerWorkspace(renderer=self._preview)
+        if hasattr(self._preview, "grown_rects"):
+            self._preview.grown_rects.connect(self._workspace._on_grown_rects)
         self._workspace.preview_changed.connect(self._on_workspace_preview)
         self._workspace.container_selected.connect(self._on_container_selected)
         self._workspace.group_selected.connect(self._on_group_selected)
@@ -1206,6 +1208,8 @@ class ThemeDesignerTab(QWidget):
                                                flush=flush)
         self._preview_reload = False
         self._preview_paths = ()
+        if hasattr(self._preview, "request_grown_rects"):
+            self._preview.request_grown_rects()
 
     def _on_sample_changed(self, sample_id: str, _reroll: bool = False):
         self._preview_manager.set_sample(sample_id, self._working_theme)

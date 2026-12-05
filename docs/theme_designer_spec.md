@@ -1497,3 +1497,9 @@ NOT DONE: harness `tools/autosize_table.py` built; rendered `rc-cont-c1` not fou
 - Height 300->150: stored/resolved/DOM/overlay all 300->150, both tied and untied. Overlay 35.15625->17.578125 widget px at zoom 0.1171875.
 - Outlines: selection/handles drawn by `StageSurface` (`_box_rect` stage_view.py:255, `_handle_rects` 283, paint 554/609); tie ropes by `StageSurface`; group frame by renderer `_paintGroupFrame` (display.js) and `container_workspace._group_scene`. 
 - **No two of the four numbers disagree in this harness.** Root cause not reproduced. Not fixed.
+
+## S7a findings (file + line)
+- Growth gate: `_fitPanelText` display.js:1798 had `if (!t || t.autosize === false) return;` before `_fitPanelTextGrow` call at 1835. Text autosize off returned before growth. Now early return only when `!t`; growth runs with `textAutosize = t.autosize !== false`, and the no-autosize path in `_fitPanelTextGrowCompute` keeps font nominal and grows only the box.
+- Stale outline: Kosher's click outside/back goes through selection. `_on_container_selected` theme_designer_tab.py:930 calls `_workspace.set_selected`, `_select` container_workspace.py:172 -> `_sync_all` -> `_sync_canvas` -> `canvas.set_scene`. That is the sync call that corrects the outline. Without selection change no painted rect was pushed back to Qt.
+- JS-to-Python channel: none existed. Added `reportGrownRects()` in the shared block, `DisplayView.request_grown_rects()` + `grown_rects` signal, forwarded by `ThemePreview`, connected in `ThemeDesignerTab._flush_preview` to `ContainerWorkspace._on_grown_rects`, which pushes changed rects through `_on_canvas_preview` keyed by shape (no traffic when unchanged).
+- Stored height never changes: growth only writes painted `style.height`; document untouched.
