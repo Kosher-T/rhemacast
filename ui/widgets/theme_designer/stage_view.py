@@ -989,8 +989,10 @@ class StageSurface(QWidget):
                                              self._canvas_w, self._canvas_w)
             high_h = geometry.resolve_length(container.get("max_height"),
                                              self._canvas_h, self._canvas_h)
+            low_w = 1.0
+            low_h = 1.0
             return low_w, low_h, max(high_w, low_w), max(high_h, low_h)
-        return 12.0, 12.0, self._canvas_w, self._canvas_h
+        return 1.0, 1.0, self._canvas_w, self._canvas_h
 
     def _drag_axis(self, box_id: str) -> str:
         """Prompt P: no axis lock. A drag always moves X and Y together.
@@ -1073,7 +1075,6 @@ class StageSurface(QWidget):
                 {"x": origin.x(), "y": origin.y(), "width": origin.width(),
                  "height": origin.height()},
                 pin_fx, pin_fy, drag["handle"], move_x, move_y,
-                min_width=max(1.0, low_w), min_height=max(1.0, low_h),
                 max_width=max(high_w, max(1.0, low_w)),
                 max_height=max(high_h, max(1.0, low_h)))
             rect = QRectF(new_rect["x"], new_rect["y"], new_rect["width"],

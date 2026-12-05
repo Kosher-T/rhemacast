@@ -98,8 +98,8 @@ whatever JSON arrived.
   `top = y + "px"`). The shipped values confirm this: e.g. `default` has
   `x=38.5`, `width=1843`, and `38.5 + 1843 + 38.5 = 1920`.
 - `width`/`height` reach CSS as strings (`"1843px"`) through custom
-  properties. `min_width`/`max_width` likewise. There is no v1
-  `min_height`/`max_height`.
+  properties. `max_width`/`max_height` likewise. There is no
+  `min_width`/`min_height`.
 - `display`/`flex_direction`/`justify_content`/`align_items` style the single
   box. `body.vertical_align` sets the page `<body>` flex `align-items`, i.e.
   it moves the whole box when the box is **not** absolutely positioned.
@@ -366,9 +366,7 @@ Layers are per theme, not per output. Negative layers are rejected (clamped to
 |---|---|---|---|---|
 | `width` | length | px number, `"Npx"`, `"N%"`, `"auto"` | `"auto"` | `%` of canvas width. `auto` = content-sized, clamped by min/max. |
 | `height` | length | px number, `"Npx"`, `"N%"`, `"auto"` | `"auto"` | `%` of canvas height. |
-| `min_width` | length | px / `%`, ≥ 0 | 0 | |
 | `max_width` | length | px / `%` / `null` | `null` | |
-| `min_height` | length | px / `%`, ≥ 0 | 0 | New in v2. |
 | `max_height` | length | px / `%` / `null` | `null` | New in v2. |
 | `background` | paint | color, `transparent`, `none`, validated gradient | `transparent` | No `url()`, no `var()`. |
 | `border` | border | shared ref, structured border, or validated CSS string | `"none"` | See 4.2.1. |
@@ -1338,8 +1336,7 @@ the authoritative gate is the normalizer.
     "visible": true,
     "position": { "anchor": "top_left", "x": 60, "y": 40 },
     "width": 1800, "height": 1000,
-    "min_width": 1800, "max_width": 1800,
-    "min_height": 0, "max_height": null,
+    "max_height": null,
     "background": "transparent", "border": "none", "border_radius": 0,
     "box_shadow": "none", "backdrop_filter": "none",
     "opacity": 1.0, "overflow": "hidden",
@@ -1440,8 +1437,8 @@ Migration is deterministic: same input bytes → same output dict. It runs in
 | *(new)* | `visible: true` | |
 | `x`, `y` numbers | `position: {anchor:"top_left", x, y}` | Today `left = x`, `top = y`, so top-left. |
 | no `x`/`y` | synthesized position from page flex | See 7.3. |
-| `width`, `height`, `min_width`, `max_width` | same (coerced to px numbers) | `"1843px"` → `1843`. |
-| *(new)* | `min_height: 0`, `max_height: null` | |
+| `width`, `height`, `max_width` | same (coerced to px numbers) | `"1843px"` → `1843`. |
+| *(new)* | `max_height: null` | |
 | `background`, `border`, `border_radius`, `box_shadow`, `backdrop_filter` | same strings | Validated; v1 values are preserved verbatim when they pass. |
 | `padding` | `body.padding` + four side fields | Container padding is content inset in v2; `"0"` → 0. No container padding keys survive. |
 | `display`, `flex_direction`, `justify_content`, `align_items` | converted or dropped | See 7.4. |
@@ -1475,7 +1472,7 @@ synthesizes:
     (the v1 CSS fallback is `flex-end`).
 - width/height stay as written; absent width uses the v1 CSS defaults
   (`min-width:60%`, `max-width:80%`, `width:auto`) → v2 `width:"auto"`,
-  `min_width:"60%"`, `max_width:"80%"`.
+  `max_width:"80%"`.
 - The page `padding_bottom` is **not** copied into `body.padding_bottom`;
   the container's own `padding` (if any) already initialized the content
   inset. Only position synthesis consumes `pb`.
@@ -1718,7 +1715,7 @@ What still cannot be edited (reported, not fixed in this task):
 
 - more than the first container;
 - container `layer`, `visible`, `position` keywords/anchors,
-  `min_height`/`max_height`, `overflow`, `opacity`;
+  `max_height`, `overflow`, `opacity`;
 - content padding (`body.padding*`, block `padding*`) — the designer's old
   container-padding widgets must not write container `padding*`;
 - block `visible` (toggles remove the block for v1 themes; for v2 themes the

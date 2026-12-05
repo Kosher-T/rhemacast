@@ -34,9 +34,7 @@
    },
    "width": "(auto | length 0 to 7680 px or %, default auto)",
    "height": "(auto | length 0 to 4320 px or %, default auto)",
-   "min_width": "(length, 0 to 7680 px or %, default 0)",
    "max_width": "(null | length 0 to 7680 px or %, default null)",
-   "min_height": "(length, 0 to 4320 px or %, default 0)",
    "max_height": "(null | length 0 to 4320 px or %, default null)",
    "background": "(paint, default transparent)",
    "border": {

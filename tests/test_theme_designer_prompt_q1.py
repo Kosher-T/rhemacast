@@ -48,7 +48,7 @@ def test_resize_with_pin_all_9_pins_8_handles():
             mx = -d if "w" in handle else (d if "e" in handle else 0.0)
             my = -d if "n" in handle else (d if "s" in handle else 0.0)
             new_rect, off_dx, off_dy = geometry.resize_with_pin(
-                origin, fx, fy, handle, mx, my, min_width=1.0, min_height=1.0)
+                origin, fx, fy, handle, mx, my)
             pin_after = _pin(new_rect, fx, fy)
             horiz = ("w" in handle) or ("e" in handle)
             vert = ("n" in handle) or ("s" in handle)
@@ -85,8 +85,8 @@ def test_resize_with_pin_min_size_clamp():
     origin = {"x": 100.0, "y": 100.0, "width": 200.0, "height": 200.0}
     # shrink right past minimum; pinned left stays
     rect, _dx, _dy = geometry.resize_with_pin(
-        origin, 0.0, 0.0, "e", -10000.0, 0.0, min_width=12.0, min_height=12.0)
-    assert rect["width"] == pytest.approx(12.0, abs=0.01)
+        origin, 0.0, 0.0, "e", -10000.0, 0.0)
+    assert rect["width"] == pytest.approx(1.0, abs=0.01)
     assert rect["x"] == pytest.approx(100.0, abs=0.01)
 
 

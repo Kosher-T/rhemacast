@@ -1514,7 +1514,6 @@ def _resize_axis(p: float, length: float, f: float, s: Optional[int],
 
 def resize_with_pin(old_rect: dict[str, Any], pin_fx: float, pin_fy: float,
                     handle: str, move_x: float, move_y: float, *,
-                    min_width: float = 1.0, min_height: float = 1.0,
                     max_width: Optional[float] = None,
                     max_height: Optional[float] = None,
                     aspect_ratio: Optional[float] = None
@@ -1538,7 +1537,7 @@ def resize_with_pin(old_rect: dict[str, Any], pin_fx: float, pin_fy: float,
 
     Returns ``(new_rect, offset_dx, offset_dy)``: the new rect and the pin
     movement on each axis (what offsets must absorb). Size is clamped to
-    ``min_width``/``min_height`` (central bounds; no popup). Nothing is
+    size is clamped to 1 px and ``max_width``/``max_height``. Nothing is
     clamped to the canvas here, so the pin rules are exact.
     """
     x = float(old_rect["x"]); y = float(old_rect["y"])
@@ -1563,9 +1562,9 @@ def resize_with_pin(old_rect: dict[str, Any], pin_fx: float, pin_fy: float,
     pin_x_before = x + fx * w
     pin_y_before = y + fy * h
 
-    nx, nw = _resize_axis(x, w, fx, s_x, d_x, float(min_width),
+    nx, nw = _resize_axis(x, w, fx, s_x, d_x, 1.0,
                           None if max_width is None else float(max_width))
-    ny, nh = _resize_axis(y, h, fy, s_y, d_y, float(min_height),
+    ny, nh = _resize_axis(y, h, fy, s_y, d_y, 1.0,
                           None if max_height is None else float(max_height))
 
     new_rect = {"x": nx, "y": ny, "width": nw, "height": nh}
@@ -1574,7 +1573,7 @@ def resize_with_pin(old_rect: dict[str, Any], pin_fx: float, pin_fy: float,
         # drive one axis and the other follows, symmetric about the pin when
         # the pin is in the middle on that axis. Stops at first wall.
         r = float(aspect_ratio)
-        min_w = float(min_width); min_h = float(min_height)
+        min_w = 1.0; min_h = 1.0
         max_w = None if max_width is None else float(max_width)
         max_h = None if max_height is None else float(max_height)
         corner = s_x is not None and s_y is not None
