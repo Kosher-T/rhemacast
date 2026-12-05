@@ -1475,3 +1475,9 @@ NOT DONE: harness `tools/autosize_table.py` built; rendered `rc-cont-c1` not fou
 - NOT DONE: `max_size` not removed from `core/theme_schema.py`; `S6a` not in
   this branch. Bundled `max_size` not rewritten. `autoFitText` legacy single-
   container path not fully unified. S6a findings section not present.
+
+## S6a findings (file + line, measured)
+- Rows built in `_add_specs` property_editor.py:3123: `PropertyRow(label, widget)` (property_row.py:165), `section.add_row(row)`. `_build_text_page` 1111: `TEXT_SECTIONS` 391 filters `text_specs` in stored-spec order, not leaves order.
+- Measured bound order: `font_family, size, min_size, autosize, weight, font_style`. Required: Font, Size, Autosize, Min size, Resize order, caption, Weight, Style.
+- `_refresh_autosize` 3027: `row = w.parentWidget(); target = row if row else w; target.setVisible(on)`. Measured with autosize off: `min_size widgetVis False`, `rowVis True`, `labelVis ('Min size', True)`. So the control's parent was hidden, not the whole `PropertyRow`: the label stays visible. Root cause location.
+- Size/Min size validation: `_make` `NumberField` minimum from spec; `block_specs` `_COMMON_BLOCK` 339; `schema.coerce_length` in `_validate_block` 1776; clamping must be added to both the panel edit path and schema load.
