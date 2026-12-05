@@ -23,12 +23,12 @@ BODY_PREFIX = "containers.0.blocks.body."
 
 EXPECTED_ROWS = frozenset({
     # 20 text params (blocks.text.*); S3 removed blocks.text.visible + opacity
-    ("text", "font_family"), ("text", "weight"), ("text", "font_style"),
+    ("text", "font_family"), ("text", "weight"), ("text", "style_chips"),
     ("text", "size"), ("text", "min_size"),
     ("text", "min_size"), ("text", "autosize"), ("text", "autosize_order"), ("text", "color"),
     ("text", "line_height"), ("text", "letter_spacing"),
     ("text", "word_spacing"), ("text", "max_lines"),
-    ("text", "text_transform"), ("text", "text_align"),
+    ("text", "transform_chips"), ("text", "text_align"),
     ("text", "text_decoration"), ("text", "direction"),
     ("text", "text_shadow"), ("text", "text_outline"),
     ("text", "margin"), ("text", "margin_top"), ("text", "margin_right"),
