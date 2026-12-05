@@ -190,3 +190,9 @@ Prompt S6b (nominal is the cap; pending owner acceptance):
 | Date | Action | Build / commit | Method | Before (ms) | After (ms) | Accepted by owner |
 |---|---|---|---|---|---|---|
 | 2026-12-04 | 60 nominal-size edits (size 40..90px), no content change | S6b uncommitted | Chrome `tools/autosize_table.py`; `performance.now()`, forced layout | n/a | font-first p95 5.8; container-first p95 10.1; median 0.0 (virtual clock) | pending |
+
+Prompt S7a (container-only growth + painted rect channel; pending owner acceptance):
+
+| Date | Action | Build / commit | Method | Before (ms) | After (ms) | Accepted by owner |
+|---|---|---|---|---|---|---|
+| 2026-12-05 | 60 nominal-size edits with text autosize on/off | S7a `cab92c6` | Chrome `tools/autosize_table.py`, virtual clock | n/a | font-first first 8.1, median 0.0, p95 3.3; container-first first 13.0, median 0.0, p95 7.9 | pending |

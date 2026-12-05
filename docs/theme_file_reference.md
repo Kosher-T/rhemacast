@@ -1201,3 +1201,12 @@ neither, it is off. The stored keys are read, never rewritten.
 `blocks.text.max_size` is removed from schema, panel, bundled themes,
 fixtures and examples. The renderer no longer reads it; nominal `size` is the
 maximum font size. No migration. SCHEMA_VERSION stays 2.
+
+## S7a: container growth without text autosize
+With `container.autosize: true` and `max_height` set, the container grows in
+height to contain the text up to `max_height` even when `blocks.text.autosize`
+is false. In that case the font stays exactly nominal Size and only the box
+grows; past `max_height` the text overflows as before. The stored container
+height is never changed by growth. Painted scene rects are reported to the
+Designer overlay through `reportGrownRects()` -> `grown_rects`, keyed so no
+update is emitted when the rect is unchanged.

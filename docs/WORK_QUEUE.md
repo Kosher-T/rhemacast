@@ -6,7 +6,7 @@ Tick after each commit. One commit per item. No push, no stash.
 - [x] Investigate: spec "S7a findings" (gating lines, stale outline sync call, JS-to-Python channel).
 - [x] S7a1 failing tests (real QTest, shown widget): autosize off growth, overlay after growth no click, panel edit overlay no focus change.
 - [x] S7a2 fix gating + coalesced rect channel; pins green; table + autosize-off table; timing.
-- [ ] S7a3 docs.
+- [x] S7a3 docs + PERF_LOG.
 
 ## S7b min size model
 - [ ] S7b1 failing QTest tests.

@@ -136,7 +136,7 @@ def timing_for(order: str) -> dict:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-def theme(order: str) -> dict:
+def theme(order: str, text_autosize: bool = True) -> dict:
     return {
         "schema_version": 2, "name": "s4a1-table", "kind": "scripture",
         "canvas": {"width": 800, "height": 600, "background": "#f7f7f7"},
@@ -150,7 +150,7 @@ def theme(order: str) -> dict:
             "max_height": MAX_H,
             "blocks": {
                 "text": {"size": f"{NOMINAL_FONT}px",
-                         "min_size": f"{MIN_FONT}px", "autosize": True,
+                         "min_size": f"{MIN_FONT}px", "autosize": text_autosize,
                          "autosize_order": order, "color": "#111111",
                          "font_family": "sans-serif", "line_height": 1.2},
                 "body": {},
@@ -176,8 +176,8 @@ def _run_page(page_html: str, extra: list[str], tmp: Path) -> str:
                           timeout=180).stdout
 
 
-def rows_for(order: str) -> list[dict]:
-    th = theme(order)
+def rows_for(order: str, text_autosize: bool = True) -> list[dict]:
+    th = theme(order, text_autosize)
     frames = [{"theme": th, "text": text_of(n)} for n in LENGTHS]
     driver = DRIVER + "\nwindow.__frames = " + json.dumps(frames) + ";\n"
     page_html = _build_page(str(ROOT / "display/display.js"),
@@ -215,23 +215,25 @@ def main() -> int:
         print("NOT DONE: no google-chrome-stable/google-chrome on PATH")
         return 2
     ok = True
-    for order in ORDERS:
-        rows = rows_for(order)
-        print(f"\nORDER {order}  nominal height {NOMINAL_H}  "
+    for text_autosize in (True, False):
+      for order in ORDERS:
+        rows = rows_for(order, text_autosize)
+        print(f"\nORDER {order}  TEXT_AUTOSIZE {text_autosize}  "
+              f"nominal height {NOMINAL_H}  "
               f"max_height {MAX_H}  nominal font {NOMINAL_FONT}  "
               f"min_size {MIN_FONT}")
         print("length\tfont_px\tcontainer_height_px\toverflow")
         for r in rows:
             print(f"{r['length']}\t{r['font']:.1f}\t{r['height']:.1f}\t"
                   f"{'yes' if r['overflow'] else 'no'}")
-        if order == "font-first":
+        if text_autosize and order == "font-first":
             for r in rows:
                 if r["height"] > NOMINAL_H + 0.5:
                     if r["font"] > MIN_FONT + 0.6:
                         ok = False
                         print(f"ASSERT FAIL font-first grew at length "
                               f"{r['length']} with font {r['font']:.1f}")
-        else:
+        elif text_autosize and order == "container-first":
             for r in rows:
                 if r["font"] < NOMINAL_FONT - 0.6:
                     if r["height"] < MAX_H - 0.5:

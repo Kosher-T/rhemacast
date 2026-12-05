@@ -150,11 +150,12 @@ def test_growth_off_matches_the_old_fixture():
     assert a == b, (a, b)
 
 
-def test_text_autosize_off_never_grows():
+def test_text_autosize_off_container_grows():
+    # S7a: container autosize works without text autosize; font stays nominal.
     rows = _render(_theme(height=100, text_autosize=False), [_text(400)])
     assert rows[0]["font"] == pytest.approx(60, abs=0.6)
-    assert rows[0]["height"] == pytest.approx(100, abs=0.6)
-    assert rows[0]["overflow"] is True
+    assert rows[0]["height"] > 100
+    assert rows[0]["height"] <= 300.6
 
 
 def test_container_autosize_off_never_grows():
