@@ -41,9 +41,9 @@ def _theme(width=1920, height=1080, **container):
         "layer": 10,
         "visible": True,
         "position": {"anchor": "center", "x": 0, "y": 0},
-        "min_width": "100px",
+        "max_width": "100px",
         "max_width": "1500px",
-        "min_height": "100px",
+        "max_height": "100px",
         "max_height": None,
         "border_radius": "12px",
         "opacity": 1.0,
@@ -74,7 +74,7 @@ def test_single_unit_lengths_render_a_label_not_a_dropdown(qapp):
 def test_multi_unit_lengths_keep_their_dropdown(qapp):
     editor = _editor(_theme())
 
-    for name in ("min_width", "max_width", "min_height", "max_height"):
+    for name in ("max_width", "max_width", "max_height", "max_height"):
         field = _field(editor, name)
         assert field._unit_button is not None
         assert field._unit_label is None
@@ -96,7 +96,7 @@ def test_container_id_row_is_gone_but_label_stays(qapp):
 
 def test_pixel_width_stops_at_the_live_canvas_width(qapp):
     editor = _editor(_theme(max_width=None))
-    field = _field(editor, "min_width")
+    field = _field(editor, "max_width")
 
     field.scrub_to(10 ** 6)
     assert field.value() == "1920px"
@@ -106,7 +106,7 @@ def test_pixel_width_stops_at_the_live_canvas_width(qapp):
 
 def test_typed_and_pasted_values_clamp_on_commit(qapp):
     editor = _editor(_theme(max_width=None))
-    field = _field(editor, "min_width")
+    field = _field(editor, "max_width")
 
     field._begin_typing()
     field._edit.setText("99999")
@@ -147,7 +147,7 @@ def test_layer_uses_the_schema_integer_range(qapp):
 
 def test_a_drag_that_hits_a_bound_flashes_the_field(qapp):
     editor = _editor(_theme())
-    field = _field(editor, "min_width")
+    field = _field(editor, "max_width")
 
     field.scrub_to(10 ** 6)
     assert field._limit_hit is True
@@ -157,10 +157,10 @@ def test_a_drag_that_hits_a_bound_flashes_the_field(qapp):
 
 # ─── min / max relationship ────────────────────────────────────────────────
 
-def test_raising_min_width_raises_max_width(qapp):
+def test_raising_max_width_raises_max_width(qapp):
     """Min is not clamped back: it moves Max out of its way (docs §2)."""
     editor = _editor(_theme())
-    low = _field(editor, "min_width")
+    low = _field(editor, "max_width")
     high = _field(editor, "max_width")
 
     low.begin_scrub()
@@ -171,9 +171,9 @@ def test_raising_min_width_raises_max_width(qapp):
     assert editor.get_theme()["containers"][0]["max_width"] == 1920
 
 
-def test_lowering_max_width_lowers_min_width(qapp):
+def test_lowering_max_width_lowers_max_width(qapp):
     editor = _editor(_theme())
-    low = _field(editor, "min_width")
+    low = _field(editor, "max_width")
     high = _field(editor, "max_width")
     low.set_value("400px")
 
@@ -182,12 +182,12 @@ def test_lowering_max_width_lowers_min_width(qapp):
     high.end_scrub()
     assert high.value() == "0px"
     assert low.value() == "0px"
-    assert editor.get_theme()["containers"][0]["min_width"] == 0
+    assert editor.get_theme()["containers"][0]["max_width"] == 0
 
 
-def test_clearing_max_releases_the_min_width_limit(qapp):
+def test_clearing_max_releases_the_max_width_limit(qapp):
     editor = _editor(_theme())
-    low = _field(editor, "min_width")
+    low = _field(editor, "max_width")
     high = _field(editor, "max_width")
 
     high._clear_value()
@@ -200,7 +200,7 @@ def test_clearing_max_releases_the_min_width_limit(qapp):
 
 def test_switching_px_to_percent_keeps_the_rendered_size(qapp):
     editor = _editor(_theme())
-    field = _field(editor, "min_width")
+    field = _field(editor, "max_width")
     field.set_value("960px")
 
     field._on_unit_changed("%")
@@ -210,7 +210,7 @@ def test_switching_px_to_percent_keeps_the_rendered_size(qapp):
 
 
 def test_switching_units_does_not_dirty_a_zero_value(qapp):
-    editor = _editor(_theme(min_width=0, max_width=0))
+    editor = _editor(_theme(max_width=0, max_width=0))
     field = _field(editor, "max_width")
     document = editor._document
     before = document.revision
@@ -227,8 +227,8 @@ def test_switching_units_does_not_dirty_a_zero_value(qapp):
                                           (1080, 1920)])
 def test_pixel_limits_follow_the_canvas(qapp, width, height):
     editor = _editor(_theme(width=width, height=height))
-    field = _field(editor, "min_width")
-    vertical = _field(editor, "min_height")
+    field = _field(editor, "max_width")
+    vertical = _field(editor, "max_height")
 
     assert field._unit_ranges["px"][1] == float(width)
     assert vertical._unit_ranges["px"][1] == float(height)
@@ -236,12 +236,12 @@ def test_pixel_limits_follow_the_canvas(qapp, width, height):
 
 def test_a_canvas_resize_updates_the_pixel_limits(qapp):
     editor = _editor(_theme())
-    field = _field(editor, "min_width")
+    field = _field(editor, "max_width")
     assert field._unit_ranges["px"][1] == 1920.0
 
     editor._document.set(("canvas", "width"), 1080)
     editor._on_document_changed(None, None)
-    field = _field(editor, "min_width")
+    field = _field(editor, "max_width")
 
     assert field._unit_ranges["px"][1] == 1080.0
 

@@ -516,7 +516,6 @@ class ThemePropertiesPanel(QWidget):
         ("width", "Width"),
         ("height", "Height"),
         ("max_width", "Max W"),
-        ("min_width", "Min W"),
         ("flex_direction", "Direction"),
         ("justify_content", "Justify"),
         ("align_items", "Align"),

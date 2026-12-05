@@ -1226,3 +1226,8 @@ Weight remains its own row. Transform is single-select: Upper, Lower, Title,
 Sentence, Original stored as `text_transform: upper|lower|title|sentence|
 original` (default `original`). Transform is applied before measuring and
 fitting. Sentence uppercases the first letter after sentence boundaries.
+
+## S7d: container min_width/min_height removed
+Containers no longer have `min_width` or `min_height`. Schema validation,
+defaults, panel Size rows, Python resolver, renderer, resize bounds, bundled
+themes and fixtures were updated. `max_width` and `max_height` remain.

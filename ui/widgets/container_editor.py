@@ -39,7 +39,6 @@ DEFAULT_CONTAINER = {
     "width": "1840px",
     "height": "1080px",
     "max_width": "1840px",
-    "min_width": "1840px",
     "display": "flex",
     "flex_direction": "column",
     "justify_content": "center",
@@ -600,7 +599,6 @@ class ContainerCanvas(QWidget):
             self._container["width"] = f"{int(new_w)}px"
             self._container["height"] = f"{int(new_h)}px"
             self._container["max_width"] = f"{int(new_w)}px"
-            self._container["min_width"] = f"{int(new_w)}px"
             self.update()
 
         else:
@@ -692,7 +690,6 @@ class ContainerPropertiesPanel(QWidget):
         self._row_max_w.setEnabled(False)
         self._row_min_w.setEnabled(False)
         self._rows["max_width"] = self._row_max_w
-        self._rows["min_width"] = self._row_min_w
 
         self._rows["padding"] = self._add_text("Padding", "0")
 
@@ -771,7 +768,6 @@ class ContainerPropertiesPanel(QWidget):
         # Resizable toggle: clear max/min when off
         if not self._toggle_resizable.is_on():
             self._container.pop("max_width", None)
-            self._container.pop("min_width", None)
 
     def load_container(self, container: dict):
         self._loading = True
@@ -787,7 +783,7 @@ class ContainerPropertiesPanel(QWidget):
 
         # ── Resizable toggle ──
         has_max = bool(container.get("max_width"))
-        has_min = bool(container.get("min_width"))
+        has_min = False
         is_resizable = has_max or has_min
         self._toggle_resizable.set_on(is_resizable)
         self._row_max_w.setEnabled(is_resizable)

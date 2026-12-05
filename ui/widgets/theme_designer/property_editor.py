@@ -50,8 +50,7 @@ _STACKED_KINDS = frozenset({
 })
 
 #: Container size leaves: preferred size and the bounds around it.
-_SIZE_LEAVES = ("width", "min_width", "max_width",
-                "height", "min_height", "max_height")
+_SIZE_LEAVES = ("width", "max_width", "height", "max_height")
 
 #: Tooltip on the preferred-size rows.
 _PREFERRED_SIZE_HINT = "Preferred size. Kept between Min and Max."
@@ -201,18 +200,10 @@ CONTAINER_LAYOUT = [
     {"group": "Size", "state_key": "size", "rows": [
         {"path": ("width",), "label": "Width", "kind": "length",
          "units": ["px", "%"], "keywords": ("auto",), "placeholder": "auto",
-         "state_key": "size.width", "expanded": False,
-         "sub": [
-             {"path": ("min_width",), "label": "Min", "kind": "length",
-              "units": ["px", "%"], "placeholder": "Unset"},
-         ]},
+         "state_key": "size.width", "expanded": False},
         {"path": ("height",), "label": "Height", "kind": "length",
          "units": ["px", "%"], "keywords": ("auto",), "placeholder": "auto",
-         "state_key": "size.height", "expanded": False,
-         "sub": [
-             {"path": ("min_height",), "label": "Min", "kind": "length",
-              "units": ["px", "%"], "placeholder": "Unset"},
-         ]},
+         "state_key": "size.height", "expanded": False},
         {"path": ("overflow",), "label": "Overflow", "kind": "enum",
          "options": schema.OVERFLOWS, "chips": True},
         # S3b: container autosize; standalone Max width/height under it

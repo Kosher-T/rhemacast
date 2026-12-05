@@ -46,8 +46,6 @@ def test_minimal_theme_fills_documented_defaults():
     assert container["position"] == {"anchor": "center"}
     assert container["width"] == "auto"
     assert container["height"] == "auto"
-    assert container["min_width"] == 0
-    assert container["min_height"] == 0
     assert container["max_width"] is None
     assert container["max_height"] is None
     assert container["container_background"] == "transparent"
@@ -394,7 +392,6 @@ def test_safe_theme_is_one_typed_verse_container():
     assert list(safe_container["blocks"]) == ["body", "text"]
     assert safe_container["blocks"]["text"]["verse_num"]["weight"] == 700
     assert (safe_container["width"], safe_container["height"]) == (1800, 1000)
-    assert (safe_container["min_width"], safe_container["max_width"]) == (1800, 1800)
     # The safe theme must survive its own gate untouched.
     resolved, report = normalize_theme(copy.deepcopy(SAFE_THEME),
                                        name="SAFE_THEME")

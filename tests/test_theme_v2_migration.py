@@ -87,9 +87,7 @@ def test_synthesized_position_keeps_v1_width_defaults():
     resolved, _ = _resolve({"containers": {"main": {"text": {}}}})
     container = resolved["containers"][0]
     assert container["width"] == "auto"
-    assert container["min_width"] == "60%"
     assert container["max_width"] == "80%"
-    assert container["min_height"] == 0
     assert container["max_height"] is None
 
 
@@ -363,7 +361,6 @@ def test_v2_documents_are_not_migrated_again():
     assert "fit" not in resolved["canvas"]
     # Pure pass-through: no v1 defaults (60%/80%/bottom position) appear.
     assert resolved["containers"][0]["width"] == "auto"
-    assert resolved["containers"][0]["min_width"] == 0
     assert resolved["containers"][0]["position"] == {"anchor": "center"}
 
 

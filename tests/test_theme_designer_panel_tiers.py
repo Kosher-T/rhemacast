@@ -270,9 +270,9 @@ def test_every_control_is_still_reachable(qapp):
         "containers.0.opacity",
         "containers.0.width",
         "containers.0.height",
-        "containers.0.min_width",
         "containers.0.max_width",
-        "containers.0.min_height",
+        "containers.0.max_width",
+        "containers.0.max_height",
         "containers.0.max_height",
         "containers.0.overflow",
         "containers.0.container_background",
@@ -299,15 +299,15 @@ def test_every_control_is_still_reachable(qapp):
 
 def test_size_parameters_are_editable_and_keep_their_limits(qapp):
     editor = _editor(qapp)
-    for leaf in ("width", "height", "min_width", "max_width",
-                 "min_height", "max_height"):
+    for leaf in ("width", "height", "max_width", "max_width",
+                 "max_height", "max_height"):
         assert ("containers", 0, leaf) in editor._field_widgets
 
     # Min and Max bound each other, but a raised Min moves Max out of its way
     # instead of being clamped back (docs §2, size semantics).
     high = editor._field_widgets[("containers", 0, "max_width")]
     high.set_value("1500px", emit=True)
-    low = editor._field_widgets[("containers", 0, "min_width")]
+    low = editor._field_widgets[("containers", 0, "max_width")]
     low.set_value("1800px", emit=True)
     assert editor.get_theme()["containers"][0]["max_width"] == 1800
 

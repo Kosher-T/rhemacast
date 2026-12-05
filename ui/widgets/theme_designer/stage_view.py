@@ -985,10 +985,6 @@ class StageSurface(QWidget):
         for container in self._containers:
             if str(container.get("id", "")) != box_id:
                 continue
-            low_w = geometry.resolve_length(container.get("min_width"),
-                                            self._canvas_w, 0.0)
-            low_h = geometry.resolve_length(container.get("min_height"),
-                                            self._canvas_h, 0.0)
             high_w = geometry.resolve_length(container.get("max_width"),
                                              self._canvas_w, self._canvas_w)
             high_h = geometry.resolve_length(container.get("max_height"),

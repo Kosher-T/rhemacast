@@ -835,18 +835,12 @@ function reportGrownRects() {
 function _containerSize(c, canvasW, canvasH) {
     let w = _resolveLength(c.width, canvasW);
     let h = _resolveLength(c.height, canvasH);
-    if (w == null && c.min_width != null) w = _resolveLength(c.min_width, canvasW);
-    if (h == null && c.min_height != null) h = _resolveLength(c.min_height, canvasH);
     if (w == null) w = canvasW;
     if (h == null) h = canvasH;
     if (c.position && (c.position.canvas || c.position.edge)) {
         // A pinned box is placed by the size it is painted at.
-        const minW = _resolveLength(c.min_width, canvasW);
-        const minH = _resolveLength(c.min_height, canvasH);
         const maxW = _resolveLength(c.max_width, canvasW);
         const maxH = _resolveLength(c.max_height, canvasH);
-        if (minW != null && w < minW) w = minW;
-        if (minH != null && h < minH) h = minH;
         if (maxW != null && w > maxW) w = maxW;
         if (maxH != null && h > maxH) h = maxH;
     }
@@ -1361,7 +1355,6 @@ function applyTheme(theme, slideFormat) {
     // container at 80 % of the canvas and raise it to 60 %, which silently
     // resized (and clipped) an authored 1920×1080 or a 600 px panel; min/max
     // now come only from the theme.
-    container.style.minWidth = _paintLength(c.min_width, canvasW, "0px");
     container.style.maxWidth = _paintLength(c.max_width, canvasW, "none");
     if (c.width != null)     root.style.setProperty("--rc-width", typeof c.width === "number" ? (c.width + "px") : c.width);
     if (c.height != null)    root.style.setProperty("--rc-height", typeof c.height === "number" ? (c.height + "px") : c.height);
@@ -1376,18 +1369,12 @@ function applyTheme(theme, slideFormat) {
     if (c.position || (typeof c.x === "number" && typeof c.y === "number")) {
         let w = _resolveLength(c.width, canvasW);
         let h = _resolveLength(c.height, canvasH);
-        if (w == null && c.min_width != null) w = _resolveLength(c.min_width, canvasW);
-        if (h == null && c.min_height != null) h = _resolveLength(c.min_height, canvasH);
         if (w == null) w = canvasW;
         if (h == null) h = canvasH;
         if (c.position && (c.position.canvas || c.position.edge)) {
             // A pinned box is placed by the size it is painted at.
-            const minW = _resolveLength(c.min_width, canvasW);
-            const minH = _resolveLength(c.min_height, canvasH);
             const maxW = _resolveLength(c.max_width, canvasW);
             const maxH = _resolveLength(c.max_height, canvasH);
-            if (minW != null && w < minW) w = minW;
-            if (minH != null && h < minH) h = minH;
             if (maxW != null && w > maxW) w = maxW;
             if (maxH != null && h > maxH) h = maxH;
         }
@@ -1409,16 +1396,9 @@ function applyTheme(theme, slideFormat) {
     if (c.layer != null) container.style.zIndex = c.layer;
     if (c.opacity != null) container.style.opacity = c.opacity;
     if (c.overflow) container.style.overflow = c.overflow;
-    // Resolved v2 panels encode their height in min_height/max_height while
     // `height` stays "auto" (spec §4.2). The stylesheet only reads
     // --rc-width/--rc-height, so without these inline writes the panel
     // collapses to its content height (360px instead of the authored 860px).
-    if (c.min_height != null) {
-        const mh = _resolveLength(c.min_height, canvasH);
-        container.style.minHeight = mh != null ? (mh + "px") : "";
-    } else {
-        container.style.minHeight = "";
-    }
     if (c.max_height != null) {
         const mxh = _resolveLength(c.max_height, canvasH);
         container.style.maxHeight = mxh != null ? (mxh + "px") : "";
@@ -1642,9 +1622,6 @@ function _minHeightFitTarget() {
     const canvasH = (theme.canvas && theme.canvas.height) || 1080;
     let limit = null;
     if (c.max_height != null) limit = _resolveLength(c.max_height, canvasH);
-    if ((limit == null || limit <= 0) && c.min_height != null) {
-        limit = _resolveLength(c.min_height, canvasH);
-    }
     if (!limit || limit <= 0) return null;
     const cs = getComputedStyle(container);
     const pad = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0)
@@ -2755,18 +2732,12 @@ function _renderMultiContainers(data) {
         el.classList.remove("hidden");
         let w = _resolveLength(c.width, canvasW);
         let h = _resolveLength(c.height, canvasH);
-        if (w == null && c.min_width != null) w = _resolveLength(c.min_width, canvasW);
-        if (h == null && c.min_height != null) h = _resolveLength(c.min_height, canvasH);
         if (w == null) w = canvasW;
         if (h == null) h = canvasH;
         if (c.position && (c.position.canvas || c.position.edge)) {
             // A pinned box is placed by the size it is painted at.
-            const minW = _resolveLength(c.min_width, canvasW);
-            const minH = _resolveLength(c.min_height, canvasH);
             const maxW = _resolveLength(c.max_width, canvasW);
             const maxH = _resolveLength(c.max_height, canvasH);
-            if (minW != null && w < minW) w = minW;
-            if (minH != null && h < minH) h = minH;
             if (maxW != null && w > maxW) w = maxW;
             if (maxH != null && h > maxH) h = maxH;
         }
@@ -2778,9 +2749,7 @@ function _renderMultiContainers(data) {
         el.style.top = pos.top + "px";
         el.style.width = (pos.width || w) + "px";
         el.style.height = (pos.height || h) + "px";
-        if (c.min_width != null) el.style.minWidth = _resolveLength(c.min_width, canvasW) + "px";
         if (c.max_width != null) el.style.maxWidth = _resolveLength(c.max_width, canvasW) + "px";
-        if (c.min_height != null) el.style.minHeight = _resolveLength(c.min_height, canvasH) + "px";
         if (c.max_height != null) el.style.maxHeight = _resolveLength(c.max_height, canvasH) + "px";
         if (c.layer != null) el.style.zIndex = c.layer;
         if (c.opacity != null) el.style.opacity = c.opacity;

@@ -378,15 +378,10 @@ def _apply_form(out: dict, source: dict) -> None:
         out["width"] = "auto"
     if "height" in source and source.get("height") is not None:
         out["height"] = source["height"]
-    if "min_width" in source and source.get("min_width") is not None:
-        out["min_width"] = source["min_width"]
-    else:
-        out["min_width"] = "60%"
     if "max_width" in source and source.get("max_width") is not None:
         out["max_width"] = source["max_width"]
     else:
         out["max_width"] = "80%"
-    out["min_height"] = 0
     out["max_height"] = None
 
 

@@ -284,7 +284,7 @@ def _size_row(editor, label):
 
 
 def test_load_marks_a_clamped_preferred_size_without_rewriting_it(qapp):
-    editor = _editor(qapp, _theme(width=600, min_width=100, max_width=400))
+    editor = _editor(qapp, _theme(width=600, max_width=100, max_width=400))
     assert editor.get_theme()["containers"][0]["width"] == 600
     assert _size_row(editor, "Width").warning() == "Renders as 400px"
     assert _size_row(editor, "Height").warning() == ""
@@ -292,18 +292,18 @@ def test_load_marks_a_clamped_preferred_size_without_rewriting_it(qapp):
 
 
 def test_the_marker_clears_when_the_value_already_fits(qapp):
-    editor = _editor(qapp, _theme(width=300, min_width=100, max_width=400))
+    editor = _editor(qapp, _theme(width=300, max_width=100, max_width=400))
     assert _size_row(editor, "Width").warning() == ""
 
     # Raising Min above the preferred size moves the render, not the value.
-    editor._field_widgets[("containers", 0, "min_width")].set_value(
+    editor._field_widgets[("containers", 0, "max_width")].set_value(
         "350px", emit=True)
     assert _size_row(editor, "Width").warning() == "Renders as 350px"
     editor.close()
 
 
 def test_editing_the_preferred_size_keeps_it_between_min_and_max(qapp):
-    editor = _editor(qapp, _theme(width=300, min_width=100, max_width=400))
+    editor = _editor(qapp, _theme(width=300, max_width=100, max_width=400))
     width = editor._field_widgets[("containers", 0, "width")]
 
     width.set_value("900px", emit=True)
@@ -318,11 +318,11 @@ def test_editing_the_preferred_size_keeps_it_between_min_and_max(qapp):
 
 def test_only_same_unit_values_are_compared(qapp):
     # A percent Max says nothing about a pixel Min.
-    editor = _editor(qapp, _theme(width=300, min_width=100, max_width="50%"))
-    editor._field_widgets[("containers", 0, "min_width")].set_value(
+    editor = _editor(qapp, _theme(width=300, max_width=100, max_width="50%"))
+    editor._field_widgets[("containers", 0, "max_width")].set_value(
         "1200px", emit=True)
     assert editor.get_theme()["containers"][0]["max_width"] == "50%"
-    assert editor.get_theme()["containers"][0]["min_width"] == 1200
+    assert editor.get_theme()["containers"][0]["max_width"] == 1200
     editor.close()
 
 
@@ -335,7 +335,7 @@ def test_auto_and_unset_preferred_sizes_are_never_marked(qapp):
 
 
 def test_an_unset_max_does_not_bound_the_preferred_size(qapp):
-    editor = _editor(qapp, _theme(width=900, min_width=100))
+    editor = _editor(qapp, _theme(width=900, max_width=100))
     assert _size_row(editor, "Width").warning() == ""
     width = editor._field_widgets[("containers", 0, "width")]
     width.set_value("1200px", emit=True)

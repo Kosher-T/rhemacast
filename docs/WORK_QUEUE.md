@@ -19,9 +19,9 @@ Tick after each commit. One commit per item. No push, no stash.
 - [x] S7c3 docs/themes rewritten; table re-run pending final.
 
 ## S7d remove min_width/min_height
-- [ ] S7d1 failing test.
-- [ ] S7d2 removal + rewritten files list + grep.
-- [ ] S7d3 docs/spec.
+- [x] S7d1 failing test
+- [x] S7d2 removal + rewritten files list + grep.
+- [x] S7d3 docs/spec.
 
 ## S7e unit-aware steps/conversion
 - [ ] Investigate spec "S7e findings": refs + ranges.

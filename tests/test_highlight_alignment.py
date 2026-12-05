@@ -412,7 +412,6 @@ def test_min_max_and_no_flip(qapp, monkeypatch):
     surf = _surface(tab)
     document = tab._document
     box = next(item for item in surf._boxes if item.id == "verse")
-    document.set(("containers", 0, "min_width"), "200px", source=None)
     qapp.processEvents()
     QTest.mouseClick(surf, Qt.MouseButton.LeftButton,
                      pos=surf._box_rect(box).center().toPoint())

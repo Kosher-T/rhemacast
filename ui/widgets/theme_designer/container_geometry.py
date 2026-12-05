@@ -270,9 +270,9 @@ def container_size(container: dict,
     if position_model(container.get("position")) is not None:
         # The pin places the box the renderer actually paints, so Min/Max are
         # applied before resolving (docs/theme_file_reference.md §5.1.1).
-        width = _clamped(width, container.get("min_width"),
+        width = _clamped(width, None,
                          container.get("max_width"), width_total)
-        height = _clamped(height, container.get("min_height"),
+        height = _clamped(height, None,
                           container.get("max_height"), height_total)
     return width, height
 

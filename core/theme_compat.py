@@ -293,8 +293,8 @@ def project_legacy(theme: Any) -> Any:
             return lo
         return 0.0
 
-    width = resolved_dimension("width", "min_width", "max_width", canvas_w)
-    height = resolved_dimension("height", "min_height", "max_height", canvas_h)
+    width = resolved_dimension("width", None, "max_width", canvas_w)
+    height = resolved_dimension("height", None, "max_height", canvas_h)
     position = first.get("position") if isinstance(first.get("position"), dict) else {}
     x_value = _resolve_length(position.get("x", 0), canvas_w)
     y_value = _resolve_length(position.get("y", 0), canvas_h)
@@ -320,7 +320,7 @@ def project_legacy(theme: Any) -> Any:
                                                "center"),
         "align_items": "center",
     }
-    for key in ("min_width", "max_width"):
+    for key in ("max_width",):
         if first.get(key) is not None:
             converted = _px(_resolve_length(first[key], canvas_w))
             if converted:
