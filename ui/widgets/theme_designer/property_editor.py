@@ -96,6 +96,10 @@ def _length_doc(text: Any) -> Any:
         return int(number) if number.is_integer() else number
     return raw
 
+def _length_px(value: Any) -> Optional[float]:
+    parsed = schema.parse_length(value)
+    return float(parsed) if isinstance(parsed, (int, float)) else None
+
 
 def _size_number(value: float) -> Any:
     """A pixel size as the document stores it: int when whole."""
@@ -3389,6 +3393,22 @@ class ThemePropertyEditor(QWidget):
                 self._write_size(leaf, path, widget)
                 return
             value = self._doc_value(spec, widget)
+            if (self._page() == "text" and leaf in ("size", "min_size")
+                    and len(path) >= 3):
+                # S6a A2: nominal Size >= Min size. Clamp before the single
+                # document write so the edit is one revision / one undo step.
+                other = "min_size" if leaf == "size" else "size"
+                limit = _length_px(self._get(tuple(path[:-1]) + (other,)))
+                current = _length_px(value)
+                if limit is not None and current is not None:
+                    if leaf == "size":
+                        current = max(current, limit)
+                    else:
+                        current = min(current, limit)
+                    clamped = int(current) if current.is_integer() else current
+                    if clamped != _length_px(value):
+                        value = clamped
+                        widget.set_value(clamped)
             if leaf == "aspectLock" and value is True and self._document is not None:
                 # FIX1/E4: Lock ratio stores current W/H; aspectLock +
                 # aspectRatio in ONE revision + ONE undo step.

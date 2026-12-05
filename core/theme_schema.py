@@ -1773,6 +1773,14 @@ def _validate_block(block_id: str, raw: Any, *, path: str,
         put("min_size", coerce_length(raw["min_size"], out["min_size"],
                                       path=f"{path}.min_size", report=report,
                                       minimum=1, maximum=400, label="min_size"))
+    # S6a A2: nominal Size is the maximum; clamp on load so size >= min_size.
+    # No migration: only the normalized value changes, not the file.
+    _size_px = parse_length(out.get("size"))
+    _min_px = parse_length(out.get("min_size"))
+    if (isinstance(_size_px, (int, float))
+            and isinstance(_min_px, (int, float))
+            and float(_size_px) < float(_min_px)):
+        out["size"] = _min_px
     if "max_size" in raw:
         put("max_size", coerce_length(raw["max_size"], out["max_size"],
                                       path=f"{path}.max_size", report=report,

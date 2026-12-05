@@ -77,3 +77,17 @@ def test_size_below_min_clamps_to_min_one_revision(qapp):
     app.processEvents()
     assert _value(w, "size") == 40
     w.close()
+
+
+def test_schema_clamps_size_at_min_on_load():
+    from core.theme_schema import normalize_theme
+    theme = {"schema_version": 2, "kind": "scripture",
+             "canvas": {"width": 1920, "height": 1080},
+             "containers": [{"id": "c", "type": "verse", "width": 400,
+                             "height": 300,
+                             "blocks": {"text": {"size": 10,
+                                                 "min_size": 20}}}]}
+    normalized, _report = normalize_theme(theme)
+    text = normalized["containers"][0]["blocks"]["text"]
+    assert text["size"] == 20
+    assert text["min_size"] == 20

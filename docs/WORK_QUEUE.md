@@ -8,7 +8,7 @@ Stop only after the last item. One commit per item. Tick after each commit.
 ## PHASE A font panel (UI + schema, renderer edits only in A3)
 - [x] A0 investigate: spec "S6a findings", file+line, label/control isVisible.
 - [x] A1 row order + fully hidden rows; build Min size once in autosize group; failing QTest first; commit.
-- [ ] A2 clamping Size/Min size, one revision, Ctrl+Z, schema load clamp; commit.
+- [x] A2 clamping Size/Min size, one revision, Ctrl+Z, schema load clamp; commit.
 - [ ] A3 remove max_size from schema/panel/themes/fixtures/docs + renderer nominal cap; tables equal S6b; commit.
 
 ## PHASE B S6c boundaries
