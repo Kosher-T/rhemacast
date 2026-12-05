@@ -1210,3 +1210,11 @@ grows; past `max_height` the text overflows as before. The stored container
 height is never changed by growth. Painted scene rects are reported to the
 Designer overlay through `reportGrownRects()` -> `grown_rects`, keyed so no
 update is emitted when the rect is unchanged.
+
+## S7b: Min size only while Autosize is on
+When `blocks.text.autosize` is false, Size ranges from 5 px (0 em) up; `min_size`
+is hidden and ignored, and schema load does not clamp Size against it. When
+Autosize is switched on, the panel writes `min_size` equal to the current Size
+in the same revision as the switch. While on, Size cannot go below Min size and
+Min size cannot exceed Size. The renderer reads `min_size` only when text
+autosize is on.

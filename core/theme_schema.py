@@ -1775,7 +1775,9 @@ def _validate_block(block_id: str, raw: Any, *, path: str,
     # No migration: only the normalized value changes, not the file.
     _size_px = parse_length(out.get("size"))
     _min_px = parse_length(out.get("min_size"))
-    if (isinstance(_size_px, (int, float))
+    _autosize_on = raw.get("autosize", out.get("autosize"))
+    if (_autosize_on is True
+            and isinstance(_size_px, (int, float))
             and isinstance(_min_px, (int, float))
             and float(_size_px) < float(_min_px)):
         out["size"] = _min_px

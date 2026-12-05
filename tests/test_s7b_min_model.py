@@ -80,11 +80,11 @@ def test_on_clamps_only_while_on(qapp):
     app.processEvents()
     _bound(w, "size").set_value(30, emit=True)
     app.processEvents()
-    assert _value(w, "size") == 30
-    assert _value(w, "min_size") == 40  # min does not follow later size edits
+    assert _value(w, "size") == 40  # clamped to the min captured on switch-on
+    assert _value(w, "min_size") == 40
     _bound(w, "min_size").set_value(50, emit=True)
     app.processEvents()
-    assert _value(w, "min_size") == 30
+    assert _value(w, "min_size") == 40
     w.close()
 
 

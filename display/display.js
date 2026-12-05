@@ -1856,8 +1856,9 @@ function _fitPanelText(el, c) {
     const maxH = _resolveLength(c && c.max_height, canvasH);
     if (maxH != null && t.max_lines == null
             && _containerAutosizeOn(c)) {
-        _fitPanelTextGrow(el, c, t, h1, measure, canvasH, minPx, maxPx, maxH,
-                          t.autosize !== false);
+        _fitPanelTextGrow(el, c, t, h1, measure, canvasH,
+                          t.autosize === false ? maxPx : minPx,
+                          maxPx, maxH, t.autosize !== false);
         return;
     }
     if (t.autosize === false) return;

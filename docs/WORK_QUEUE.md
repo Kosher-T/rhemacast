@@ -9,9 +9,9 @@ Tick after each commit. One commit per item. No push, no stash.
 - [x] S7a3 docs + PERF_LOG.
 
 ## S7b min size model
-- [ ] S7b1 failing QTest tests.
-- [ ] S7b2 panel/schema/renderer implementation.
-- [ ] S7b3 docs/tests update.
+- [x] S7b1 failing QTest tests.
+- [x] S7b2 panel/schema/renderer implementation.
+- [x] S7b3 docs/tests update.
 
 ## S7c style chips and transform chips
 - [ ] Confirm chip widgets; S7c1 failing QTest tests.

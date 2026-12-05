@@ -3392,7 +3392,8 @@ class ThemePropertyEditor(QWidget):
                 return
             value = self._doc_value(spec, widget)
             if (self._page() == "text" and leaf in ("size", "min_size")
-                    and len(path) >= 3):
+                    and len(path) >= 3
+                    and bool(self._get(tuple(path[:-1]) + ("autosize",)))):
                 # S6a A2: nominal Size >= Min size. Clamp before the single
                 # document write so the edit is one revision / one undo step.
                 other = "min_size" if leaf == "size" else "size"
@@ -3407,7 +3408,16 @@ class ThemePropertyEditor(QWidget):
                     if clamped != _length_px(value):
                         value = clamped
                         widget.set_value(clamped)
-            if leaf == "aspectLock" and value is True and self._document is not None:
+            if (self._page() == "text" and leaf == "autosize"
+                    and value is True and self._document is not None
+                    and len(path) >= 3):
+                size_value = self._get(tuple(path[:-1]) + ("size",))
+                self._document.set_many([
+                    (tuple(path), value),
+                    (tuple(path[:-1]) + ("min_size",), size_value),
+                ], source=self)
+                self._doc = self._document.snapshot()
+            elif leaf == "aspectLock" and value is True and self._document is not None:
                 # FIX1/E4: Lock ratio stores current W/H; aspectLock +
                 # aspectRatio in ONE revision + ONE undo step.
                 edits = [(tuple(path), value)]

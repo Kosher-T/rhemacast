@@ -22,7 +22,7 @@ def _theme():
                 "position": {"mode": "canvas", "anchor": "top_left",
                              "canvas": {"x": 0, "y": 0}},
                 "width": 400, "height": 300,
-                "blocks": {"text": {"autosize": False, "size": 40,
+                "blocks": {"text": {"autosize": True, "size": 40,
                                     "min_size": 20}, "body": {}},
             }]}
 
