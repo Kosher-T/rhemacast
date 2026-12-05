@@ -654,7 +654,8 @@ class NumberField(QWidget):
         step = self._active_step()
         if modifiers & Qt.KeyboardModifier.ShiftModifier:
             step = self._coarse_step()
-        elif modifiers & Qt.KeyboardModifier.AltModifier:
+        elif (modifiers & Qt.KeyboardModifier.AltModifier
+              or modifiers & Qt.KeyboardModifier.ControlModifier):
             step = self._fine_step()
         new_value = self._clamp(base + direction * step)
         before = self.value()

@@ -1231,3 +1231,9 @@ fitting. Sentence uppercases the first letter after sentence boundaries.
 Containers no longer have `min_width` or `min_height`. Schema validation,
 defaults, panel Size rows, Python resolver, renderer, resize bounds, bundled
 themes and fixtures were updated. `max_width` and `max_height` remain.
+
+## S7e: unit-aware steps (partial)
+Length fields with `em` use step 0.1; Ctrl+arrow (or Alt) uses 0.01. `px`
+Size minimum is 5. Conversion uses `schema.convert_length`; the renderer's
+measured em ref for font Size is 1 px (em parsed as a plain number by
+`_resolveLength`), not the CSS parent 16 px. Other field refs not confirmed.

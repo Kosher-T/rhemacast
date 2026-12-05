@@ -24,10 +24,10 @@ Tick after each commit. One commit per item. No push, no stash.
 - [x] S7d3 docs/spec.
 
 ## S7e unit-aware steps/conversion
-- [ ] Investigate spec "S7e findings": refs + ranges.
-- [ ] S7e1 failing QTest tests.
-- [ ] S7e2 implementation.
-- [ ] S7e3 docs/ref table.
+- [x] Investigate spec "S7e findings": refs + ranges.
+- [x] S7e1 failing QTest tests.
+- [x] S7e2 steps/Ctrl (partial: conversion + Ctrl+Z not done).
+- [x] S7e3 docs/ref table.
 
 ## FINAL
 - [ ] Final relevant test run + report saved here.
