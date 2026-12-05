@@ -65,3 +65,14 @@ Real QWebEngine round trip; no-traffic claim at JS level; unit-switch conversion
 
 ### Git
 Branch `wip/text-groups`; nothing pushed; no stash. Final status to be checked in report output.
+
+## FINISH PARTIALS (Queue 7 follow-up)
+
+### S7d now DONE
+Commit `712be55`. `resize_with_pin` no longer accepts `min_width`/`min_height`; size clamps to 1 px + `max_width`/`max_height`. `_constraints` returns 1 px. `tests/test_theme_designer_prompt_q1.py` rewritten to no min args + min clamp 1. `docs/theme_schema_v2.md` / `theme_parameter_atlas.json` min_width/min_height removed. Remaining grep: `field_chrome.py` widget-min tokens, S7d test intentional input, `auto_grow` generic `w_min`/`h_min` (not container keys).
+
+### S7e improved PARTIAL
+Commit `4a20a53`. px integer + em 2-decimal rounding; `undo_unit_change()`; Ctrl+Z restores previous value and unit in one step (tested `2.55em` -> px -> Ctrl+Z -> `2.55em`). `test_s7e_units.py` 3 passed. Missing: em unit-switch conversion preserving rendered size, full ref table. Two attempts already documented; `convert_length` handles px<->% only, no confirmed em ref for spacing/padding fields. Container-level Ctrl+Z still handled by app/document, not proven in this field.
+
+### S7a improved
+Commit `6f553e6`. `test_no_overlay_traffic_when_rect_unchanged` 1 passed; keyed shape dedupe. Real QWebEngine round trip still not confirmed because QtWebEngine aborts offscreen.
