@@ -1055,6 +1055,7 @@ class ThemePropertyEditor(QWidget):
         #: subparameters share the page grid without reaching into widgets
         #: another editor owns (SplitEditor). Filtered to the mounted rows.
         self._page_rows: list[PropertyRow] = []
+        self._s5_hidden_rows: set = set()
         #: Shadow row → which of the two it is. Exactly one is visible at a
         #: time, following the container background (docs §3, decision 3).
         self._shadow_rows: dict[str, PropertyRow] = {}
@@ -1571,6 +1572,7 @@ class ThemePropertyEditor(QWidget):
             self._field_widgets[tuple(path)] = widget
         if spec.get("s5_hidden"):
             row.setVisible(False)  # S5 D1: hidden; field + stored key intact
+            self._s5_hidden_rows.add(row)
         leaf = str(spec["path"][-1])
         if leaf in _SIZE_LEAVES:
             self._size_rows[leaf] = row
@@ -1595,7 +1597,7 @@ class ThemePropertyEditor(QWidget):
             section.add_row(row)
         if not row._full_width:
             self._page_rows.append(row)
-        self._register_container_row(row, leaf)
+        self._register_container_row(row, leaf, path)
 
     def _add_container_sub(self, group: ParamGroup, spec: dict,
                            prefix: tuple) -> None:
@@ -1613,12 +1615,13 @@ class ThemePropertyEditor(QWidget):
             self._field_widgets[tuple(path)] = widget
         if spec.get("s5_hidden"):
             row.setVisible(False)  # S5 D1: hidden; field + stored key intact
+            self._s5_hidden_rows.add(row)
         leaf = str(spec["path"][-1])
         if leaf in _SIZE_LEAVES:
             self._size_rows[leaf] = row
         if not row._full_width:
             self._page_rows.append(row)
-        self._register_container_row(row, leaf)
+        self._register_container_row(row, leaf, path)
 
     @staticmethod
     def _stacked(spec: dict, widget: QWidget) -> bool:
@@ -1893,8 +1896,16 @@ class ThemePropertyEditor(QWidget):
     def _on_group_panel_toggled(self, state_key: str, expanded: bool) -> None:
         panel_state.remember("group", state_key, expanded)
 
-    def _register_container_row(self, row: PropertyRow, leaf: str) -> None:
-        """Remember the rows whose visibility follows another control."""
+    def _register_container_row(self, row: PropertyRow, leaf: str,
+                                path: Any = None) -> None:
+        """Remember the rows whose visibility follows another control.
+
+        S8: the row itself is what conditional switches hide, so it must be
+        reachable by path. Falling back to the control's parent hid the box
+        and left its label behind.
+        """
+        if path is not None:
+            self._bound_rows[tuple(path)] = row
         role = {"box_shadow": "container", "border_shadow": "border"}.get(leaf)
         if role:
             self._shadow_rows[role] = row
@@ -3123,8 +3134,16 @@ class ThemePropertyEditor(QWidget):
             ratio.setEnabled(lock_on)
         if limit is not None:
             any_auto = not both_explicit
-            limit.setEnabled(lock_on and any_auto)
-            limit.setVisible(lock_on and any_auto)
+            show = lock_on and any_auto
+            limit_row = find_row(limit)
+            if limit_row is not None and limit_row in self._s5_hidden_rows:
+                show = False
+            if limit_row is not None:
+                # S8 P1: hide the row, never the box alone.
+                limit_row.setVisible(show)
+            else:
+                limit.setVisible(show)
+            limit.setEnabled(show)
         # caption "Ratio lock sets the growth." when Grows disabled by lock.
         cap = find_row(grows)
         if cap is not None and lock_on:
