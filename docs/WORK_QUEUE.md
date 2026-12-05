@@ -12,9 +12,9 @@ Stop only after the last item. One commit per item. Tick after each commit.
 - [x] A3 remove max_size from schema/panel/themes/fixtures/docs + renderer nominal cap; tables equal S6b; commit.
 
 ## PHASE B S6c boundaries
-- [ ] B1 investigate 4 numbers untied+tied; name outlines; root cause; commit.
-- [ ] B2 failing QTest test on left properties panel; commit.
-- [ ] B3 fix root cause; pins + growth boundary tests; commit.
+- [x] B1 investigate 4 numbers untied+tied; name outlines; root cause; commit.
+- [x] B2 failing QTest test on left properties panel; commit.
+- [x] B3 fix root cause; pins + growth boundary tests; commit.
 
 ## Final
 - [ ] Save report into this file; git status clean.
