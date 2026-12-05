@@ -102,3 +102,14 @@ def test_panel_edit_moves_overlay_without_focus_change(qapp, monkeypatch):
     after = _overlay_h(tab)
     assert abs(after - 120) <= 0.5, (before, after)
     tab.close()
+
+
+def test_no_overlay_traffic_when_rect_unchanged(qapp, monkeypatch):
+    tab = _tab(qapp, monkeypatch, _theme(text_autosize=False))
+    calls = []
+    tab._workspace._on_canvas_preview = lambda *a, **k: calls.append(a)
+    rect = {"c1": {"x": 0, "y": 0, "width": 400, "height": 150}}
+    tab._workspace._on_grown_rects(rect)
+    tab._workspace._on_grown_rects(rect)  # identical again
+    assert len(calls) == 1, calls
+    tab.close()
