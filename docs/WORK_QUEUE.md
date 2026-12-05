@@ -762,6 +762,23 @@ the 100 ms target, over the 20 ms goal). Not optimized: under the AGENTS
 150 ms rule. Measurement includes one JS round trip per poll, so it is an
 upper bound. Logged in `docs/PERF_LOG.md`.
 
+### Regression after the fixes
+
+```
+48 passed in 215.99 s
+tools/autosize_table.py: font-first 400 = font 20 / height 168;
+container-first 400 = font 25 / height 300; ORDER ASSERTS PASS
+```
+
+Files: `test_s4a1_height_growth`, `test_s4a2_fit_cache`,
+`test_s4a2_pin_invariance`, `test_s6a_font_section`, `test_s6a_clamping`,
+`test_s6b_nominal_cap`, `test_s6c_boundaries`,
+`test_phase_b_renderer_parity`, `test_text_page_grouping`,
+`test_s3b_container_autosize`, `test_text_panel_width`. S8 14/14 and S7a 4/4
+after a clean rerun. The earlier combined A7 + pytest attempt failed 4 S8
+tests with "preview page never loaded" (localhost port contention); the
+standalone rerun passed.
+
 ### Rewritten files
 
 - `display/display.js`, `ui/widgets/display_view.py` (shared block:
