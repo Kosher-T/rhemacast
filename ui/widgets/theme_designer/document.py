@@ -262,15 +262,22 @@ class ThemeDocument(QObject):
         top = max((int(c.get("layer") or 0) for c in containers
                    if isinstance(c, dict)), default=0)
         offset = 8 * (len(containers) - 1)
-        containers.append({
+        raw = {
             "id": container_id,
             "label": label,
             "layer": min(100, top + 10),
             "visible": True,
-            "position": {"anchor": "center", "x": offset, "y": offset},
+            "position": {"mode": "canvas",
+                         "canvas": {"aligned": "center",
+                                    "x": offset, "y": offset}},
             "width": max(12, int(width * 0.55)),
             "height": max(12, int(height * 0.35)),
-        })
+            "autosize": False,
+        }
+        # S8: a new container is created through the same normalization a
+        # loaded file goes through, so the panel and the renderer read the
+        # same stored defaults (text block, color, size, autosize state).
+        containers.append(self._normalized_container(raw))
         self._emit_containers(source)
         return container_id
 
@@ -289,6 +296,7 @@ class ThemeDocument(QObject):
         top = max((int(c.get("layer") or 0) for c in containers
                    if isinstance(c, dict)), default=0)
         duplicate["layer"] = min(100, top + 10)
+        duplicate = self._normalized_container(duplicate)
         containers.append(duplicate)
         rect = geometry.container_rect(duplicate, self._canvas_size(),
                                        containers)
@@ -568,6 +576,38 @@ class ThemeDocument(QObject):
         return True
 
     # ── internals ────────────────────────────────────────────────────────────
+    def _normalized_container(self, raw: dict) -> dict:
+        """One container with the defaults a loaded file would receive.
+
+        The panel reads the document raw; the renderer reads a normalized
+        copy. A structural add that skipped normalization therefore made the
+        panel show no Color/Size while the preview painted CSS defaults.
+        """
+        kind = str(self._theme.get("kind") or "scripture")
+        canvas = self._theme.get("canvas")
+        if not isinstance(canvas, dict):
+            canvas = {"width": 1920, "height": 1080}
+        try:
+            resolved, _report = schema.normalize_theme({
+                "schema_version": 2,
+                "kind": kind,
+                "name": self._theme.get("name") or "untitled",
+                "canvas": canvas,
+                "groups": {},
+                "containers": [copy.deepcopy(raw)],
+            }, kind=kind, name=self._theme.get("name"))
+        except Exception:  # a broken default must never block the add
+            return copy.deepcopy(raw)
+        containers = resolved.get("containers") if isinstance(resolved, dict) else None
+        if isinstance(containers, list) and len(containers) == 1 \
+                and isinstance(containers[0], dict):
+            out = containers[0]
+            text = (out.get("blocks") or {}).get("text")
+            if isinstance(text, dict) and "autosize_order" not in text:
+                text["autosize_order"] = "font-first"
+            return out
+        return copy.deepcopy(raw)
+
     def _containers_mutable(self) -> list:
         containers = self._theme.get("containers")
         if not isinstance(containers, list):
