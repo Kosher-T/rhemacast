@@ -55,7 +55,7 @@
                     "weight": 700,
                     "line_height": "1.08",
                     "letter_spacing": "-0.02em",
-                    "text_transform": "none",
+                    "text_transform": "original",
                     "text_align": "center",
                     "text_outline": "none",
                     "text_shadow": "-2px -2px 0 #555, 2px -2px 0 #555, -2px 2px 0 #555, 2px 2px 0 #555, -2px 0 0 #555, 2px 0 0 #555, 0 -2px 0 #555, 0 2px 0 #555, 0 2px 16px rgba(0, 0, 0, 0.6)",
@@ -120,7 +120,7 @@
                     "font_family": "'Nunito', sans-serif",
                     "size": "34px",
                     "weight": 500,
-                    "text_transform": "uppercase",
+                    "text_transform": "upper",
                     "letter_spacing": "0.1em",
                     "text_align": "center",
                     "autosize": false
@@ -173,7 +173,7 @@
                     "font_family": "'Nunito', sans-serif",
                     "size": "30px",
                     "weight": 500,
-                    "text_transform": "uppercase",
+                    "text_transform": "upper",
                     "letter_spacing": "0.1em",
                     "text_align": "center",
                     "autosize": false

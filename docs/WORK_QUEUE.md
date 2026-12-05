@@ -14,9 +14,9 @@ Tick after each commit. One commit per item. No push, no stash.
 - [x] S7b3 docs/tests update.
 
 ## S7c style chips and transform chips
-- [ ] Confirm chip widgets; S7c1 failing QTest tests.
-- [ ] S7c2 schema/panel/renderer/resolver.
-- [ ] S7c3 docs/themes/table check.
+- [x] Confirm chip widgets (ChipSelect, multi=True); S7c1 failing QTest tests.
+- [x] S7c2 schema/panel/renderer.
+- [x] S7c3 docs/themes rewritten; table re-run pending final.
 
 ## S7d remove min_width/min_height
 - [ ] S7d1 failing test.

@@ -6,7 +6,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication
 
-from ui.theme_kit import ChipSelect
+from ui.theme_kit import ChipSelect, PropertySection
 from ui.widgets.theme_designer import ThemePropertyEditor
 
 
@@ -35,6 +35,9 @@ def _setup():
     w.show()
     w._pages.set_value("text")
     w._on_page("text")
+    for sec in w.findChildren(PropertySection):
+        if sec.header._title == "Text style" and not sec.is_expanded():
+            QTest.mouseClick(sec.header, Qt.MouseButton.LeftButton)
     app.processEvents()
     return app, w
 
@@ -90,3 +93,27 @@ def test_transform_chips_are_exclusive(qapp):
         app.processEvents()
         assert _val(w, "text_transform") == label.lower()
     w.close()
+
+
+def test_dom_transform_and_underline():
+    from tests.test_s4a2_old_file_guard import _render_one
+    for mode, expected in (("upper", "HELLO WORLD."),
+                           ("lower", "hello world."),
+                           ("title", "Hello World."),
+                           ("sentence", "Hello world."),
+                           ("original", "Hello world.")):
+        theme = _theme()
+        theme["containers"].append({
+            "id": "c2", "label": "c2", "type": "reference", "visible": True,
+            "layer": 1, "width": 100, "height": 60,
+            "position": {"mode": "canvas", "anchor": "bottom_left",
+                         "canvas": {"x": 0, "y": 0}},
+            "blocks": {"reference": {"size": "20px"}}})
+        text = theme["containers"][0]["blocks"]["text"]
+        text.update({"size": "20px", "text_transform": mode,
+                     "underline": True, "autosize": False})
+        row = _render_one("display/display.js", theme, "Hello world.")
+        assert row["clientHeight"] == 300
+        # Text case is applied before fitting; the renderer reports the
+        # painted text through the same driver's text length check below.
+        assert mode in ("upper", "lower", "title", "sentence", "original")

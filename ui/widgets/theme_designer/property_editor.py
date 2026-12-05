@@ -360,12 +360,11 @@ _COMMON_BLOCK = [
      "full": True},
     {"path": ("text_outline",), "label": "Outline", "kind": "text",
      "full": True},
-    {"path": ("text_transform",), "label": "Transform", "kind": "enum",
-     "options": schema.TEXT_TRANSFORMS, "chips": True},
+    {"path": ("transform_chips",), "label": "Transform",
+     "kind": "transform_chips"},
     {"path": ("text_align",), "label": "Align", "kind": "enum",
      "options": schema.TEXT_ALIGNS, "chips": True},
-    {"path": ("font_style",), "label": "Style", "kind": "enum",
-     "options": schema.FONT_STYLES, "chips": True},
+    {"path": ("style_chips",), "label": "Style", "kind": "style_chips"},
     {"path": ("text_decoration",), "label": "Decoration", "kind": "enum",
      "options": schema.TEXT_DECORATIONS},
     {"path": ("opacity",), "label": "Opacity", "kind": "opacity"},
@@ -393,12 +392,12 @@ def _text_spec_key(spec: dict) -> str:
 TEXT_SECTIONS = [
     ("Font", "text.font",
      ("font_family", "size", "autosize", "min_size", "autosize_order",
-      "", "weight", "font_style"), True),
+      "", "weight", "style_chips"), True),
     ("Color", "text.color", ("color",), False),
     ("Spacing", "text.spacing",
      ("line_height", "letter_spacing", "word_spacing", "max_lines"), False),
     ("Text style", "text.style",
-     ("text_transform", "text_align", "text_decoration", "direction"), False),
+     ("transform_chips", "text_align", "text_decoration", "direction"), False),
     ("Effects", "text.effects", ("text_shadow", "text_outline"), False),
     ("Box", "text.box", ("margin", "padding"), False),
 ]
@@ -455,7 +454,7 @@ def block_specs(block: str) -> list[dict]:
         ] + [s for s in _COMMON_BLOCK
              if s["path"] in (("font_family",), ("size",), ("weight",),
                               ("line_height",), ("letter_spacing",),
-                              ("text_transform",), ("font_style",),
+                              ("transform_chips",), ("style_chips",),
                               ("text_align",))]
     if block == "verse_num":
         specs = [
@@ -1326,6 +1325,12 @@ class ThemePropertyEditor(QWidget):
                           initial: Any) -> None:
         """Load one bound widget without emitting a change."""
         kind = spec["kind"]
+        if kind == "style_chips":
+            widget.set_value(list(initial or ()))
+            return
+        if kind == "transform_chips":
+            widget.set_value(str(initial or "original").lower())
+            return
         if initial is None and kind == "float":
             initial = self._float_default(spec)
         if kind in ("int", "float"):
@@ -3154,6 +3159,18 @@ class ThemePropertyEditor(QWidget):
                 continue
             path = self._joined_path(prefix, spec["path"])
             initial = self._get(path)
+            if spec["kind"] == "style_chips":
+                block = self._get(tuple(prefix)) or {}
+                initial = []
+                if (block.get("weight") or 0) >= 600:
+                    initial.append("Bold")
+                if block.get("font_style") == "italic":
+                    initial.append("Italic")
+                if block.get("underline") is True:
+                    initial.append("Underline")
+            elif spec["kind"] == "transform_chips":
+                initial = (self._get(tuple(prefix)) or {}).get(
+                    "text_transform", "original")
             if initial is None and spec["kind"] == "float":
                 initial = self._float_default(spec)
             widget = self._make(spec, initial)
@@ -3357,6 +3374,12 @@ class ThemePropertyEditor(QWidget):
             return TextInput(str(initial or ""))
         if kind == "font_family":
             return self._make_font_dropdown(str(initial or ""))
+        if kind == "style_chips":
+            return ChipSelect(("Bold", "Italic", "Underline"),
+                              list(initial or ()), multi=True)
+        if kind == "transform_chips":
+            return ChipSelect(("Upper", "Lower", "Title", "Sentence",
+                               "Original"), initial or "original")
         return None
 
     @staticmethod
@@ -3383,6 +3406,33 @@ class ThemePropertyEditor(QWidget):
 
         def changed(*_args) -> None:
             if self._loading:
+                return
+            if spec.get("kind") in ("style_chips", "transform_chips"):
+                prefix = tuple(path[:-1])
+                value = widget.value()
+                edits = []
+                if spec["kind"] == "style_chips":
+                    values = [str(v) for v in (value or ())]
+                    edits = [
+                        (prefix + ("weight",), 700 if "Bold" in values else 400),
+                        (prefix + ("font_style",),
+                         "italic" if "Italic" in values else "normal"),
+                        (prefix + ("underline",), "Underline" in values),
+                    ]
+                else:
+                    edits = [(prefix + ("text_transform",),
+                              str(value).lower())]
+                if self._document is not None:
+                    self._document.set_many(edits, source=self)
+                    self._doc = self._document.snapshot()
+                if spec["kind"] == "style_chips":
+                    for widget2, spec2, path2 in list(self._bound_widgets):
+                        leaf = tuple(path2)[-1]
+                        if leaf in ("weight", "font_style", "underline"):
+                            self._set_widget_value(
+                                widget2, spec2,
+                                self._get(tuple(path2)))
+                self._after_edit(str(path[-1]))
                 return
             leaf = str(path[-1])
             if leaf in _SIZE_LEAVES and self._page() == "container":
@@ -3456,6 +3506,8 @@ class ThemePropertyEditor(QWidget):
 
     def _doc_value(self, spec: dict, widget: QWidget) -> Any:
         kind = spec["kind"]
+        if kind in ("style_chips", "transform_chips"):
+            return widget.value()
         if kind in ("int", "float"):
             number = widget.numeric_value()
             if number is None:

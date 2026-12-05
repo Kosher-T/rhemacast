@@ -63,7 +63,7 @@
                     "weight": 800,
                     "line_height": "1.08",
                     "letter_spacing": "0.02em",
-                    "text_transform": "uppercase",
+                    "text_transform": "upper",
                     "text_align": "center",
                     "text_outline": "6px #000000",
                     "text_shadow": "none",

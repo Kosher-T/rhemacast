@@ -76,7 +76,7 @@ def test_slides_lyric_params():
     t = _text_of("slides")
     # Sizes are the operator's call — assert coherence, not exact values
     assert _px(t["min_size"]) <= _px(t["size"])
-    assert t["text_transform"] == "uppercase"
+    assert t["text_transform"] == "upper"
     assert t["text_align"] == "center"
     # Outline is its own explicit key (6px black here), and shadow is
     # explicitly none — never a hand-rolled 8-direction shadow, and
@@ -99,7 +99,7 @@ def test_slides_hides_title():
 def test_scripture_themes_declare_new_keys_neutral():
     for name in ("default", "lower_third"):
         t = _text_of(name)
-        assert t["text_transform"] == "none", name
+        assert t["text_transform"] == "original", name
         assert slide_title_visible(_load(name)) is True, name
     # Only the standard theme centres: lower_third is a left-aligned lower
     # third by design, so alignment is a per-theme choice, not a rule.

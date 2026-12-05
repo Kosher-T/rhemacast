@@ -1757,7 +1757,8 @@ function _fitPanelTextGrow(el, c, t, h1, measure, canvasH, minPx, maxPx, maxH, t
         ? "container-first" : "font-first";
     const width = h1.clientWidth;
     const key = [h1.textContent, width, nominal, minFont, maxH, order,
-                 textAutosize].join("\u0001");
+                 textAutosize, t.text_transform, t.underline === true]
+        .join("\u0001");
     const cached = _fitCache[key];
     if (cached) {
         h1.style.fontSize = cached.font + "px";
@@ -2190,9 +2191,32 @@ function _unpaintedContainer(c) {
     });
 }
 
+function _textTransformCss(mode) {
+    if (mode === "upper") return "uppercase";
+    if (mode === "lower") return "lowercase";
+    if (mode === "title") return "capitalize";
+    return "none";
+}
+
+function _applyTextCase(text, mode) {
+    const raw = String(text == null ? "" : text);
+    if (mode === "upper") return raw.toUpperCase();
+    if (mode === "lower") return raw.toLowerCase();
+    if (mode === "title") {
+        return raw.toLowerCase().replace(/(^|\b)(\S)/g,
+            function (_m, lead, ch) { return lead + ch.toUpperCase(); });
+    }
+    if (mode === "sentence") {
+        return raw.toLowerCase().replace(/(^|[.!?]\s+)(\S)/g,
+            function (_m, lead, ch) { return lead + ch.toUpperCase(); });
+    }
+    return raw;
+}
+
 function _makeContentEl(c, type, content, refText) {
     const t = _authoredBlock(c, "text") || {};
     const el = document.createElement(type === "verse" ? "h1" : "p");
+    content = _applyTextCase(content, t.text_transform);
     // One class for every content type: autosize, split animation and the
     // outline pass all target it, whatever the container carries.
     el.className = "verse-text";
@@ -2218,12 +2242,13 @@ function _makeContentEl(c, type, content, refText) {
     if (t.line_height != null) el.style.lineHeight = String(t.line_height);
     if (t.letter_spacing != null) el.style.letterSpacing = typeof t.letter_spacing === "number" ? (t.letter_spacing + "px") : t.letter_spacing;
     if (t.text_align) el.style.textAlign = t.text_align;
-    if (t.text_transform) el.style.textTransform = t.text_transform;
+    if (t.text_transform) el.style.textTransform = _textTransformCss(t.text_transform);
     const tShadow = _textShadowCss(t.text_shadow);
     if (tShadow && tShadow !== "none") el.style.textShadow = tShadow;
     if (t.word_spacing != null) el.style.wordSpacing = typeof t.word_spacing === "number" ? (t.word_spacing + "px") : t.word_spacing;
     if (t.font_style) el.style.fontStyle = t.font_style;
     if (t.text_decoration && t.text_decoration !== "none") el.style.textDecoration = t.text_decoration;
+    else if (t.underline === true) el.style.textDecoration = "underline";
     if (t.direction) {
         el.style.direction = t.direction;
         if (t.direction === "rtl") el.style.unicodeBidi = "embed";

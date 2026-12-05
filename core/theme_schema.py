@@ -49,7 +49,7 @@ KINDS = ("scripture", "freeform")
 OVERFLOWS = ("hidden", "visible")
 VALIGNS = ("top", "center", "bottom")
 TEXT_ALIGNS = ("left", "center", "right", "justify")
-TEXT_TRANSFORMS = ("none", "uppercase", "lowercase", "capitalize")
+TEXT_TRANSFORMS = ("upper", "lower", "title", "sentence", "original")
 FONT_STYLES = ("normal", "italic")
 TEXT_DECORATIONS = ("none", "underline", "line-through")
 DIRECTIONS = ("ltr", "rtl")
@@ -211,7 +211,7 @@ LEGACY_BLOCKS = ("reference", "translation", "verse_num", "title")
 
 INHERITABLE_TRANSLATION_FIELDS = (
     "font_family", "size", "weight", "line_height", "letter_spacing",
-    "text_transform", "font_style",
+    "text_transform", "font_style", "underline",
 )
 
 _NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _.\-]{0,63}$")
@@ -793,9 +793,10 @@ def _shared_block_defaults() -> dict:
         "word_spacing": 0,
         "text_shadow": "none",
         "text_outline": "none",
-        "text_transform": "none",
+        "text_transform": "original",
         "text_align": "center",
         "font_style": "normal",
+        "underline": False,
         "text_decoration": "none",
         "opacity": 1.0,
         "max_lines": None,
@@ -1175,6 +1176,9 @@ def _normalize_unit_look(raw: Any, *, path: str,
                                         FONT_STYLES, "normal",
                                         path=f"{path}.font_style",
                                         report=report)
+    if "underline" in raw:
+        out["underline"] = coerce_bool(raw["underline"], False,
+                                       path=f"{path}.underline", report=report)
     if "text_decoration" in raw:
         out["text_decoration"] = coerce_enum(
             raw["text_decoration"], TEXT_DECORATIONS,
@@ -2527,7 +2531,7 @@ def _safe_theme() -> dict:
         "letter_spacing": "-0.02em",
         "text_shadow": "none",
         "text_outline": "none",
-        "text_transform": "none",
+        "text_transform": "original",
         "text_align": "center",
         "margin_bottom": 24,
         "verse_num": {
