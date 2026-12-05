@@ -1489,3 +1489,11 @@ NOT DONE: harness `tools/autosize_table.py` built; rendered `rc-cont-c1` not fou
 - [x] `autoFitText` uses nominal cap `parseFloat(getComputedStyle(verseText).fontSize)`.
 - [x] Expected values updated: animation runtime inlineFont `<78/<76` -> `<=78/<=76` (nominal is allowed).
 - NOT model-related: `tests/test_theme_v2_designer_roundtrip.py` two tests fail on baseline `ef202b1` too (old multi-block format unsupported, no valid container survives). Pre-existing, untouched.
+
+## S6c findings (B1, measured, attempts 1 and 2)
+- Left panel is `ThemeDesignerTab._properties_panel` (theme_designer_tab.py:348). `container_workspace.text_panel` is text-only and has no width row (attempt 0 failed; stored width stayed 800 because the widget did not exist).
+- Attempt 1: `NumberField.set_value(500, emit=True)` on the left panel. Untied and tied both: stored 800->500, `geometry.resolve_scene` width 800->500, DOM `_sceneRect` width 800->500, `StageSurface._box_rect` width 93.75->58.59 widget px (zoom 0.1171875, so 800->500 design px). 
+- Attempt 2: real QTest `mouseDClick` on `_ValueEdit`, Ctrl+A, keyClicks "500", Return. Same four numbers. `_ValueEdit` is read-only; single click starts scrub (`number_field.py:79`), double click calls `_begin_typing` (`number_field.py:106`). Single click did not edit (stored stayed 800).
+- Height 300->150: stored/resolved/DOM/overlay all 300->150, both tied and untied. Overlay 35.15625->17.578125 widget px at zoom 0.1171875.
+- Outlines: selection/handles drawn by `StageSurface` (`_box_rect` stage_view.py:255, `_handle_rects` 283, paint 554/609); tie ropes by `StageSurface`; group frame by renderer `_paintGroupFrame` (display.js) and `container_workspace._group_scene`. 
+- **No two of the four numbers disagree in this harness.** Root cause not reproduced. Not fixed.
