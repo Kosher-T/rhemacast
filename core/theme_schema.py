@@ -122,7 +122,6 @@ FIELD_LIMITS: dict[str, dict[str, FieldLimit]] = {
     # block pages
     "size": {"px": (1, 400, 1), "em": (1, 400, 1)},
     "min_size": {"px": (1, 400, 1)},
-    "max_size": {"px": (1, 400, 1)},
     "weight": {"": (100, 900, 100)},
     "line_height": {"": (0.5, 3.0, 0.05)},
     "letter_spacing": {"px": (-20, 40, 1), "em": (-20, 40, 1)},
@@ -788,7 +787,6 @@ def _shared_block_defaults() -> dict:
         "font_family": "'Nunito', sans-serif",
         "size": 40,
         "min_size": 4,
-        "max_size": 300,
         "weight": 700,
         "line_height": 1.2,
         "letter_spacing": "-0.01em",
@@ -1781,10 +1779,6 @@ def _validate_block(block_id: str, raw: Any, *, path: str,
             and isinstance(_min_px, (int, float))
             and float(_size_px) < float(_min_px)):
         out["size"] = _min_px
-    if "max_size" in raw:
-        put("max_size", coerce_length(raw["max_size"], out["max_size"],
-                                      path=f"{path}.max_size", report=report,
-                                      minimum=1, maximum=400, label="max_size"))
     if "weight" in raw:
         put("weight", coerce_number(raw["weight"], out["weight"], 100, 900,
                                     path=f"{path}.weight", report=report,
@@ -1874,7 +1868,6 @@ def _validate_block(block_id: str, raw: Any, *, path: str,
             put("autosize", coerce_bool(raw["autosize"], True,
                                         path=f"{path}.autosize", report=report))
         # S3 item2: resize order; default font-first (matches _fitPanelText);
-        # max_size stays in file but is ignored; no rewrite on load.
         if "autosize_order" in raw:
             put("autosize_order", coerce_enum(
                 raw["autosize_order"], ("font-first", "container-first"),
@@ -2527,7 +2520,6 @@ def _safe_theme() -> dict:
         "font_family": "'Nunito', sans-serif",
         "size": 80,
         "min_size": 60,
-        "max_size": 96,
         "weight": 700,
         "line_height": 1.08,
         "letter_spacing": "-0.02em",

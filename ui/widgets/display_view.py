@@ -347,7 +347,7 @@ function resetTheme() {
         "--rc-vertical-align", "--rc-padding-bottom",
         "--rc-text-color", "--rc-text-size", "--rc-text-weight",
         "--rc-text-line-height", "--rc-text-shadow", "--rc-text-letter-spacing",
-        "--rc-text-margin-bottom", "--rc-text-min-size", "--rc-text-max-size",
+        "--rc-text-margin-bottom", "--rc-text-min-size",
         "--rc-text-font-family", "--rc-text-transform", "--rc-text-align",
         "--rc-text-font-style", "--rc-text-decoration", "--rc-text-direction",
         "--rc-text-outline", "--rc-text-outline-value",
@@ -1479,7 +1479,6 @@ function applyTheme(theme, slideFormat) {
     if (t.letter_spacing != null) root.style.setProperty("--rc-text-letter-spacing", typeof t.letter_spacing === "number" ? (t.letter_spacing + "px") : t.letter_spacing);
     if (t.margin_bottom != null) root.style.setProperty("--rc-text-margin-bottom", typeof t.margin_bottom === "number" ? (t.margin_bottom + "px") : t.margin_bottom);
     if (t.min_size != null)     root.style.setProperty("--rc-text-min-size", typeof t.min_size === "number" ? (t.min_size + "px") : t.min_size);
-    if (t.max_size != null)     root.style.setProperty("--rc-text-max-size", typeof t.max_size === "number" ? (t.max_size + "px") : t.max_size);
     if (t.font_family)  root.style.setProperty("--rc-text-font-family", t.font_family);
     if (t.font_style)   root.style.setProperty("--rc-text-font-style", t.font_style);
     if (t.text_decoration) root.style.setProperty("--rc-text-decoration", t.text_decoration);
@@ -1497,7 +1496,6 @@ function applyTheme(theme, slideFormat) {
     if (f.color) root.style.setProperty("--rc-text-color", f.color);
     if (f.size_nominal != null) root.style.setProperty("--rc-text-size", f.size_nominal + "px");
     if (f.size_min != null) root.style.setProperty("--rc-text-min-size", f.size_min + "px");
-    if (f.size_max != null) root.style.setProperty("--rc-text-max-size", f.size_max + "px");
     if (f.bold === true) root.style.setProperty("--rc-text-weight", "800");
     else if (f.bold === false) root.style.setProperty("--rc-text-weight", "400");
     if (f.italics === true) root.style.setProperty("--rc-text-font-style", "italic");
@@ -1663,7 +1661,8 @@ function autoFitText() {
     if (!verseText.textContent.trim()) return;
 
     const minFontSize = parseInt(rootStyle.getPropertyValue('--rc-text-min-size')) || 4;
-    let maxFontSize = parseInt(rootStyle.getPropertyValue('--rc-text-max-size')) || 300;
+    // S6a A3: nominal is the maximum. No max_size ceiling.
+    let maxFontSize = parseFloat(getComputedStyle(verseText).fontSize) || 300;
     if (_deckTextSize != null && _deckTextSize > 0) {
         maxFontSize = _deckTextSize;
     }
@@ -2094,8 +2093,7 @@ function _fitPanelText(el, c) {
         && _currentTheme.canvas.height) || 1080;
     const minPx = _resolveLength(t.min_size, canvasH) || 4;
     // S6b: the font is ALWAYS nominal Size unless it does not fit; it never
-    // exceeds nominal. The legacy max_size growth-above-nominal path is
-    // deleted (S6a removed max_size from UI/schema; renderer ignores it).
+    // exceeds nominal. The legacy ceiling growth path is deleted.
     let maxPx = _resolveLength(t.size, canvasH);
     if (maxPx == null) maxPx = parseFloat(getComputedStyle(h1).fontSize) || 300;
     if (_deckTextSize != null && _deckTextSize > 0) maxPx = _deckTextSize;

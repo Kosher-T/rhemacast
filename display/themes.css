@@ -188,7 +188,6 @@ body, html {
     margin-bottom: var(--rc-text-margin-bottom, 24px);
     letter-spacing: var(--rc-text-letter-spacing, -0.01em);
     min-font-size: var(--rc-text-min-size, 4px);
-    max-font-size: var(--rc-text-max-size, 300px);
 }
 
 .verse-num {

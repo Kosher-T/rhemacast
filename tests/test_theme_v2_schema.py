@@ -88,7 +88,7 @@ def test_block_default_sets_are_stable():
 
     assert blocks["text"]["size"] == 40
     assert blocks["text"]["min_size"] == 4
-    assert blocks["text"]["max_size"] == 300
+    assert "max_size" not in blocks["text"]
     assert blocks["text"]["autosize"] is True
     assert blocks["text"]["text_shadow"] == "0 4px 12px rgba(0,0,0,0.4)"
 

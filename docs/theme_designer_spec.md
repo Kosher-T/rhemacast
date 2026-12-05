@@ -1481,3 +1481,11 @@ NOT DONE: harness `tools/autosize_table.py` built; rendered `rc-cont-c1` not fou
 - Measured bound order: `font_family, size, min_size, autosize, weight, font_style`. Required: Font, Size, Autosize, Min size, Resize order, caption, Weight, Style.
 - `_refresh_autosize` 3027: `row = w.parentWidget(); target = row if row else w; target.setVisible(on)`. Measured with autosize off: `min_size widgetVis False`, `rowVis True`, `labelVis ('Min size', True)`. So the control's parent was hidden, not the whole `PropertyRow`: the label stays visible. Root cause location.
 - Size/Min size validation: `_make` `NumberField` minimum from spec; `block_specs` `_COMMON_BLOCK` 339; `schema.coerce_length` in `_validate_block` 1776; clamping must be added to both the panel edit path and schema load.
+
+## S6a A3 checklist
+- [x] max_size removed from schema, panel, renderer nominal cap, bundled
+  themes/fixtures/examples and docs. SCHEMA_VERSION stays 2.
+- [x] `tools/autosize_table.py` re-run; tables equal S6b tables.
+- [x] `autoFitText` uses nominal cap `parseFloat(getComputedStyle(verseText).fontSize)`.
+- [x] Expected values updated: animation runtime inlineFont `<78/<76` -> `<=78/<=76` (nominal is allowed).
+- NOT model-related: `tests/test_theme_v2_designer_roundtrip.py` two tests fail on baseline `ef202b1` too (old multi-block format unsupported, no valid container survives). Pre-existing, untouched.

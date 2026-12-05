@@ -94,7 +94,6 @@
      "containers.*.blocks.*.weight",
      "containers.*.blocks.*.size",
      "containers.*.blocks.*.min_size",
-     "containers.*.blocks.*.max_size",
      "containers.*.blocks.*.line_height"
     ],
     "needs": "font metric tracks; family/style are discrete, size is numeric"
@@ -2445,15 +2444,6 @@
    "verified_by": "code reading"
   },
   {
-   "path": "containers.*.blocks.text.max_size",
-   "display_js": true,
-   "display_view": true,
-   "designer_control": true,
-   "verdict": "works",
-   "evidence": "display.js block renderer for text.max_size",
-   "verified_by": "code reading"
-  },
-  {
    "path": "containers.*.blocks.text.weight",
    "display_js": true,
    "display_view": true,
@@ -2757,15 +2747,6 @@
    "designer_control": true,
    "verdict": "ignored",
    "evidence": "display.js block renderer for reference.min_size",
-   "verified_by": "code reading"
-  },
-  {
-   "path": "containers.*.blocks.reference.max_size",
-   "display_js": false,
-   "display_view": false,
-   "designer_control": true,
-   "verdict": "ignored",
-   "evidence": "display.js block renderer for reference.max_size",
    "verified_by": "code reading"
   },
   {
@@ -3075,15 +3056,6 @@
    "verified_by": "code reading"
   },
   {
-   "path": "containers.*.blocks.title.max_size",
-   "display_js": false,
-   "display_view": false,
-   "designer_control": true,
-   "verdict": "ignored",
-   "evidence": "display.js block renderer for title.max_size",
-   "verified_by": "code reading"
-  },
-  {
    "path": "containers.*.blocks.title.weight",
    "display_js": true,
    "display_view": true,
@@ -3390,15 +3362,6 @@
    "verified_by": "code reading"
   },
   {
-   "path": "containers.*.blocks.translation.max_size",
-   "display_js": false,
-   "display_view": false,
-   "designer_control": false,
-   "verdict": "ignored",
-   "evidence": "display.js block renderer for translation.max_size",
-   "verified_by": "code reading"
-  },
-  {
    "path": "containers.*.blocks.translation.weight",
    "display_js": true,
    "display_view": true,
@@ -3702,15 +3665,6 @@
    "designer_control": false,
    "verdict": "ignored",
    "evidence": "display.js block renderer for verse_num.min_size",
-   "verified_by": "code reading"
-  },
-  {
-   "path": "containers.*.blocks.verse_num.max_size",
-   "display_js": false,
-   "display_view": false,
-   "designer_control": false,
-   "verdict": "ignored",
-   "evidence": "display.js block renderer for verse_num.max_size",
    "verified_by": "code reading"
   },
   {

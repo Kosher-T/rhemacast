@@ -72,7 +72,7 @@ Block list comes from `BLOCK_IDS[kind]`; freeform uses `title` (with
 | `visible` | `Switch` |
 | `color` | `ColorField` (`@palette`, `inherit`, `currentColor` kept as text) |
 | `font_family` | `TextInput` |
-| `size`, `min_size`, `max_size` | `NumberField` px/em |
+| `size`, `min_size` | `NumberField` px/em |
 | `autosize` | `Switch` |
 | `weight` | `NumberField(step=100)` |
 | `line_height` | `NumberField(step=0.05)` |

@@ -349,8 +349,6 @@ _COMMON_BLOCK = [
      "units": ["px", "em"]},
     {"path": ("min_size",), "label": "Min size", "kind": "length",
      "units": ["px"]},
-    {"path": ("max_size",), "label": "Max size", "kind": "length",
-     "units": ["px"]},
     {"path": ("weight",), "label": "Weight", "kind": "int", "step": 100},
     {"path": ("line_height",), "label": "Line height", "kind": "float",
      "step": 0.05},
@@ -426,7 +424,7 @@ def block_specs(block: str) -> list[dict]:
         # built here, once, inside the autosize group (not in _COMMON_BLOCK).
         specs = [sp for sp in specs
                  if sp.get("path") not in (("visible",), ("opacity",),
-                                           ("max_size",), ("min_size",))]
+                                           ("min_size",))]
         at = next((i for i, sp in enumerate(specs)
                    if sp.get("path") == ("size",)), 0) + 1
         specs.insert(at, {"path": ("autosize",), "label": "Autosize",

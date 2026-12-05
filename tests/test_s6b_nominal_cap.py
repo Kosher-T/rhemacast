@@ -1,5 +1,5 @@
 """S6b item1: nominal is the cap. Font == nominal unless it does not fit.
-No growth above nominal. No max_size growth. Container autosize explicit.
+No growth above nominal. max_size removed. Container autosize explicit.
 """
 
 from __future__ import annotations
@@ -43,13 +43,11 @@ window.__run = async function () {
 
 
 def _theme(*, size="60px", text_autosize=True, order=None, autosize="ABSENT",
-           max_height=None, max_size=None, min_size="20px", height=300):
+           max_height=None, min_size="20px", height=300):
     text = {"size": size, "min_size": min_size, "autosize": text_autosize,
             "font_family": "sans-serif", "line_height": 1.2}
     if order is not None:
         text["autosize_order"] = order
-    if max_size is not None:
-        text["max_size"] = max_size
     c1 = {"id": "c1", "label": "c1", "type": "verse", "visible": True,
           "layer": 1, "position": {"mode": "canvas", "anchor": "top_left",
                                    "canvas": {"x": 0, "y": 0}},
@@ -117,8 +115,8 @@ def test_size_40_to_90_short_text_follows_no_rebuild():
     assert [round(r["font"]) for r in rows] == [40, 90], rows
 
 
-def test_legacy_max_size_short_text_renders_at_nominal():
-    rows = _render([{"theme": _theme(max_size="300px"), "text": _short()}])
+def test_short_text_renders_at_nominal():
+    rows = _render([{"theme": _theme(), "text": _short()}])
     assert rows[0]["font"] == pytest.approx(60, abs=0.6), rows
 
 

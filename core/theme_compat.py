@@ -136,7 +136,7 @@ def _v1_block(block: dict, block_id: str) -> dict:
     for key in ("line_height",):
         if key in block and block[key] is not None:
             out[key] = str(block[key])
-    for key in ("size", "min_size", "max_size", "margin_top", "margin_right",
+    for key in ("size", "min_size", "margin_top", "margin_right",
                 "margin_bottom", "margin_left", "letter_spacing", "word_spacing"):
         if key in block and block[key] is not None:
             converted = _px(block[key])

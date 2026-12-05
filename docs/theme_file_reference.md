@@ -641,7 +641,7 @@ valid one. The validator remains the authority for the written file.
 | `containers[i].opacity`, `groups.<id>.opacity`, block `opacity` | — | 0–1 |
 | `containers[i].border_radius` / `border_padding` | px | 0–400 |
 | `groups.<id>.padding` | px | 0–400 |
-| block `size`, `min_size`, `max_size` | px / em | 1–400 |
+| block `size`, `min_size` | px / em | 1–400 |
 | block `weight` | — | 100–900 |
 | block `line_height` | — | 0.5–3 |
 | block `letter_spacing` / `word_spacing` | px / em | −20–40 |
@@ -890,7 +890,6 @@ Typography or layout keys on `body` are inert and warned.
 | `font_family` | string | `'Nunito', sans-serif` | Supports `inherit`; safe family list only. |
 | `size` | length | `40` | 1–400; px, `em`, or `inherit`. |
 | `min_size` | length | `4` | 1–400; px only. Autofit floor. |
-| `max_size` | length | `300` | 1–400; px only. Autofit ceiling. |
 | `weight` | integer | `700` | 100–900. |
 | `line_height` | number | `1.2` | 0.5–3. Unitless multiplier. |
 | `letter_spacing` | length | `-0.01em` | px or `em`, −20–40. |
@@ -906,7 +905,7 @@ Typography or layout keys on `body` are inert and warned.
 | `direction` | enum | `ltr` | `ltr`, `rtl`. |
 | `margin_top` / `_right` / `_bottom` / `_left` | length | `24` for `margin_bottom`, else `0` | px or `em`, −400–400. |
 | `padding*` | length | `0` | 0–400 px; `padding` covers all sides. |
-| `autosize` | boolean | `true` | Shrinks/grows between `min_size` and `max_size` to fit the body content box. |
+| `autosize` | boolean | `true` | Shrinks between nominal Size and `min_size`; container may then grow to `max_height`. |
 | `verse_num` | object | absent | Verse-number sub-style; see §6.3. Only painted by `type: "verse"`. |
 | `animation` | assignment | absent | Accepts `split`; see §4.1. |
 
@@ -941,7 +940,7 @@ omits keeps the default.
 | `color` | `#f8fafc` | `inherit` |
 | `font_family` | `'Nunito', sans-serif` | `inherit` |
 | `size` | `40` | `0.6em` |
-| `min_size` / `max_size` | `4` / `300` | — |
+| `min_size` | `4` | — |
 | `weight` | `700` | `700` |
 | `line_height` | `1.2` | `1` |
 | `letter_spacing` | `-0.01em` | `-0.01em` |
@@ -1143,8 +1142,6 @@ source; text autosize is `_fitPanelText`/`autoFitText` (requirement name
   still hides; (S2 `effective_visible`/`effective_opacity` for containers/
   groups unaffected). Text panel no longer shows a Visible/Opacity switch in
   a Visibility section.
-- **Max size** (`blocks.text.max_size`): row removed from UI; **stored value
-  kept**; renderer used it for `_fitPanelText` `maxPx` previously, **no layout
   math change in S3** (S4); ignored by UI.
 - **`blocks.text.autosize`** (boolean, default `true`): font shrinks to
   `min_size` vs container grows; **`blocks.text.autosize_order`**: enum
@@ -1199,3 +1196,8 @@ neither, it is off. The stored keys are read, never rewritten.
 - The font search is bounded: at most 12 probes, 0.5 px tolerance.
 - Width growth is not implemented in this change; `max_width` only enables
   effective container autosize, it does not grow the box.
+
+## S6a A3: max_size removed
+`blocks.text.max_size` is removed from schema, panel, bundled themes,
+fixtures and examples. The renderer no longer reads it; nominal `size` is the
+maximum font size. No migration. SCHEMA_VERSION stays 2.

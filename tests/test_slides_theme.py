@@ -75,7 +75,7 @@ def test_one_text_block_per_container():
 def test_slides_lyric_params():
     t = _text_of("slides")
     # Sizes are the operator's call — assert coherence, not exact values
-    assert _px(t["min_size"]) <= _px(t["size"]) <= _px(t["max_size"])
+    assert _px(t["min_size"]) <= _px(t["size"])
     assert t["text_transform"] == "uppercase"
     assert t["text_align"] == "center"
     # Outline is its own explicit key (6px black here), and shadow is

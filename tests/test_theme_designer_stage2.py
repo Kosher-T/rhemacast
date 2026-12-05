@@ -88,8 +88,7 @@ def _theme():
                 "text": {
                     "visible": True, "color": "@accent",
                     "font_family": "'Nunito', sans-serif",
-                    "size": "40px", "min_size": 4, "max_size": 300,
-                    "weight": 700, "line_height": 1.2,
+                    "size": "40px", "min_size": 4, "weight": 700, "line_height": 1.2,
                     "letter_spacing": "-0.01em", "word_spacing": 0,
                     "text_shadow": {"x": 0, "y": 4, "blur": 12, "spread": 0,
                                     "color": "rgba(0,0,0,0.4)", "inset": False},

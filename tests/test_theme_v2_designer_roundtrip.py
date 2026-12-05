@@ -110,7 +110,6 @@ def _theme():
                         "letter_spacing": 0,
                         "text_shadow": "none",
                         "min_size": 36,
-                        "max_size": 64,
                         "visible": True,
                         "glow": {"radius": 4},
                     },

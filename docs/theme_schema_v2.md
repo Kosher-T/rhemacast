@@ -604,7 +604,6 @@ set. The defaults below are the **text** defaults; per-block overrides are in
 | `font_family` | string | validated family list, `inherit` | `'Nunito', sans-serif` | No `url()`. |
 | `size` | length | 1–400 px / em / `inherit` | 40 | For `text`, the starting/nominal autosize size (v1 `2.5rem`). |
 | `min_size` | length | 1–400 px | 4 | Autosize floor; ignored outside `text`. |
-| `max_size` | length | 1–400 px | 300 | Autosize ceiling; ignored outside `text`. |
 | `weight` | integer | 100–900, step 100 | 700 | |
 | `line_height` | number | 0.5–3.0 (unitless) | 1.2 | |
 | `letter_spacing` | length | -20–40 px or em | -0.01em | v1 `#verse-text` default. |
@@ -648,7 +647,7 @@ to content (`body`/block padding).
 | `position` | — | not allowed | — |
 
 `text` is the autosize anchor. It always occupies its row in the stack.
-`size` is the size used before fitting; `min_size`/`max_size` bound the fit. If
+`size` is the nominal size and maximum; `min_size` is the shrink floor. If
 `autosize` is false, `size` is used verbatim and overflow is clipped by the
 container.
 
@@ -1351,7 +1350,7 @@ the authoritative gate is the normalizer.
       "text": {
         "visible": true, "autosize": true,
         "color": "#ffffff", "font_family": "'Nunito', sans-serif",
-        "size": 80, "min_size": 60, "max_size": 96, "weight": 700,
+        "size": 80, "min_size": 60, "weight": 700,
         "line_height": 1.08, "letter_spacing": "-0.02em",
         "text_shadow": "none", "text_outline": "none",
         "text_transform": "none", "text_align": "center",
@@ -1510,7 +1509,7 @@ For hand-written variants:
 | V1 key | V2 key | Notes |
 |---|---|---|
 | `text.color/font_family/size/weight/line_height/letter_spacing/text_shadow/text_transform/text_align` | same | |
-| `text.min_size`, `text.max_size` | same | Absent → v1 renderer defaults `4` / `300`. |
+| `text.min_size` | same | Absent → v1 renderer default `4`. |
 | `text.margin_bottom` | `margin_bottom` | |
 | `text.text_outline` | same | Freeform already uses it. |
 | *(new)* | `autosize: true` | |
@@ -1614,7 +1613,7 @@ Legend: **T** = becomes a theme parameter; **E** = stays engine behavior
 | `#container.hidden` opacity/translate/scale | E | Clear/exit animation primitive. |
 | `.rc-oc` outline construction, `isolation`, pseudo-element | E | Algorithm; `text_outline` supplies the value. |
 | `#verse-text` font family/size/weight/style/line-height/color/align/transform/decoration/direction/shadow/margin-bottom/letter-spacing | T | `text` block shared params. |
-| `#verse-text` min/max font size | T | `text.min_size/max_size` (algorithm stays). |
+| `#verse-text` min font size | T | `text.min_size` (algorithm stays). |
 | `.verse-num` 0.6em/700/0.7/top/0.15em/line-height 1 | T | `verse_num` block defaults. |
 | `#verse-ref` DM Sans/1.5rem/500/#94a3b8/center/uppercase/0.1em | T | `reference` block defaults. |
 | `#verse-ref-translation` #64748b/margin-left 8px | T | `translation` block defaults. |

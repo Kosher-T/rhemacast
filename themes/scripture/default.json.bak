@@ -30,7 +30,6 @@
           "font_family": "'Nunito', sans-serif",
           "size": "44px",
           "min_size": "38px",
-          "max_size": "58px",
           "weight": 700,
           "line_height": "1.08",
           "text_shadow": "-2px -2px 0 #555, 2px -2px 0 #555, -2px 2px 0 #555, 2px 2px 0 #555, -2px 0 0 #555, 2px 0 0 #555, 0 -2px 0 #555, 0 2px 0 #555, 0 2px 16px rgba(0, 0, 0, 0.6)",

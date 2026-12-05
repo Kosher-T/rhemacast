@@ -46,7 +46,6 @@
           "font_family": "'Nunito', sans-serif",
           "size": 80,
           "min_size": 60,
-          "max_size": 96,
           "weight": 700,
           "line_height": 1.08,
           "letter_spacing": "-0.02em",

@@ -130,7 +130,7 @@ but were dropped on screen:
 - **Per-panel autosize in split themes.** The multi-container path never ran a
   fit at all, so every panel rendered at its authored size (a 76px verse
   measured 1067px tall inside a 780px panel and clipped on both edges). Each
-  panel now fits its own text block between that block's `min_size`/`max_size`
+  panel now fits its own text block between that block's `min_size` and nominal Size
   against its own content box, before outline conversion and again once
   webfonts settle. A block with `max_lines` caps growth at its authored size
   (a clamp reports the same height at every size, so "fits" would otherwise

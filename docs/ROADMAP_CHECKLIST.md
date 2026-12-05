@@ -114,7 +114,7 @@ editor.
       references. Show the same result the renderer will paint.
 - [ ] **M1-17 — Background editor.** Solid, gradient, transparent/none, and
       palette tokens with a live swatch.
-- [ ] **M1-18 — Typography editor.** Family, size, `min_size`, `max_size`,
+- [ ] **M1-18 — Typography editor.** Family, size, `min_size`,
       `autosize`, weight, line-height, letter-spacing, alignment, transform,
       decoration, outline, shadow, margins, `max_lines`, and visible.
 - [ ] **M1-19 — Animation library CRUD.** Create, duplicate, rename, delete;

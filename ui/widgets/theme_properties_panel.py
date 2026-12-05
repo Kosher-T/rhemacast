@@ -685,12 +685,11 @@ class ThemePropertiesPanel(QWidget):
             self._text_spacing = TextRow("Spacing", "-0.02em")
             self._text_shadow = TextRow("Shadow", "none")
             self._text_min_size = TextRow("Min Sz", "38px")
-            self._text_max_size = TextRow("Max Sz", "58px")
 
             for w in (
                 self._text_font, self._text_color, self._text_size,
                 self._text_weight, self._text_line_height, self._text_spacing,
-                self._text_shadow, self._text_min_size, self._text_max_size,
+                self._text_shadow, self._text_min_size,
             ):
                 w.value_changed.connect(lambda _: self._on_edit())
                 layout.addWidget(w)
@@ -827,7 +826,6 @@ class ThemePropertiesPanel(QWidget):
                 "letter_spacing": self._text_spacing.get_value(),
                 "text_shadow": self._text_shadow.get_value(),
                 "min_size": self._text_min_size.get_value(),
-                "max_size": self._text_max_size.get_value(),
             }
 
         # ── Reference ──
@@ -955,7 +953,6 @@ class ThemePropertiesPanel(QWidget):
                 "letter_spacing": _length_value(self._text_spacing.get_value()),
                 "text_shadow": self._text_shadow.get_value(),
                 "min_size": _length_value(self._text_min_size.get_value()),
-                "max_size": _length_value(self._text_max_size.get_value()),
                 "visible": True,
             })
             blocks["text"] = block
@@ -1073,7 +1070,6 @@ class ThemePropertiesPanel(QWidget):
         self._text_spacing.set_value(text.get("letter_spacing", "-0.02em"))
         self._text_shadow.set_value(text.get("text_shadow", "none"))
         self._text_min_size.set_value(text.get("min_size", "38px"))
-        self._text_max_size.set_value(text.get("max_size", "58px"))
 
         # ── Reference ──
         ref = self._element_block(container, "reference")

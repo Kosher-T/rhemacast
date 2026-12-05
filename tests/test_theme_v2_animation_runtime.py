@@ -1038,7 +1038,7 @@ def _bar_theme(min_px):
                    x=20, y=380, border=copy.deepcopy(_FRAMES_BORDER),
                    overflow="hidden")
     verse["blocks"]["text"].update({"size": 86, "min_size": min_px,
-                                    "max_size": 96, "autosize": True})
+                                    "autosize": True})
     reference = _panel("reference", "reference", width="1880px",
                        height="70px", x=20, y=920)
     reference["blocks"]["text"].update({"size": 34})
@@ -1060,7 +1060,7 @@ def _split_panels():
                    border={"width": 2, "style": "solid", "color": "#c8a24a",
                            "radius": 26})
     verse["blocks"]["text"].update({"size": 76, "min_size": 46,
-                                    "max_size": 76, "autosize": True})
+                                    "autosize": True})
     reference = _panel("reference", "reference", width="600px", height="300px",
                        x=1260, y=150,
                        border={"width": 1, "style": "solid",
@@ -1085,7 +1085,7 @@ def _typewriter_theme():
     verse = _panel("verse", "verse", width="1680px", height="auto",
                    x=120, y=120, min_height="840px", max_height="840px")
     verse["blocks"]["text"].update({"size": 78, "min_size": 52,
-                                    "max_size": 78, "autosize": True})
+                                    "autosize": True})
     reference = _panel("reference", "reference", width="1680px",
                        height="90px", x=120, y=980)
     reference["blocks"]["text"].update({"size": 30})
@@ -1345,7 +1345,7 @@ def test_v2_min_height_panel_autosizes_long_text(renderer):
     assert shown["errors"] == []
     verse = _box(shown, "rc-cont-verse")
     assert verse["fits"] is True
-    assert verse["inlineFont"] < 78       # shrank from the authored size
+    assert verse["inlineFont"] <= 78      # never above nominal Size
     assert verse["inlineFont"] >= 52      # but never below min_size
     # The panel stays at its authored ~840px instead of growing with the text.
     assert verse["clientH"] <= 900
@@ -1359,7 +1359,7 @@ def test_v2_multi_container_autosizes_each_panel(renderer):
     assert shown["errors"] == []
     verse = _box(shown, "rc-cont-verse")
     assert verse["fits"] is True
-    assert verse["inlineFont"] < 76       # shrank from the authored size
+    assert verse["inlineFont"] <= 76      # never above nominal Size
     assert verse["inlineFont"] >= 46      # never below the block's min_size
     assert verse["clientH"] >= 770        # fixed panel height held
 

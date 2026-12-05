@@ -637,7 +637,7 @@ current defaults + remembered state). Order within a group follows the table.
 | # | Section (header) | `state_key` | Default | Rows (label → stored path) |
 |---|---|---|---|---|
 | 1 | **Visibility** | `text.visibility` | collapsed | Visible → `blocks.text.visible`; Opacity → `blocks.text.opacity` |
-| 2 | **Font** | `text.font` | **expanded** | Font → `blocks.text.font_family`; Weight → `blocks.text.weight`; Style → `blocks.text.font_style`; Size → `blocks.text.size`; Min size → `blocks.text.min_size`; Max size → `blocks.text.max_size`; Autosize → `blocks.text.autosize` |
+| 2 | **Font** | `text.font` | **expanded** | Font → `blocks.text.font_family`; Weight → `blocks.text.weight`; Style → `blocks.text.font_style`; Size → `blocks.text.size`; Min size → `blocks.text.min_size`; Autosize → `blocks.text.autosize` |
 | 3 | **Color** | `text.color` | collapsed | Color → `blocks.text.color` |
 | 4 | **Spacing** | `text.spacing` | collapsed | Line height → `blocks.text.line_height`; Letter space → `blocks.text.letter_spacing`; Word space → `blocks.text.word_spacing`; Max lines → `blocks.text.max_lines` |
 | 5 | **Text style** | `text.style` | collapsed | Transform → `blocks.text.text_transform`; Align → `blocks.text.text_align`; Decoration → `blocks.text.text_decoration`; Direction → `blocks.text.direction` |
