@@ -1509,3 +1509,94 @@ NOT DONE: harness `tools/autosize_table.py` built; rendered `rc-cont-c1` not fou
 - `_step_by` number_field.py:647: base step from `_active_step`; Shift coarse, Alt fine. Ctrl is not handled. `fine_step` defaults to `step/10` (192).
 - Panel `_length_limits` property_editor.py:3270; converter `_converter` 3266 -> `schema.convert_length(value, old, new, total)`.
 - Renderer ref measurement (headless Chrome, real display.js): a text block with `size:"2em"` renders `getComputedStyle(h1).fontSize` = `2px`; parent font-size 16px; computed em ref = 1. Cause: `_resolveLength` parses `em` as a plain number, then `_fitPanelText` writes numeric px. So the renderer's em ref for font Size is 1 px, not the CSS parent 16 px. Spacing/padding refs not measured. NOT CONFIRMED for those fields.
+
+## S8 findings (file + line, measured)
+
+### B1/B2/B3 live overlay
+
+- The tab asks for painted rects at `ui/tabs/theme_designer_tab.py:1211` behind
+  `hasattr(self._preview, "request_grown_rects")`. `ThemePreview` had the
+  `grown_rects` signal (`ui/widgets/theme_preview.py:72`) but no such method, so
+  the request never ran. Measured on a shown tab: after toggling container
+  Autosize on, DOM 300, overlay 150 on 10/10 sampled frames,
+  `DisplayView._grown_attempt` was `None` and `_painted_rects` was `{}`.
+- Click-outside-and-back runs `_on_container_selected`
+  (`theme_designer_tab.py:930`) -> `ContainerWorkspace.set_selected` ->
+  `_select` (`container_workspace.py:303`) -> `_sync_all` -> `_sync_canvas` ->
+  `canvas.set_scene`. That is the sync call. It rebuilds the overlay from the
+  **document**, whose height is the stored 150, so it does not explain a grown
+  rect either. What makes it look fixed is the preceding reset writing a
+  max_height and re-rendering the preview.
+- One read was also too early: `_flush_preview` calls `update_theme` (queues a
+  paint on the page's next animation frame) and then `request_grown_rects`
+  immediately. `runJavaScript` runs before that frame, so the first read
+  returns the previous serial and rects.
+- The renderer never reported a grown rect to Qt: there was no channel before
+  S7a, and the S7a channel was never invoked. After S8 the page returns
+  `{serial, dirty, rects}` from `reportGrownRects()` and Python polls once per
+  frame until the serial settles (`display_view.py:5851`).
+
+### B2 gating
+
+`_fitPanelText` (shared block in `display/display.js` and
+`ui/widgets/display_view.py`) gates growth on: `t` present, `h1` with text,
+`maxH != null`, `t.max_lines == null`, `_containerAutosizeOn(c)`.
+
+- T1 measured DOM 300 at font 60, so (a) growth requires text Autosize: false
+  (S7a already changed this). (b) max_lines: false, the key is absent.
+- (c) is true for a container created through the UI: `add_container`
+  (`ui/widgets/theme_designer/document.py:242`) wrote no `autosize`, no
+  `max_height` and no `blocks`. With Autosize switched on afterwards,
+  `max_height` was still unset and `maxH != null` was false.
+- (d) false: `_repositionAfterHeight` writes `style.height` and the DOM grew to
+  300. (e) false: the box is not clipped by a fixed height; past max_height the
+  text really overflows (`overflow: true` in the V1/V4 tables).
+- The stored height never changes. Growth writes the painted element only, so
+  `geometry.resolve_scene` keeps reporting the nominal 150 (the S8 tables print
+  this as "resolved == stored (nominal)").
+
+### B1/L4 newly created container
+
+`add_container` created 7 keys (id, label, layer, visible, position, width,
+height). The panel read `blocks.text.size` -> None, while the renderer fell
+back to CSS defaults. A probe rendered 32px black for that container; an edited
+container rendered 40px `#f8fafc`. Root cause: the defaults live in
+`schema._text_defaults` / `_validate_container`, and the add path never went
+through `normalize_theme`. Fixed by `_normalized_container`
+(`document.py:579`): a new container now has the same 78 key paths a loaded
+container has and stores autosize false, autosize_order font-first.
+
+### B4 row hiding
+
+`_refresh_autosize` (`property_editor.py:3086`) read `_bound_rows`. Container
+rows are built by `_add_container_item`/`_add_container_sub`, which never wrote
+that map, so the fallback `w.parentWidget()` hid only the value wrapper; the
+label stayed. `_register_container_row` only tracked shadow rows. The aspect
+`ratioLimit` control (`property_editor.py:3143`) hid the control itself.
+
+### P3 conditional-row audit (file:line, hides whole row?)
+
+| site | hides | whole row |
+|---|---|---|
+| property_editor.py:537/541/556/559/567/568/574 | field edit/message | n/a (field chrome) |
+| property_editor.py:645 | `_pages` stack | n/a |
+| property_editor.py:1050 | widget in a flow | n/a (chip) |
+| property_editor.py:1215/1220/1222 | note + holder + verse section | yes |
+| property_editor.py:1575/1618 | s5_hidden rows | yes |
+| property_editor.py:1734-1738 | slot/verse/none rows and notes | yes |
+| property_editor.py:1845/1846, 1886/1887 | pad / px rows | yes |
+| property_editor.py:2213 | clear row | yes |
+| property_editor.py:2218 | marker text | n/a (note) |
+| property_editor.py:2303-2308 | align/point/canvas/x/y rows | yes |
+| property_editor.py:2345/2346/2348 | marker, tie row, target row | yes |
+| property_editor.py:2685/2687 | section | yes |
+| property_editor.py:2801 | row | yes |
+| property_editor.py:3086 (fix) | Max width / Max height / Min size / order | yes after S8 |
+| property_editor.py:3092 | autosize caption note | n/a (note) |
+| property_editor.py:3143 (fix) | ratio limit row | yes after S8 |
+| param_form.py:99/135/138 | note | n/a (note) |
+| param_form.py:266 | row | yes |
+| animation_panel.py:526 | chip | n/a (chip) |
+| animation_panel.py:913/945/947 | motion note | n/a (note) |
+| notice_bar.py:49/86/92 | the bar | n/a |
+| stage_view.py:1336/1338 | page swap | n/a |

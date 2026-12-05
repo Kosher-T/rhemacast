@@ -1724,6 +1724,7 @@ function _rcClock() {
 function _rcPaint() {
     if (_rcLiveTheme === null) return;
     _rcPaintSerial += 1;
+    if (typeof window !== "undefined") window._rcPaintSerial = _rcPaintSerial;
     _rcDirty = false;
     _rcLastPaint = _rcClock();
     applyTheme(_rcLiveTheme, _rcLiveFormat);

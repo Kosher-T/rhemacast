@@ -1179,7 +1179,8 @@ neither, it is off. The stored keys are read, never rewritten.
 - `blocks.text.size` is the nominal font size; `blocks.text.min_size` is the
   floor. The font only shrinks inside that range in growth mode.
 - `container.height` is the nominal box height; `container.max_height` is the
-  ceiling. The box only grows up to it.
+  ceiling. The box only grows up to it; unset means the canvas height (see the
+  Size table above).
 - `blocks.text.autosize_order` selects the order. Absent means
   `"font-first"`.
 - `font-first`: shrink the font to `min_size` if needed. If the text still
@@ -1187,8 +1188,9 @@ neither, it is off. The stored keys are read, never rewritten.
 - `container-first`: at the nominal font, grow the box height up to
   `max_height`. If the text still overflows, shrink the font to `min_size`.
 - Both limits reached: the text overflows and is clipped exactly as today.
-- `blocks.text.autosize` false, or effective container autosize off: the box
-  never grows and the existing fit-to-panel path is unchanged.
+- `blocks.text.autosize` false: the font stays nominal. Container `autosize`
+  absent or false: the box never grows and the existing fit-to-panel path is
+  unchanged.
 - `blocks.text.max_lines` disables growth: a line clamp cannot spend more
   room by growing.
 - The grown height is placed by the normal scene pass, so anchored and tied

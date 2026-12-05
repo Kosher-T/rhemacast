@@ -196,3 +196,4 @@ Prompt S7a (container-only growth + painted rect channel; pending owner acceptan
 | Date | Action | Build / commit | Method | Before (ms) | After (ms) | Accepted by owner |
 |---|---|---|---|---|---|---|
 | 2026-12-05 | 60 nominal-size edits with text autosize on/off | S7a `cab92c6` | Chrome `tools/autosize_table.py`, virtual clock | n/a | font-first first 8.1, median 0.0, p95 3.3; container-first first 13.0, median 0.0, p95 7.9 | pending |
+| 2026-12-05 | 60 Size edits and 60 container Autosize toggles on a shown Theme Designer tab | S8 `9bd782e` + tools | Qt harness, real QTest events on the offscreen QtWebEngine window; input to paint/overlay | n/a (first measurement) | Size edit: model first 0.0 ms, median 0.0, p95 0.0; page paint first 55.9, median 57.5, p95 64.9 (goal 20, target 100). Autosize toggle: model first 0.0, median 0.0, p95 0.0; overlay match first 41.6, median 19.5, p95 23.7 | pending |
