@@ -390,7 +390,8 @@ def _text_spec_key(spec: dict) -> str:
 # Leaves match _text_spec_key; every block_specs("text") row appears once.
 TEXT_SECTIONS = [
     ("Font", "text.font",
-     ("font_family", "weight", "font_style", "size", "min_size", "autosize"), True),
+     ("font_family", "size", "autosize", "min_size", "autosize_order",
+      "", "weight", "font_style"), True),
     ("Color", "text.color", ("color",), False),
     ("Spacing", "text.spacing",
      ("line_height", "letter_spacing", "word_spacing", "max_lines"), False),
@@ -417,14 +418,25 @@ def block_specs(block: str) -> list[dict]:
         ]
     specs = list(_COMMON_BLOCK)
     if block == "text":
-        # S3 item1: text visibility/opacity removed; container controls.
+        # S6a: text visibility/opacity and max_size removed; min_size is
+        # built here, once, inside the autosize group (not in _COMMON_BLOCK).
         specs = [sp for sp in specs
                  if sp.get("path") not in (("visible",), ("opacity",),
-                                           ("max_size",))]
-        # S3b: Autosize kept; min_size + Resize order NOT built when off;
-        # built lazily on first switch-on; caption under Resize order.
-        specs.insert(4, {"path": ("autosize",), "label": "Autosize",
-                         "kind": "bool"})
+                                           ("max_size",), ("min_size",))]
+        at = next((i for i, sp in enumerate(specs)
+                   if sp.get("path") == ("size",)), 0) + 1
+        specs.insert(at, {"path": ("autosize",), "label": "Autosize",
+                          "kind": "bool"})
+        specs.insert(at + 1, {"path": ("min_size",), "label": "Min size",
+                              "kind": "length", "units": ["px"]})
+        specs.insert(at + 2, {"path": ("autosize_order",),
+                              "label": "Resize order",
+                              "kind": "enum",
+                              "options": ("font-first", "container-first"),
+                              "chips": True,
+                              "labels": ("Font first", "Container first")})
+        specs.insert(at + 3, {"kind": "note", "text": "",
+                              "id": "autosize_caption"})
     if block in ("reference", "title"):
         specs.insert(1, {"path": ("position",), "label": "Position",
                          "kind": "enum",
@@ -1068,6 +1080,7 @@ class ThemePropertyEditor(QWidget):
         #: Text page only: mutable bindings rebound on selection (Prompt J).
         self._bound_paths: list[list] = []
         self._bound_widgets: list[tuple[QWidget, dict, list]] = []
+        self._bound_rows: dict[tuple, QWidget] = {}
         self._sides_fields: list[tuple[Any, Any, dict]] = []
         self._text_prefixes: list[list] = []
         self._container_prefixes: list[list] = []
@@ -3061,9 +3074,10 @@ class ThemePropertyEditor(QWidget):
         for w, _spec, path in list(self._bound_widgets):
             if tuple(path) not in wants:
                 continue
-            row = w.parentWidget()
-            target = row if row is not None else w
-            target.setVisible(on)
+            row = self._bound_rows.get(tuple(path))
+            if row is None:
+                row = w.parentWidget() or w
+            row.setVisible(on)
         if is_text and getattr(self, "_autosize_caption", None) is not None:
             order = obj.get("autosize_order", "font-first")
             cap = ("Font shrinks first." if order == "font-first"
@@ -3125,7 +3139,13 @@ class ThemePropertyEditor(QWidget):
         target = section if section is not None else self._layout
         for spec in specs:
             if spec["kind"] == "note":
-                target.addWidget(self._note_label(spec.get("text", "")))
+                note = self._note_label(spec.get("text", ""))
+                if hasattr(target, "add_widget"):
+                    target.add_widget(note)
+                else:
+                    target.addWidget(note)
+                if spec.get("id") == "autosize_caption":
+                    self._autosize_caption = note
                 continue
             if spec["kind"] == "sides":
                 self._add_sides(spec, prefix, section=section)
@@ -3147,6 +3167,8 @@ class ThemePropertyEditor(QWidget):
                 target.addWidget(row)
             if not row._full_width:
                 self._page_rows.append(row)
+            if isinstance(path, list):
+                self._bound_rows[tuple(path)] = row
             self._bind(widget, path, spec)
             if isinstance(widget, NumberField):
                 self._field_widgets[tuple(path)] = widget
