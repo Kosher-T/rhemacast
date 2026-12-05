@@ -1,3 +1,34 @@
+# Queue 8 (S9 width growth and Grow order)
+
+Tick after each commit. One commit per item. No push, no stash. Branch
+`wip/text-groups`.
+
+## S9 item 1: investigate and failing tests
+- [x] Findings in spec "S9 findings" with file and line (grow keys, renderer
+      width path, `auto_grow` mismatch, panel rows).
+- [x] `tests/test_s9_width_growth.py` T1-T10 (shown window, real QTest, page
+      oracle). Measured failures printed: 12 failed, 8 passed.
+- [ ] Commit the failing tests and their output.
+
+## S9 item 2: panel and schema
+- [ ] `grow_order` key (height-first | width-first | keep-ratio, default
+      height-first); `autoOrder`, `aspectLock`, `aspectRatio`, `ratioLimit`
+      deleted everywhere.
+- [ ] Grow order row under Autosize, caption follows the choice, whole-row
+      hide, one revision per click.
+- [ ] Bundled themes, fixtures, docs (PANEL_ORGANIZATION.md,
+      theme_file_reference.md, spec checklist). Panel tests pass.
+
+## S9 item 3: renderer
+- [ ] Width growth and the three orders in the shared block, both files
+      byte-identical, existing height helpers reused.
+- [ ] Grown width on the rect channel; `tools/autosize_table.py` unchanged for
+      height-first when max width equals width.
+
+## S9 item 4: verify with frames
+- [ ] `tools/frame_s9.py`: T1-T6 frames 0-9 and 30 at 60 and 30 Hz, strips
+      viewed, oracle table, A7 hand sequence, timings, PERF_LOG row, report.
+
 # Queue 7 (S7a to S7e)
 
 Tick after each commit. One commit per item. No push, no stash.

@@ -1600,3 +1600,74 @@ label stayed. `_register_container_row` only tracked shadow rows. The aspect
 | animation_panel.py:913/945/947 | motion note | n/a (note) |
 | notice_bar.py:49/86/92 | the bar | n/a |
 | stage_view.py:1336/1338 | page swap | n/a |
+
+## S9 findings (container width growth and Grow order)
+
+Investigated before any fix. Line numbers are this branch, S8 HEAD `6817c49`.
+
+### Where the grow keys live
+
+| key | stored | read | effect today |
+|-----|--------|------|--------------|
+| `autoOrder` | `core/theme_schema.py:2073` (known), `:2143-2145` (coerce, default `width-first`) | `property_editor.py:219-221` (chips, `s5_hidden`) | none: renderer never reads it |
+| `aspectLock` | `theme_schema.py:2146-2147` | `property_editor.py:222-223`, `:3480-3486` (Lock stores W/H) | none |
+| `aspectRatio` | `theme_schema.py:2148-2156` | `property_editor.py:224-226` | none |
+| `ratioLimit` | `theme_schema.py:2157-2158` | `property_editor.py:227-228` | none |
+| `grow_order` | does not exist | does not exist | does not exist |
+
+The four rows are still built and then hidden by `spec["s5_hidden"]`
+(`property_editor.py:1573-1575`, `:1616-1618`), and `_refresh_aspect_controls`
+(`:3097-3152`) still runs on every refresh to decide their enabled/visible
+state. `_s5_hidden_rows` (`:1058`) exists only for that method. Nothing under
+`themes/` stores the four keys; only `tests/test_fix1_aspect_keys.py` and
+`tests/test_s5_dead_r3.py` do.
+
+### Where the renderer takes the container width
+
+- `_containerSize` (`display/display.js:553-568`, mirror
+  `ui/widgets/display_view.py:838-853`) reads `c.width` (fallback canvas) and
+  clamps to `c.max_width`. `_resolveScene` (`display.js:675`) turns that size
+  into a rect, and `_renderMultiContainers` (`:2415`) writes the rect to the
+  element: `el.style.width = (pos.width || w) + "px"` (`:2455-2460`).
+- `_repositionAfterHeight` (`display.js:1697-1730`) is the only growth path
+  back into `_resolveScene`. It maps the list and replaces **only**
+  `copy.height` (`:1705-1709`), then writes left/top/width/height from the
+  scene rect. Because the element width comes from the scene rect, a width
+  change needs exactly one extra step: copy `width` as well (one helper for
+  both axes). No `_resolveScene` math changes: `_computePosition` and the tie
+  rules already place a wider rect from the same anchor fractions.
+- `_fitPanelTextGrow` (`:1736`) caches on text, `h1.clientWidth`, nominal font,
+  min font, `maxH`, text order, text autosize, transform. `clientWidth` is the
+  **painted** width, not the nominal one, so the key changes as the box grows;
+  `max_width` and the grow order are absent, so a Grow order click would reuse
+  a stale result.
+
+### Python `auto_grow`
+
+`container_geometry.auto_grow` (`:1738-1812`) is imported by nothing except
+docs. It does not match the S9 model: `height-first` widens from the first
+step instead of holding W until `needed(W) > maxH`, `width-first` loops while
+`H > max_h` instead of solving `needed(w) <= H`, and ratio mode uses a stored
+ratio plus `ratio_limit` rather than nominal `W/H`. Decision: delete it, with
+`_min_width_for` and the aspect branches it alone uses.
+
+### What the panel needs
+
+`_refresh_autosize` (`:3047-3087`) hides only `min_size`/`autosize_order`
+(text) or `max_width`/`max_height` (container). A `grow_order` row is not
+built at all. `_register_container_row` (`:1899-1913`) already keys rows by
+path into `_bound_rows`, and S8 proved the whole-row hide path, so the new row
+joins the same mechanism.
+
+### Failed-first measurements (`tests/test_s9_width_growth.py`, 12 F / 8 P)
+
+| test | measured before any fix |
+|------|-------------------------|
+| T1 height-first, 80 chars | height 150 -> 300, width stays 600, overflow true |
+| T2 width-first, 40 chars | width stays 600, height 150 -> 216 |
+| T3 keep-ratio, 120 chars | 600x300, ratio 2.000 vs nominal 4.000 |
+| T4 container-first/keep-ratio | 600x300, ratio 2.000 |
+| T6 six anchors | height grows, width never does (pin holds only vertically) |
+| T7 oracle | page wants 627/796/900/900/900/900, implementation 600 every time |
+| T8 panel | no `grow_order` row exists |
+| T5, T9, T10 (partly) | pass already: no growth, no idle traffic, height shrink |
