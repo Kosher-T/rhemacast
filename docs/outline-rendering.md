@@ -58,15 +58,12 @@ whole verse for a deck/theme-level outline), after layout:
    round`. Half the stroke hides under the fill; the visible N px grow
    strictly outward with rounded corners, and each letter's outline ends up
    behind its neighbours' fills.
-5. Each line SVG viewport is **padded by N px on every side** with a tight
-   ink-height box dropped by the descent, so the stroke is never clipped into
-   a box and the drawn baseline lands exactly on the parent baseline
-   (verified pixel-identical layout with and without outline). A positive
-   `vertical-align` would grow every line; the drop keeps line rhythm intact.
-   As belt and braces the line SVGs also carry `overflow: visible`: the
-   viewport sizes layout, but paint must never clip — a few px of raster
-   reality (hinting, rounding, font-metric gaps) can exceed the measured ink
-   box, and without this the glyph tops slice flat (visible even at 2px).
+5. Each line SVG viewport has padded paint space, but CSS layout stays at
+   the original unpadded line width / height. The ink stays at its measured
+   position and `overflow: visible` lets the stroke paint outside the SVG;
+   stroke paint cannot change text measurement, fit results, line breaks,
+   container geometry, stored geometry, or overflow caused by layout. The
+   inline baseline matches the original rendered line.
 
 Width/color travel as `data-rc-oc-w/c` attributes (no cross-file contract);
 conversion is cached per scope and re-runs after auto-fit, on
@@ -91,11 +88,10 @@ Conversion must run **only post-theme, post-layout, post-unhide**:
  - Fidelity guard: per-line rebuilt advance must agree with laid-out ink
   within tolerance, or conversion bails leaving readable HTML. Conversion
   must never render worse than plain text.
-- Post-conversion fit: auto-fit measures pristine text, so a thick outline's
-  padding would overflow the container (clipping tops first under
-  bottom-anchored flex). After converting, `fitOutlineLayers` shrinks
-  geometrically to the theme min size (bounded iterations, always
-  terminates) until the padded content fits.
+- Post-conversion fit: auto-fit measures pristine text. Conversion runs
+  only after font / container size and rendered line breaks are chosen;
+  outline width + color never enter the `_fitCache` key because they are
+  paint-only. No second fit is run for outline.
 - Scale normalization: the preview scales its DOM to fit the panel, so
   `getBoundingClientRect` speaks scaled px while canvas and computed styles
   speak unscaled px. Rects are divided by the measured scale
@@ -107,20 +103,19 @@ Conversion must run **only post-theme, post-layout, post-unhide**:
 
 ### Explicit Theme Schema v2 Parameter
 Starting with Theme Schema v2 (`docs/theme_schema_v2.md`), `text_outline` is an **explicit first-class parameter** available on all content blocks (`text`, `reference`, `translation`, `verse_num`, `title`):
-- Format: `"<width>px <color>"` (e.g. `"6px #000000"`, `"4px @gold"`), or `"none"`.
+- Format: `"<width>px #hex"` (e.g. `"6px #000000"`, `"4px #d4af37"`), or `"none"`. Width is integer `1..12`; hex is `#rgb` or `#rrggbb`, normalized to lowercase `#rrggbb`. `off` normalizes to `none`; invalid values fall back to `none`.
 - Range: `1px` to `12px` (clamped to `OUTLINE_MAX_PX` in `core/constants.py`).
 - Precedence: When `text_outline` is defined on a block (or deck slide format), it triggers outward SVG stroke rendering.
 - V1 Migration: The schema migrator (`core/theme_migrate.py`) inspects legacy v1 `text_shadow` values. If a theme used a pure 4-way or 8-way ring of zero-blur shadows (e.g. `-2px -2px 0 #000, 2px -2px ...`), it is automatically upgraded to an explicit `text_outline: "Npx #color"`. Mixed shadows (ring + drop shadow with blur) keep the drop shadow in `text_shadow` while synthesizing the outline.
 
-- Stored value: `"Npx #rrggbb"` (deck format line, inline run, theme
-  `text_outline`), legacy bare `"#rrggbb"` (= 1px), `"none"`/`"off"` for an
-  explicit off that beats an inherited outline. Case-insensitive everywhere
-  (Python `re.IGNORECASE`, JS `/i`); 3-digit hex normalizes to 6-digit.
-  Bounds `OUTLINE_MIN_PX..OUTLINE_MAX_PX` (1..12) and the shadow size/distance
-  bounds live in `core/constants.py`; the JS literal bounds are pinned to
-  them by `test_outline_width_bounds_match_core_constants`. Over-max stored
-  values **clamp** to the max (old decks keep rendering); the ribbon spins
-  cannot enter more than the max.
+- Stored value: canonical `"Npx #rrggbb"` for theme `text_outline`, or
+  `"none"`. Integer widths are `1..12`; case-insensitive input hex normalizes
+  to lowercase 6-digit. Over-max widths **clamp** to `12px`. Bounds
+  `OUTLINE_MIN_PX..OUTLINE_MAX_PX` (1..12) and the shadow size/distance bounds
+  live in `core/constants.py`; JS literal bounds are pinned to them by
+  `test_outline_width_bounds_match_core_constants`. Lite / deck inline outline
+  formats remain a separate renderer-safe inline run path; they are not
+  accepted as invalid Theme `text_outline` shorthand.
  - `outline=` (uniform band, follows the path) vs `shadow=` (one blurred,
   offset copy: `shadow=<size> <opacity> <distance> <color> <angle>`, e.g.
   `shadow=10px 45% 8px #ff3366 135`, degrees with 0 = east, 90 = south;

@@ -283,10 +283,10 @@ def test_outline_does_not_change_the_text_or_its_size(rendered, renderer):
     # "Family" reads twice in the DOM while painting once on screen; the
     # stroke layer is aria-hidden so assistive tech still reads it once.
     # A shadow is a plain style (no second layer) and reads once.
-    # (The driver theme uppercases: conversion paints the transformed text
-    # into both layers, replacing the mixed-case source node entirely.)
-    assert rows["inline_outline"]["text"] == "The Williams FAMILYFAMILY", rows["inline_outline"]
-    assert rows["wide"]["text"] == "The Williams FAMILYFAMILY", rows["wide"]
+    # Conversion reproduces each rendered line in both paint layers. The
+    # bundled driver theme does not force uppercase on "Family".
+    assert rows["inline_outline"]["text"] == "The Williams FamilyFamily", rows["inline_outline"]
+    assert rows["wide"]["text"] == "The Williams FamilyFamily", rows["wide"]
     assert rows["shadow_again"]["text"] == TEXT, rows["shadow_again"]
 
 

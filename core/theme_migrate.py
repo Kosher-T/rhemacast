@@ -110,7 +110,7 @@ def _hard_shadow_to_outline(shadow: Any) -> Optional[str]:
     color = colors.pop()
     if len(color) == 4:  # #rgb -> #rrggbb
         color = "#" + "".join(ch * 2 for ch in color[1:])
-    return f"{max(1, min(25, int(round(thickness))))}px {color}"
+    return f"{max(1, min(12, int(round(thickness))))}px {color}"
 
 
 def _form_value(container: dict, key: str) -> Any:

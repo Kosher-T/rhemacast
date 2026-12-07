@@ -19,7 +19,8 @@ from typing import Any, Optional
 
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (
-    QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget,
+    QHBoxLayout, QLabel, QPushButton, QScrollArea, QSpinBox, QVBoxLayout,
+    QWidget,
 )
 
 from core import theme_schema as schema
@@ -45,8 +46,8 @@ _PX_RE = re.compile(r"^(-?\d+(?:\.\d+)?)\s*px$", re.I)
 #: their content does not fit the shared value column and the label reads as
 #: the field's name (docs/PANEL_ORGANIZATION.md §2).
 _STACKED_KINDS = frozenset({
-    "border", "color", "enum", "font", "paint", "shadow", "shadow_no_shared",
-    "text",
+    "border", "color", "enum", "font", "outline", "paint", "shadow",
+    "shadow_no_shared", "text",
 })
 
 #: Container size leaves: preferred size and the bounds around it.
@@ -113,6 +114,167 @@ def _clean_number(value: Any) -> Any:
     except (TypeError, ValueError):
         number = 0.0
     return int(number) if float(number).is_integer() else number
+
+
+_OUTLINE_RE = re.compile(
+    r"^(\d+)px\s+(#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?)$",
+    re.IGNORECASE)
+
+
+def _canonical_hex(value: Any) -> Optional[str]:
+    raw = "" if value is None else str(value).strip()
+    if re.fullmatch(r"#[0-9a-fA-F]{3}", raw):
+        return "#" + "".join(ch + ch for ch in raw[1:]).lower()
+    if re.fullmatch(r"#[0-9a-fA-F]{6}", raw):
+        return raw.lower()
+    return None
+
+
+class OutlineField(QWidget):
+    """Structured text outline matching Lite Designer: off / px + hex color.
+
+    Signals
+        changed(object) — a committed canonical ``"Npx #rrggbb"`` or ``"none"``.
+        preview(object) — a live value while the color popover drags; no
+            revision is written until the drag commits.
+    """
+
+    changed = pyqtSignal(object)
+    preview = pyqtSignal(object)
+
+    def __init__(self, value: Any = "none", *,
+                 palette: Any = (), parent=None):
+        super().__init__(parent)
+        from core.constants import OUTLINE_MAX_PX, OUTLINE_MIN_PX
+
+        self._min_px = OUTLINE_MIN_PX
+        self._max_px = OUTLINE_MAX_PX
+        self._value = "none"
+        #: The value the store holds. ``_value`` also carries an in-flight
+        #: drag value, so it cannot answer "did this commit change anything?".
+        self._committed_value = "none"
+        self._remembered_width = OUTLINE_MIN_PX
+        self._remembered_color = "#000000"
+
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(6)
+        self._btn_outline = Switch(False, parent=self)
+        self._btn_outline.setAccessibleName("Outline")
+        row.addWidget(self._btn_outline)
+
+        self._outline_size = QSpinBox(self)
+        self._outline_size.setRange(OUTLINE_MIN_PX, OUTLINE_MAX_PX)
+        self._outline_size.setSuffix(" px")
+        self._outline_size.setToolTip(
+            f"Outline thickness ({OUTLINE_MIN_PX}-{OUTLINE_MAX_PX} px)")
+        self._outline_size.setMaximumWidth(76)
+        # Typed digits must land as one edit, not one revision per keystroke.
+        self._outline_size.setKeyboardTracking(False)
+        row.addWidget(self._outline_size)
+
+        self._outline_color = ColorField(
+            self._remembered_color, palette=palette, keywords=(),
+            nullable=False, alpha=False, parent=self)
+        self._outline_color.setAccessibleName("Outline color")
+        row.addWidget(self._outline_color, 1)
+
+        self._btn_outline.changed.connect(self._on_enabled)
+        self._outline_size.valueChanged.connect(self._on_width_changed)
+        self._outline_size.editingFinished.connect(self._on_width_finished)
+        self._outline_color.changed.connect(self._on_color_changed)
+        self._outline_color.preview.connect(self._on_color_preview)
+        self.set_value(value)
+
+    def value(self) -> str:
+        return self._value
+
+    def set_value(self, value: Any, *, emit: bool = False) -> None:
+        raw = "" if value is None else str(value).strip()
+        lowered = raw.lower()
+        on = lowered not in ("", "none", "off")
+        width = self._remembered_width
+        color = self._remembered_color
+        if on:
+            m = _OUTLINE_RE.match(raw)
+            if m:
+                width = max(self._min_px, min(self._max_px, int(m.group(1))))
+                color = _canonical_hex(m.group(2)) or color
+            else:
+                on = False
+        if on:
+            serialized = f"{width}px {color}"
+            self._remembered_width = width
+            self._remembered_color = color
+        else:
+            serialized = "none"
+        previous = self._value
+        self._value = serialized
+        self._committed_value = serialized
+        self._sync_controls(on, width, color)
+        if emit and serialized != previous:
+            self.changed.emit(serialized)
+
+    def _sync_controls(self, on: bool, width: int, color: str) -> None:
+        self._btn_outline.set_value(on)
+        self._outline_size.blockSignals(True)
+        self._outline_size.setValue(width)
+        self._outline_size.blockSignals(False)
+        self._outline_color.set_value(color)
+        self._outline_size.setVisible(on)
+        self._outline_color.setVisible(on)
+
+    def _serialized(self) -> str:
+        if not self._btn_outline.value():
+            return "none"
+        width = max(self._min_px, min(self._max_px, self._outline_size.value()))
+        color = _canonical_hex(self._outline_color.value())
+        if color is None:
+            color = self._remembered_color
+        return f"{width}px {color}"
+
+    def _emit(self) -> None:
+        serialized = self._serialized()
+        if serialized == self._committed_value:
+            return
+        if serialized != "none":
+            self._remembered_width = self._outline_size.value()
+            self._remembered_color = (_canonical_hex(self._outline_color.value())
+                                      or self._remembered_color)
+        self._value = serialized
+        self._committed_value = serialized
+        self.changed.emit(serialized)
+
+    def _on_enabled(self, on: bool) -> None:
+        self._outline_size.setVisible(on)
+        self._outline_color.setVisible(on)
+        if on:
+            self._sync_controls(True, self._remembered_width,
+                                self._remembered_color)
+        else:
+            color = _canonical_hex(self._outline_color.value())
+            if color:
+                self._remembered_color = color
+            self._remembered_width = self._outline_size.value()
+        self._emit()
+
+    def _on_width_changed(self, _value: int) -> None:
+        # Keyboard tracking is off, so typed digits arrive once, on commit.
+        self._emit()
+
+    def _on_width_finished(self) -> None:
+        self._emit()
+
+    def _on_color_changed(self, _value: Any = None) -> None:
+        self._emit()
+
+    def _on_color_preview(self, _value: Any = None) -> None:
+        # In-flight color drag: publish paint only, write no revision.
+        serialized = self._serialized()
+        if serialized == self._value:
+            return
+        self._value = serialized
+        self.preview.emit(serialized)
 
 
 def _widget_value(widget: Any) -> Any:
@@ -344,7 +506,7 @@ _COMMON_BLOCK = [
      "units": ["px", "em"]},
     {"path": ("text_shadow",), "label": "Shadow", "kind": "shadow_no_shared",
      "full": True},
-    {"path": ("text_outline",), "label": "Outline", "kind": "text",
+    {"path": ("text_outline",), "label": "Outline", "kind": "outline",
      "full": True},
     {"path": ("transform_chips",), "label": "Transform",
      "kind": "transform_chips"},
@@ -1336,6 +1498,8 @@ class ThemePropertyEditor(QWidget):
                 options[0] if options else "")
         elif kind in ("text", "font"):
             value = str(initial or "")
+        elif kind == "outline":
+            value = str(initial or "none")
         elif kind in ("border", "shadow", "shadow_no_shared", "backdrop"):
             value = initial or "none"
         elif kind in ("color", "paint"):
@@ -3324,6 +3488,9 @@ class ThemePropertyEditor(QWidget):
                                structured=True)
         if kind == "backdrop":
             return BackdropField(initial if initial is not None else "none")
+        if kind == "outline":
+            return OutlineField(initial or "none", palette=self._palette,
+                                parent=None)
         if kind in ("text", "font"):
             return TextInput(str(initial or ""))
         if kind == "font_family":
@@ -3463,6 +3630,8 @@ class ThemePropertyEditor(QWidget):
             number = max(0.0, min(100.0, float(number)))
             return round(number / 100.0, 2)
         if kind in ("border", "shadow", "shadow_no_shared", "backdrop"):
+            return widget.value()
+        if kind == "outline":
             return widget.value()
         if kind == "font_family":
             return _build_font_stack(_widget_value(widget),

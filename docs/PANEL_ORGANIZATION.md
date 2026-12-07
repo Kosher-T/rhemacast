@@ -641,7 +641,7 @@ current defaults + remembered state). Order within a group follows the table.
 | 3 | **Color** | `text.color` | collapsed | Color → `blocks.text.color` |
 | 4 | **Spacing** | `text.spacing` | collapsed | Line height → `blocks.text.line_height`; Letter space → `blocks.text.letter_spacing`; Word space → `blocks.text.word_spacing`; Max lines → `blocks.text.max_lines` |
 | 5 | **Text style** | `text.style` | collapsed | Transform → `blocks.text.text_transform`; Align → `blocks.text.text_align`; Decoration → `blocks.text.text_decoration`; Direction → `blocks.text.direction` |
-| 6 | **Effects** | `text.effects` | collapsed | Shadow → `blocks.text.text_shadow`; Outline → `blocks.text.text_outline` |
+| 6 | **Effects** | `text.effects` | collapsed | Shadow → `blocks.text.text_shadow`; Outline → `blocks.text.text_outline`. Outline is an `OutlineField`: on/off; when on, integer width `1..12 px` and lowercase `#rrggbb`. Width + color are shown only when on; toggling off retains remembered width + color; `none` / `off` load as off; `off` is saved as `none`. One revision per edit; keyed rebinds retain the control. |
 | 7 | **Box** | `text.box` | collapsed | Margins → `blocks.text.margin{,_top,_right,_bottom,_left}`; Padding → `blocks.text.padding{,_top,_right,_bottom,_left}` |
 | 8 | **SPLIT** | `Split` | expanded iff `blocks.text.animation.split` set | (unchanged SplitEditor; `blocks.text.animation.split`) |
 | 9 | **LAYOUT** | `Layout` | expanded | Align → `blocks.body.valign`; Gap → `blocks.body.gap`; Padding → `blocks.body.padding{,_top,_right,_bottom,_left}` |

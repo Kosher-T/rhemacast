@@ -1362,6 +1362,7 @@ function autoFitText() {
     }
 
     invalidateOutlines();
+    verseText.style.fontSize = "";   // measure from authored nominal, not last fit
     if (!containerH || isNaN(containerH)) {
         verseText.style.fontSize = '';
         applyOutlineLayers();
@@ -4257,25 +4258,28 @@ function convertOutlineScope(el, width, color) {
         const inkH = ascent + descent;
         const boxH = Math.max(1, Math.ceil(inkH));
         const totalW = plan[li].builtW !== undefined ? plan[li].builtW : 0;
-        // The stroke reaches `width` px past the ink on every side, so the
-        // viewport is padded by the full outline width: without it the SVG
-        // clips the outline into a sharp box. Padding grows the line rhythm
-        // (autoFit measures the padded box, so the outline stays inside the
-        // container); ink stays exactly where layout put it. A nested run
-        // with a WIDER outline than the block pads for itself.
+        // The stroke reaches `width` px past the ink on every side. Keep a
+        // padded paint viewport, but expose only the original unpadded line
+        // to layout. `overflow=visible` carries the outline outside the SVG
+        // without changing measurement, fitting, lines, or stored geometry.
+        // A nested run with a WIDER outline than the block pads for itself.
         let pad = width;
         for (const m of measured) {
             if (m.style.ouW > pad) pad = m.style.ouW;
         }
         const svg = document.createElementNS(_OC_SVG_NS, "svg");
+        const layoutW = Math.max(1, totalW);
+        // The padded *paint* viewport never becomes layout space. CSS sizes
+        // stay at the original unpadded line; SVG overflow carries the stroke.
         svg.setAttribute("width", String(Math.max(1, Math.ceil(totalW + 2 * pad))));
         svg.setAttribute("height", String(boxH + 2 * pad));
-        // Belt and braces: the viewport sizes layout, but must never clip
-        // paint. A few px of raster reality (hinting, rounding, font-metric
-        // gaps) can exceed the measured ink box; with overflow visible the
-        // outline simply paints instead of slicing glyph tops.
+        svg.style.width = String(layoutW) + "px";
+        svg.style.height = String(boxH) + "px";
+        // Belt and braces: paint must never clip. A few px of raster
+        // reality (hinting, rounding, font-metric gaps) can exceed the
+        // measured ink box; overflow visible lets it paint without reflow.
         svg.style.overflow = "visible";
-        svg.style.verticalAlign = String(-(descent + pad)) + "px";
+        svg.style.verticalAlign = String(-descent) + "px";
         // Two <text> layers: ALL strokes first, then ALL fills. Chromium
         // applies paint-order per tspan, so a single text element would let
         // each later word's stroke bury earlier words' fills wherever the
@@ -4283,7 +4287,7 @@ function convertOutlineScope(el, width, color) {
         // true stroke-then-fill semantics at any width or word count.
         const mkText = function (forStroke) {
             const t = document.createElementNS(_OC_SVG_NS, "text");
-            t.setAttribute("y", (boxH - descent + pad).toFixed(2));
+            t.setAttribute("y", (boxH - descent).toFixed(2));
             t.setAttribute("font-size", String(runs[0].style.size));
             if (forStroke) {
                 t.setAttribute("fill", "none");
@@ -4305,9 +4309,9 @@ function convertOutlineScope(el, width, color) {
         // by the outline width, so its shadow would start further out and
         // land on top of the fill's own — the "shadow moved" double cast.
         strokeEl.style.textShadow = "none";
-        let x = pad;
+        let x = 0;
         const decos = [];
-        const baseY = boxH - descent + pad;
+        const baseY = boxH - descent;
         for (const m of measured) {
             // SVG text cannot do text-decoration: redraw underline and
             // strike as lines over the fill, positioned from the font

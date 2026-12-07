@@ -452,13 +452,15 @@ def sanitize_outline(value: Any) -> Optional[Any]:
     text = value.strip()
     if text.lower() in ("none", "off"):
         return "none"
-    m = re.match(r"^(\d+(?:\.\d+)?)(px|em)\s+(.+)$", text, re.I)
+    m = re.match(r"^(\d+)px\s+(#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?)$", text)
     if not m:
         return None
-    color = sanitize_color(m.group(3).strip())
-    if not color:
-        return None
-    return f"{_fmt_number(float(m.group(1)))}{m.group(2).lower()} {color}"
+    width = max(1, min(12, int(m.group(1))))
+    raw_color = m.group(2)
+    digits = raw_color[1:]
+    if len(digits) == 3:
+        digits = "".join(ch + ch for ch in digits)
+    return f"{width}px {('#' + digits).lower()}"
 
 
 def _split_css_tokens(text: str) -> list[str]:

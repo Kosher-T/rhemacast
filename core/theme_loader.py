@@ -588,7 +588,7 @@ def theme_outline(text_block: Optional[dict]) -> Optional[str]:
     thickness = axis or diagonal
     if thickness <= 0:
         return None
-    return f"{max(1, min(25, int(round(thickness))))}px {color}"
+    return f"{max(1, min(12, int(round(thickness))))}px {color}"
 
 
 def _text_block(theme_data: Optional[dict]) -> dict:

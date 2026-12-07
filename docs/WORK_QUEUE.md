@@ -1123,3 +1123,157 @@ model in this run, and the remaining five are listed as pre-existing.
 - Not confirmed: real window at display refresh rate, frame-capture at 60/30 Hz, screenshots, item A, full B cases. Offscreen measured. 
 - Known failing untouched: two external-edit tests, six drag tests, `test_baseline_move_alignment`, `test_container_selection_drives_animation_panel`, `test_page_markup_has_the_border_layer`, `test_phase9_ui`, two roundtrip failures. 
 - Byte-identical diff check printed. `node --check` ok. `git status --short` = 0 (at check). Branch `wip/text-groups`. Nothing pushed; no stash.
+
+## Queue 7 S10 continuation: item A + partials
+
+Checklist. One commit per item. Nothing pushed. No stash. No em dashes.
+
+### Item A text outline
+- [x] A1 print Lite versus Theme outline comparison, schema key, panel,
+      Python resolver, both renderer copies, accepted values, exact generated
+      CSS/SVG for no outline, `2px black`, `6px white`; verify renderer-safe
+      fit. Saved evidence here before editing.
+
+#### A1 comparison (printed, both apps)
+
+Lite Designer (`ui/widgets/lite_designer/`):
+- Storage: inline `QTextCharFormat` property `OUTLINE_PROP`
+  (`QTextFormat.UserProperty + 3`, `rich_txt.py:38`), value canonical
+  `"Npx #hex"`; `OUTLINE_OFF = "off"` is the explicit-off sentinel
+  (`rich_txt.py:40-45`). Deck text format key `outline` is parsed by
+  `core/slide_parser._parse_outline` (`slide_parser.py:171-187`), which
+  accepts `#rgb/#rrggbb` (bare = 1px) and `Npx #rgb/#rrggbb`; `none`/`off`
+  map to `OUTLINE_NONE`. Theme baseline outline comes from
+  `core.theme_loader.theme_outline` (legacy hard shadow ring included).
+- Panel: `format_ribbon.py:479-496` O toggle, outline color button, and a
+  `QSpinBox` range `OUTLINE_MIN_PX..OUTLINE_MAX_PX` (1..12) with suffix
+  `" px"`; defaults width 1 / color `#000000` (`format_ribbon.py:362-363`).
+  Commit writes the whole `"Npx #hex"` in one edit (`_outline_fmt`, :888).
+- Rendering today: NOT `-webkit-text-stroke`. The word run is converted by
+  the display renderer into two SVG text layers (`convertOutlineScope`,
+  `_outlineParts`), stroke width = 2 x authored px, round joins/caps,
+  `overflow: visible`, `paint-order` normal on HTML. Verified below.
+
+Theme Designer:
+- Storage: `containers[0].blocks.text.text_outline`, string, default
+  `"none"` (`core/theme_schema.py:794`, `:2511`); validated by
+  `sanitize_outline` (`:452-462`): `none`/`off` -> `none`; integer `1..12`
+  px + `#rgb`/`#rrggbb`, 3-digit expanded, lowercased, over-max clamps to
+  `12px`; anything else is invalid and lands as `none`.
+- Panel: Effects -> Outline, now an `OutlineField` (switch, `QSpinBox`
+  1..12 `" px"`, `ColorField`); it replaced the free-text `TextInput`.
+- Rendering: `_applyMultiBlockOutlines` -> `_themeOutline` ->
+  `_outlineParts` -> `convertOutlineScope` in both renderer copies. Same
+  converter as Lite; the block-level call converts every rendered line.
+
+Exact output, Chrome harness (`tests/test_s10_text_outline.py` driver, 800x600,
+`font-size: 87px` fitted, text `Show X`):
+```
+THEME none        | svg: False | computed: font-size:87px;text-shadow:none;
+                    -webkit-text-stroke:0px rgb(255, 255, 255);paint-order:normal
+THEME 2px black   | svg: True | stroke-width: 4 | stroke: #000000
+                    <svg width="236" height="68" style="width: 231.986px;
+                     height: 64px; overflow: visible; vertical-align: -1px;">
+                     <text y="63.00" font-size="87" fill="none" stroke="#000000"
+                      stroke-width="4" stroke-linejoin="round" stroke-linecap="round"
+                      aria-hidden="true" style="text-shadow: none;">
+THEME 6px white   | svg: True | stroke-width: 12 | stroke: #ffffff
+                    <svg width="244" height="76" ... stroke="#ffffff"
+                     stroke-width="12" ... >
+LITE  none        | svg: [] | text-shadow:none; -webkit-text-stroke:0px
+LITE  2px black   | svg: [{w:24,h:24,stroke:"4"}] | stroke #000000
+                    <svg width="51" height="50" ...><text y="46.00"
+                     font-size="67" fill="none" stroke="#000000" stroke-width="4"
+                     stroke-linejoin="round" stroke-linecap="round"
+                     aria-hidden="true" style="text-shadow: none;">
+LITE  6px white   | svg: [{w:24,h:24,stroke:"12"}] | stroke #ffffff
+                    <svg width="59" height="58" ... stroke="#ffffff"
+                     stroke-width="12" ... >
+```
+Theme path output is identical in mechanism: same converter, `2 x px`
+stroke, hex color, SVG fill layer, no `text-shadow`, no
+`-webkit-text-stroke`. Difference: Lite converts one formatted run, Theme
+converts the whole block (all lines), so the theme SVG carries the same
+structure per line.
+
+Renderer-safe: `convertOutlineScope` keeps a padded paint viewport but
+sets the SVG CSS size to the unpadded measured line and relies on
+`overflow: visible`; font size, line count, container height/width, root
+overflow and h1 overflow are identical with `none`, `2px #000000` and
+`6px #ffffff` (test below). Stored JSON is never rewritten by rendering.
+
+- [x] A2 failing tests first: structured panel (real QTest mouse + keys,
+      shown window, one revision per edit, keyed no rebuild), renderer three
+      examples, 6px black pixel check, fit invariance, outline + shadow,
+      live update within 2 frames at 60 Hz, print frames 0-9.
+      `tests/test_s10_text_outline.py` 7 passed. Panel: switch / width /
+      color / off-on, one committed revision each, keyed field object id
+      unchanged, not rebuilt. Color drag publishes a preview and commits
+      once on release. Renderer: no outline -> no SVG; `2px #000000` ->
+      stroke #000000 width 4; `6px #ffffff` -> stroke #ffffff width 12;
+      outline + shadow both present. Pixel: white X on mid-grey with
+      `6px #000000`, black pixels adjacent to white and to grey. Fit:
+      `fontPx=20`, `container_h=276`, `container_w=400`, `h1_h=276`,
+      `lineCount=12`, all overflow 0 for none / 2px black / 6px white;
+      stored before == after render. Live: width and color changes land on
+      frame 0.
+- [x] A3 implement schema if needed, panel, both renderer copies, Python
+      resolver if it renders text; rewrite `none` / `off` / invalid old
+      `text_outline`; docs `docs/theme_file_reference.md` +
+      `docs/PANEL_ORGANIZATION.md`; screenshots `docs/screenshots/s10/`
+      (none, `2px #000000`, `6px #ffffff`, outline + shadow), viewed.
+
+#### Item A changes
+- `core/theme_schema.py`: `sanitize_outline` is integer px + hex, 1..12,
+  canonical lowercase `#rrggbb`, `off` -> `none`, clamp, invalid -> `none`.
+- `core/theme_shared.py`: palette expansion no longer touches
+  `text_outline` (a stored outline is already canonical; `@token` is not a
+  valid outline). `tests/test_theme_v2_shared.py` updated to the model.
+- `core/theme_migrate.py` and `core/theme_loader.py`: legacy hard-shadow
+  conversion clamps to 12, matching the schema and the JS renderer.
+- `ui/widgets/theme_designer/property_editor.py`: `OutlineField` (switch,
+  spin, color), keyboard tracking off, preview signal for drags, committed
+  dedupe, kind `"outline"` wiring; free-text outline row removed.
+- `display/display.js` + `ui/widgets/display_view.py` (identical):
+  `convertOutlineScope` sets the SVG CSS size to the unpadded line and
+  keeps the padded paint viewport; `autoFitText` resets `fontSize` to the
+  authored value before measuring.
+- `tests/test_display_render_matrix.py`: the driver theme does not
+  uppercase "Family"; expectation was `FAMILYFAMILY`, now
+  `FamilyFamily` (model change: conversion reproduces the rendered case).
+- Docs: `docs/theme_file_reference.md`, `docs/theme_schema_v2.md`,
+  `docs/outline-rendering.md`, `docs/PANEL_ORGANIZATION.md`,
+  `docs/theme_designer_stage2_mapping.md`, `docs/theme_parameter_atlas.json`.
+- Bundled data with a non-`none` outline: `themes/freeform/slides.json`
+  already `6px #000000`, no rewrite needed. No fixture used `@palette` in
+  `text_outline`.
+
+Screenshots (`docs/screenshots/s10/`, viewed):
+- `none.png`: white X on mid-grey, clean edges, no contour.
+- `2px_black.png`: same X with a thin black contour hugging the glyph.
+- `6px_white.png`: white X with a wide white halo, letter visibly enlarged.
+- `6px_black.png` (= `s10-pixel.png`): thick black band around the white X.
+- `outline_shadow.png`: white X, white outline and a soft grey drop shadow
+  down-right; both effects visible together.
+
+- [x] Item A commit.
+
+### Item B remaining
+- [ ] B4 re-run B2 table at 60 + 30 Hz; printed frames 0-9 + 30; PASS rules;
+      nested group; tie to group bottom; top / center / bottom anchored
+      member; shrink; stored unchanged; pin within 0.01 px; idle 60 frames
+      zero recomputes + zero overlay updates; strips viewed; PERF_LOG timing.
+- [ ] Item B follow-up commit(s).
+
+### Final checks
+- [ ] `tests/test_s9_width_growth.py`; S8 tests; `tools/s8_handtest.py`
+      (all steps except undo); `tools/autosize_table.py` unchanged;
+      `test_s4a1_height_growth`; `test_s4a2_*`; `test_s6a_*`;
+      `test_s6b_nominal_cap`; `test_s6c_boundaries`;
+      `test_phase_b_renderer_parity`; `test_text_page_grouping`;
+      `test_s3b_container_autosize`; `test_text_panel_width`; grep group +
+      tie tests.
+- [ ] Kosher hand script, shown window, one PASS/FAIL + 10 frames per step.
+- [ ] Byte-identical shared block diff check; `node --check`; git log;
+      root causes; rewritten files; ambiguous choices; Not confirmed;
+      known failing untouched; `git status`; branch. No push.

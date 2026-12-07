@@ -454,14 +454,13 @@ def test_at_colors_expand_inside_a_structured_border(shared):
     assert report.warnings == []
 
 
-def test_at_colors_expand_in_a_text_outline(shared):
+def test_at_colors_do_not_expand_in_a_text_outline(shared):
     report = ThemeReport()
     theme = {"containers": [{"blocks": {"text": {
         "text_outline": "2px @gold",
     }}}]}
     resolve_shared(theme, report=report)
-    assert theme["containers"][0]["blocks"]["text"]["text_outline"] \
-        == "2px #D4AF37"
+    assert theme["containers"][0]["blocks"]["text"]["text_outline"] == "2px @gold"
 
 
 def test_at_colors_are_not_expanded_inside_shadows(shared):

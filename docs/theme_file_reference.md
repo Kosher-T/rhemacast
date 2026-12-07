@@ -895,7 +895,7 @@ Typography or layout keys on `body` are inert and warned.
 | `letter_spacing` | length | `-0.01em` | px or `em`, −20–40. |
 | `word_spacing` | length | `0` | px or `em`, −20–40. |
 | `text_shadow` | string / object | `0 4px 12px rgba(0,0,0,0.4)` | Same parser as box shadow. Shared references are not expanded on block text shadows; use a literal shadow. |
-| `text_outline` | string | `none` | `"none"`, `"off"`, or a width (`px` or `em`) followed by a color. Color supports `@palette`. |
+| `text_outline` | string | `none` | `"none"`, normalized `"off"`, or integer `1px`-`12px` followed by `#hex`. Hex is lowercase `#rrggbb` after normalization; `#rgb` is accepted on input. `off` means `none`. Over-max widths clamp to `12px`; invalid values fall back to `none`. Rendering is paint-only: text measurement, font size, line breaks, container geometry, fit results, and stored geometry do not change. Outline and shadow compose. |
 | `text_transform` | enum | `none` | `none`, `uppercase`, `lowercase`, `capitalize`. |
 | `text_align` | enum | `center` | `left`, `center`, `right`, `justify`. |
 | `font_style` | enum | `normal` | `normal`, `italic`. |

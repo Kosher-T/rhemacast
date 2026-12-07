@@ -316,10 +316,9 @@ def _resolve_fields(container: dict, *, palette: dict, borders: dict,
         if not isinstance(block, dict):
             continue
         block_path = f"{path}.blocks.{block_id}"
-        for key in ("color", "text_outline"):
-            if key in block:
-                block[key] = expand_colors(block[key], palette,
-                                           path=f"{block_path}.{key}",
+        if "color" in block:
+            block["color"] = expand_colors(block["color"], palette,
+                                           path=f"{block_path}.color",
                                            report=report)
 
 

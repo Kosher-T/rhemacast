@@ -388,7 +388,7 @@
       "color": "(color: hex #RGB, #RGBA, #RRGGBB or #RRGGBBAA, rgb()/rgba()/hsl()/hsla() string, or a named color such as white or transparent, default rgba(0,0,0,0.5))",
       "inset": "(true | false, default false)"
      },
-     "text_outline": "(none | CSS outline string such as \"2px #000000\"; default none)",
+     "text_outline": "(none | integer px + #hex, e.g. \"2px #000000\"; 1-12px; default none)",
      "text_transform": "(one of: none | uppercase | lowercase | capitalize; default none)",
      "text_align": "(one of: left | center | right | justify; default center)",
      "font_style": "(one of: normal | italic; default normal)",
@@ -426,7 +426,7 @@
       "color": "(color: hex #RGB, #RGBA, #RRGGBB or #RRGGBBAA, rgb()/rgba()/hsl()/hsla() string, or a named color such as white or transparent, default rgba(0,0,0,0.5))",
       "inset": "(true | false, default false)"
      },
-     "text_outline": "(none | CSS outline string such as \"2px #000000\"; default none)",
+     "text_outline": "(none | integer px + #hex, e.g. \"2px #000000\"; 1-12px; default none)",
      "text_transform": "(one of: none | uppercase | lowercase | capitalize; default uppercase)",
      "text_align": "(one of: left | center | right | justify; default center)",
      "font_style": "(one of: normal | italic; default normal)",
@@ -464,7 +464,7 @@
       "color": "(color: hex #RGB, #RGBA, #RRGGBB or #RRGGBBAA, rgb()/rgba()/hsl()/hsla() string, or a named color such as white or transparent, default rgba(0,0,0,0.5))",
       "inset": "(true | false, default false)"
      },
-     "text_outline": "(none | CSS outline string such as \"2px #000000\"; default none)",
+     "text_outline": "(none | integer px + #hex, e.g. \"2px #000000\"; 1-12px; default none)",
      "text_transform": "(one of: none | uppercase | lowercase | capitalize; default uppercase)",
      "text_align": "(one of: left | center | right | justify; default center)",
      "font_style": "(one of: normal | italic; default normal)",
@@ -502,7 +502,7 @@
       "color": "(color: hex #RGB, #RGBA, #RRGGBB or #RRGGBBAA, rgb()/rgba()/hsl()/hsla() string, or a named color such as white or transparent, default rgba(0,0,0,0.5))",
       "inset": "(true | false, default false)"
      },
-     "text_outline": "(none | CSS outline string such as \"2px #000000\"; default none)",
+     "text_outline": "(none | integer px + #hex, e.g. \"2px #000000\"; 1-12px; default none)",
      "text_transform": "(one of: none | uppercase | lowercase | capitalize; default none)",
      "text_align": "(one of: left | center | right | justify; default center)",
      "font_style": "(one of: normal | italic; default normal)",
@@ -540,7 +540,7 @@
       "color": "(color: hex #RGB, #RGBA, #RRGGBB or #RRGGBBAA, rgb()/rgba()/hsl()/hsla() string, or a named color such as white or transparent, default rgba(0,0,0,0.5))",
       "inset": "(true | false, default false)"
      },
-     "text_outline": "(none | CSS outline string such as \"2px #000000\"; default none)",
+     "text_outline": "(none | integer px + #hex, e.g. \"2px #000000\"; 1-12px; default none)",
      "text_transform": "(one of: none | uppercase | lowercase | capitalize; default none)",
      "text_align": "(one of: left | center | right | justify; default center)",
      "font_style": "(one of: normal | italic; default normal)",

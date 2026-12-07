@@ -605,7 +605,7 @@ set. The defaults below are the **text** defaults; per-block overrides are in
 | `letter_spacing` | length | -20–40 px or em | -0.01em | v1 `#verse-text` default. |
 | `word_spacing` | length | -20–40 px or em | 0 | |
 | `text_shadow` | shadow | `none` or validated shadow | `0 4px 12px rgba(0,0,0,0.4)` | Never auto-converted to outline in v2. |
-| `text_outline` | outline | `none` or `<length> <color>` | `none` | `<length>` 0–20 px or em; color validated. |
+| `text_outline` | outline | `none` or `<N>px #hex` | `none` | Integer `1`-`12`; lowercase `#rrggbb` after normalization; `#rgb` accepted on input; `off` normalizes to `none`; invalid values fall back to `none`; paint-only. |
 | `text_transform` | enum | `none`, `uppercase`, `lowercase`, `capitalize` | `none` | |
 | `text_align` | enum | `left`, `center`, `right`, `justify` | `center` | |
 | `font_style` | enum | `normal`, `italic` | `normal` | |

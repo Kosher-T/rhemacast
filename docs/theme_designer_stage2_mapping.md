@@ -78,7 +78,7 @@ Block list comes from `BLOCK_IDS[kind]`; freeform uses `title` (with
 | `line_height` | `NumberField(step=0.05)` |
 | `letter_spacing`, `word_spacing` | `NumberField` px/em |
 | `text_shadow` | `ShadowField(allow_shared=False, structured=True)` — shared refs are not expanded on block shadows |
-| `text_outline` | `TextInput` |
+| `text_outline` | `OutlineField` |
 | `text_transform`, `font_style`, `text_decoration`, `direction` | enum widgets (`TEXT_TRANSFORMS`, `FONT_STYLES`, `TEXT_DECORATIONS`, `DIRECTIONS`) |
 | `text_align` | `SegmentedToggle` (`TEXT_ALIGNS`) |
 | `opacity` | `NumberField(step=0.05)` |
@@ -117,7 +117,7 @@ Shared typography rows plus `position` (`REFERENCE_POSITIONS`,
 | Property | Gap | Addition |
 |---|---|---|
 | `backdrop_filter` arguments | one argument per function | `TextInput`, validator message; a per-function editor would be a new composite |
-| `text_outline` | width + colour in one string | `TextInput`; a split editor would be a new widget |
+| `text_outline` | integer px width + `#hex` colour, or `none` | `OutlineField`; on/off + width + colour |
 | multi-layer `box_shadow` | schema has no structured list | CSS string (validator-accepted); structured list needs a schema change |
 | `border.sides` | already covered by `BorderField` | none |
 | animation slots / `split` / canvas geometry | Stage 3 | marked `# STAGE 3` in the tab |
