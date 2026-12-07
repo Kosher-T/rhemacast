@@ -1112,3 +1112,14 @@ model in this run, and the remaining five are listed as pre-existing.
 
 ### Root causes
 - B: `_renderMultiContainers` painted `_paintGroupFrame` from `scene` BEFORE `_autoFitPanels`; `_repositionAfterSize` updated `_sceneRects` but not group frames. Fixed by `_repaintGroupFramesAfterFit(roots, scene, canvasW)` after `_autoFitPanels`, removing/re-emitting `rc-group-frame-*` from `_sceneRects`.
+
+## FINAL S10 report
+- S9 in git log: `6662af5`, `f3010a8`, `b247a3c`, `0bccf4d`. `tests/test_s9_width_growth.py` exists and passed. Branch `wip/text-groups`. SCHEMA_VERSION unchanged.
+- **A1-A3 NOT DONE.** Two attempts documented above. Lite location found: `ui/widgets/lite_designer`. Not proven: exact lite CSS for no outline / 2px black / 6px white vs theme; schema keys/units/defaults; whether `-webkit-text-stroke`, SVG, shadow ring or other; fixed vs size-scaled; renderer-safe fit invariance. No renderer outline changes. No rewritten outline files. No `docs/screenshots/s10/`.
+- **B1 DONE / B2 DONE / B3 PARTIAL / B4 PARTIAL.** Commit `2851502`. Printed short: member 150 + dependent 100, group frame DOM 250. Long grown member 299 + dependent 100, group frame DOM 399. Grown member test long 276 + 100 -> group frame 376 in the shown probe. Shrink returns to nominal in test. Stored values untouched. Dependent `member B below A tied to A` follows. Remaining: 60/30 Hz `tools/frame_capture.py` frames, printed frame table, strips viewed, full nested-group + tie-to-bottom + top/center/bottom + pin 0.01 + idle-zero measurement. Because no separate screenshots, no picture-vs-table disagreement recorded. No PERF_LOG row added (no full timing measured).
+- Relevant tests: final S10 run + Queue 7 regression = 52 passed; S9 + pins + parity + S10 = 33 passed. Targeted new test `tests/test_s10_group_growth.py`.
+- Rewritten files this item: `display/display.js`, `ui/widgets/display_view.py`, `tests/test_s10_group_growth.py`, `docs/WORK_QUEUE.md`.
+- Ambiguous choices: group re-paint currently re-emits `_paintGroupFrame` groups, not shared `_paintMat` groups; group roots recomputed from original scene; idle no-change at `_on_grown_rects`, not full renderer idle.
+- Not confirmed: real window at display refresh rate, frame-capture at 60/30 Hz, screenshots, item A, full B cases. Offscreen measured. 
+- Known failing untouched: two external-edit tests, six drag tests, `test_baseline_move_alignment`, `test_container_selection_drives_animation_panel`, `test_page_markup_has_the_border_layer`, `test_phase9_ui`, two roundtrip failures. 
+- Byte-identical diff check printed. `node --check` ok. `git status --short` = 0 (at check). Branch `wip/text-groups`. Nothing pushed; no stash.
