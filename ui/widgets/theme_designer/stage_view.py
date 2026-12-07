@@ -310,7 +310,9 @@ class StageSurface(QWidget):
         layout = geometry.any_group_layout(containers, canvas, trunk_id,
                                            styles=styles)
         scene = self._rects()
-        rect = geometry.group_rect_from_scene(scene, layout, trunk_id)
+        rect = geometry.group_rect_from_scene(
+            scene, layout, trunk_id, use_scene=True,
+            exclude=getattr(self, "_renderer_empty", None))
         if rect is None:
             return None
         return rect

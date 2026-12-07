@@ -595,6 +595,7 @@ Consequences worth knowing:
   makes the union box smaller than the sum of the members.
 - Min/Max are applied before the box is measured.
 - Hidden members are not painted and do not grow the box. Zero-opacity members still count.
+- **The Designer overlay follows the painted box.** The Stage draws a group frame, its points and its ropes from the renderer's painted member rects when they are available (an autosized member grew or shrank), and from the resolved box otherwise. Both are the same union plus the same padding; a member's rendered growth therefore moves the frame without ever writing the stored height. The OBS renderer uses `_sceneRects` for the same reason.
 - Nothing is clamped, and floats are rounded once, at paint.
 - The group's pin in the Group tab is a **virtual point of the derived box**; an offset edit translates the trunk and the members follow their ties.
 

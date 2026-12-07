@@ -547,7 +547,7 @@ function reportGrownRects() {
                                     width: r.width, height: r.height};
     });
     return JSON.stringify({serial: _rcPaintSerial, dirty: _rcDirty,
-                           rects: out});
+                           rects: out, empty: _currentEmpty || {}});
 }
 
 function _containerSize(c, canvasW, canvasH) {

@@ -70,6 +70,7 @@ class ThemePreview(QWidget):
 
     clicked = pyqtSignal()
     grown_rects = pyqtSignal(object)
+    renderer_empty = pyqtSignal(object)
 
     def __init__(self, verse_key: str = "popup", label: str = "",
                  min_width: int = 320, max_width: int = 840, parent=None,
@@ -107,6 +108,7 @@ class ThemePreview(QWidget):
 
         self._view = DisplayView(live_mode=False)
         self._view.grown_rects.connect(self.grown_rects)
+        self._view.renderer_empty.connect(self.renderer_empty)
         self._view.setMinimumHeight(1)
 
         frame_inner = QVBoxLayout(self._frame)

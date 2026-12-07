@@ -856,6 +856,7 @@ def _layout(by_id: dict[str, dict], ties: dict[str, Optional[dict]],
     max_y = max(float(rect["y"]) + float(rect["height"]) for rect in rects)
     return {
         "members": members,
+        "box_ids": list(box_ids),
         "local": local,
         "pad": pad,
         "box": {
@@ -917,10 +918,41 @@ def any_group_layout(containers: list, canvas_size: tuple[float, float],
 
 
 def group_rect_from_scene(scene: dict[str, dict], layout: Optional[dict],
-                          root_id: str) -> Optional[dict[str, Any]]:
-    """The group's box in canvas pixels, from its trunk's resolved rect."""
+                          root_id: str, *, use_scene: bool = False,
+                          exclude: Optional[dict] = None
+                          ) -> Optional[dict[str, Any]]:
+    """The group's box in canvas pixels, from its members' resolved rects.
+
+    ``use_scene`` unions the rects the caller already holds instead of
+    trusting the layout's stored box. The overlay passes the renderer's
+    painted rects, so a member that grew paints a group frame around what is
+    on screen; the nominal path keeps the layout box for editing maths.
+    ``exclude`` drops members the renderer would not paint (hidden, no
+    content); with it, fewer than two rendered members mean no frame.
+    """
+    if not isinstance(layout, dict):
+        return None
+    if use_scene:
+        ids = [str(m) for m in (layout.get("box_ids") or [])]
+        if exclude is not None:
+            ids = [cid for cid in ids if not exclude.get(cid)]
+            if len(ids) < 2:
+                return None
+        if ids and all(cid in scene for cid in ids):
+            pad = float(layout.get("pad") or 0.0)
+            rects = [scene[cid] for cid in ids]
+            min_x = min(float(r["x"]) for r in rects)
+            min_y = min(float(r["y"]) for r in rects)
+            max_x = max(float(r["x"]) + float(r["width"]) for r in rects)
+            max_y = max(float(r["y"]) + float(r["height"]) for r in rects)
+            return {
+                "x": min_x - pad,
+                "y": min_y - pad,
+                "width": (max_x - min_x) + pad * 2,
+                "height": (max_y - min_y) + pad * 2,
+            }
     rect = scene.get(str(root_id or ""))
-    if rect is None or not isinstance(layout, dict):
+    if rect is None:
         return None
     box = layout["box"]
     return {

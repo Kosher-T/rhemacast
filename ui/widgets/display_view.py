@@ -832,7 +832,7 @@ function reportGrownRects() {
                                     width: r.width, height: r.height};
     });
     return JSON.stringify({serial: _rcPaintSerial, dirty: _rcDirty,
-                           rects: out});
+                           rects: out, empty: _currentEmpty || {}});
 }
 
 function _containerSize(c, canvasW, canvasH) {
@@ -5907,6 +5907,7 @@ _DISPLAY_HTML = _DISPLAY_HTML.replace(
 
 class DisplayView(QWebEngineView):
     grown_rects = pyqtSignal(object)
+    renderer_empty = pyqtSignal(object)
 
     """A web view that renders verses identically to the OBS display.
 
@@ -6032,6 +6033,9 @@ class DisplayView(QWebEngineView):
             else:  # a page without the S8 envelope
                 serial, dirty, rects = None, False, data
             try:
+                self.renderer_empty.emit(
+                    (data.get("empty") or {})
+                    if isinstance(data, dict) else {})
                 self.grown_rects.emit(rects)
             except (TypeError, ValueError):
                 return

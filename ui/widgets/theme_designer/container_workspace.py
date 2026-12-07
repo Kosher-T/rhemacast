@@ -72,6 +72,10 @@ class ContainerWorkspace(QWidget):
         # S8: the renderer's painted rects (design px). Overlay-only: they
         # never enter the document, so a paint cannot feed back as an edit.
         self._painted_rects: dict[str, tuple] = {}
+        # Which containers render nothing (hidden, or type with no content);
+        # the renderer excludes them from its painted group frames.
+        self._renderer_empty: dict[str, bool] = {}
+        self._renderer_empty_changed = False
         self._overlay_update_count = 0
 
         root = QHBoxLayout(self)
@@ -89,6 +93,8 @@ class ContainerWorkspace(QWidget):
         self.canvas.group_selected.connect(self._on_group_selected)
         self.canvas.group_changed.connect(self._on_group_canvas_changed)
         self.canvas.group_preview.connect(self._on_group_canvas_preview)
+        if renderer is not None and hasattr(renderer, "renderer_empty"):
+            renderer.renderer_empty.connect(self._on_renderer_empty)
         root.addWidget(self.canvas, 1)
 
         side = QWidget(self)
@@ -275,11 +281,22 @@ class ContainerWorkspace(QWidget):
         return boxes
 
     def _group_scene(self) -> dict:
-        """The group boxes the Stage draws: trunk -> members, rect, anchor."""
+        """The group boxes the Stage draws: trunk -> members, rect, anchor.
+
+        S10 B4: the renderer's painted rects win over the stored geometry, so
+        a member that grew (or shrank back) draws its group frame around what
+        OBS shows. Stored values are never written.
+        """
         containers = self._containers()
         size = self._canvas()
         styles = self._groups()
         scene = geometry.resolve_scene(containers, size, styles=styles)
+        painted = getattr(self, "_painted_rects", {})
+        if painted:
+            scene = dict(scene)
+            for cid, shape in painted.items():
+                scene[cid] = {"x": shape[0], "y": shape[1],
+                              "width": shape[2], "height": shape[3]}
         groups = geometry.nested_groups(containers)
         found: dict = {}
         for trunk, members in groups.items():
@@ -287,7 +304,9 @@ class ContainerWorkspace(QWidget):
                 continue
             layout = geometry.any_group_layout(containers, size, trunk,
                                                 styles=styles)
-            rect = geometry.group_rect_from_scene(scene, layout, trunk)
+            rect = geometry.group_rect_from_scene(
+                scene, layout, trunk, use_scene=True,
+                exclude=self._renderer_empty if painted else None)
             if rect is None:
                 continue
             position = geometry.resolved_group_position(
@@ -312,6 +331,8 @@ class ContainerWorkspace(QWidget):
         geometry.resolve_scene(containers, (width, height), styles=self._groups(),
                                errors=errors)
         boxes = self._boxes()
+        surface = getattr(self.canvas, "surface", self.canvas)
+        surface._renderer_empty = dict(self._renderer_empty)
         self.canvas.set_scene(boxes, containers, self._selected_id, errors,
                               self._group_scene())
         ordered = sorted(boxes, key=lambda b: (b.layer, b.id), reverse=True)
@@ -388,9 +409,19 @@ class ContainerWorkspace(QWidget):
             changed = True
         self._last_renderer_rects = dict(painted)
         self._painted_rects = painted
-        if changed:
+        if changed or self._renderer_empty_changed:
+            self._renderer_empty_changed = False
             self._overlay_update_count += 1
             self._sync_canvas()
+
+    def _on_renderer_empty(self, empty: object) -> None:
+        """Renderer-side content filtering for group frames."""
+        snapshot = ({str(k): bool(v) for k, v in empty.items()}
+                    if isinstance(empty, dict) else {})
+        if snapshot == self._renderer_empty:
+            return
+        self._renderer_empty = snapshot
+        self._renderer_empty_changed = True
 
     def _on_canvas_preview(self, container_id: str,
                            rect: dict[str, Any]) -> None:

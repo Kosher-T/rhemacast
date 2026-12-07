@@ -576,6 +576,11 @@ bar beside the Stage changed.
 
 - **Sidebar pages**: Canvas and Container only. The Blocks page and its
   Body/Text sub-tabs are removed; every text parameter is in the Stage bar.
+- **Group frames follow the rendered members.** A group frame, its points and
+  its tie ropes are drawn from the renderer's painted member rects when a
+  member grew or shrank through autosize, otherwise from the resolved box.
+  The stored height is never written by that follow; when the text shrinks the
+  frame shrinks back from the same source.
 - **Stage bar** (256 px, right of the canvas): the containers list (the only
   add/duplicate/delete/reorder/visibility surface), then the selected
   container's text style. The text style is the same `ThemePropertyEditor`

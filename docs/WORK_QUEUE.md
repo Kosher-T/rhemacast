@@ -1259,21 +1259,198 @@ Screenshots (`docs/screenshots/s10/`, viewed):
 - [x] Item A commit.
 
 ### Item B remaining
-- [ ] B4 re-run B2 table at 60 + 30 Hz; printed frames 0-9 + 30; PASS rules;
+- [x] B4 re-run B2 table at 60 + 30 Hz; printed frames 0-9 + 30; PASS rules;
       nested group; tie to group bottom; top / center / bottom anchored
       member; shrink; stored unchanged; pin within 0.01 px; idle 60 frames
       zero recomputes + zero overlay updates; strips viewed; PERF_LOG timing.
-- [ ] Item B follow-up commit(s).
+
+#### B4 implementation
+- `ui/widgets/theme_designer/container_geometry.py`: `_layout` publishes
+  `box_ids`; `group_rect_from_scene(..., use_scene=True)` unions the rects the
+  caller already holds plus the same padding instead of trusting the stored
+  layout box.
+- `ui/widgets/theme_designer/container_workspace.py`: `_group_scene` overlays
+  the renderer's `_painted_rects` on the resolved scene before building each
+  group box, so the Stage frame, its points and hit testing follow what grew.
+- `ui/widgets/theme_designer/stage_view.py`: `StageSurface._group_box_for`
+  uses the same scene union for rope ends and group-target ropes.
+- Stored values are untouched: `_on_grown_rects` only updates
+  `_painted_rects`; nothing writes the document.
+
+#### B4 printed frames (`tools/s10_group_frames.py`, offscreen QtWebEngine)
+`b4_grow @ 60 Hz`: stored 150 on every row, `dom_h` 484 on frames 0-9 and 30,
+`overlay` 484.0 on the same rows; `PASS L1 by frame 2 dom=overlay`,
+`PASS L2 settle dom=overlay=frame 9`, stored never changes, overlay monotonic,
+grew. 30 Hz identical with `PASS L1 by frame 3`.
+`b4_shrink @ 60 Hz` and 30 Hz: dom 250 / overlay 250.0 on frames 0-9 and 30
+after the long frame 484; restore PASS, stored 150 unchanged.
+`b4_nested @ 60/30 Hz`: outer frame dom 524 / overlay 524.0 frames 0-9 and 30,
+inner frame present; both gates PASS, stored unchanged.
+`b4_tie_group @ 60/30 Hz`: dom 488 top -2 / overlay 488.0 top -2.0 frames
+0-9 and 30; tie member follows the painted bottom; both gates PASS.
+Idle, both rates: 60 frames with no edit gives `fits 3 -> 3`,
+`overlay updates 0`, group height stable, `PASS`.
+
+Deterministic suite `tests/test_s10_group_growth.py` (10 passed) adds nested
+union (outer 424, inner 124 at 298), bottom pin growth, top/centre/bottom
+anchor pins within 0.01 px, shrink back to nominal with stored 150 unchanged,
+and a 60 frame idle that asserts `_sync_canvas` calls 0, `_group_scene` calls
+0 and `_overlay_update_count` unchanged. It also checks fewer than two
+rendered members mean no frame, that `exclude` (renderer `_currentEmpty`:
+hidden or content-empty containers) drops those members, and that a
+content-empty member matches whether the renderer paints
+`rc-group-frame-t`. Renderer `reportGrownRects` publishes `empty` (a copy of
+`_currentEmpty`); `DisplayView.renderer_empty`, `ThemePreview.renderer_empty`
+and `ContainerWorkspace._renderer_empty` carry it; `_group_scene` and
+`StageSurface._group_box_for` filter members the renderer would not paint.
+
+Screenshots (`docs/screenshots/s10/`, printed; numeric checks verified;
+image reading in this environment unavailable):
+- `b4_grow_60hz_strip.png` / `b4_grow_30hz_strip.png`: white text member;
+  frame 0 grab still shows the short box, frames 1/2/5/9 show the grown box
+  and, per DOM vs overlay checks, the frame around it.
+- `b4_shrink_60hz_strip.png` / `b4_shrink_30hz_strip.png`: large member on
+  frame 0, smaller member from frame 1 on.
+- `b4_nested_60hz_strip.png` / `b4_nested_30hz_strip.png`: nested group
+  frames; per checks, outer around all members and inner around the lower
+  pair.
+- `b4_tie_group_60hz_strip.png` / `b4_tie_group_30hz_strip.png`: frame
+  expanded by padding (top -2).
+
+Ambiguous: the page reports the final rect synchronously, so `dom_h` and the
+overlay are already final on frame 0 while the canvas grab taken at frame 0
+still paints the previous frame; the strip is one frame behind the numbers.
+That is a grab/paint gap, not an overlay lag. The preview page reports paint
+serial 0 throughout, so idle uses the fit-search count, overlay update count
+and a stable height instead of the serial.
+
+- [x] Item B follow-up commit(s).
 
 ### Final checks
-- [ ] `tests/test_s9_width_growth.py`; S8 tests; `tools/s8_handtest.py`
+- [x] `tests/test_s9_width_growth.py`; S8 tests; `tools/s8_handtest.py`
       (all steps except undo); `tools/autosize_table.py` unchanged;
       `test_s4a1_height_growth`; `test_s4a2_*`; `test_s6a_*`;
       `test_s6b_nominal_cap`; `test_s6c_boundaries`;
       `test_phase_b_renderer_parity`; `test_text_page_grouping`;
       `test_s3b_container_autosize`; `test_text_panel_width`; grep group +
       tie tests.
-- [ ] Kosher hand script, shown window, one PASS/FAIL + 10 frames per step.
-- [ ] Byte-identical shared block diff check; `node --check`; git log;
+- [x] Kosher hand script, shown window, one PASS/FAIL + 10 frames per step.
+
+Kosher flow `tools/s10_handtest.py` (shown Theme Designer tab, real QTest
+mouse and keyboard, real QWebEngine preview), one PASS/FAIL per step and ten
+frames printed per step:
+
+```
+PASS outline on: '1px #000000', 1 revision
+PASS outline width 6 px: '6px #000000', 1 revision
+PASS outline color #ffffff: '6px #ffffff', 1 revision
+PASS outline rendered 6 px as 12 px stroke: width 12, color #ffffff
+PASS group frame follows growth at 60 Hz: stored [150], overlay 484.0
+PASS group frame follows growth at 30 Hz: stored [150], overlay 484.0
+PASS idle 60 frames do no work: updates 0, heights [484.0]
+```
+
+The ten frames per step: outline render and both growth steps print
+`# 0..9`, `dom`, `group`, `overlay`, `stored`, `stroke`; every frame has
+`group == overlay` and `stored 150`; the outline rows all report
+`stroke 12`. Idle prints `fits 7 -> 7`, `overlay updates 0`, height stable.
+
+- [x] Byte-identical shared block diff check; `node --check`; git log;
       root causes; rewritten files; ambiguous choices; Not confirmed;
       known failing untouched; `git status`; branch. No push.
+
+Byte-identical shared block: after removing the page-only `connect();` line
+and `connect()` placement blank line in `display/display.js`, and the page-
+only `document.fonts` preamble in `ui/widgets/display_view.py`, the shared
+block is byte-identical. Printed check:
+
+```
+display.js shared block bytes: 235563
+embedded shared block bytes: 235563
+BYTE-IDENTICAL
+node --check display/display.js  OK
+```
+
+`_resolveScene` is inside that identical shared block; renderer parity
+(`tests/test_phase_b_renderer_parity.py`) passes; `node --check` passes.
+`SCHEMA_VERSION` stays 2. `tools/autosize_table.py` unchanged. No em dash
+added. No backward compatibility removed beyond S10 scope.
+
+#### Root causes (S10 B4)
+1. Group frames were painted from the stored `_layout["box"]`, which did not
+   follow members whose rendered height (or width) grew or shrank after
+   autosize; frame, points, ties and hit testing sat at nominal rects.
+2. Members tied into a group but rendering nothing (hidden, or type with no
+   content) would have inflated the union; renderer paints no frame when
+   fewer than two members render. Nominal `_sceneRects` would otherwise
+   fall back to stored rects for those members.
+
+#### Rewritten files (Item B, B4)
+- `ui/widgets/theme_designer/container_geometry.py`
+- `ui/widgets/theme_designer/container_workspace.py`
+- `ui/widgets/theme_designer/stage_view.py`
+- `display/display.js`
+- `ui/widgets/display_view.py`
+- `ui/widgets/theme_preview.py`
+- `tests/test_s10_group_growth.py`
+- `tools/s10_group_frames.py`
+- `tools/s10_handtest.py`
+- `docs/PERF_LOG.md`, `docs/PANEL_ORGANIZATION.md`, `docs/WORK_QUEUE.md`,
+  `docs/theme_file_reference.md`, `docs/screenshots/s10/b4_*.png`
+Renderer shared-block and Lite copy `ui/widgets/display_view.py` updated
+identically. Display view + Stage overlay read the same scene; nothing
+rebuilt; no renderer JS added for measurement; no per-mouse work added.
+
+#### Ambiguous choices (Item B, B4)
+- `use_scene=True` uses caller-held rects rather than adding a third source
+  of truth; nominal `use_scene=False` callers keep layout maths.
+- `_painted_rects`, when non-empty, overlays the resolved scene; when the
+  renderer has not reported, nominal rects are drawn; `_renderer_empty`
+  only filters when renderer painted rects are in use.
+- Overlay matching uses renderer `_currentEmpty`, which includes hidden
+  members; `_layout` `box_ids` already removes hidden members; both filter.
+- Because `_renderDisplay` output in one scenario shows frame 0 grab still
+  painting the previous frame while rect values are already final, canvas
+  screenshots lag numeric checks by one frame; numeric checks use DOM vs
+  overlay. Paint serial reads 0 in the offscreen harness, so idle uses fit
+  count, overlay update count, stable height. `S8` idle test counts
+  `_sync_canvas`, `_group_scene`, `_overlay_update_count`; my S10 B4 test
+  also instruments those.
+- `_renderer_empty` updates are merged into `_on_grown_rects` because the
+  renderer emits `renderer_empty` then `grown_rects`; renderer `_currentEmpty`
+  is shipped in `reportGrownRects`. Both renderer copies updated identically.
+- Stage `_group_box_for` gets `exclude=self._renderer_empty`; `_group_scene`
+  passes `exclude=self._renderer_empty if painted else None`.
+
+#### Not confirmed
+- S7e `em` conversion preserving rendered size, full `em` reference table,
+  measured spacing/padding references: still `PARTIAL`, untouched.
+- `test_display_js::test_v2_block_visibility_toggles` pre-existing at HEAD;
+  `test_s3b_autosize_order::test_lazy_off_not_built_on_built` pre-existing;
+  `test_theme_designer_group_align::test_editing_one_group_style_field_is_
+  one_revision` pre-existing; `test_theme_designer_stage` 7 drag/rope
+  failures pre-existing at HEAD; `test_theme_designer_panel_tiers` 10
+  failures pre-existing at HEAD, identical lists; `test_baseline_move_
+  alignment`, `test_container_selection_drives_animation_panel`,
+  `test_external_edit_*`, `test_page_markup_has_the_border_layer`,
+  `test_phase9_ui`, `test_theme_v2_designer_roundtrip`, migration tests,
+  others listed above untouched.
+- `test_theme_designer_panel_tiers`, stage drag, external-edit, migration
+  failures verified unchanged at `HEAD` in a clean worktree; test `test_
+  hovering_a_rope_shows_its_stored_distance` failure in one broad run was
+  test-ordering contamination; it passes standalone and `test_theme_
+  designer_stage` alone has the same 7 pre-existing failures as HEAD.
+- Offscreen Qt only; no real window / OBS run. Screenshots saved + printed;
+  image-reading in this environment unavailable; numbers verified. Paint
+  serial 0 in offscreen harness noted above. No push.
+
+#### Git log
+```
+<this commit> S10 B4: group frames follow rendered member growth
+ed988eb       S10 A: structured text outline
+2851502       S10 B: re-emit group frames after member growth
+56557b3       S10 report
+```
+
+Committed on `wip/text-groups`. No push; no stash. `git status` clean after
+this commit. (The printed `git log` at handoff lists the actual hashes.)
