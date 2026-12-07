@@ -49,7 +49,7 @@
             "blocks": {
                 "text": {
                     "color": "#ffffff",
-                    "font_family": "'Nunito', sans-serif",
+                    "font_family": "Andika, sans-serif",
                     "size": "44px",
                     "min_size": "38px",
                     "weight": 700,
