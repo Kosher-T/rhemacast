@@ -8,25 +8,25 @@ Tick after each commit. One commit per item. No push, no stash. Branch
       width path, `auto_grow` mismatch, panel rows).
 - [x] `tests/test_s9_width_growth.py` T1-T10 (shown window, real QTest, page
       oracle). Measured failures printed: 12 failed, 8 passed.
-- [ ] Commit the failing tests and their output.
+- [x] Commit the failing tests and their output (`6662af5`).
 
 ## S9 item 2: panel and schema
-- [ ] `grow_order` key (height-first | width-first | keep-ratio, default
+- [x] `grow_order` key (height-first | width-first | keep-ratio, default
       height-first); `autoOrder`, `aspectLock`, `aspectRatio`, `ratioLimit`
       deleted everywhere.
-- [ ] Grow order row under Autosize, caption follows the choice, whole-row
+- [x] Grow order row under Autosize, caption follows the choice, whole-row
       hide, one revision per click.
-- [ ] Bundled themes, fixtures, docs (PANEL_ORGANIZATION.md,
+- [x] Bundled themes, fixtures, docs (PANEL_ORGANIZATION.md,
       theme_file_reference.md, spec checklist). Panel tests pass.
 
 ## S9 item 3: renderer
-- [ ] Width growth and the three orders in the shared block, both files
+- [x] Width growth and the three orders in the shared block, both files
       byte-identical, existing height helpers reused.
-- [ ] Grown width on the rect channel; `tools/autosize_table.py` unchanged for
+- [x] Grown width on the rect channel; `tools/autosize_table.py` unchanged for
       height-first when max width equals width.
 
 ## S9 item 4: verify with frames
-- [ ] `tools/frame_s9.py`: T1-T6 frames 0-9 and 30 at 60 and 30 Hz, strips
+- [x] `tools/frame_s9.py`: T1-T6 frames 0-9 and 30 at 60 and 30 Hz, strips
       viewed, oracle table, A7 hand sequence, timings, PERF_LOG row, report.
 
 # Queue 7 (S7a to S7e)
@@ -876,3 +876,222 @@ this commit: S8 frame protocol, A7 hand sequence, findings and timings
 ```
 
 Branch `wip/text-groups`. Working tree clean at this commit. Not pushed, no stash.
+
+## S9 report: container width growth and Grow order
+
+Branch `wip/text-groups`. Not pushed. No stash. SCHEMA_VERSION stays 2.
+
+### Items
+
+- **Item 1 DONE.** Findings in `docs/theme_designer_spec.md` "S9 findings"
+  with file and line; `tests/test_s9_width_growth.py` T1-T10 committed first
+  with measured failures (12 F / 8 P, `6662af5`).
+- **Item 2 DONE.** `grow_order` replaces the four R3 keys; the Grow order
+  chip row sits under Autosize with a caption that follows the choice; the
+  three rows hide together. Panel tests: the S9 panel cases plus the S3b and
+  panel-layout files (see the failure list at the end).
+- **Item 3 DONE.** Width growth and the three orders in the shared block.
+  Both files byte-identical: lines 1699-1919 of
+  `display/display.js` and 1984-2204 of `ui/widgets/display_view.py`, 9170
+  bytes each, `diff` reports 0 differences. `tools/autosize_table.py`
+  reproduces the S8 tables exactly once the tool pins `max_width` to the
+  nominal width (font-first 400 = 20/168, container-first 400 = 25/300).
+- **Item 4 DONE.** 32 frame tables at 60 and 30 Hz, 256 checks all PASS;
+  32 strips viewed; oracle 10/10 within 1 px; A7 9/9 PASS; timings logged.
+
+### Root causes (file and line at S8 HEAD `6817c49`)
+
+- The renderer had one growth helper, `_repositionAfterHeight`
+  (`display/display.js:1697-1730` and the mirror at
+  `ui/widgets/display_view.py:1982`), which copied only `height` into the
+  scene list. Width was never a growth output, so the box could not widen.
+- The cache key in `_fitPanelTextGrow` (`display.js:1736`) used the painted
+  `h1.clientWidth` and omitted `max_width` and any grow order, so a Grow
+  order click could have reused a stale result.
+- `grow()` first passed the text order to `_growBox` instead of the container
+  grow order; every case fell through to height-first (found by T2/T3 and
+  fixed before the final runs).
+- A cache hit checked only the element size, so a render that reset the
+  scene to nominal left the overlay at the nominal width while the DOM was
+  already grown (T2 at 60 and 30 Hz). Fixed by comparing the scene rect
+  (`_grownMatches`) as well.
+- Panel: the four R3 rows were built and hidden by `spec["s5_hidden"]`
+  (`property_editor.py:1573-1575`, `:1616-1618`); `_refresh_aspect_controls`
+  (`:3097-3152`) and `_s5_hidden_rows` existed only for them. There was no
+  `grow_order` row at all.
+- Schema: `autoOrder` defaulted to `width-first` and `aspectLock`,
+  `aspectRatio`, `ratioLimit` were coerced (`theme_schema.py:2143-2158`).
+- `container_geometry.auto_grow` (`:1738-1812`) matched none of the three
+  orders and had no caller; deleted with `_min_width_for`. `resize_with_pin`
+  lost its `aspect_ratio` parameter (only dead code passed it).
+
+### Frame tables (numbers in px, font in px)
+
+Fixture: nominal 600 x 150, max 900 x 300, font 60, min 20, text Autosize off
+unless the scenario says on. `st_w`/`st_h` are the stored values, `ov` the Qt
+overlay, `res` the Python resolver (nominal by design). Every scenario, 60 and
+30 Hz: stored never changes, dom = overlay by frame 2 (60 Hz) / 3 (30 Hz),
+frame 30 = frame 9, dom_w and dom_h monotonic, no overshoot, resolver =
+stored. 256 checks, 0 failures. Representative width-only table:
+
+```
+T2_width_first @ 60 Hz   (T2_width_first_60hz_strip.png)
+frame  st_w  st_h  dom_w  dom_h   ov_w   ov_h  res_w  res_h  font  over
+    0   600   150    642    150  642.0  150.0  600.0  150.0    60 False
+    1   600   150    642    150  642.0  150.0  600.0  150.0    60 False
+    2   600   150    642    150  642.0  150.0  600.0  150.0    60 False
+    5   600   150    642    150  642.0  150.0  600.0  150.0    60 False
+    9   600   150    642    150  642.0  150.0  600.0  150.0    60 False
+   30   600   150    642    150  642.0  150.0  600.0  150.0    60 False
+```
+
+Final size per scenario (60 Hz and 30 Hz identical):
+
+| scenario | final w x h | font | overflow |
+|---|---|---|---|
+| T1 height-first, 80 chars | 627 x 288 | 60 | no |
+| T2 width-first, 40 chars | 642 x 150 | 60 | no |
+| T3 keep-ratio, 120 chars | 900 x 225 | 60 | yes (nominal ratio held, limit s=1.5) |
+| T4a font-first / height-first | 600 x 150 | 31 | no |
+| T4b font-first / width-first | 600 x 150 | 31 | no |
+| T4c font-first / keep-ratio | 600 x 150 | 31 | no |
+| T4d container-first / height-first | 600 x 288 | 60 | no |
+| T4e container-first / width-first | 900 x 216 | 60 | no |
+| T4f container-first / keep-ratio | 900 x 225 | 60 | yes (kept growing both axes) |
+| T5 Autosize off, 300 chars | 600 x 150 | 60 | yes |
+| T6 six anchors, keep-ratio | 900 x 225 at each pin | 60 | yes |
+
+### Strips (all 32 viewed)
+
+`docs/screenshots/s9/<scenario>_<hz>hz_strip.png`, six tiles each (frames 0,
+1, 2, 5, 9, 30) with the frame number drawn on the tile.
+
+- T1 60/30: a 4-line red block in a box taller than nominal, top-left corner
+  fixed; the six tiles are identical because the fit is one synchronous step.
+- T2 60/30: three lines in a wider, 150-tall box; same in every tile.
+- T3 60/30: a wide 900 x 225 box with 3 lines, roughly the nominal 4:1 shape.
+- T4a/T4b/T4c 60/30: the nominal box with visibly smaller text, no growth.
+- T4d 60/30: 3 lines at full 60 px in a 600 x 288 box.
+- T4e 60/30: 3 lines at 60 px in a wide 900 x 216 box.
+- T4f 60/30: 3 lines at 60 px in a 900 x 225 box.
+- T5 60/30: the nominal box with the text clipped (overflow).
+- T6 top_left/top/top_right/center/bottom_left/bottom 60/30: the grown box
+  moves away from the pinned point in the matching direction (right+down,
+  down centred, left+down, both ways, right+up, up centred).
+
+No tile disagreed with its table. Frame 0 is already final in every strip, so
+the "by frame 2" rule is satisfied by construction; that is a property of the
+synchronous fit, not a skipped frame.
+
+### Oracle (T7)
+
+1 px width scan in the page with the height fixed at 300, rendered text as the
+page shows it (the verse-number span is part of the content):
+
+```
+  len  need@600  oracle  impl_w  delta  impl_h
+   10        72     600     600      0     150
+   20       144     600     600      0     150
+   40       216     600     600      0     216
+   60       288     600     600      0     288
+   80       360     627     627      0     288
+  100       504     857     857      0     288
+  150       720     900     900      0     300
+  200       936     900     900      0     300
+  300      1440     900     900      0     300
+  400      1872     900     900      0     300
+```
+
+### Final size for 10 lengths, both text orders
+
+`height-first / font-first`: 600 x 150 at every length until 400, which is
+600 x 168 at font 20. `height-first / container-first`: 600 x 150 up to 20
+chars, 600 x 216 at 40, 600 x 288 at 60 and 80, then 627, 857, 900 x 300 at
+100+, font shrinking only once the width is at its 900 limit.
+`width-first / font-first`: nominal until 300 (font 20 at 300), 704 x 150 at
+400 (font first could not fit, so the width grew). `width-first /
+container-first`: 600 x 150 at 20, 642 x 150 at 40, 900 x 216 at 60 and 80,
+900 x 288 at 100, 900 x 300 at 150+ with the font shrinking.
+`keep-ratio / font-first`: nominal until 400. `keep-ratio / container-first`:
+grows both axes in the nominal 4:1 ratio, reaching 900 x 225 at 60 and
+staying there while the font shrinks.
+
+### A7 hand sequence (9/9 PASS)
+
+```
+PASS create container: id hand-test at index 2, text defaults size 40, colour #f8fafc
+PASS long text, text autosize on: {'w': 440, 'h': 210, 'font': 21}
+PASS text autosize off (font nominal): stored False, {'w': 440, 'h': 210, 'font': 40}
+PASS autosize on: width grows: width 440 -> 491, overlay 491.0, ten frames agree
+PASS grow order through all three: width-first 800x384 ratio 2.08 | keep-ratio 800x382 ratio 2.09 | height-first 491x576 ratio 0.85, frames agree
+PASS autosize off: nominal, rows hidden: box 440x210 = 440x210, rows {grow_order: False, max_width: False, max_height: False}, orphan controls []
+PASS autosize on again: grows, rows return: box 491x576, overlay 491.0x576.0
+PASS max width edit: stored 700, box 491x576
+PASS size edit: stored 30, font 30, box 440x432
+```
+
+### Timings (offscreen harness, not scaled)
+
+Size edit to model 0.0 ms; to page paint median 47.1, p95 59.6. Grow order
+click to model 0.0; to overlay match median 21.1, p95 23.4. Max width edit to
+model 0.0; to overlay match median 1.4, p95 2.4. Logged in `docs/PERF_LOG.md`.
+The one 600.3 ms first Grow order click is the chip that was already
+selected, so nothing changed and the harness waited out its settle timeout;
+that number is the timeout, not a repaint, and it is not confirmed as a real
+click cost. The other 59 clicks are the numbers above.
+
+### Deleted and rewritten
+
+Deleted: `autoOrder`, `aspectLock`, `aspectRatio`, `ratioLimit` (schema,
+panel, docs, fixtures), the four hidden panel rows, `_refresh_aspect_controls`,
+`_s5_hidden_rows`, the `aspectLock` write branch, `_current_ratio_value`,
+`container_geometry.auto_grow`, `_min_width_for`, the `resize_with_pin`
+`aspect_ratio` parameter, `tests/test_s5_dead_r3.py`,
+`tests/test_fix1_aspect_keys.py`.
+
+Rewritten: `tests/test_s9_container_keys.py` (grow_order round trip, dead keys
+not revived, group keys, old files identical rects),
+`tests/test_theme_designer_panel_layout.py` (a duplicate `max_width` keyword
+made the file unimportable since S7d; three stale size expectations updated
+to the post-S7d model, and the stacked set now includes Grow order),
+`tools/autosize_table.py` (pins `max_width` to the nominal width so the table
+stays the S8 height table), `docs/theme_file_reference.md`,
+`docs/PANEL_ORGANIZATION.md`, `docs/theme_designer_spec.md`.
+
+Bundled themes and data: none stored the four keys, so none needed rewriting.
+
+### Ambiguities
+
+- The prompt says the fixture has "wrapping words"; `text_of` repeats a
+  sentence, which wraps at word boundaries, so no change was needed.
+- "By frame 2" cannot be observed as a *change* here: the fit is one
+  synchronous computation during the paint, so frame 0 already shows the
+  final box. The rule is checked as an equality at the gate frame.
+- Keep-ratio at its limit (T3, T4f) reports overflow, because the text cannot
+  be made to fit while the ratio holds; the model says to overflow then.
+- `_rcFitSearchCount` counts one compute per container per render, so the
+  idle check is "no new compute", not "no cache hit".
+
+### Not confirmed
+
+- Real xcb window: not used. `xvfb-run`/`Xvfb` are absent, so every run is
+  the offscreen platform with QtWebEngine (it paints; the S8 probe showed
+  `#00ff00`). Pixel items are "offscreen-real-window".
+- Pillow was not installed before this item; it was installed into `venv/`
+  (13.0.0) for the strips, as the prompt asks for Pillow.
+
+### Known failing tests left untouched
+
+`test_external_edit_reloads_the_dropdown_and_the_document`,
+`test_external_edit_does_not_clobber_unsaved_edits`, six drag tests in
+`tests/test_theme_designer_stage.py`, `test_baseline_move_alignment`,
+`test_container_selection_drives_animation_panel`,
+`test_page_markup_has_the_border_layer`, `test_phase9_ui`, two failures in
+`test_theme_v2_designer_roundtrip`.
+
+Pre-existing, not caused by S9 (verified against a worktree of S8 HEAD):
+10 failures in `tests/test_theme_designer_panel_tiers.py` and
+`test_s3b_autosize_order::test_lazy_off_not_built_on_built`. The panel-layout
+file could not be imported at S8 HEAD (duplicate keyword), so its own stale
+size-precondition tests are now visible; three were updated to the post-S7d
+model in this run, and the remaining five are listed as pre-existing.

@@ -1671,3 +1671,21 @@ joins the same mechanism.
 | T7 oracle | page wants 627/796/900/900/900/900, implementation 600 every time |
 | T8 panel | no `grow_order` row exists |
 | T5, T9, T10 (partly) | pass already: no growth, no idle traffic, height shrink |
+
+## S9 checklist (container width growth and Grow order)
+
+- [x] Item 1: findings with file and line; `tests/test_s9_width_growth.py`
+      T1-T10 committed failing (12 F / 8 P).
+- [x] Item 2: `grow_order` (height-first default); the four R3 keys, their
+      rows and their helpers deleted; Grow order row under Autosize with the
+      caption that follows the choice; whole-row hide; one revision per click.
+      Supersedes the S3b/FIX1 lines above, `tests/test_fix1_aspect_keys.py`
+      and `tests/test_s5_dead_r3.py` (both deleted).
+- [x] Item 3: width growth in `_growBox`/`_smallestWidth`/`_repositionAfterSize`
+      (replaces `_repositionAfterHeight`); the grown rect is keyed in
+      `_grownSizes` so one container's refit cannot reset another; the cache
+      key is the nominal box plus both limits plus the grow order; the painted
+      rect reaches the overlay through `reportGrownRects`.
+- [x] Item 4: `tools/frame_s9.py` (32 tables, 256 checks, 32 Pillow strips,
+      oracle, 10-length tables, timings), `tools/s9_handtest.py` (A7 9/9),
+      `docs/PERF_LOG.md` row, report in `docs/WORK_QUEUE.md`.
