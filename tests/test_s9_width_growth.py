@@ -423,13 +423,11 @@ def test_t6_pinned_point_holds(qapp, make_tab, anchor):
 # ─────────────────────────────── T7 width oracle ───────────────────────────
 ORACLE_LENGTHS = [10, 20, 40, 60, 80, 100, 150, 200, 300, 400]
 
-ORACLE_SCAN = """(function(lengths, W, maxW, H){
+ORACLE_SCAN = """(function(W, maxW, H){
   const el = document.getElementById('rc-cont-c1');
   if (!el) return JSON.stringify({missing: true});
   const h1 = el.querySelector('.verse-text');
   const ref = el.querySelector('.verse-ref');
-  const wrap = "lorem ipsum dolor sit amet consectetur ";
-  function textOf(n) { return (wrap.repeat(Math.ceil(n / wrap.length) + 1)).slice(0, n); }
   function need() {
     const cs = getComputedStyle(el);
     const pad = (parseFloat(cs.paddingTop) || 0)
@@ -440,45 +438,41 @@ ORACLE_SCAN = """(function(lengths, W, maxW, H){
          + (ref ? gap : 0);
   }
   const keepW = el.style.width, keepH = el.style.height;
-  const out = [];
-  lengths.forEach(function(n){
-    h1.textContent = textOf(n);
-    let smallest = null;
-    let needAtNominal = null;
-    for (let w = W; w <= maxW; w += 1) {
-      el.style.width = w + 'px';
-      const v = need();
-      if (w === W) needAtNominal = v;
-      if (smallest == null && v <= H) smallest = w;
-    }
-    out.push({length: n, smallest: smallest || maxW,
-              need_at_nominal: needAtNominal});
-  });
+  el.style.height = H + 'px';
+  let smallest = null;
+  let needAtNominal = null;
+  for (let w = W; w <= maxW; w += 1) {
+    el.style.width = w + 'px';
+    const v = need();
+    if (w === W) needAtNominal = v;
+    if (smallest == null && v <= H) smallest = w;
+  }
   el.style.width = keepW; el.style.height = keepH;
-  return JSON.stringify(out);})"""
+  return JSON.stringify({smallest: smallest || maxW,
+                         need_at_nominal: needAtNominal,
+                         chars: h1.textContent.length});})"""
 
 
 def test_t7_width_oracle_within_one_px(qapp, make_tab):
     t = make_tab(theme(autosize=False, grow_order="height-first",
                        text_autosize=False))
     t.show(text_of(10))
-    t.click(("containers", 0, "autosize"))
-    oracle = json.loads(t.js(
-        f"({ORACLE_SCAN})({json.dumps(ORACLE_LENGTHS)}, {NOMINAL_W}, "
-        f"{MAX_W}, {MAX_H})"))
     print("\nT7 oracle (1 px scan in the page, height fixed at 300):")
-    print(f"{'len':>5} {'need@600':>9} {'oracle_w':>9} "
+    print(f"{'len':>5} {'chars':>6} {'need@600':>9} {'oracle_w':>9} "
           f"{'impl_w':>7} {'delta':>6} {'impl_h':>7} {'over':>5}")
     rows = []
-    for item in oracle:
-        t.show(text_of(item["length"]))
-        frames = t.frames(3)
-        got = frames[-1]
+    for length in ORACLE_LENGTHS:
+        t.show(text_of(length))
+        item = json.loads(t.js(
+            f"({ORACLE_SCAN})({NOMINAL_W}, {MAX_W}, {MAX_H})"))
+        t.click(("containers", 0, "autosize"))
+        got = t.frames(3)[-1]
+        t.click(("containers", 0, "autosize"))
         delta = got["dom_w"] - item["smallest"]
-        rows.append((item["length"], item["need_at_nominal"],
+        rows.append((length, item["need_at_nominal"],
                      item["smallest"], got["dom_w"], delta, got["dom_h"],
                      got["overflow"]))
-        print(f"{item['length']:>5} {item['need_at_nominal']:>9} "
+        print(f"{length:>5} {item['chars']:>6} {item['need_at_nominal']:>9} "
               f"{item['smallest']:>9} {got['dom_w']:>7} {delta:>6} "
               f"{got['dom_h']:>7} {str(got['overflow']):>5}")
     bad = [r for r in rows if abs(r[4]) > 1.0]
@@ -510,10 +504,11 @@ def test_t8_grow_order_row_follows_autosize(qapp, make_tab):
         print(f"  {leaf:>11}: visible={row.isVisible() if row else None}")
     for leaf in leaves:
         assert t.row(("containers", 0, leaf)).isVisible(), leaf
-    # Panel order: Autosize, Grow order, Max width, Max height.
-    order = [w for w in t.panel._page_rows
-             if any(w is t.row(("containers", 0, leaf)) for leaf in leaves)]
-    labels = [row.label.text() if hasattr(row, "label") else "" for row in order]
+    # Panel order: Autosize, Grow order, Max width, Max height. Read the real
+    # layout position: grow_order is a full-width row and is not in _page_rows.
+    rows = [t.row(("containers", 0, leaf)) for leaf in leaves]
+    rows.sort(key=lambda r: r.mapTo(t.panel, r.rect().topLeft()).y())
+    labels = [str(getattr(row, "_label_text", "")) for row in rows]
     print("T8 row order:", labels)
     assert labels == ["Autosize", "Grow order", "Max width",
                       "Max height"], labels

@@ -148,6 +148,9 @@ def theme(order: str, text_autosize: bool = True) -> dict:
                          "canvas": {"x": 0, "y": 0}},
             "width": 600, "height": NOMINAL_H, "autosize": True,
             "max_height": MAX_H,
+            # S9: keep the width fixed so this table stays the S8 height table
+            # (growth may widen the box when a max width is unset).
+            "max_width": 600,
             "blocks": {
                 "text": {"size": f"{NOMINAL_FONT}px",
                          "min_size": f"{MIN_FONT}px", "autosize": text_autosize,

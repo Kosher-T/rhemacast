@@ -1979,20 +1979,47 @@ function _fitFontDown(setFont, fits, minPx, nominalPx) {
     return lo;
 }
 
-function _repositionAfterHeight(c, newH) {
-    // S4a1: the grown height is a real container size, so the scene pass
-    // places it with the same anchor/tie rules as a manual resize. The
-    // pinned edge therefore stays put (top, centre or bottom anchor).
+let _grownSizes = {};
+
+function _containerGrowLimits(c, canvasW, canvasH) {
+    // S9: a missing max is the canvas (the existing rule).
+    let maxW = _resolveLength(c && c.max_width, canvasW);
+    let maxH = _resolveLength(c && c.max_height, canvasH);
+    if (maxW == null) maxW = canvasW;
+    if (maxH == null) maxH = canvasH;
+    return {maxW: maxW, maxH: maxH};
+}
+
+function _containerGrowOrder(c) {
+    const value = (c && c.grow_order != null) ? String(c.grow_order) : "";
+    if (value === "width-first" || value === "keep-ratio") return value;
+    return "height-first";
+}
+
+function _nominalLength(value, extent) {
+    const resolved = _resolveLength(value, extent);
+    return resolved == null ? extent : resolved;
+}
+
+function _repositionAfterSize(c, newW, newH) {
+    // S9: the grown rect is a real container size on both axes, so the scene
+    // pass places it with the same anchor/tie rules as a manual resize (the
+    // pinned edge or point stays put, dependents follow). Every box grown in
+    // this render stays grown: _grownSizes holds them all, so one container's
+    // re-fit cannot reset another container's width or height.
     const canvasW = (_currentTheme && _currentTheme.canvas
         && _currentTheme.canvas.width) || 1920;
     const canvasH = (_currentTheme && _currentTheme.canvas
         && _currentTheme.canvas.height) || 1080;
+    _grownSizes[String(c.id)] = {width: newW, height: newH};
     const all = (_currentAllContainers && _currentAllContainers.length)
         ? _currentAllContainers : _currentContainers;
     const list = all.map(function (x) {
-        if (String(x.id) !== String(c.id)) return x;
+        const grow = _grownSizes[String(x.id)];
+        if (!grow) return x;
         const copy = Object.assign({}, x);
-        copy.height = newH;
+        copy.width = grow.width;
+        copy.height = grow.height;
         return copy;
     });
     const scene = _resolveScene(list, canvasW, canvasH, _currentEmpty,
@@ -2011,9 +2038,20 @@ function _repositionAfterHeight(c, newH) {
     return scene.rects[String(c.id)] || null;
 }
 
-function _fitPanelTextGrow(el, c, t, h1, measure, canvasH, minPx, maxPx, maxH, textAutosize) {
-    // S4a1: opt-in height growth. S4a2: cached result; font + box need no
-    // re-search when text/width/nominal/min/max_height/order are unchanged.
+function _grownMatches(c, w, h) {
+    // The element can already be the grown size while the last scene pass went
+    // back to nominal (a render resets it). The painted rect is what the
+    // overlay reads, so compare the scene, not the element.
+    const rect = _sceneRect(c);
+    return !!rect && Math.abs(rect.width - w) <= 0.5
+        && Math.abs(rect.height - h) <= 0.5;
+}
+
+function _fitPanelTextGrow(el, c, t, h1, measure, canvasW, canvasH, minPx,
+                           maxPx, maxH, textAutosize) {
+    // S9: cached result; the key is the nominal box and both limits, never the
+    // painted width, so a Grow order click or a Max width edit can never reuse
+    // a stale size. A hit re-applies the font and both axes.
     let nominal = _resolveLength(t.size, canvasH);
     if (_deckTextSize != null && _deckTextSize > 0) nominal = _deckTextSize;
     if (nominal == null) {
@@ -2023,70 +2061,145 @@ function _fitPanelTextGrow(el, c, t, h1, measure, canvasH, minPx, maxPx, maxH, t
     const minFont = Math.min(minPx, nominal);
     const order = (t.autosize_order === "container-first")
         ? "container-first" : "font-first";
-    const width = h1.clientWidth;
-    const key = [h1.textContent, width, nominal, minFont, maxH, order,
+    const limits = _containerGrowLimits(c, canvasW, canvasH);
+    const nominalW = _nominalLength(c && c.width, canvasW);
+    const nominalH = _nominalLength(c && c.height, canvasH);
+    const key = [h1.textContent, nominalW, nominalH, limits.maxW, limits.maxH,
+                 nominal, minFont, order, _containerGrowOrder(c),
                  textAutosize, t.text_transform, t.underline === true]
         .join("\u0001");
     const cached = _fitCache[key];
     if (cached) {
         h1.style.fontSize = cached.font + "px";
-        if (cached.height != null && cached.height !== el.offsetHeight) {
-            _repositionAfterHeight(c, cached.height);
+        if (!_grownMatches(c, cached.width, cached.height)
+                || Math.abs(el.offsetWidth - cached.width) > 0.5
+                || Math.abs(el.offsetHeight - cached.height) > 0.5) {
+            _repositionAfterSize(c, cached.width, cached.height);
         }
         return;
     }
-    _fitPanelTextGrowCompute(el, c, h1, measure, nominal, minFont,
-                             order, maxH, textAutosize);
+    const size = _fitPanelTextGrowCompute(el, c, h1, measure, nominal, minFont,
+        order, limits, nominalW, nominalH, textAutosize);
     _fitCache[key] = {
         font: parseFloat(getComputedStyle(h1).fontSize),
-        height: el.offsetHeight
+        width: size.width,
+        height: size.height
     };
 }
 
+function _smallestWidth(needAt, w0, wMax, target) {
+    // S9: smallest width in [w0, wMax] whose text needs <= target. Bounded to
+    // 12 probes and 1 px tolerance; need(w) is non-increasing in w.
+    if (wMax <= w0) return w0;
+    if (needAt(w0) <= target) return w0;
+    if (needAt(wMax) > target) return wMax;
+    let lo = w0, hi = wMax, steps = 0;
+    while (hi - lo > 1 && steps < 12) {
+        const mid = (lo + hi) / 2;
+        if (needAt(mid) <= target) hi = mid; else lo = mid;
+        steps++;
+    }
+    return Math.ceil(hi);
+}
+
+function _growBox(order, W, H, maxW, maxH, needAt) {
+    // S9 model: nominal W/H never change; only the resolved rect grows.
+    const clampH = function (value) {
+        return Math.max(H, Math.min(maxH, value));
+    };
+    if (order === "width-first") {
+        const w = _smallestWidth(needAt, W, maxW, H);
+        const need = needAt(w);
+        return {width: w, height: need > H ? clampH(need) : H};
+    }
+    if (order === "keep-ratio") {
+        // s >= 1, w = W*s, h = H*s; ratio derived, never stored.
+        const byW = W > 0 ? maxW / W : 1;
+        const byH = H > 0 ? maxH / H : 1;
+        const limit = Math.max(1, Math.min(byW, byH));
+        let s = 1;
+        if (needAt(W) > H) {
+            if (needAt(W * limit) > H * limit) {
+                s = limit;  // at the limit the text overflows
+            } else {
+                let lo = 1, hi = limit, steps = 0;
+                while (hi - lo > 0.0005 && steps < 12) {
+                    const mid = (lo + hi) / 2;
+                    if (needAt(W * mid) <= H * mid) hi = mid;
+                    else lo = mid;
+                    steps++;
+                }
+                s = hi;
+            }
+        }
+        return {width: W * s, height: H * s};
+    }
+    let h = clampH(needAt(W));
+    let w = W;
+    if (needAt(W) > maxH) {
+        w = _smallestWidth(needAt, W, maxW, maxH);
+        h = clampH(needAt(w));
+    }
+    return {width: w, height: h};
+}
+
 function _fitPanelTextGrowCompute(el, c, h1, measure, nominal, minFont,
-                                  order, maxH, textAutosize) {
-    // S4a1: font has nominal + min, the box has nominal + max. Font only
-    // shrinks, box only grows. Order rules unchanged (S4a2 does not change).
+                                  order, limits, nominalW, nominalH,
+                                  textAutosize) {
+    // S9: the font only shrinks, the box only grows, and the box grows on both
+    // axes by the container's Grow order. The text order decides which moves
+    // first; the font never grows back up. The search starts from the nominal
+    // box even if the last render left the element grown.
     if (typeof window !== "undefined") {
         window._rcFitSearchCount = (window._rcFitSearchCount || 0) + 1;
     }
     const setFont = function (px) { h1.style.fontSize = px + "px"; };
     const fits = function () { return measure() <= _panelFitTarget(el); };
-
+    if (Math.abs(el.offsetWidth - nominalW) > 0.001) {
+        el.style.width = nominalW + "px";
+    }
+    if (Math.abs(el.offsetHeight - nominalH) > 0.001) {
+        el.style.height = nominalH + "px";
+    }
     setFont(nominal);
-    if (fits()) return;
-
-    if (textAutosize === false) {
-        // S7a: font stays exactly nominal; only the box grows.
-        const need = measure() - _panelFitTarget(el);
-        const newH = Math.min(maxH, el.offsetHeight + Math.max(0, need));
-        if (newH > el.offsetHeight + 0.01) _repositionAfterHeight(c, newH);
-        return;
-    }
-
-    if (order === "container-first") {
-        const need = measure() - _panelFitTarget(el);
-        const curBoxH = el.offsetHeight;
-        const newH = Math.min(maxH, curBoxH + Math.max(0, need));
-        if (newH > curBoxH + 0.01) _repositionAfterHeight(c, newH);
-        if (!fits() && el.offsetHeight < maxH - 0.5) {
-            const extra = measure() - _panelFitTarget(el);
-            const grown = Math.min(maxH, el.offsetHeight + Math.max(0, extra));
-            if (grown > el.offsetHeight + 0.01) _repositionAfterHeight(c, grown);
+    const back = function () {
+        if (!_grownMatches(c, nominalW, nominalH)
+                || Math.abs(el.offsetWidth - nominalW) > 0.5
+                || Math.abs(el.offsetHeight - nominalH) > 0.5) {
+            _repositionAfterSize(c, nominalW, nominalH);
         }
-        if (fits()) return;
-        // Height is at max (or cannot grow further): only now shrink.
+        return {width: nominalW, height: nominalH};
+    };
+    if (fits()) return back();
+    const pad = Math.max(0, el.clientHeight - _panelFitTarget(el));
+    const needAt = function (width) {
+        if (Math.abs(el.offsetWidth - width) > 0.001) {
+            el.style.width = width + "px";
+        }
+        return measure() + pad;
+    };
+    const grow = function () {
+        const box = _growBox(_containerGrowOrder(c), nominalW, nominalH,
+                             limits.maxW, limits.maxH, needAt);
+        const w = Math.max(nominalW, box.width);
+        const h = Math.max(nominalH, Math.min(limits.maxH, box.height));
+        if (!_grownMatches(c, w, h)
+                || Math.abs(el.offsetWidth - w) > 0.5
+                || Math.abs(el.offsetHeight - h) > 0.5) {
+            _repositionAfterSize(c, w, h);
+        }
+        return {width: w, height: h};
+    };
+    if (textAutosize === false) return grow();
+    if (order === "container-first") {
+        grow();
+        if (fits()) return {width: el.offsetWidth, height: el.offsetHeight};
         _fitFontDown(setFont, fits, minFont, nominal);
-        return;
+        return {width: el.offsetWidth, height: el.offsetHeight};
     }
-
-    // font-first: shrink to min first, then grow the box.
     _fitFontDown(setFont, fits, minFont, nominal);
-    if (fits()) return;
-    const need = measure() - _panelFitTarget(el);
-    const curBoxH = el.offsetHeight;
-    const newH = Math.min(maxH, curBoxH + Math.max(0, need));
-    if (newH > curBoxH + 0.01) _repositionAfterHeight(c, newH);
+    if (fits()) return back();
+    return grow();
 }
 
 function _fitPanelText(el, c) {
@@ -2099,6 +2212,8 @@ function _fitPanelText(el, c) {
     if (!h1 || !h1.textContent.trim()) return;
     const canvasH = (_currentTheme && _currentTheme.canvas
         && _currentTheme.canvas.height) || 1080;
+    const canvasW = (_currentTheme && _currentTheme.canvas
+        && _currentTheme.canvas.width) || 1920;
     const minPx = _resolveLength(t.min_size, canvasH) || 4;
     // S6b: the font is ALWAYS nominal Size unless it does not fit; it never
     // exceeds nominal. The legacy ceiling growth path is deleted.
@@ -2126,7 +2241,7 @@ function _fitPanelText(el, c) {
     let maxH = _resolveLength(c && c.max_height, canvasH);
     if (maxH == null) maxH = canvasH;
     if (t.max_lines == null && _containerAutosizeOn(c)) {
-        _fitPanelTextGrow(el, c, t, h1, measure, canvasH,
+        _fitPanelTextGrow(el, c, t, h1, measure, canvasW, canvasH,
                           t.autosize === false ? maxPx : minPx,
                           maxPx, maxH, t.autosize !== false);
         return;
@@ -2440,6 +2555,7 @@ let _groupMats = [];
 function _autoFitPanels() {
     if (!_currentContainers || !_currentContainers.length) return;
     _invalidatePanelOutlines();
+    _grownSizes = {};
     _currentContainers.forEach(function (c) {
         const el = document.getElementById("rc-cont-" + c.id);
         if (el && el.style.display !== "none") _fitPanelText(el, c);
@@ -2697,6 +2813,7 @@ function _renderMultiContainers(data) {
         }
     });
     _currentEmpty = empty;
+    _grownSizes = {};
     const scene = _resolveScene(all, canvasW, canvasH, empty,
                                 _currentTheme && _currentTheme.groups);
     _sceneRects = scene.rects;
