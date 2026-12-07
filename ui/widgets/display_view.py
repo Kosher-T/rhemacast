@@ -2909,7 +2909,35 @@ function _renderMultiContainers(data) {
         el.appendChild(_makeContentEl(c, type, content, refText));
     });
     _autoFitPanels();
+    _repaintGroupFramesAfterFit(roots, scene, canvasW);
     _syncBorderShadowVisibility();
+}
+
+function _repaintGroupFramesAfterFit(roots, scene, canvasW) {
+    // S10 B3: group frames are painted before fitting; re-emit them from the
+    // rendered member rects after `_autoFitPanels` grew or shrank any member.
+    const stage = document.getElementById("stage") || document.body;
+    const sceneNow = Object.assign({}, scene, { rects: _sceneRects });
+    const empty = _currentEmpty || {};
+    document.querySelectorAll("[id^=rc-group-frame-]").forEach(el => {
+        if (el.parentElement) el.parentElement.removeChild(el);
+        _groupMats = _groupMats.filter(m => m !== el);
+    });
+    Object.keys(roots).forEach(rootId => {
+        if (roots[rootId].length < 2) return;
+        const members = (roots[rootId] || []).filter(id => !empty[id]);
+        if (members.length < 2) return;
+        const style = _groupFrameStyle(rootId);
+        if (!_hasGroupPaint(style)) return;
+        let depth = 0;
+        Object.keys(roots).forEach(other => {
+            if (other === rootId) return;
+            const outer = roots[other] || [];
+            if (outer.length > members.length &&
+                    members.every(id => outer.indexOf(id) >= 0)) depth++;
+        });
+        _paintGroupFrame(rootId, members, sceneNow, canvasW, depth);
+    });
 }
 
 function _applyMultiBlockOutlines() {

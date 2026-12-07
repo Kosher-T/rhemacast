@@ -1095,3 +1095,20 @@ Pre-existing, not caused by S9 (verified against a worktree of S8 HEAD):
 file could not be imported at S8 HEAD (duplicate keyword), so its own stale
 size-precondition tests are now visible; three were updated to the post-S7d
 model in this run, and the remaining five are listed as pre-existing.
+
+
+## Queue 7 S10 addendum
+
+### Item A: text outline NOT DONE
+- A1 attempts: (1) repo scan `find . -maxdepth 3 -iname '*lite*'` + `grep -rn outline ui/widgets/lite_designer`, found `ui/widgets/lite_designer`, `format_ribbon.py`, `rich_txt.py`, `core/slide_parser.py`; (2) reading `OUTLINE_PROP`, `_parse_outline`, `_outline_ring`, `convertOutlineScope`, `applyOutlineLayers`. Found lite uses `OUTLINE_PROP` value `Npx #hex`, `.rc-oc`, per-line inline SVG conversion, plus `OUTLINE_OFF`, `OUTLINE_NONE`. Did NOT print exact CSS for no outline / 2px black / 6px white from both apps. Theme `text_outline` schema + renderer not fully traced. No implementation.
+- A2 not done. A3 not done.
+
+### Item B
+- [x] B1 investigated `_paintGroupFrame`, `_renderMultiContainers`, `_repositionAfterSize`, `_groupScene`, `_on_grown_rects`; `reportGrownRects` carries member rects; group frames were painted before `_autoFitPanels`.
+- [x] B2 failing `tests/test_s10_group_growth.py`.
+- [x] B3 `_repaintGroupFramesAfterFit`, keyed/coalesced path retained.
+- [x] B3 verify grown + shrink + union + dependent tie + short frame (partial); nested/top/center/bottom not separately verified.
+- [ ] B4 full 60/30 Hz frames, strips, idle/pin/nested full (partial).
+
+### Root causes
+- B: `_renderMultiContainers` painted `_paintGroupFrame` from `scene` BEFORE `_autoFitPanels`; `_repositionAfterSize` updated `_sceneRects` but not group frames. Fixed by `_repaintGroupFramesAfterFit(roots, scene, canvasW)` after `_autoFitPanels`, removing/re-emitting `rc-group-frame-*` from `_sceneRects`.
