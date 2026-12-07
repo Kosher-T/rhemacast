@@ -1515,8 +1515,7 @@ def _resize_axis(p: float, length: float, f: float, s: Optional[int],
 def resize_with_pin(old_rect: dict[str, Any], pin_fx: float, pin_fy: float,
                     handle: str, move_x: float, move_y: float, *,
                     max_width: Optional[float] = None,
-                    max_height: Optional[float] = None,
-                    aspect_ratio: Optional[float] = None
+                    max_height: Optional[float] = None
                     ) -> tuple[dict[str, float], float, float]:
     """Prompt Q1: resize one side/corner keeping the pinned point.
 
@@ -1568,49 +1567,6 @@ def resize_with_pin(old_rect: dict[str, Any], pin_fx: float, pin_fy: float,
                           None if max_height is None else float(max_height))
 
     new_rect = {"x": nx, "y": ny, "width": nw, "height": nh}
-    if aspect_ratio and float(aspect_ratio) > 0:
-        # E5: keep W/H == ratio. Corner handles use both axes; side handles
-        # drive one axis and the other follows, symmetric about the pin when
-        # the pin is in the middle on that axis. Stops at first wall.
-        r = float(aspect_ratio)
-        min_w = 1.0; min_h = 1.0
-        max_w = None if max_width is None else float(max_width)
-        max_h = None if max_height is None else float(max_height)
-        corner = s_x is not None and s_y is not None
-        if corner:
-            # drive by the larger relative change, then lock ratio
-            kw = nw / w if w else 1.0
-            kh = nh / h if h else 1.0
-            k = kw if abs(kw - 1.0) >= abs(kh - 1.0) else kh
-            tw = w * k; th = tw / r
-        elif s_x is not None:
-            tw = nw; th = tw / r
-        else:
-            th = nh; tw = th * r
-        # clamp to walls (first wall wins); keep ratio if possible
-        tw = max(min_w, tw); th = max(min_h, th)
-        if max_w is not None:
-            tw = min(tw, max(min_w, max_w))
-        if max_h is not None:
-            th = min(th, max(min_h, max_h))
-        # re-lock ratio against walls: hold wall hit first, grow other
-        if max_w is not None and tw >= max(min_w, max_w) - 1e-9 and th > tw / r:
-            th = max(min_h, tw / r)
-            if max_h is not None:
-                th = min(th, max(min_h, max_h))
-        if max_h is not None and th >= max(min_h, max_h) - 1e-9 and tw > th * r:
-            tw = max(min_w, th * r)
-            if max_w is not None:
-                tw = min(tw, max(min_w, max_w))
-        nw = tw; nh = th
-        # re-apply pin rules to recover nx, ny from pinned point
-        pin_x_before = x + fx * w
-        pin_y_before = y + fy * h
-        # hold pinned point per Q1: pinned side fixed etc. recompute via
-        # _resize_axis semantics on target size.
-        nx = pin_x_before - fx * nw if not (fx == 0.5) else pin_x_before - 0.5 * nw
-        ny = pin_y_before - fy * nh if not (fy == 0.5) else pin_y_before - 0.5 * nh
-        new_rect = {"x": nx, "y": ny, "width": nw, "height": nh}
     pin_x_after = new_rect["x"] + fx * new_rect["width"]
     pin_y_after = new_rect["y"] + fy * new_rect["height"]
     return new_rect, pin_x_after - pin_x_before, pin_y_after - pin_y_before
@@ -1733,83 +1689,3 @@ def legal_targets(containers: list, styles: Optional[dict], source: str
             continue  # Q7b-2: same checker incl group-box members
         out.append({"id": trunk, "kind": "group", "label": gname(trunk)})
     return out
-
-
-def auto_grow(need_h, w_min, w_max, h_min, h_max, *,
-              order="width-first", ratio=None, ratio_limit="stop",
-              w_explicit=False, h_explicit=False, w=0.0, h=0.0):
-    """Prompt R + addendum pure auto-size. needH(W)->H. One resolved size.
-
-    Explicit axes never change. `order` only when >=1 auto axis. ratio lock:
-    ratio = W/H; feasible segment; `ratio_limit` stop|continue. Canvas-max
-    handled by caller via w_max/h_max. Pure; cached by caller. NOT wired to JS.
-    """
-    if w_explicit and h_explicit:
-        return float(w), float(h)
-    if w_explicit:
-        W = float(w); H = max(float(h_min), float(need_h(W)))
-        H = min(H, float(h_max)) if h_max is not None else H
-        return W, H
-    if h_explicit:
-        H = float(h); W = float(w_min)
-        W = max(W, _min_width_for(need_h, H, w_min, w_max))
-        return W, H
-    if ratio:
-        r = float(ratio)
-        seg_lo = max(float(w_min), r * float(h_min))
-        seg_hi = min(float(w_max), r * float(h_max))
-        if seg_lo > seg_hi:  # infeasible
-            return min(max(float(w_min), seg_lo), float(w_max)), \
-                   min(max(float(h_min), seg_lo / r), float(h_max))
-        W = seg_lo; H = W / r
-        if float(need_h(W)) > H:
-            lo = W; hi = seg_hi
-            for _ in range(12):
-                mid = (lo + hi) / 2.0
-                if need_h(mid) <= mid / r: hi = mid
-                else: lo = mid
-                if hi - lo <= 0.5: break
-            W = min(seg_hi, hi); H = W / r
-        if need_h(W) > H + 1e-6:
-            if W >= seg_hi - 1e-6:  # wall reached
-                if ratio_limit == "continue":
-                    if W >= float(w_max) - 1e-6:  # width wall first
-                        H = min(float(h_max), max(H, float(need_h(W))))
-                    elif H >= float(h_max) - 1e-6:  # height wall first
-                        W = min(float(w_max), _min_width_for(need_h, float(h_max), W, float(w_max)))
-                        H = float(h_max)
-                    return W, H
-                return W, H
-        return W, H
-    # no ratio lock
-    if order == "height-first":
-        W = float(w_min); H = max(float(h_min), float(need_h(W)))
-        while H > float(h_max) and W < float(w_max):
-            W += max(0.5, (float(w_max) - W) / 12.0)
-            H = max(float(h_min), float(need_h(W)))
-            if W >= float(w_max):
-                W = float(w_max); H = max(float(h_min), float(need_h(W))); break
-        H = min(H, float(h_max)) if h_max is not None else H
-        return W, H
-    # width-first: W grows to Wmax, then H grows with wrap at Wmax
-    W = max(float(w_min), float(w_min)); 
-    # content may need W larger; width-first: prefer grow W until Wmax then H
-    W = float(w_min); H = max(float(h_min), float(need_h(W)))
-    while H > float(h_max) and W < float(w_max):
-        W = min(float(w_max), W + max(0.5, (float(w_max) - W) / 12.0))
-        H = max(float(h_min), float(need_h(W)))
-    if W >= float(w_max):
-        H = max(float(h_min), float(need_h(float(w_max))))
-    H = min(H, float(h_max)) if h_max is not None else H
-    return W, H
-
-
-def _min_width_for(need_h, height, w_min, w_max):
-    lo = float(w_min); hi = float(w_max)
-    if float(need_h(lo)) <= height: return lo
-    for _ in range(12):
-        mid = (lo + hi) / 2.0
-        if need_h(mid) <= height: hi = mid
-        else: lo = mid
-        if hi - lo <= 0.5: break
-    return min(float(w_max), hi)

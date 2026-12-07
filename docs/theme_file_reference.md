@@ -1119,18 +1119,44 @@ Per container, keys (all optional; `SCHEMA_VERSION` stays 2):
 
 | key | type | default | notes |
 |-----|------|---------|-------|
-| `width` / `height` | length \| `auto` \| `%` | `auto` | unset/`auto` axis = canvas size unless max clamps; explicit axis never changed by `autoOrder` |
-| `min_width` / `min_height` | length | unset | lower bound (central bounds; `min` default for growth `Wmin`/`Hmin`) |
-| `max_width` / `max_height` | length \| null | unset | **unset max means canvas size**; `null` clears |
-| `autoOrder` | `"width-first"` \| `"height-first"` | `"width-first"` | growth order for auto axes only; **ignored when `aspectLock` on**; default keeps current rendering identical |
-| `aspectLock` | bool | `false` | lock W/H = `aspectRatio` |
-| `aspectRatio` | number 0.1..10 | `1` | never rewritten by the renderer; clamped on type/spin/paste/load; Lock stores current W/H; infeasible -> clamp independently + caption "Ratio not possible with these limits.", not rewritten |
-| `ratioLimit` | `"stop"` \| `"continue"` | `"stop"` | at feasible-segment end; **ignored for resize drag** (stops at first wall); `"continue"` holds first wall hit, grows other side to its max |
+| `width` / `height` | length \| `auto` \| `%` | `auto` | unset/`auto` axis = canvas size unless max clamps; growth never rewrites them |
+| `max_width` / `max_height` | length \| null | unset | **unset max means canvas size**; `null` clears; both are growth limits |
+| `autosize` | bool | absent = off | container autosize switch; off means no growth on any axis |
+| `grow_order` | `"height-first"` \| `"width-first"` \| `"keep-ratio"` | `"height-first"` | growth order at a given font size (see below) |
+
+`min_width` / `min_height`, `autoOrder`, `aspectLock`, `aspectRatio` and
+`ratioLimit` no longer exist: the size clamps to 1 px and the limits, and the
+keep-ratio ratio is derived as nominal `width / height` (never stored).
+
+**Growth (S9).** Nominal W and H are the stored width and height; growth
+changes only the painted rect, never the file. `needed(w)` is the text height
+at width `w`. With container Autosize off nothing grows. Otherwise, at the
+font size the text order leaves in place:
+
+- `height-first`: width stays W; `h = clamp(needed(W), H, maxH)`. If
+  `needed(W) > maxH`, height is `maxH` and the width grows to the smallest `w`
+  in `[W, maxW]` with `needed(w) <= maxH` (or `maxW`); then
+  `h = clamp(needed(w), H, maxH)`.
+- `width-first`: height stays H; `w` is the smallest width in `[W, maxW]` with
+  `needed(w) <= H`; if none, `w = maxW` and `h = clamp(needed(maxW), H, maxH)`.
+- `keep-ratio`: `w = W*s`, `h = H*s`, smallest `s >= 1` with
+  `needed(w) <= h`, limited by `s <= min(maxW/W, maxH/H)`; at the limit the
+  text overflows.
+
+Text Autosize interacts by its own order (`blocks.text.autosize_order`):
+font-first shrinks the font at the nominal box first and only then grows the
+box at the minimum font; container-first grows the box at the nominal font
+first and only then shrinks the font. The font never grows back up. Anchors
+and pins are the placement rules of the resolved scene: the pinned edge or
+point stays put, dependents follow. Shrinking text shrinks the box back to
+nominal W and H, never below. The search is bounded (12 steps per axis, 1 px
+width tolerance) and cached on text, W, H, maxW, maxH, nominal font, min size,
+text order, grow order and text transform.
 
 Auto size is measured in the browser. `_containerSize` is the container size
-source; text autosize is `_fitPanelText`/`autoFitText` (requirement name
-`_applyTextAutosize` differs). Python `container_size` previews;
-`container_geometry.auto_grow` is the pure size fn mirroring the rules.
+source; text autosize is `_fitPanelText`/`autoFitText`. Python `container_size`
+previews the nominal box only; the grown width and height reach the Designer
+overlay through `reportGrownRects()`, never through the theme file.
 
 
 ## S3: text visibility/opacity removed; autosize model; width
@@ -1165,8 +1191,9 @@ order`** `"font-first"`|`"container-first"`; min size + order shown only when
 `autosize` on, lazy; caption. FIX1 `aspectLock`/`aspectRatio`/`ratioLimit`/
 `autoOrder` survive; Lock ratio one revision.
 
-## S5
-`autoOrder`,`aspectLock`,`aspectRatio`,`ratioLimit` stored-only (not removed); controls hidden; no renderer; **aspect ratio undecided**.
+## S5 (superseded by S9)
+The four R3 keys and their hidden controls are deleted; `grow_order` replaces
+them and the renderer implements it.
 
 ## Height growth (S4a1, height axis only)
 

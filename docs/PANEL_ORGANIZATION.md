@@ -803,12 +803,16 @@ trunk Position disabled caption "Positioned by its group."; nested lock
 caption "A group inside or around this one is already positioned." Keyed
 updates; no panel rebuild.
 
-Auto size (container Size): **Grows** (`autoOrder`) disabled when both axes
-explicit AND when **Lock ratio** on (caption "Ratio lock sets the growth.");
-**Lock ratio** stores current W/H; **Ratio** 0.1..10 clamp, no popup;
-**At a limit** (`ratioLimit`) shown only when lock on + >=1 axis auto; caption
-"Ratio not possible with these limits." when infeasible. Keyed; no rebuild.
+Auto size (container Size), in this order: **Autosize**, **Grow order**,
+**Max width**, **Max height**. Grow order is one single-select ChipSelect:
+Height first, Width first, Keep ratio. A caption under the row follows the
+choice: "Height first: grows taller, then wider.", "Width first: grows wider,
+then taller.", "Keep ratio: grows both together." With Autosize off all three
+rows (label, control, caption) are hidden together; nothing is left orphaned.
+One click is one revision. Keyed refresh, no rebuild.
 
 
-## S5: R3 controls hidden
-Grows, Lock ratio, Ratio, At a limit hidden; `autoOrder`,`aspectLock`,`aspectRatio`,`ratioLimit` stored + round trip; not rewritten; **aspect ratio undecided**; renderer no effect.
+## S9: R3 controls deleted
+Grows (`autoOrder`), Lock ratio (`aspectLock`), Ratio (`aspectRatio`) and At a
+limit (`ratioLimit`) are gone from the schema, the panel and the resolver; no
+container stores them. `grow_order` is the only growth key.

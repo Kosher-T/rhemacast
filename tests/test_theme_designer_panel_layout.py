@@ -259,10 +259,11 @@ def test_the_stacked_set_is_the_wide_controls(qapp):
                and (row.label() not in ("Slot", "Padding")
                     or row.isVisibleTo(editor))}
     # Dropdowns, paint boxes and compound editors need the whole width.
+    # S9 adds the Grow order chip row; Prompt O renamed Edge to Canvas point.
     assert stacked == {"Container", "Type", "Overflow", "Container bg",
                        "Border", "Fill", "Shadow", "Border shadow",
-                       "Backdrop", "Mode", "Tie to", "Point", "Edge",
-                       "Target point"}
+                       "Backdrop", "Mode", "Tie to", "Point", "Canvas point",
+                       "Target point", "Grow order"}
     editor.close()
 
 
@@ -284,7 +285,7 @@ def _size_row(editor, label):
 
 
 def test_load_marks_a_clamped_preferred_size_without_rewriting_it(qapp):
-    editor = _editor(qapp, _theme(width=600, max_width=100, max_width=400))
+    editor = _editor(qapp, _theme(width=600, max_width=400))
     assert editor.get_theme()["containers"][0]["width"] == 600
     assert _size_row(editor, "Width").warning() == "Renders as 400px"
     assert _size_row(editor, "Height").warning() == ""
@@ -292,7 +293,7 @@ def test_load_marks_a_clamped_preferred_size_without_rewriting_it(qapp):
 
 
 def test_the_marker_clears_when_the_value_already_fits(qapp):
-    editor = _editor(qapp, _theme(width=300, max_width=100, max_width=400))
+    editor = _editor(qapp, _theme(width=300, max_width=400))
     assert _size_row(editor, "Width").warning() == ""
 
     # Raising Min above the preferred size moves the render, not the value.
@@ -302,8 +303,10 @@ def test_the_marker_clears_when_the_value_already_fits(qapp):
     editor.close()
 
 
-def test_editing_the_preferred_size_keeps_it_between_min_and_max(qapp):
-    editor = _editor(qapp, _theme(width=300, max_width=100, max_width=400))
+def test_editing_the_preferred_size_clamps_to_the_max(qapp):
+    # S7d removed min_width/min_height: Max is the only bound, and 1 px is the
+    # floor every size shares.
+    editor = _editor(qapp, _theme(width=300, max_width=400))
     width = editor._field_widgets[("containers", 0, "width")]
 
     width.set_value("900px", emit=True)
@@ -311,14 +314,14 @@ def test_editing_the_preferred_size_keeps_it_between_min_and_max(qapp):
     assert width.value() == "400px"
 
     width.set_value("10px", emit=True)
-    assert editor.get_theme()["containers"][0]["width"] == 100
-    assert width.value() == "100px"
+    assert editor.get_theme()["containers"][0]["width"] == 10
+    assert width.value() == "10px"
     editor.close()
 
 
 def test_only_same_unit_values_are_compared(qapp):
     # A percent Max says nothing about a pixel Min.
-    editor = _editor(qapp, _theme(width=300, max_width=100, max_width="50%"))
+    editor = _editor(qapp, _theme(width=300, max_width="50%"))
     editor._field_widgets[("containers", 0, "max_width")].set_value(
         "1200px", emit=True)
     assert editor.get_theme()["containers"][0]["max_width"] == "50%"

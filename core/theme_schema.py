@@ -105,10 +105,7 @@ FieldLimit = tuple[Optional[float], Optional[float], float]
 #: leaf name. The fields and the validator are meant to share these numbers;
 #: a widget never invents a range of its own. Canvas-dependent lengths come
 #: from :func:`size_limits` / :func:`offset_limits` instead.
-ASPECT_RATIO_MIN = 0.1
-ASPECT_RATIO_MAX = 10.0
 FIELD_LIMITS: dict[str, dict[str, FieldLimit]] = {
-    "aspectRatio": {"": (ASPECT_RATIO_MIN, ASPECT_RATIO_MAX, 0.1)},
     # canvas / container page
     "width": {"": (320, 7680, 10), "px": (0, 7680, 1.0),
               "%": (0.0, 100.0, 1.0)},
@@ -2069,8 +2066,8 @@ def _validate_container(raw: Any, index: int, *, theme_kind: str,
         "type", "slot", "show_verse_numbers", "group_background",
         "group_padding", "group_padding_px",
         "display", "flex_direction", "justify_content", "align_items",
-        # E4/E3 auto size; validated + retained in _validate_container.
-        "autoOrder", "aspectLock", "aspectRatio", "ratioLimit",
+        # S9 container autosize growth order (replaces the R3 aspect keys).
+        "grow_order",
         # S3 item2: container autosize (reuses max_width/max_height).
         "autosize",
     }
@@ -2138,24 +2135,11 @@ def _validate_container(raw: Any, index: int, *, theme_kind: str,
     if "autosize" in raw:
         out["autosize"] = coerce_bool(raw["autosize"], True,
                                       path=f"{path}.autosize", report=report)
-    # Prompt R: auto-size growth order + aspect lock. Additive optional;
-    # SCHEMA_VERSION stays 2; old files identical. aspectRatio = W/H.
-    out["autoOrder"] = coerce_enum(raw.get("autoOrder", "width-first"),
-        ("width-first", "height-first"), "width-first",
-        path=f"{path}.autoOrder", report=report)
-    out["aspectLock"] = bool(raw.get("aspectLock", False))
-    if out["aspectLock"]:
-        ratio = coerce_number(raw.get("aspectRatio", 1.0), 1.0,
-            ASPECT_RATIO_MIN, ASPECT_RATIO_MAX, path=f"{path}.aspectRatio",
-            report=report, label="aspectRatio")
-        out["aspectRatio"] = ratio
-    elif raw.get("aspectRatio") is not None:
-        out["aspectRatio"] = coerce_number(raw.get("aspectRatio", 1.0), 1.0,
-            ASPECT_RATIO_MIN, ASPECT_RATIO_MAX, path=f"{path}.aspectRatio",
-            report=report, label="aspectRatio")
-    out["ratioLimit"] = coerce_enum(raw.get("ratioLimit", "stop"),
-        ("stop", "continue"), "stop", path=f"{path}.ratioLimit",
-        report=report)
+    # S9: container autosize growth order. One key, three values; keep-ratio
+    # derives its ratio from the nominal W/H, so nothing else is stored.
+    out["grow_order"] = coerce_enum(raw.get("grow_order", "height-first"),
+        ("height-first", "width-first", "keep-ratio"), "height-first",
+        path=f"{path}.grow_order", report=report)
     return out
 
 

@@ -210,22 +210,17 @@ CONTAINER_LAYOUT = [
         # (moved out of Width/Height subs); shown when on; effective value;
         # not rewritten; no layout math change. Reuses max_width/max_height.
         {"path": ("autosize",), "label": "Autosize", "kind": "bool"},
+        # S9: one single-select ChipSelect; the caption under the row follows
+        # the choice (docs/PANEL_ORGANIZATION.md, Auto size).
+        {"path": ("grow_order",), "label": "Grow order", "kind": "enum",
+         "options": ("height-first", "width-first", "keep-ratio"),
+         "labels": ("Height first", "Width first", "Keep ratio"),
+         "chips": True, "force_chips": True},
+        {"kind": "note", "text": "", "id": "grow_caption"},
         {"path": ("max_width",), "label": "Max width", "kind": "length",
          "units": ["px", "%"], "nullable": True, "placeholder": "Unset"},
         {"path": ("max_height",), "label": "Max height", "kind": "length",
          "units": ["px", "%"], "nullable": True, "placeholder": "Unset"},
-        # S5 D1: hide these four in UI; fields kept; not rewritten. Kept
-        # built but setVisible(False) so schema round trip + code refs intact.
-        {"path": ("autoOrder",), "label": "Grows", "kind": "enum",
-         "options": ("width-first", "height-first"), "chips": True,
-         "s5_hidden": True},
-        {"path": ("aspectLock",), "label": "Lock ratio", "kind": "bool",
-         "s5_hidden": True},
-        {"path": ("aspectRatio",), "label": "Ratio", "kind": "number",
-         "minimum": schema.ASPECT_RATIO_MIN, "maximum": schema.ASPECT_RATIO_MAX,
-         "step": 0.1, "s5_hidden": True},
-        {"path": ("ratioLimit",), "label": "At a limit", "kind": "enum",
-         "options": ("stop", "continue"), "chips": True, "s5_hidden": True},
 
     ]},
     # Position is a compound control (mode switch, pin grid, pin fields), so it
@@ -1055,7 +1050,6 @@ class ThemePropertyEditor(QWidget):
         #: subparameters share the page grid without reaching into widgets
         #: another editor owns (SplitEditor). Filtered to the mounted rows.
         self._page_rows: list[PropertyRow] = []
-        self._s5_hidden_rows: set = set()
         #: Shadow row → which of the two it is. Exactly one is visible at a
         #: time, following the container background (docs §3, decision 3).
         self._shadow_rows: dict[str, PropertyRow] = {}
@@ -1083,6 +1077,7 @@ class ThemePropertyEditor(QWidget):
         self._text_none_note: Optional[QLabel] = None
         self._text_split_section: Optional[PropertySection] = None
         self._autosize_caption = None
+        self._grow_caption: Optional[QLabel] = None
         self._autosize_section: Optional[PropertySection] = None
         self._split_editor: Optional[SplitEditor] = None
         self._split_prefix: Optional[list] = None
@@ -1528,7 +1523,10 @@ class ThemePropertyEditor(QWidget):
                             prefix: tuple) -> None:
         kind = spec["kind"]
         if kind == "note":
-            section.add_widget(self._note_label(spec.get("text", "")))
+            note = self._note_label(spec.get("text", ""))
+            section.add_widget(note)
+            if spec.get("id") == "grow_caption":
+                self._grow_caption = note
             return
         if kind == "container_identity":
             row = self._identity_row()
@@ -1570,9 +1568,6 @@ class ThemePropertyEditor(QWidget):
         self._field_widgets[tuple(path)] = widget
         if isinstance(widget, NumberField):
             self._field_widgets[tuple(path)] = widget
-        if spec.get("s5_hidden"):
-            row.setVisible(False)  # S5 D1: hidden; field + stored key intact
-            self._s5_hidden_rows.add(row)
         leaf = str(spec["path"][-1])
         if leaf in _SIZE_LEAVES:
             self._size_rows[leaf] = row
@@ -1613,9 +1608,6 @@ class ThemePropertyEditor(QWidget):
         self._field_widgets[tuple(path)] = widget
         if isinstance(widget, NumberField):
             self._field_widgets[tuple(path)] = widget
-        if spec.get("s5_hidden"):
-            row.setVisible(False)  # S5 D1: hidden; field + stored key intact
-            self._s5_hidden_rows.add(row)
         leaf = str(spec["path"][-1])
         if leaf in _SIZE_LEAVES:
             self._size_rows[leaf] = row
@@ -3027,7 +3019,6 @@ class ThemePropertyEditor(QWidget):
         """
         prefix = list(self._container_prefixes[0]) if self._container_prefixes else None
         if self._page() != "container":
-            self._refresh_aspect_controls(prefix or ())
             return
         for axis in ("width", "height"):
             row = self._size_rows.get(axis)
@@ -3039,8 +3030,7 @@ class ThemePropertyEditor(QWidget):
                 row.set_warning("")
             else:
                 row.set_warning(f"Renders as {rendered:g}px")
-        self._refresh_aspect_controls(prefix)
-        if self._page() == "container" and self._container_prefixes:
+        if self._container_prefixes:
             self._refresh_autosize(tuple(self._container_prefixes[0]))
 
     def _add_autosize_caption(self, section, prefix) -> None:
@@ -3060,7 +3050,7 @@ class ThemePropertyEditor(QWidget):
             leaves = ("min_size", "autosize_order")
         else:
             on = bool(obj.get("autosize"))
-            leaves = ("max_width", "max_height")
+            leaves = ("grow_order", "max_width", "max_height")
         wants = {prefix + (leaf,) for leaf in leaves}
         if is_text and on and self._autosize_section is not None and not getattr(self, "_adding_autosize", False):
             self._adding_autosize = True
@@ -3087,69 +3077,21 @@ class ThemePropertyEditor(QWidget):
             if row is None:
                 row = w.parentWidget() or w
             row.setVisible(on)
+        if not is_text and self._grow_caption is not None:
+            captions = {
+                "height-first": "Height first: grows taller, then wider.",
+                "width-first": "Width first: grows wider, then taller.",
+                "keep-ratio": "Keep ratio: grows both together.",
+            }
+            order = str(obj.get("grow_order") or "height-first")
+            self._grow_caption.setText(captions.get(order, "") if on else "")
+            self._grow_caption.setVisible(on)
         if is_text and getattr(self, "_autosize_caption", None) is not None:
             order = obj.get("autosize_order", "font-first")
             cap = ("Font shrinks first." if order == "font-first"
                    else "Container grows first.")
             self._autosize_caption.setText(cap if on else "")
             self._autosize_caption.setVisible(on)
-
-    def _refresh_aspect_controls(self, prefix: tuple) -> None:
-        """E4: Grows/At-a-limit enable rules + caption + Ratio clamp."""
-        prefix = tuple(prefix) if prefix else ()
-        def find(leaf):
-            return self._field_widgets.get(prefix + (leaf,))
-        grows = find("autoOrder")
-        lock = find("aspectLock")
-        ratio = find("aspectRatio")
-        limit = find("ratioLimit")
-        width = find("width"); height = find("height")
-        both_explicit = True
-        for w in (width, height):
-            if w is None:
-                continue
-            kw = getattr(w, "keyword", lambda: None)()
-            both_explicit = both_explicit and (kw not in ("auto", None, ""))
-        def find_row(widget):
-            if widget is None:
-                return None
-            for row in self._page_rows:
-                try:
-                    if row._widget is widget or widget.isAncestorOf(row._widget):
-                        return row
-                except Exception:
-                    pass
-            return None
-        lock_on = bool(getattr(lock, "value", lambda: False)() if lock else False)
-        if hasattr(lock, "isChecked"):
-            lock_on = lock.isChecked()
-        # Grows disabled when both axes explicit OR Lock ratio on.
-        if grows is not None:
-            grows.setEnabled(not both_explicit and not lock_on)
-            r = find_row(grows)
-            if r is not None:
-                r.setToolTip("Ratio lock sets the growth." if lock_on else "")
-        if ratio is not None:
-            # ratio box clamps 0.1..10, no popup.
-            ratio.setEnabled(lock_on)
-        if limit is not None:
-            any_auto = not both_explicit
-            show = lock_on and any_auto
-            limit_row = find_row(limit)
-            if limit_row is not None and limit_row in self._s5_hidden_rows:
-                show = False
-            if limit_row is not None:
-                # S8 P1: hide the row, never the box alone.
-                limit_row.setVisible(show)
-            else:
-                limit.setVisible(show)
-            limit.setEnabled(show)
-        # caption "Ratio lock sets the growth." when Grows disabled by lock.
-        cap = find_row(grows)
-        if cap is not None and lock_on:
-            cap.set_warning("Ratio lock sets the growth.")
-        elif cap is not None:
-            cap.set_warning("")
 
     def _add_specs(self, specs: list[dict], prefix: tuple,
                    section: Optional[PropertySection] = None) -> None:
@@ -3360,6 +3302,8 @@ class ThemePropertyEditor(QWidget):
             # only short option sets stay as chips (rendered full-width by
             # _add_specs); everything else uses the compact dropdown.
             short = sum(len(option.label) for option in options) <= 18
+            if spec.get("force_chips") is True:
+                return ChipSelect(options, current)
             if spec.get("chips") is True and len(options) <= 3 and short:
                 return ChipSelect(options, current)
             return CompactDropdown(options, current)
@@ -3398,14 +3342,6 @@ class ThemePropertyEditor(QWidget):
         if isinstance(prefix, list):
             return [*prefix, *tuple(relative)]
         return tuple(prefix) + tuple(relative)
-
-    def _current_ratio_value(self, prefix: tuple):
-        """E4: current W/H clamped 0.1..10, or None if unknown."""
-        schema_lo = schema.ASPECT_RATIO_MIN; schema_hi = schema.ASPECT_RATIO_MAX
-        wv = self._rendered_size("width"); hv = self._rendered_size("height")
-        if wv is None or hv is None or hv == 0:
-            return None
-        return round(max(schema_lo, min(schema_hi, wv / hv)), 4)
 
     def _bind(self, widget: QWidget, path: Any, spec: dict) -> None:
         if isinstance(path, list):
@@ -3476,15 +3412,6 @@ class ThemePropertyEditor(QWidget):
                     (tuple(path), value),
                     (tuple(path[:-1]) + ("min_size",), size_value),
                 ], source=self)
-                self._doc = self._document.snapshot()
-            elif leaf == "aspectLock" and value is True and self._document is not None:
-                # FIX1/E4: Lock ratio stores current W/H; aspectLock +
-                # aspectRatio in ONE revision + ONE undo step.
-                edits = [(tuple(path), value)]
-                ratio = self._current_ratio_value(path[:-1])
-                if ratio is not None:
-                    edits.append((tuple(path[:-1]) + ("aspectRatio",), ratio))
-                self._document.set_many(edits, source=self)
                 self._doc = self._document.snapshot()
             else:
                 self._write(path, value)
