@@ -1,21 +1,58 @@
+import os
+import time
+
 import pytest
-from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QApplication
 
-from core.ui import RhemaCastApp
-from ui.widgets.predictive_input import PredictiveScriptureInput
-from ui.panels.queue_panel import QueuePanel, MAX_VISIBLE_ITEMS
-from ui.panels.schedule_panel import SchedulePanel
-from core.queues import operator_queue
-import json
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+# Headless QtWebEngine needs a software GL context on this machine.
+os.environ.setdefault("QT_OPENGL", "software")
 
-@pytest.fixture(scope="session")
-def qapp():
+from PyQt6.QtCore import QCoreApplication, QThread, Qt  # noqa: E402
+from PyQt6.QtWidgets import QApplication  # noqa: E402
+
+# QtWebEngine aborts when the app is built without a shared GL context.
+QCoreApplication.setAttribute(
+    Qt.ApplicationAttribute.AA_ShareOpenGLContexts, True)
+
+from core.ui import RhemaCastApp  # noqa: E402
+from ui.widgets.predictive_input import PredictiveScriptureInput  # noqa: E402
+from ui.panels.queue_panel import QueuePanel, MAX_VISIBLE_ITEMS  # noqa: E402
+from ui.panels.schedule_panel import SchedulePanel  # noqa: E402
+from core.queues import operator_queue  # noqa: E402
+import json  # noqa: E402
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _app():
+    """One booted RhemaCastApp for the whole module, before any test.
+
+    RhemaCastApp builds its window from a 100 ms timer, so the fixture waits
+    for it. "rhemacast-test" is the program name QtWebEngine needs in argv.
+    """
     app = QApplication.instance()
-    if not app:
-        app = RhemaCastApp([])
+    if app is None:
+        app = RhemaCastApp(["rhemacast-test"])
+    deadline = time.monotonic() + 30
+    while getattr(app, "main_window", None) is None:
+        if time.monotonic() > deadline:
+            pytest.fail("the app never built its main window")
+        app.processEvents()
+        time.sleep(0.02)
     yield app
     app.stop_workers()
+    # The window owns two DisplayViews; deleting them and flushing is what
+    # keeps QtWebEngine from crashing when the app is torn down.
+    from tests.harness.webengine import close_widget
+    close_widget(app.main_window)
+    app.processEvents()
+    for thread in app.findChildren(QThread):
+        thread.quit()
+        thread.wait(3000)
+
+
+@pytest.fixture(scope="session")
+def qapp(_app):
+    return _app
 
 def test_regression_phase8():
     """Verify thermal monitor still polls and throttles correctly after UI changes."""
