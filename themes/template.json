@@ -7,28 +7,27 @@
     "canvas": {
         "width": 1920,
         "height": 1080,
-        "background": "#f7f7f7"
+        "background": "transparent"
     },
     "containers": [
         {
-            "id": "verse",
-            "label": "Verse",
-            "type": "verse",
-            "show_verse_numbers": true,
-            "layer": 0,
+            "id": "custom",
+            "label": "Custom",
+            "type": "custom",
+            "slot": "custom",
+            "layer": 10,
             "visible": true,
             "position": {
                 "mode": "canvas",
                 "anchor": "center",
                 "canvas": {
-                    "aligned": null,
-                    "anchor": "center",
-                    "x": 960,
-                    "y": 470
+                    "x": 0,
+                    "y": 0,
+                    "aligned": "center"
                 }
             },
             "width": 1600,
-            "height": 520,
+            "height": 700,
             "max_width": null,
             "max_height": null,
             "container_background": "transparent",
@@ -39,145 +38,20 @@
             "box_shadow": "none",
             "border_shadow": "none",
             "backdrop_filter": "none",
-            "group_background": false,
-            "group_padding": false,
-            "group_padding_px": 24,
-            "opacity": 1.0,
-            "overflow": "visible",
+            "opacity": 1,
+            "overflow": "hidden",
             "blocks": {
                 "text": {
+                    "size": "60px",
                     "color": "#ffffff",
-                    "font_family": "Andika, sans-serif",
-                    "size": "44px",
-                    "min_size": "38px",
+                    "font_family": "sans-serif",
                     "weight": 700,
-                    "line_height": "1.08",
-                    "letter_spacing": "-0.02em",
-                    "text_transform": "original",
-                    "text_align": "center",
+                    "text_shadow": "none",
                     "text_outline": "none",
-                    "text_shadow": "-2px -2px 0 #555, 2px -2px 0 #555, -2px 2px 0 #555, 2px 2px 0 #555, -2px 0 0 #555, 2px 0 0 #555, 0 -2px 0 #555, 0 2px 0 #555, 0 2px 16px rgba(0, 0, 0, 0.6)",
-                    "autosize": true,
-                    "verse_num": {
-                        "mode": "inline",
-                        "size": "0.6em",
-                        "weight": 700,
-                        "opacity": 0.7,
-                        "vertical_align": "top",
-                        "margin_right": "0.15em",
-                        "line_height": 1,
-                        "color": "#cccccc",
-                        "font_family": "'Nunito', sans-serif"
-                    }
+                    "text_transform": "original",
+                    "text_align": "center"
                 },
-                "body": {
-                    "valign": "center",
-                    "padding": 0
-                }
-            }
-        },
-        {
-            "id": "reference",
-            "label": "Reference",
-            "type": "reference",
-            "layer": 0,
-            "visible": true,
-            "position": {
-                "mode": "edge",
-                "anchor": "top",
-                "edge": {
-                    "anchor": "top",
-                    "edge": "top",
-                    "d": 8,
-                    "unit": "px",
-                    "target": "verse",
-                    "targetPoint": "bottom",
-                    "axis": "y",
-                    "groupAlign": true
-                }
-            },
-            "width": 460,
-            "height": 56,
-            "container_background": "transparent",
-            "background": "transparent",
-            "border": "none",
-            "border_padding": 0,
-            "border_radius": 0,
-            "box_shadow": "none",
-            "border_shadow": "none",
-            "backdrop_filter": "none",
-            "group_background": false,
-            "group_padding": false,
-            "group_padding_px": 24,
-            "opacity": 1.0,
-            "overflow": "visible",
-            "blocks": {
-                "text": {
-                    "color": "#cccccc",
-                    "font_family": "'Nunito', sans-serif",
-                    "size": "34px",
-                    "weight": 500,
-                    "text_transform": "upper",
-                    "letter_spacing": "0.1em",
-                    "text_align": "center",
-                    "autosize": false
-                },
-                "body": {
-                    "valign": "center",
-                    "padding": 0
-                }
-            }
-        },
-        {
-            "id": "translation",
-            "label": "Translation",
-            "type": "translation",
-            "layer": 0,
-            "visible": true,
-            "position": {
-                "mode": "edge",
-                "anchor": "top",
-                "edge": {
-                    "anchor": "top",
-                    "edge": "top",
-                    "d": 0,
-                    "unit": "px",
-                    "target": "reference",
-                    "targetPoint": "bottom",
-                    "axis": "y",
-                    "groupAlign": true
-                }
-            },
-            "width": 300,
-            "height": 46,
-            "container_background": "transparent",
-            "background": "transparent",
-            "border": "none",
-            "border_padding": 0,
-            "border_radius": 0,
-            "box_shadow": "none",
-            "border_shadow": "none",
-            "backdrop_filter": "none",
-            "group_background": false,
-            "group_padding": false,
-            "group_padding_px": 24,
-            "opacity": 1.0,
-            "overflow": "visible",
-            "blocks": {
-                "text": {
-                    "color": "#999999",
-                    "font_family": "'Nunito', sans-serif",
-                    "size": "30px",
-                    "weight": 500,
-                    "text_transform": "upper",
-                    "letter_spacing": "0.1em",
-                    "text_align": "center",
-                    "autosize": false
-                },
-                "body": {
-                    "valign": "center",
-                    "padding": 0
-                }
+                "body": {}
             }
         }
     ]
