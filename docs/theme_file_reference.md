@@ -642,7 +642,8 @@ valid one. The validator remains the authority for the written file.
 | `containers[i].opacity`, `groups.<id>.opacity`, block `opacity` | — | 0–1 |
 | `containers[i].border_radius` / `border_padding` | px | 0–400 |
 | `groups.<id>.padding` | px | 0–400 |
-| block `size`, `min_size` | px / em | 1–400 |
+| block `size` | px / em | 1–400 |
+| block `min_size` | px | 1–400 |
 | block `weight` | — | 100–900 |
 | block `line_height` | — | 0.5–3 |
 | block `letter_spacing` / `word_spacing` | px / em | −20–40 |
@@ -650,7 +651,8 @@ valid one. The validator remains the authority for the written file.
 | block `gap` | px | 0–200 |
 | block `margin_left` | px / em | −400–400 |
 | block `margin_right` | px / em | 0–40 |
-| block padding/margin sides | px / em | 0–400 / −400–400 |
+| block padding sides | px | 0–400 |
+| block margin sides | px / em | −400–400 |
 | border width / side width | px | 0–40 |
 | shadow x / y / spread | px | −500–500 |
 | shadow blur | px | 0–500 |
@@ -1262,8 +1264,32 @@ Containers no longer have `min_width` or `min_height`. Schema validation,
 defaults, panel Size rows, Python resolver, renderer, resize bounds, bundled
 themes and fixtures were updated. `max_width` and `max_height` remain.
 
-## S7e: unit-aware steps (partial)
+## S7e: unit-aware steps and the em reference table
 Length fields with `em` use step 0.1; Ctrl+arrow (or Alt) uses 0.01. `px`
-Size minimum is 5. Conversion uses `schema.convert_length`; the renderer's
-measured em ref for font Size is 1 px (em parsed as a plain number by
-`_resolveLength`), not the CSS parent 16 px. Other field refs not confirmed.
+Size minimum is 5. Unit switching calls `schema.convert_length(value, old,
+new, axis_total, em_ref=...)`; px <-> em uses the same reference the CSS
+renderer resolves, so a switch does not change the painted size.
+
+Measured with `tools/s7e_em_probe.py` against the shipped
+`display/display.js` (headless Chrome, real `applyTheme` + `handlePayload`).
+`ref` is computed px per authored em. `before` is the old fitter, which
+read the em number as px; `after` is the shipped fitter.
+
+| Field (path leaf) | CSS basis | ref (px) | before | after |
+|---|---|---|---|---|
+| `size` (any block) | parent font on the preview stage | 16 | `2em` painted 2 px (ref 1) | `2em` paints 32 px (ref 16) |
+| `letter_spacing` (any block) | the element's own font size | authored Size (default 40) | 40 px per em | 40 px per em |
+| `word_spacing` (any block) | the element's own font size | authored Size (default 40) | 40 px per em | 40 px per em |
+| margin sides (`margin_left`, `margin_right`, `margin_top`, `margin_bottom`) | the element's own font size | authored Size (default 40) | CSS resolves, e.g. 40 px per em on a 40 px block | unchanged |
+| `translation.margin_left` | translation's own font size | translation Size (16 default) | legacy block only; a v2 one-type container has no translation block, so it has no painted effect | unchanged |
+| block `padding` / `padding_*` sides | CSS would use the element's own font size | n/a | px only: the renderer appends `px` to the authored number, so an em value is invalid and paints 0 | unchanged, panel exposes px only |
+| `groups.<id>.padding` / `border_padding` | none | n/a | px only | px only |
+| `width` / `height` and offsets | canvas axis for `%`, font size irrelevant | n/a | `%` is canvas width/height, not em | unchanged |
+
+`em_reference(theme, path)` returns 16 for `size` and the selected block's
+authored font size for spacing and margin sides; an absent font size uses
+the stylesheet default 2.5rem = 40 px. Padding is px-only, so it is listed
+for reference but never converted. The fitter stores the authored size on
+the content element (`data-rc-authored-size`) and resolves it once with CSS
+before writing a numeric px size, which is why autosized `em` now paints at
+the authored size instead of the bare number.

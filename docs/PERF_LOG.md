@@ -204,3 +204,18 @@ Prompt S10 B4 (group frame follows rendered member growth; pending owner accepta
 | Date | Action | Build / commit | Method | Before (ms) | After (ms) | Accepted by owner |
 |---|---|---|---|---|---|---|
 | 2026-12-07 | Text change grows an autosized group member, 60 Hz and 30 Hz, shown Theme Designer tab with real QWebEngine | S10 A `ed988eb` + B4 | `tools/s10_group_frames.py`: rendered group frame vs overlay group box per frame, paint serial and fit-search count | n/a (first group-boundary measurement) | overlay group box equals rendered frame at frame 0; gate 2 (60 Hz) / 3 (30 Hz) PASS; 60 idle frames 0 overlay updates, fit count 3 -> 3, serial unchanged, group height stable | pending |
+
+Prompt S7e (em conversion preserving rendered size; measured offscreen QtWebEngine, pending owner acceptance):
+
+| Date | Action | Build / commit | Method | Before (ms) | After (ms) | Accepted by owner |
+|---|---|---|---|---|---|---|
+| 2026-12-08 | `size: 2em` first paint, autosize on, shown tab, 5 runs | pending | `tools/s7e_em_timing.py`: input -> UI settled -> DOM font-size | median 22.7 UI / 24.5 preview, painted 2px | median 23.3 UI / 24.2 preview, painted 32px | pending |
+
+Prompt outline toggle layout (switch on the Outline label line, reset above; pending owner acceptance):
+
+| Date | Action | Build / commit | Method | Before (ms) | After (ms) | Accepted by owner |
+|---|---|---|---|---|---|---|
+| 2026-12-08 | Click Outline toggle, `ThemePropertyEditor` shown, 10 runs | pending | `tools/outline_toggle_probe.py`: real QTest mouse -> UI settled | median 8.61 | median 12.61 | pending |
+| 2026-12-08 | Click Outline toggle, full Theme Designer tab, 3 runs | pending | `tools/outline_toggle_preview_probe.py`: real QTest mouse -> UI settled -> DOM stroke | median 96.35 UI / 119.91 preview | median 97.17 UI / 122.81 preview | pending |
+
+Geometry: before label y=553, switch y=581, reset y=552; after label y=571, switch y=571, reset y=548. All timings are below the 150 ms no-optimisation threshold, so no optimisation was attempted.

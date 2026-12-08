@@ -3387,28 +3387,30 @@ class ThemePropertyEditor(QWidget):
                 return float(value)
         return 0.0
 
-    @staticmethod
-    def _converter(total: float):
+    def _converter(self, total: float, path=()):
+        """Unit converter with the renderer's em reference for this path."""
+        em_ref = schema.em_reference(self._doc, path)
         return lambda value, old, new: schema.convert_length(
-            value, old, new, total)
+            value, old, new, total, em_ref=em_ref)
 
-    def _length_limits(self, leaf: str, units: list[str]):
+    def _length_limits(self, leaf: str, units: list[str], path=()):
         """Per-mode ranges for a length field, canvas-aware for px/%."""
         if "px" in units and "%" in units:
             axis = "height" if "height" in leaf else "width"
             total = schema.canvas_axis(self._doc, axis)
             if leaf in ("width", "height") or leaf.startswith(
                     ("min_", "max_")):
-                return schema.size_limits(total), self._converter(total)
-            return schema.offset_limits(total), self._converter(total)
+                return schema.size_limits(total), self._converter(total, path)
+            return schema.offset_limits(total), self._converter(total, path)
         ranges = schema.limits_for(leaf)
         if ranges:
             narrowed = {unit: ranges[unit] for unit in units
                         if unit in ranges}
-            return (narrowed or ranges), None
+            return (narrowed or ranges), self._converter(0.0, path)
         return None, None
 
-    def _make(self, spec: dict, initial: Any) -> Optional[QWidget]:
+    def _make(self, spec: dict, initial: Any,
+              path: tuple = ()) -> Optional[QWidget]:
         kind = spec["kind"]
         leaf = spec["path"][-1] if spec["path"] else ""
         if kind in ("int", "int_null"):
@@ -3433,7 +3435,7 @@ class ThemePropertyEditor(QWidget):
                                unit_ranges=schema.limits_for(leaf))
         if kind in ("length", "length_null"):
             units = list(spec.get("units", ["px", "em"]))
-            ranges, converter = self._length_limits(leaf, units)
+            ranges, converter = self._length_limits(leaf, units, path)
             placeholder = spec.get("placeholder") or (
                 "Default" if kind == "length_null" else "Inherit")
             return NumberField(

@@ -163,9 +163,90 @@ def offset_limits(axis_total: float) -> dict[str, FieldLimit]:
             "%": (-100.0, 100.0, 1.0)}
 
 
+#: CSS root/stage font size. `font-size: 2em` resolves against the parent
+#: element; the Designer preview stage has no authored font size, so one em
+#: is 16 px there. Every other em field resolves against its own font size.
+EM_PARENT_PX = 16.0
+EM_FONT_FIELDS = ("size",)
+EM_OWN_FONT_FIELDS = (
+    "letter_spacing", "word_spacing", "margin_left", "margin_right",
+    "padding", "padding_top", "padding_right", "padding_bottom",
+    "padding_left", "margin_top", "margin_bottom",
+)
+
+
+def em_reference(theme: Any, path: tuple | list) -> float:
+    """px per em for a Designer field, matching the renderer's CSS basis.
+
+    `size` resolves against the parent font (16 px on the preview stage).
+    Spacing and side fields resolve against the element's own font size,
+    which is the block's authored Size; an absent Size uses the CSS default
+    of 2.5rem (40 px). Padding is px-only in the renderer, but a stored em
+    value still resolves against the same own-font reference.
+    """
+    parts = [str(part) for part in (path or ())]
+    leaf = parts[-1] if parts else ""
+    if leaf in EM_FONT_FIELDS:
+        return EM_PARENT_PX
+    if leaf not in EM_OWN_FONT_FIELDS:
+        return 0.0
+    theme = theme if isinstance(theme, dict) else {}
+    size = None
+    if "blocks" in parts:
+        at = parts.index("blocks")
+        container = None
+        if len(parts) >= 2 and parts[0] == "containers" and parts[1].isdigit():
+            index = int(parts[1])
+            containers = theme.get("containers") or []
+            if 0 <= index < len(containers):
+                container = containers[index]
+        if at + 1 < len(parts):
+            size = _block_font_size(container, parts[at + 1])
+    if size is None:
+        size = 40.0
+    return max(1.0, float(size))
+
+
+def _block_font_size(container: Any, block_name: str) -> Optional[float]:
+    """The authored font size of one block of the selected container."""
+    if not isinstance(container, dict):
+        return None
+    blocks = container.get("blocks")
+    if not isinstance(blocks, dict):
+        return None
+    block = blocks.get(block_name)
+    if not isinstance(block, dict):
+        return None
+    return _length_px(block.get("size"), 40.0)
+
+
+def _length_px(value: Any, fallback: float) -> float:
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return float(value)
+    text = str(value or "").strip()
+    if text.endswith("em"):
+        try:
+            return float(text[:-2]) * EM_PARENT_PX
+        except ValueError:
+            return fallback
+    if text.endswith("px"):
+        try:
+            return float(text[:-2])
+        except ValueError:
+            return fallback
+    return fallback
+
+
 def convert_length(value: float, old_unit: str, new_unit: str,
-                   axis_total: float) -> Optional[float]:
-    """Convert px ↔ % against the live canvas; unrelated pairs keep the number."""
+                   axis_total: float, *, em_ref: float = 0.0
+                   ) -> Optional[float]:
+    """Convert px ↔ % against the canvas, and px ↔ em against the font ref.
+
+    Unrelated pairs keep the number. ``em_ref`` is px per em: 16 for font
+    Size, the block's own font size for spacing and side fields (see
+    :func:`em_reference`). Without it an em switch keeps the number, which
+    does not preserve the rendered size.
+    """
     if old_unit == new_unit:
         return float(value)
     total = float(axis_total or 0.0)
@@ -173,6 +254,11 @@ def convert_length(value: float, old_unit: str, new_unit: str,
         return float(value) / total * 100.0 if total > 0 else None
     if old_unit == "%" and new_unit == "px":
         return float(value) / 100.0 * total
+    ref = float(em_ref or 0.0)
+    if ref > 0 and old_unit == "px" and new_unit == "em":
+        return float(value) / ref
+    if ref > 0 and old_unit == "em" and new_unit == "px":
+        return float(value) * ref
     return float(value)
 
 

@@ -436,6 +436,24 @@ function _resolveLength(val, canvasExtent) {
     return isNaN(num) ? null : num;
 }
 
+function _authoredFontSizePx(el, t, canvasH, fallback) {
+    // S7e: the fitter writes numeric px, so start from the authored CSS size
+    // (saved when the content element was built) instead of treating the em
+    // number as px. The browser resolves em against the authored parent.
+    const h = el && el.querySelector ? el.querySelector(".verse-text") : null;
+    const authored = h && h.dataset ? h.dataset.rcAuthoredSize : null;
+    if (h && authored != null) {
+        const saved = h.style.fontSize;
+        h.style.fontSize = authored;
+        const px = parseFloat(getComputedStyle(h).fontSize);
+        h.style.fontSize = saved;
+        if (!isNaN(px) && px > 0) return px;
+    }
+    const raw = t && t.size;
+    const parsed = _resolveLength(raw, canvasH);
+    return parsed == null ? fallback : parsed;
+}
+
 function _applyBorder(el, border) {
     // §4.2.1: the base border is one shorthand and each authored side
     // overrides it. Re-setting the shorthand every time also clears any
@@ -2053,7 +2071,7 @@ function _fitPanelTextGrow(el, c, t, h1, measure, canvasW, canvasH, minPx,
     // S9: cached result; the key is the nominal box and both limits, never the
     // painted width, so a Grow order click or a Max width edit can never reuse
     // a stale size. A hit re-applies the font and both axes.
-    let nominal = _resolveLength(t.size, canvasH);
+    let nominal = _authoredFontSizePx(el, t, canvasH, null);
     if (_deckTextSize != null && _deckTextSize > 0) nominal = _deckTextSize;
     if (nominal == null) {
         nominal = parseFloat(getComputedStyle(h1).fontSize) || maxPx;
@@ -2218,13 +2236,13 @@ function _fitPanelText(el, c) {
     const minPx = _resolveLength(t.min_size, canvasH) || 4;
     // S6b: the font is ALWAYS nominal Size unless it does not fit; it never
     // exceeds nominal. The legacy ceiling growth path is deleted.
-    let maxPx = _resolveLength(t.size, canvasH);
+    let maxPx = _authoredFontSizePx(el, t, canvasH, null);
     if (maxPx == null) maxPx = parseFloat(getComputedStyle(h1).fontSize) || 300;
     if (_deckTextSize != null && _deckTextSize > 0) maxPx = _deckTextSize;
     // A clamped block (max_lines) cannot spend more room by growing: the
     // clamp reports the same height at any size. Cap at the authored size.
     if (t.max_lines != null) {
-        const authoredPx = _resolveLength(t.size, canvasH);
+        const authoredPx = _authoredFontSizePx(el, t, canvasH, null);
         if (authoredPx) maxPx = Math.min(maxPx, authoredPx);
     }
     const target = _panelFitTarget(el);
@@ -2622,7 +2640,10 @@ function _makeContentEl(c, type, content, refText) {
         el.textContent = content;
     }
     if (t.color) el.style.color = t.color;
-    if (t.size != null) el.style.fontSize = typeof t.size === "number" ? (t.size + "px") : t.size;
+    if (t.size != null) {
+        el.dataset.rcAuthoredSize = String(t.size);
+        el.style.fontSize = typeof t.size === "number" ? (t.size + "px") : t.size;
+    }
     if (t.weight != null) el.style.fontWeight = String(t.weight);
     if (t.font_family) el.style.fontFamily = t.font_family;
     if (t.line_height != null) el.style.lineHeight = String(t.line_height);
