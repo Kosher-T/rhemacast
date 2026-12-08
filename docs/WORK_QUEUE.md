@@ -169,7 +169,7 @@ Not attributable to S11.
 | `m1_batch1::test_selection_rebinds_values_without_an_extra_undo_step` | font family normalization: `'Nunito, sans-serif'` vs `"'Nunito', sans-serif"` | "S11x: align the font-family fixture with the normalizer" |
 | `m1_batch1::test_expand_state_survives_a_container_switch` | `StopIteration` finding the row after the switch | "S11x: expand state row lookup after a container switch" |
 | `highlight_alignment::test_min_max_and_no_flip` | stored width 1.0 (same model as resize) | "S11x: min/max clamp for the highlight box" |
-| `phase9_ui` x5 | `CYAN_400` NameError at `ui/panels/queue_panel.py:52` (2), missing `MainWindow.shortcut_display`, `SchedulePanel.add_item` signature, one predictive-input assertion | "S11x: repair the five phase9 content failures" |
+| `phase9_ui` x5 | FIXED `91c906f` + `0752624`: queue rows raised `NameError` (colour imports); the hotkey and schedule tests matched to the current models; the predictive test shows its widget so the QuickVerse digit recorder stands down. File 9 pass, each target 5/5 | - |
 | `roundtrip` x2 | fixture builds the removed multi-block container format | "S12x: rewrite the roundtrip fixture for one type per container" |
 | `s3b_autosize_order::test_lazy_off_not_built_on_built` | widget is built eagerly | "S11x: autosize_order lazy build" |
 
