@@ -186,6 +186,18 @@ class OutlineField(QWidget):
         self._outline_color.preview.connect(self._on_color_preview)
         self.set_value(value)
 
+    def switch(self) -> Switch:
+        """Detach the toggle for a PropertyRow's label line.
+
+        The field keeps its signals and value binding; only the parent and
+        layout slot move. Call once, before the row is shown.
+        """
+        layout = self.layout()
+        if layout is not None:
+            layout.removeWidget(self._btn_outline)
+        self._btn_outline.setParent(None)
+        return self._btn_outline
+
     def value(self) -> str:
         return self._value
 
@@ -1723,11 +1735,14 @@ class ThemePropertyEditor(QWidget):
         if kind == "bool" and spec["path"] == ("autosize",):
             # S3b: container autosize shows EFFECTIVE value; not rewritten.
             initial = bool((self._get(prefix) or {}).get("autosize"))
-        widget = self._make(spec, initial)
+        widget = self._make(spec, initial, path)
         if widget is None:
             return
         row = PropertyRow(spec["label"], widget, label_width=76,
                           full_width=self._stacked(spec, widget))
+        if isinstance(widget, OutlineField):
+            row.set_reset_above(True)
+            row.add_label_control(widget.switch())
         self._bind(widget, path, spec)
         self._field_widgets[tuple(path)] = widget
         if isinstance(widget, NumberField):
@@ -1761,11 +1776,14 @@ class ThemePropertyEditor(QWidget):
     def _add_container_sub(self, group: ParamGroup, spec: dict,
                            prefix: tuple) -> None:
         path = self._joined_path(prefix, spec["path"])
-        widget = self._make(spec, self._get(path))
+        widget = self._make(spec, self._get(path), path)
         if widget is None:
             return
         row = PropertyRow(spec["label"], widget, label_width=76,
                           full_width=self._stacked(spec, widget))
+        if isinstance(widget, OutlineField):
+            row.set_reset_above(True)
+            row.add_label_control(widget.switch())
         group.add_row(row)
         row.set_disclosure(False, reserve=True)
         self._bind(widget, path, spec)
@@ -3289,12 +3307,15 @@ class ThemePropertyEditor(QWidget):
                     "text_transform", "original")
             if initial is None and spec["kind"] == "float":
                 initial = self._float_default(spec)
-            widget = self._make(spec, initial)
+            widget = self._make(spec, initial, path)
             if widget is None:
                 continue
             chips = isinstance(widget, ChipSelect)
             row = PropertyRow(spec["label"], widget, label_width=76,
                               full_width=spec.get("full", False) or chips)
+            if isinstance(widget, OutlineField):
+                row.set_reset_above(True)
+                row.add_label_control(widget.switch())
             if section is not None:
                 row.set_disclosure(False, reserve=True)
                 section.add_row(row)

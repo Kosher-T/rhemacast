@@ -246,6 +246,10 @@ class PropertyRow(QFrame):
         self._reset.clicked.connect(self.reset_requested)
         self._reset.set_shown(False)
 
+        self._reset_above = False
+        self._spacer: Optional[QWidget] = None
+        self._label_control: Optional[QWidget] = None
+
         self._control_host = QWidget(self)
         self._control_layout = QHBoxLayout(self._control_host)
         self._control_layout.setContentsMargins(0, 0, 0, 0)
@@ -273,6 +277,13 @@ class PropertyRow(QFrame):
                 item.widget().setParent(None)
         if self._full_width:
             self._label_row.setMinimumWidth(0)
+            if self._reset_above:
+                if self._spacer is None:
+                    self._spacer = QWidget(self)
+                    self._spacer.setFixedHeight(16)
+                    self._spacer.setAttribute(
+                        Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+                self._outer.addWidget(self._spacer)
             self._outer.addWidget(self._label_row)
             self._outer.addWidget(self._control_host)
         else:
@@ -321,7 +332,10 @@ class PropertyRow(QFrame):
         # make room for a dot that is painted over the column, not laid out.
         # Two pixels of slack keep ``elidedText`` from replacing the last glyph
         # when the text is exactly as wide as the space it was given.
-        available = max(0, self._label_row.width() - self._label_chrome() + 2)
+        control_w = (self._label_control.width()
+                     if self._label_control is not None else 0)
+        available = max(0, self._label_row.width() - self._label_chrome()
+                        - control_w + 2)
         metrics = QFontMetrics(self._label.font())
         elided = metrics.elidedText(self._label_text,
                                     Qt.TextElideMode.ElideRight,
@@ -351,7 +365,7 @@ class PropertyRow(QFrame):
         """Place the reset glyph and the state dots on the trailing edge."""
         if self._full_width:
             base = max(0, self.width())
-            reset_y = 4
+            reset_y = 0 if self._reset_above else 4
         else:
             base = max(0, self._effective_label_width)
             reset_y = max(0, (tokens.CONTROL_HEIGHT - 16) // 2)
@@ -414,6 +428,26 @@ class PropertyRow(QFrame):
 
     def control(self) -> Optional[QWidget]:
         return self._control
+
+    def set_reset_above(self, above: bool) -> None:
+        """Full-width rows: give the reset glyph its own line above the label."""
+        value = bool(above)
+        if value == self._reset_above:
+            return
+        self._reset_above = value
+        self._build_layout()
+        self._position_chrome()
+
+    def add_label_control(self, control: QWidget) -> None:
+        """Put a small control on the label line instead of below it."""
+        if self._label_control is control:
+            return
+        if self._label_control is not None:
+            self._label_layout.removeWidget(self._label_control)
+            self._label_control.setParent(None)
+        self._label_control = control
+        self._label_layout.addWidget(control, 0)
+        self._sync_label_width()
 
     def set_label(self, text: str) -> None:
         self._label_text = str(text)
