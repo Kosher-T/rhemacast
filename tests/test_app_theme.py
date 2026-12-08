@@ -10,6 +10,7 @@ from PyQt6.QtWidgets import QApplication
 from PyQt6.QtGui import QColor
 
 import core.database as db
+from tests.harness.webengine import close_widget
 
 _app = None
 
@@ -135,9 +136,7 @@ def test_fts_row_selection_highlight(tmp_path, monkeypatch):
             panel.cleanup()
         except Exception:
             pass
-        panel.close()
-        panel.deleteLater()
-        _qt().processEvents()
+        close_widget(panel)
 
 
 def test_schedule_item_selection_uses_theme():
@@ -161,9 +160,7 @@ def test_schedule_item_selection_uses_theme():
         # Translation badge keeps the shared secondary text colour.
         assert "a1a1aa" in item._translation_badge.styleSheet().lower()
     finally:
-        item.close()
-        item.deleteLater()
-        _qt().processEvents()
+        close_widget(item)
 
 
 def test_fuzzy_row_has_set_selected():
@@ -210,9 +207,7 @@ def test_brand_mark_follows_theme():
         assert pix.width() == 64 and not pix.isNull()
         assert pix.toImage().pixelColor(0, 0).alpha() == 0
     finally:
-        mark.close()
-        mark.deleteLater()
-        _qt().processEvents()
+        close_widget(mark)
 
 
 def test_loading_screen_static_brand():
@@ -237,9 +232,7 @@ def test_loading_screen_static_brand():
         assert any(app_theme.color("accent_light").lower() in
                    (lbl.text() or "").lower() for lbl in labels)
     finally:
-        screen.close()
-        screen.deleteLater()
-        _qt().processEvents()
+        close_widget(screen)
 
 
 def test_text_selection_is_visible_and_readable():
@@ -309,15 +302,11 @@ def test_selected_hover_stays_put():
     try:
         assert 'selected="true"]:hover' in item.styleSheet()
     finally:
-        item.close()
-        item.deleteLater()
-        _qt().processEvents()
+        close_widget(item)
     row = _ResultRow(
         {"book": "Luke", "chapter": "15", "verse_num": "11",
          "text": "t", "confidence": 90.0, "translations": []}, "luke")
     try:
         assert 'selected="true"]:hover' in row.styleSheet()
     finally:
-        row.close()
-        row.deleteLater()
-        _qt().processEvents()
+        close_widget(row)

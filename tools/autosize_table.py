@@ -169,14 +169,14 @@ def theme(order: str, text_autosize: bool = True) -> dict:
     }
 
 
-def _run_page(page_html: str, extra: list[str], tmp: Path) -> str:
-    page = tmp / "page.html"
-    page.write_text(page_html)
-    cmd = [CHROME, "--headless=new", "--disable-gpu", "--no-sandbox",
-           f"--user-data-dir={tmp / 'profile'}", "--no-first-run",
-           "--virtual-time-budget=15000", *extra, page.as_uri()]
-    return subprocess.run(cmd, capture_output=True, text=True,
-                          timeout=180).stdout
+def _run_page(page_html: str, extra: list[str], _tmp: Path) -> str:
+    """One Chrome run through the shared test helper (timeout, group kill)."""
+    from tests.harness.webengine import run_chrome
+
+    shot = next((arg for arg in extra if arg.startswith("--screenshot=")), None)
+    return run_chrome(page_html, window_size=(800, 743), budget_ms=15000,
+                      timeout=180, dump=shot is None,
+                      extra_args=(shot,) if shot else ())
 
 
 def rows_for(order: str, text_autosize: bool = True) -> list[dict]:

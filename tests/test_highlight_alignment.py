@@ -116,33 +116,24 @@ def _tab(qapp, monkeypatch, zoom=0.4):
 
 def renderer_rects(script_path, frames, host_size, *, dpr=1):
     from tests.test_theme_v2_animation_runtime import _build_page
+    from tests.harness.webengine import run_chrome
 
     base = frames[0]["theme"]
     driver = PROBE + "\nwindow.__frames = " + json.dumps(frames) + ";\n"
     page_html = _build_page(script_path, theme=base, driver=driver)
-    tmp = Path(tempfile.mkdtemp(prefix="rc-highlight-"))
-    try:
-        page = tmp / "page.html"
-        page.write_text(page_html)
-        out = subprocess.run(
-            [CHROME, "--headless=new", "--disable-gpu", "--no-sandbox",
-             # headless Chrome subtracts ~143 px of chrome from the requested
-             # height; add it so the page viewport matches the Qt host pixel
-             # size exactly.
-             f"--window-size={int(host_size[0])},{int(host_size[1]) + 143}",
-             f"--force-device-scale-factor={dpr}",
-             f"--user-data-dir={tmp / 'profile'}", "--no-first-run",
-             "--virtual-time-budget=12000", "--dump-dom", page.as_uri()],
-            capture_output=True, text=True, timeout=180).stdout
-        found = re.findall(r'<script[^>]*data-rc="log"[^>]*>(.*?)</script>',
-                           out, re.S)
-        assert found, f"renderer produced no log: {out[:600]}"
-        data = json.loads(found[-1])
-        assert data["errs"] == [], data["errs"]
-        print("RENDERER META", data["log"][0].get("meta"), flush=True)
-        return data["log"][1:]
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+    # headless Chrome subtracts ~143 px of chrome from the requested height;
+    # add it so the page viewport matches the Qt host pixel size exactly.
+    out = run_chrome(
+        page_html, window_size=(int(host_size[0]), int(host_size[1]) + 143),
+        budget_ms=12000, timeout=180,
+        extra_args=(f"--force-device-scale-factor={dpr}",))
+    found = re.findall(r'<script[^>]*data-rc="log"[^>]*>(.*?)</script>',
+                       out, re.S)
+    assert found, f"renderer produced no log: {out[:600]}"
+    data = json.loads(found[-1])
+    assert data["errs"] == [], data["errs"]
+    print("RENDERER META", data["log"][0].get("meta"), flush=True)
+    return data["log"][1:]
 
 
 def overlay_rect(surface, cid):

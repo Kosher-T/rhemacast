@@ -284,28 +284,19 @@ def _drive(script_path: str, *, reduced: bool = False,
            outline: bool = False, theme: dict | None = None,
            driver: str = DRIVER, budget_ms: int = 15000,
            debug: bool = False) -> dict:
-    tmp = Path(tempfile.mkdtemp(prefix="rc-anim-runtime-"))
-    try:
-        page = tmp / "page.html"
-        page.write_text(_build_page(script_path, outline=outline,
-                                    theme=theme, driver=driver))
-        args = [CHROME, "--headless=new", "--disable-gpu", "--no-sandbox",
-                "--window-size=1920,1080", "--force-device-scale-factor=1",
-                f"--user-data-dir={tmp / 'profile'}", "--no-first-run",
-                f"--virtual-time-budget={budget_ms}", "--dump-dom"]
-        if reduced:
-            args.insert(1, "--force-prefers-reduced-motion")
-        url = page.as_uri() + ("?debug=1" if debug else "")
-        out = subprocess.run(args + [url], capture_output=True,
-                             text=True, timeout=120).stdout
-        found = re.findall(
-            r'<script[^>]*data-rc="log"[^>]*>(.*?)</script>', out, re.S)
-        assert found, f"renderer produced no log: {out[:1000]}"
-        log = json.loads(found[-1])
-        return {entry["label"]: entry for entry in log
-                if "label" in entry}
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+    from tests.harness.webengine import run_chrome
+
+    page_html = _build_page(script_path, outline=outline, theme=theme,
+                            driver=driver)
+    extra = ("--force-prefers-reduced-motion",) if reduced else ()
+    out = run_chrome(page_html, window_size=(1920, 1080),
+                     budget_ms=budget_ms, timeout=120, query="debug=1" if debug else "",
+                     extra_args=("--force-device-scale-factor=1", *extra))
+    found = re.findall(
+        r'<script[^>]*data-rc="log"[^>]*>(.*?)</script>', out, re.S)
+    assert found, f"renderer produced no log: {out[:1000]}"
+    log = json.loads(found[-1])
+    return {entry["label"]: entry for entry in log if "label" in entry}
 
 
 @pytest.mark.skipif(CHROME is None, reason="no Chrome/Chromium available")

@@ -190,15 +190,13 @@ def _build_page(rel_path: str, tmp: Path) -> Path:
 
 
 def _run(rel_path: str) -> dict:
+    from tests.harness.webengine import run_chrome
+
     tmp = Path(tempfile.mkdtemp(prefix="rc-render-"))
     try:
         page = _build_page(rel_path, tmp)
-        out = subprocess.run(
-            [CHROME, "--headless=new", "--disable-gpu", "--no-sandbox",
-             "--window-size=1400,700", f"--user-data-dir={tmp / 'profile'}",
-             "--no-first-run", "--virtual-time-budget=8000", "--dump-dom",
-             page.as_uri()],
-            capture_output=True, text=True, timeout=120).stdout
+        out = run_chrome(page.read_text(encoding="utf-8"),
+                         window_size=(1400, 700), budget_ms=8000, timeout=120)
         found = re.findall(
             r'<script[^>]*data-rc="results"[^>]*>(.*?)</script>', out, re.S)
         assert found, f"{rel_path}: renderer produced no results"

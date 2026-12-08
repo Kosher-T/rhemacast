@@ -512,25 +512,18 @@ def _script_text(rel_path: str) -> str:
 def _drive_shadows(script_path: str) -> dict:
     from tests.test_theme_v2_animation_runtime import _build_page
 
+    from tests.harness.webengine import run_chrome
+
     page_html = _build_page(script_path, theme=SHADOW_THEME,
                             driver=SHADOW_DRIVER)
-    tmp = Path(tempfile.mkdtemp(prefix="rc-round3-"))
-    try:
-        page = tmp / "page.html"
-        page.write_text(page_html)
-        out = subprocess.run(
-            [CHROME, "--headless=new", "--disable-gpu", "--no-sandbox",
-             "--window-size=1920,1080", "--force-device-scale-factor=1",
-             f"--user-data-dir={tmp / 'profile'}", "--no-first-run",
-             "--virtual-time-budget=8000", "--dump-dom", page.as_uri()],
-            capture_output=True, text=True, timeout=120).stdout
-        found = re.findall(r'<script[^>]*data-rc="log"[^>]*>(.*?)</script>',
-                           out, re.S)
-        assert found, f"renderer produced no log: {out[:800]}"
-        return {entry["label"]: entry for entry in json.loads(found[-1])
-                if "label" in entry}
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+    out = run_chrome(page_html, window_size=(1920, 1080), budget_ms=8000,
+                     timeout=120,
+                     extra_args=("--force-device-scale-factor=1",))
+    found = re.findall(r'<script[^>]*data-rc="log"[^>]*>(.*?)</script>',
+                       out, re.S)
+    assert found, f"renderer produced no log: {out[:800]}"
+    return {entry["label"]: entry for entry in json.loads(found[-1])
+            if "label" in entry}
 
 
 @pytest.mark.skipif(CHROME is None, reason="no Chrome/Chromium available")

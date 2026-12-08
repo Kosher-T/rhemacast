@@ -941,24 +941,17 @@ def _drive_groups(script_path: str) -> dict:
               + "window.__cases = " + json.dumps(
                   [{"label": label, "group": group, "position": position}
                    for label, group, position in GROUP_CASES]) + ";\n")
+    from tests.harness.webengine import run_chrome
+
     page_html = _build_page(script_path, theme=base, driver=driver)
-    tmp = Path(tempfile.mkdtemp(prefix="rc-prompt-l-"))
-    try:
-        page = tmp / "page.html"
-        page.write_text(page_html)
-        out = subprocess.run(
-            [CHROME, "--headless=new", "--disable-gpu", "--no-sandbox",
-             "--window-size=1920,1080", "--force-device-scale-factor=1",
-             f"--user-data-dir={tmp / 'profile'}", "--no-first-run",
-             "--virtual-time-budget=9000", "--dump-dom", page.as_uri()],
-            capture_output=True, text=True, timeout=180).stdout
-        found = re.findall(r'<script[^>]*data-rc="log"[^>]*>(.*?)</script>',
-                           out, re.S)
-        assert found, f"renderer produced no log: {out[:800]}"
-        return {entry["label"]: entry for entry in json.loads(found[-1])
-                if "label" in entry}
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+    out = run_chrome(page_html, window_size=(1920, 1080), budget_ms=9000,
+                     timeout=180,
+                     extra_args=("--force-device-scale-factor=1",))
+    found = re.findall(r'<script[^>]*data-rc="log"[^>]*>(.*?)</script>',
+                       out, re.S)
+    assert found, f"renderer produced no log: {out[:800]}"
+    return {entry["label"]: entry for entry in json.loads(found[-1])
+            if "label" in entry}
 
 
 PAINT_DRIVER = r"""
@@ -1005,24 +998,17 @@ def _drive_paint_order(script_path: str) -> dict:
         "a": {"fill": "rgba(255,0,0,0.2)", "border": "none"},
         "b": {"fill": "rgba(0,0,255,0.2)", "border": "none"},
     }
+    from tests.harness.webengine import run_chrome
+
     driver = PAINT_DRIVER + "\nwindow.__base = " + json.dumps(base) + ";\n"
     page_html = _build_page(script_path, theme=base, driver=driver)
-    tmp = Path(tempfile.mkdtemp(prefix="rc-prompt-k-paint-"))
-    try:
-        page = tmp / "page.html"
-        page.write_text(page_html)
-        out = subprocess.run(
-            [CHROME, "--headless=new", "--disable-gpu", "--no-sandbox",
-             "--window-size=1920,1080", "--force-device-scale-factor=1",
-             f"--user-data-dir={tmp / 'profile'}", "--no-first-run",
-             "--virtual-time-budget=7000", "--dump-dom", page.as_uri()],
-            capture_output=True, text=True, timeout=180).stdout
-        found = re.findall(r'<script[^>]*data-rc="log"[^>]*>(.*?)</script>',
-                           out, re.S)
-        assert found, f"renderer produced no log: {out[:800]}"
-        return json.loads(found[-1])
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+    out = run_chrome(page_html, window_size=(1920, 1080), budget_ms=7000,
+                     timeout=180,
+                     extra_args=("--force-device-scale-factor=1",))
+    found = re.findall(r'<script[^>]*data-rc="log"[^>]*>(.*?)</script>',
+                       out, re.S)
+    assert found, f"renderer produced no log: {out[:800]}"
+    return json.loads(found[-1])
 
 
 @pytest.mark.skipif(CHROME is None, reason="no Chrome/Chromium available")

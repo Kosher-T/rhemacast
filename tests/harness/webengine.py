@@ -65,6 +65,19 @@ def close_page(page) -> None:
         pass
 
 
+def _stop_child_timers(widget) -> None:
+    """Stop every timer the widget owns before it is deleted.
+
+    A pending single-shot timer can be delivered in the same event pass as
+    the widget's deferred delete, which reaches the Python callback on a
+    half-destroyed object (segfault in fts_search_panel row clicks).
+    """
+    from PyQt6.QtCore import QTimer
+
+    for timer in widget.findChildren(QTimer):
+        timer.stop()
+
+
 def close_widget(widget, *, settle_ms: int = 20) -> None:
     """Close, detach and delete one widget, including its page."""
     if widget is None:
@@ -74,6 +87,7 @@ def close_widget(widget, *, settle_ms: int = 20) -> None:
         page = None
         if view is not None and hasattr(view, "page"):
             page = view.page()
+        _stop_child_timers(widget)
         widget.close()
         widget.deleteLater()
         close_page(page)
@@ -87,6 +101,7 @@ def close_view(view, *, settle_ms: int = 20) -> None:
         return
     try:
         page = view.page()
+        _stop_child_timers(view)
         view.close()
         view.deleteLater()
         close_page(page)
@@ -131,7 +146,8 @@ def _kill_group(proc: subprocess.Popen) -> None:
 
 def run_chrome(page_html: str, *, window_size=(800, 743), budget_ms: int = 12000,
                timeout: float = 180, extra_args: tuple[str, ...] = (),
-               name: str = "page.html") -> str:
+               name: str = "page.html", dump: bool = True,
+               query: str = "") -> str:
     """Write ``page_html``, run headless Chrome on it, return stdout.
 
     The temp profile lives inside the page's temp directory and both are
@@ -151,8 +167,11 @@ def run_chrome(page_html: str, *, window_size=(800, 743), budget_ms: int = 12000
                "--disable-component-update",
                f"--window-size={int(window_size[0])},{int(window_size[1])}",
                f"--user-data-dir={tmp / 'profile'}", "--no-first-run",
-               f"--virtual-time-budget={int(budget_ms)}", "--dump-dom",
-               *extra_args, page.as_uri()]
+               f"--virtual-time-budget={int(budget_ms)}"]
+        if dump:
+            cmd.append("--dump-dom")
+        url = page.as_uri() + (("?" + query) if query else "")
+        cmd += [*extra_args, url]
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE,
                                 stderr=subprocess.DEVNULL, text=True,
                                 start_new_session=True)

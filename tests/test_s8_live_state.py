@@ -22,6 +22,7 @@ QApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
 from ui.theme_kit import PropertyRow, Switch  # noqa: E402
 from ui.widgets.theme_designer import container_geometry as geometry  # noqa: E402
 import ui.tabs.theme_designer_tab as tabmod  # noqa: E402
+from tests.harness.webengine import close_widget, wait_until  # noqa: E402
 
 WRAP = "lorem ipsum dolor sit amet consectetur "
 
@@ -72,10 +73,8 @@ class Tab:
         self.tab._document.replace(data, source=object())
         qapp.processEvents()
         self.view = self.tab._preview._view
-        deadline = time.time() + 20
-        while time.time() < deadline and not self.view._page_ready:
-            pump(20)
-        assert self.view._page_ready, "preview page never loaded"
+        wait_until(lambda: self.view._page_ready, timeout=25,
+                   message="preview page never loaded (loadFinished)")
         self.panel = self.tab._properties_panel
         self.panel._pages.set_value("container")
         self.panel._on_page("container")
@@ -188,7 +187,7 @@ def make_tab(qapp, monkeypatch):
         return t
     yield _make
     for t in tabs:
-        t.close()
+        close_widget(t.tab)
 
 
 # ─────────────────────────── T1: G1/G2 ─────────────────────────────────────

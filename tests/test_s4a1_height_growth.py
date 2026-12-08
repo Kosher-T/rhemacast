@@ -76,26 +76,17 @@ def _render(theme, texts, cid="c1"):
 
     frames = [{"theme": theme, "text": text, "cid": cid} for text in texts]
     driver = DRIVER + "\nwindow.__frames = " + json.dumps(frames) + ";\n"
+    from tests.harness.webengine import run_chrome
+
     page_html = _build_page(str(ROOT / "display/display.js"),
                             theme=theme, driver=driver)
-    tmp = Path(tempfile.mkdtemp(prefix="s4a1-"))
-    try:
-        page = tmp / "page.html"
-        page.write_text(page_html)
-        out = subprocess.run(
-            [CHROME, "--headless=new", "--disable-gpu", "--no-sandbox",
-             "--window-size=800,743",
-             f"--user-data-dir={tmp / 'profile'}", "--no-first-run",
-             "--virtual-time-budget=15000", "--dump-dom", page.as_uri()],
-            capture_output=True, text=True, timeout=180).stdout
-        found = re.findall(r'<script[^>]*data-rc="log"[^>]*>(.*?)</script>',
-                           out, re.S)
-        assert found, f"renderer produced no log: {out[:600]}"
-        data = json.loads(found[-1])
-        assert data["errs"] == [], data["errs"]
-        return data["rows"]
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+    out = run_chrome(page_html, budget_ms=15000, timeout=180)
+    found = re.findall(r'<script[^>]*data-rc="log"[^>]*>(.*?)</script>',
+                       out, re.S)
+    assert found, f"renderer produced no log: {out[:600]}"
+    data = json.loads(found[-1])
+    assert data["errs"] == [], data["errs"]
+    return data["rows"]
 
 
 def _theme(*, height=150, max_height=300, autosize=True, order=None,

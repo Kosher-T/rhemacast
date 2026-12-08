@@ -125,11 +125,14 @@ def test_preview_computed_font_family(qapp):
         view=DisplayView()
     except Exception as exc:
         pytest.skip(f"QtWebEngine cannot start: {exc}")
-    # render a minimal scene containing text in the picked family
-    view.show(); app.processEvents()
-    view._load_snapshot(_theme(f"'{fam}', sans-serif"), "c1") if hasattr(view, "_load_snapshot") else None
-    app.processEvents()
-    # assert the Qt side sees the family; full pixel/web computed-style check
-    # requires a shown webengine page (not confirmed headless here).
-    assert fam in QFontDatabase.families()
-    view.close()
+    from tests.harness.webengine import close_view
+    try:
+        # render a minimal scene containing text in the picked family
+        view.show(); app.processEvents()
+        view._load_snapshot(_theme(f"'{fam}', sans-serif"), "c1") if hasattr(view, "_load_snapshot") else None
+        app.processEvents()
+        # assert the Qt side sees the family; full pixel/web computed-style
+        # check requires a shown webengine page (not confirmed headless here).
+        assert fam in QFontDatabase.families()
+    finally:
+        close_view(view)

@@ -1777,3 +1777,46 @@ were alive. That is renderer contention from (a), not port contention.
 Delete every view/page in teardown and flush the deferred delete; one
 Chrome helper with a hard timeout, process-group kill and `finally`
 cleanup; condition waits instead of fixed sleeps; port 0.
+
+### Item 2: after the lifecycle fix
+
+Shared helper: `tests/harness/webengine.py` (`shared_profile`, `close_widget`,
+`close_view`, `wait_until`, `free_port`, `run_chrome`, `chrome_session`).
+Every Chrome call site now goes through `run_chrome`: hard timeout,
+process-group kill in `finally`, temp profile removed in `finally`. The
+DevTools session uses `chrome_session` with a 30 s watchdog.
+
+| file | peak before | peak after | python peak after | children left before | after |
+|---|---|---|---|---|---|
+| test_s8_live_state.py | 2317 MB | 529 MB | 312 MB | 14 | 0 |
+| test_s9_width_growth.py | 3165 MB | 559 MB | 306 MB | 20 | 0 |
+| test_theme_switch.py | 1379 MB | 637 MB | 376 MB | 4 | 0 |
+| test_s10_group_growth.py | 1424 MB | 1418 MB | 299 MB | 1 | 0 |
+| test_s10_text_outline.py | 1425 MB | 1450 MB | 127 MB | 1 | 0 |
+| test_font_dropdown.py | 145 MB | 145 MB | 145 MB | 0 | 0 |
+| test_highlight_alignment.py | 1791 MB | 1792 MB | 575 MB | 0 | 0 |
+| test_display_render_matrix.py | 1384 MB | 1415 MB | 93 MB | 0 | 0 |
+| test_phase_b_renderer_parity.py | 1425 MB | 1423 MB | 99 MB | 0 | 0 |
+| test_s4a1_height_growth.py | 1390 MB | 1412 MB | 95 MB | 0 | 0 |
+| test_s4a2_fit_cache.py | 1389 MB | 1411 MB | 94 MB | 0 | 0 |
+| test_s4a2_old_file_guard.py | 1419 MB | 1435 MB | 119 MB | 0 | 0 |
+| test_s4a2_pin_invariance.py | 1424 MB | 1424 MB | 103 MB | 0 | 0 |
+| test_s6b_nominal_cap.py | 1391 MB | 1413 MB | 94 MB | 0 | 0 |
+
+The three leaking files drop 77, 82 and 54 percent. The Chrome-run files do
+not: they had no leak to remove (0 children before), and their peak is one
+Chrome tree of ~1.3 GB (browser + zygote + GPU + network + six renderers)
+plus 93-119 MB of Python. No test in the set now leaves a renderer, a Chrome
+process or a temp profile directory, and `RHEMACAST_PROC_WATCH_STRICT=1`
+fails any test that ends with more than one renderer.
+
+Two small product changes were needed to make deletion safe:
+`PresentationTab`/`SlidesTab` stored a bare `QTimer.singleShot(500, _reveal)`
+whose bound callback outlived the tab, so deleting a tab made the next test's
+event loop hit deleted widgets. The fallback is now a timer parented to the
+tab and stopped in `closeEvent`.
+
+`test_s6c_boundaries` could not be re-measured: an uncommitted edit that is
+not part of this queue (`ui/widgets/theme_designer/property_editor.py:3437`,
+`NameError: name 'path' is not defined`) landed in the tree during the run
+and fails the file before it reaches Chrome. See the report.

@@ -1074,8 +1074,29 @@ class PresentationTab(QWidget):
 
         self.live_preview.refresh_views(
             live, self._display.preview_payload, done=_reveal)
+        self._arm_reveal_fallback(_reveal)
+
+    def _arm_reveal_fallback(self, callback) -> None:
+        """One reveal fallback owned by the tab, so it dies with the tab.
+
+        A bare ``QTimer.singleShot`` keeps the bound callback alive and
+        fires it 500 ms later even after the tab's widgets are gone
+        (RuntimeError on deleted widgets). A parented single-shot timer is
+        destroyed with the tab and is stopped by ``closeEvent``.
+        """
         from PyQt6.QtCore import QTimer
-        QTimer.singleShot(500, _reveal)
+
+        timer = QTimer(self)
+        timer.setSingleShot(True)
+        timer.timeout.connect(callback)
+        timer.start(500)
+        self._reveal_timer = timer
+
+    def closeEvent(self, event):
+        timer = getattr(self, "_reveal_timer", None)
+        if timer is not None:
+            timer.stop()
+        super().closeEvent(event)
 
     def _on_live_clicked(self):
         """Called when operator clicks the live screen. Navigates browser to the displayed verse."""

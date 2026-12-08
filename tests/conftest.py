@@ -52,10 +52,10 @@ def _proc_watch(request):
         if line and reporter is not None:
             reporter.write_line(line)
         if os.environ.get("RHEMACAST_PROC_WATCH_STRICT") and \
-                after.qt_count > 1:
+                after.qt_renderers > 1:
             raise AssertionError(
-                f"{request.node.nodeid} ended with {after.qt_count} "
-                f"QtWebEngineProcess children: one renderer at a time")
+                f"{request.node.nodeid} ended with {after.qt_renderers} "
+                f"QtWebEngine renderer processes: one at a time")
 
 
 @pytest.fixture(scope="session", autouse=True)

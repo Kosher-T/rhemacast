@@ -20,6 +20,7 @@ QApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
 import ui.tabs.theme_designer_tab as tabmod  # noqa: E402
 from ui.widgets.theme_designer import container_geometry as geometry  # noqa: E402
 from tests.test_highlight_alignment import _PreviewStub  # noqa: E402
+from tests.harness.webengine import close_widget  # noqa: E402
 
 ROOT = os.getcwd()
 CHROME = shutil.which("google-chrome-stable") or shutil.which("google-chrome")
@@ -70,29 +71,18 @@ def _render(text):
     if CHROME is None:
         pytest.skip("no Chrome")
     from tests.test_theme_v2_animation_runtime import _build_page
+    from tests.harness.webengine import run_chrome
 
     th = _theme()
     driver = (DRIVER + "\nwindow.__th = " + json.dumps(th)
               + ";\nwindow.__text = " + json.dumps(text) + ";\n")
     page_html = _build_page(os.path.join(ROOT, "display/display.js"),
                             theme=th, driver=driver)
-    tmp = tempfile.mkdtemp(prefix="s10-group-")
-    try:
-        page = os.path.join(tmp, "page.html")
-        with open(page, "w") as f:
-            f.write(page_html)
-        out = subprocess.run(
-            [CHROME, "--headless=new", "--disable-gpu", "--no-sandbox",
-             "--window-size=800,743", f"--user-data-dir={tmp}/profile",
-             "--no-first-run", "--virtual-time-budget=12000",
-             "--dump-dom", "file://" + page],
-            capture_output=True, text=True, timeout=120).stdout
-        found = re.findall(r'<script[^>]*data-rc="log"[^>]*>(.*?)</script>',
-                           out, re.S)
-        assert found, out[:500]
-        return json.loads(found[-1])
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+    out = run_chrome(page_html, budget_ms=12000, timeout=120)
+    found = re.findall(r'<script[^>]*data-rc="log"[^>]*>(.*?)</script>',
+                       out, re.S)
+    assert found, out[:500]
+    return json.loads(found[-1])
 
 
 def test_group_frame_follows_grown_member_and_shrinks():
@@ -146,6 +136,23 @@ def _group_theme():
                                    "group", "x": 0, "y": 0, "unit": "px"}},
              "width": 100, "height": 40},
         ]}
+
+
+@pytest.fixture(autouse=True)
+def _close_designer_tabs(monkeypatch):
+    """Delete every tab this module builds, real renderer or stub."""
+    created = []
+    original = tabmod.ThemeDesignerTab
+
+    class _Tracked(original):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            created.append(self)
+
+    monkeypatch.setattr(tabmod, "ThemeDesignerTab", _Tracked)
+    yield
+    for tab in created:
+        close_widget(tab)
 
 
 def _tab_with_group(qapp, monkeypatch):

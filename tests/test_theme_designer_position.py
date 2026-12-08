@@ -728,24 +728,17 @@ def _drive_positions(script_path: str) -> dict:
               + "window.__cases = " + json.dumps(
                   [{"label": label, "position": position}
                    for label, position in RENDER_CASES]) + ";\n")
+    from tests.harness.webengine import run_chrome
+
     page_html = _build_page(script_path, theme=RENDER_THEME, driver=driver)
-    tmp = Path(tempfile.mkdtemp(prefix="rc-round4-"))
-    try:
-        page = tmp / "page.html"
-        page.write_text(page_html)
-        out = subprocess.run(
-            [CHROME, "--headless=new", "--disable-gpu", "--no-sandbox",
-             "--window-size=1920,1080", "--force-device-scale-factor=1",
-             f"--user-data-dir={tmp / 'profile'}", "--no-first-run",
-             "--virtual-time-budget=9000", "--dump-dom", page.as_uri()],
-            capture_output=True, text=True, timeout=180).stdout
-        found = re.findall(r'<script[^>]*data-rc="log"[^>]*>(.*?)</script>',
-                           out, re.S)
-        assert found, f"renderer produced no log: {out[:800]}"
-        return {entry["label"]: entry for entry in json.loads(found[-1])
-                if "label" in entry}
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+    out = run_chrome(page_html, window_size=(1920, 1080), budget_ms=9000,
+                     timeout=180,
+                     extra_args=("--force-device-scale-factor=1",))
+    found = re.findall(r'<script[^>]*data-rc="log"[^>]*>(.*?)</script>',
+                       out, re.S)
+    assert found, f"renderer produced no log: {out[:800]}"
+    return {entry["label"]: entry for entry in json.loads(found[-1])
+            if "label" in entry}
 
 
 @pytest.mark.skipif(CHROME is None, reason="no Chrome/Chromium available")

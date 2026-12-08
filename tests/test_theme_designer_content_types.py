@@ -758,6 +758,8 @@ def _page_html(rel_path):
 
 
 def _chrome_render(rel_path):
+    from tests.harness.webengine import run_chrome
+
     tmp = Path(tempfile.mkdtemp(prefix="rc-content-"))
     try:
         html = _page_html(rel_path)
@@ -781,16 +783,10 @@ def _chrome_render(rel_path):
             "this.send = function () {}; this.readyState = 3;}</script>"
             + boot + "</head>", 1)
         html = html.replace("</body>", CHROME_BOOT + "</body>", 1)
-        page = tmp / "page.html"
-        page.write_text(html)
-        proc = subprocess.run(
-            [CHROME, "--headless=new", "--disable-gpu", "--no-sandbox",
-             "--window-size=1920,1080", f"--user-data-dir={tmp / 'profile'}",
-             "--no-first-run", "--virtual-time-budget=8000", "--dump-dom",
-             page.as_uri()],
-            capture_output=True, text=True, timeout=120)
+        out = run_chrome(html, window_size=(1920, 1080), budget_ms=8000,
+                         timeout=120)
         found = re.findall(r'<script[^>]*data-rc="content"[^>]*>(.*?)</script>',
-                           proc.stdout, re.S)
+                           out, re.S)
         assert found, f"{rel_path}: renderer produced no results"
         return {row["name"]: row for row in json.loads(found[-1])}
     finally:

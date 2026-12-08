@@ -35,17 +35,11 @@ _OPEN = []
 
 @pytest.fixture(autouse=True)
 def _close_tabs():
+    from tests.harness.webengine import close_widget
+
     yield
     while _OPEN:
-        w = _OPEN.pop()
-        try:
-            w.close()
-            w.deleteLater()
-        except RuntimeError:
-            pass
-    app = QApplication.instance()
-    if app is not None:
-        app.processEvents()
+        close_widget(_OPEN.pop())
 
 
 def _init_db(tmp_path):

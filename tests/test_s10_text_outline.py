@@ -222,32 +222,17 @@ def _chrome_html(driver, *, theme=None, screenshot=None, extra_js="",
     if screenshot_css:
         page_html = page_html.replace("</head>",
             "<style>" + screenshot_css + "</style></head>", 1)
-    tmp = tempfile.mkdtemp(prefix="s10-outline-")
-    try:
-        page = os.path.join(tmp, "page.html")
-        with open(page, "w") as f:
-            f.write(page_html)
-        if screenshot:
-            subprocess.run(
-                [CHROME, "--headless=new", "--no-sandbox", "--disable-gpu",
-                 "--window-size=800,600", f"--user-data-dir={tmp}/profile",
-                 "--no-first-run", "--virtual-time-budget=12000",
-                 "--screenshot=" + screenshot, "file://" + page],
-                capture_output=True, text=True, timeout=120, check=False)
-            return ""
-        proc = subprocess.run(
-            [CHROME, "--headless=new", "--no-sandbox", "--disable-gpu",
-             "--window-size=800,600", f"--user-data-dir={tmp}/profile",
-             "--no-first-run", "--virtual-time-budget=12000",
-             "--dump-dom", "file://" + page],
-            capture_output=True, text=True, timeout=120, check=False)
-        out = proc.stdout
-        found = re.findall(r'<script[^>]*data-rc="log"[^>]*>(.*?)</script>',
-                           out, re.S)
-        assert found, out[:1000] + proc.stderr[:1000]
-        return json.loads(found[-1])
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+    from tests.harness.webengine import run_chrome
+
+    extra = ("--screenshot=" + screenshot,) if screenshot else ()
+    out = run_chrome(page_html, window_size=(800, 600), budget_ms=12000,
+                     timeout=120, dump=not screenshot, extra_args=extra)
+    if screenshot:
+        return ""
+    found = re.findall(r'<script[^>]*data-rc="log"[^>]*>(.*?)</script>',
+                       out, re.S)
+    assert found, out[:1000]
+    return json.loads(found[-1])
 
 
 def _render(outline, extra=None, text="X"):
@@ -536,8 +521,15 @@ window.__run = async function () {};
 """
 
     async def _evaluate():
-        tmp = tempfile.mkdtemp(prefix="s10-outline-live-")
-        proc = None
+        import threading
+        from tests.harness.webengine import chrome_session
+
+        proc, tmp, close_session = chrome_session(window_size=(800, 600))
+        # A silent Chrome must not park the run: the timer closes the session
+        # (process group killed, temp profile removed) if the socket never
+        # reports itself ready.
+        watchdog = threading.Timer(30.0, close_session)
+        watchdog.start()
         try:
             page = os.path.join(tmp, "page.html")
             with open(page, "w") as f:
@@ -546,11 +538,6 @@ window.__run = async function () {};
                                            "canvas": {"width": 800,
                                                       "height": 600},
                                            "containers": []}, driver=driver))
-            proc = subprocess.Popen(
-                [CHROME, "--headless=new", "--no-sandbox", "--disable-gpu",
-                 "--remote-debugging-port=0", f"--user-data-dir={tmp}/profile",
-                 "--no-first-run", "about:blank"],
-                stderr=subprocess.PIPE, stdout=subprocess.DEVNULL, text=True)
             ws_url = None
             assert proc.stderr is not None
             for _ in range(100):
@@ -633,9 +620,8 @@ window.__run = async function () {};
                     raise AssertionError(result["exceptionDetails"])
                 return result.get("result", {}).get("value")
         finally:
-            if proc is not None:
-                proc.terminate()
-            shutil.rmtree(tmp, ignore_errors=True)
+            watchdog.cancel()
+            close_session()
 
     payload = asyncio.run(_evaluate())
     print("LIVE WIDTH frames:")

@@ -46,11 +46,12 @@ class Snapshot:
     chrome_count: int = 0
     chrome_rss_mb: float = 0.0
     chrome_browsers: int = 0
+    qt_renderers: int = 0
 
     @property
     def child_count(self) -> int:
         """Renderers and Chrome browsers, not Chrome's helper processes."""
-        return self.qt_count + self.chrome_browsers
+        return self.qt_renderers + self.chrome_browsers
 
     @property
     def child_rss_mb(self) -> float:
@@ -153,6 +154,8 @@ def snapshot(root_pid: int | None = None) -> Snapshot:
         if comm in QT_NAMES:
             snap.qt_count += 1
             snap.qt_rss_mb += rss_kb / 1024.0
+            if "--type=renderer" in _cmdline(pid):
+                snap.qt_renderers += 1
         elif comm in CHROME_NAMES:
             snap.chrome_count += 1
             snap.chrome_rss_mb += rss_kb / 1024.0
