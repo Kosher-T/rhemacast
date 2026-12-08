@@ -23,6 +23,7 @@ the app's own writes (recognised by the hash ``note_written`` recorded).
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import re
@@ -159,6 +160,10 @@ class ThemeCatalog:
         self._hashes: dict[str, str] = {}
         # file path -> hash of the bytes this app wrote (own-save marker)
         self._owned: dict[str, str] = {}
+        # file path -> the theme we last parsed for it. Comparing against
+        # this is how a retired-key-only edit is told apart from a real one;
+        # the loader cache cannot be used, it has already re-read the file.
+        self._themes: dict[str, dict] = {}
 
     # ── reads ────────────────────────────────────────────────────────────────
 
@@ -210,6 +215,7 @@ class ThemeCatalog:
         if entry is not None:
             self._hashes.pop(str(entry.path), None)
             self._owned.pop(str(entry.path), None)
+            self._themes.pop(str(entry.path), None)
             self._recompute_duplicates()
         return entry
 
@@ -242,6 +248,7 @@ class ThemeCatalog:
         digest = content_hash(text)
         self._hashes[str(path)] = digest
         self._owned[str(path)] = digest
+        self._themes[str(path)] = copy.deepcopy(theme)
         entry = self.by_path(path)
         theme_id = entry.id if entry is not None else path.stem
         name = theme_loader.theme_name_for(theme, path)
@@ -285,6 +292,7 @@ class ThemeCatalog:
             self._entries.pop(theme_id, None)
             self._hashes.pop(str(entry.path), None)
             self._owned.pop(str(entry.path), None)
+            self._themes.pop(str(entry.path), None)
             theme_loader.forget_theme_file(entry.path)
             changes.append(FileChange(theme_id, entry.path, "removed"))
 
@@ -324,15 +332,19 @@ class ThemeCatalog:
             previous = self.by_path(path)
             existed = previous is not None
             # A file that only lost/gained retired keys (canvas.fit) renders
-            # identically, so it is not a meaningful change. A stale entry is
-            # always a change: its file just recovered from bad JSON.
-            if (existed and not previous.stale and theme_loader.get_theme(
-                    theme_loader.theme_name_for(theme, path)) == theme):
+            # identically, so it is not a meaningful change. Compare with the
+            # theme we last parsed for this path: the loader cache cannot be
+            # used here, because reading the changed file has already
+            # refreshed it, which made every real external edit look equal.
+            # A stale entry is always a change: its file just recovered.
+            if (existed and not previous.stale
+                    and self._themes.get(key) == theme):
                 continue
             name = theme_loader.update_theme_from_disk(path, theme)
             entry = build_entry(
                 path.stem, name, path, theme_loader.theme_kind_for(path), theme)
             self._entries[entry.id] = entry
+            self._themes[key] = copy.deepcopy(theme)
             changes.append(FileChange(
                 entry.id, path, "updated" if existed else "added"))
 
