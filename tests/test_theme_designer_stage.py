@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import copy
 import os
+import time
 from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -107,6 +108,17 @@ def _point(workspace, cid, fx=0.5, fy=0.5):
                   int(rect.top() + fy * rect.height()))
 
 
+def _wait_for_frame(surface, timeout=2.0) -> bool:
+    """Wait for the Stage's coalescing timer to publish the pending drag."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        _qapp_process()
+        if surface._pending_pos is None:
+            return True
+        QTest.qWait(4)
+    return False
+
+
 def _step(workspace, start: QPoint, delta: QPoint, steps=4):
     """One real drag. Returns the last live frame the Stage showed."""
     surface = _surface(workspace)
@@ -115,7 +127,7 @@ def _step(workspace, start: QPoint, delta: QPoint, steps=4):
     for _ in range(steps):
         point = point + delta / steps
         QTest.mouseMove(surface, point)
-        _qapp_process()
+        assert _wait_for_frame(surface), "the Stage never flushed a drag frame"
     live = None
     if surface._drag is not None:
         rect = surface._drag["live"]
@@ -225,7 +237,11 @@ def test_canvas_drag_writes_x_y_and_clears_the_alignment(qapp):
                                      (1920.0, 1080.0))
     live = _step(workspace, _point(workspace, "a"), QPoint(40, 20))
     canvas = document.containers()[0]["position"]["canvas"]
-    assert canvas["aligned"] is None
+    # Prompt N: a drag keeps the canvas anchor and the align grid, and
+    # rewrites the signed offsets. The old model detached the box instead.
+    assert canvas["aligned"] == "center"
+    assert canvas["offsets"] is True
+    assert canvas["x"] > 0 and canvas["y"] > 0
     after = geometry.container_rect(document.containers()[0],
                                     (1920.0, 1080.0))
     # The committed rect is exactly the last frame the Stage showed.
@@ -236,7 +252,12 @@ def test_canvas_drag_writes_x_y_and_clears_the_alignment(qapp):
 
 
 def test_edge_drag_edits_only_the_tied_axis(qapp):
-    """A tie fixes the other axis: perpendicular motion changes nothing."""
+    """Prompt P: a drag writes X/Y screen offsets, there is no axis lock.
+
+    The name is the old model's; the assertions below are today's: the drag
+    moves the box on the axis it was dragged on and leaves the other offset
+    alone, and `d` is gone from the payload.
+    """
     theme = _theme(
         _container("a", position=_pin(100, 100)),
         _container("tied", position=_tie("a", axis="y", d=20, anchor="top",
@@ -245,12 +266,15 @@ def test_edge_drag_edits_only_the_tied_axis(qapp):
     workspace, document = _workspace(qapp, theme)
     _drill(workspace, _point(workspace, "tied"))
     _step(workspace, _point(workspace, "tied"), QPoint(48, 0))
-    assert document.containers()[1]["position"]["edge"]["d"] == 20
+    edge = document.containers()[1]["position"]["edge"]
+    assert "d" not in edge
+    assert edge["x"] > 0
+    assert edge["y"] == pytest.approx(20, abs=0.5)
 
     live = _step(workspace, _point(workspace, "tied"), QPoint(0, 24))
     edge = document.containers()[1]["position"]["edge"]
     assert edge["axis"] == "y"
-    assert edge["d"] != 20
+    assert edge["y"] > 20
     after = geometry.container_rect(document.containers()[1],
                                     (1920.0, 1080.0), document.containers())
     assert (round(after["x"]), round(after["y"])) == (
@@ -266,10 +290,17 @@ def test_canvas_edge_drag_edits_the_pinned_distance(qapp):
     workspace, document = _workspace(qapp, theme)
     workspace.set_selected("edge")
     _step(workspace, _point(workspace, "edge"), QPoint(0, 40))
-    # Pinned to the left edge, a vertical drag changes nothing.
-    assert document.containers()[0]["position"]["edge"]["d"] == 80
+    # Prompt O: a canvas-targeted edge is a nine-point point plus X/Y, so a
+    # vertical drag moves the box and leaves the fixed canvas point alone.
+    edge = document.containers()[0]["position"]["edge"]
+    assert edge["canvasPoint"] == "left"
+    assert edge["x"] == 80
+    vertical = edge["y"]
+    assert vertical != 0
     _step(workspace, _point(workspace, "edge"), QPoint(30, 0))
-    assert document.containers()[0]["position"]["edge"]["d"] != 80
+    edge = document.containers()[0]["position"]["edge"]
+    assert edge["x"] > 80
+    assert edge["y"] == pytest.approx(vertical)
     workspace.close()
 
 
@@ -286,8 +317,9 @@ def test_dragging_a_group_root_moves_the_whole_group(qapp):
     _step(workspace, _point(workspace, "root"), QPoint(36, 18))
     after = geometry.resolve_scene(document.containers(), (1920.0, 1080.0),
                                    styles=document.groups())
-    # A group drag moves the group box, so the trunk is the group's driver.
-    assert document.group_style("root")["positionDriver"] == "group"
+    # No stored group position, so no positionDriver: the drag translates the
+    # trunk and the group box follows it.
+    assert "positionDriver" not in document.group_style("root")
     assert after["root"]["x"] > before["root"]["x"] + 10
     assert after["member"]["x"] - before["member"]["x"] == pytest.approx(
         after["root"]["x"] - before["root"]["x"], abs=1)
@@ -309,7 +341,10 @@ def test_dragging_a_member_changes_only_its_own_tie(qapp):
     assert document.containers()[0] == root_before
     edge = document.containers()[1]["position"]["edge"]
     assert edge["target"] == "root"
-    assert edge["d"] != 10
+    # Prompt P: the tie carries X/Y offsets; the old `d` is gone.
+    assert "d" not in edge
+    assert edge["x"] == 0
+    assert edge["y"] > 10
     workspace.close()
 
 
@@ -465,7 +500,8 @@ def test_ropes_follow_the_resolved_geometry_during_a_drag(qapp):
                      pos=_point(workspace, "member"))
     QTest.mouseMove(_surface(workspace), _point(workspace, "member")
                     + QPoint(0, 30))
-    _qapp_process()
+    assert _wait_for_frame(_surface(workspace)), \
+        "the Stage never flushed a drag frame"
     moving = _surface(workspace).ropes()[0]
     assert moving.start.y() != before.y()
     QTest.mouseRelease(_surface(workspace), Qt.MouseButton.LeftButton,
