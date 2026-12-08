@@ -1689,3 +1689,91 @@ joins the same mechanism.
 - [x] Item 4: `tools/frame_s9.py` (32 tables, 256 checks, 32 Pillow strips,
       oracle, 10-length tables, timings), `tools/s9_handtest.py` (A7 9/9),
       `docs/PERF_LOG.md` row, report in `docs/WORK_QUEUE.md`.
+
+## S11 findings (WebEngine test hygiene)
+
+Measured with `tools/proc_watch.py`: an autouse conftest fixture behind
+`RHEMACAST_PROC_WATCH=1` records the process tree before and after every
+test, and the CLI runs one pytest file at a time in a child process,
+sampling that child's whole tree every 100 ms. Numbers below are from the
+real runs; peak is the sum of Python plus every descendant.
+
+### Per-file survey (before any fix)
+
+| file | tests | peak RSS | peak python | peak children | children left | worst single test |
+|---|---|---|---|---|---|---|
+| test_s9_width_growth.py | 20 | 3165 MB | 863 MB | 22 | 20 | t1_height_first +408 MB |
+| test_s8_live_state.py | 14 | 2317 MB | 694 MB | 16 | 14 | t1_container_growth +416 MB |
+| test_s10_group_growth.py | 10 | 1424 MB | 502 MB | 5 | 1 | content_empty_member +389 MB |
+| test_s10_text_outline.py | 7 | 1425 MB | 98 MB | 6 | 1 | live_update_width +679 MB |
+| test_theme_switch.py | 12 | 1379 MB | 481 MB | 11 | 4 | slides_tab_payload +470 MB |
+| test_font_dropdown.py | 8 | 145 MB | 145 MB | 0 | 0 | preview_computed_font +29 MB |
+| test_highlight_alignment.py | 8 | 1791 MB | 268 MB | 13 | 0 | alignment_moves +240 MB |
+| test_display_render_matrix.py | 12 | 1384 MB | 214 MB | 13 | 0 | inline_shadow +3 MB |
+| test_theme_border_draw / other Chrome files | - | 1390-1653 MB | 90-220 MB | 13-15 | 0 | +0..69 MB |
+
+The "children" column counts `QtWebEngineProcess` plus Chrome browser
+processes (a Chrome browser's helpers are not counted; one `--dump-dom`
+run is one browser plus ~12 helpers, which is why its peak is ~1.4 GB).
+Full table: `/tmp/s11_survey.log` reproduced by
+`venv/bin/python tools/proc_watch.py <files>`.
+
+### Hypothesis by hypothesis
+
+**(a) Views/pages created and never deleted: CONFIRMED, the main cause.**
+One `QtWebEngineProcess` per live page, exactly one per test that built a
+tab and never deleted it: 14 tests -> 14 children left (s8), 20 -> 20 (s9).
+The pages are never deleted either: the process prints
+`Release of profile requested but WebEnginePage still not deleted. Expect
+troubles !` at exit (test_theme_switch run). Offending sites:
+`tests/test_s8_live_state.py:189-191` (fixture teardown only `t.close()`),
+`tests/test_s9_width_growth.py:256-260` (same), the three direct
+`ThemeDesignerTab()` uses at `tests/test_s10_group_growth.py:153,236,397`
+(no `deleteLater` in that file), `tests/test_theme_switch.py:37-46`
+(deleteLater without waiting for the deferred delete), and
+`tests/test_font_dropdown.py:135` (`view.close()` only; single test, so no
+leftover at file end).
+
+**(b) A new profile or page per test: REFUTED for the profile.**
+`ui/widgets/display_view.py:5908` subclasses `QWebEngineView` and calls
+`super().__init__(parent)` with no profile argument, so every page uses
+Qt's one default profile; no `QWebEngineProfile(...)` is constructed in
+`ui/`, `core/` or `tests/` (grep). The page is per view by design.
+
+**(c) Chrome harness leaving processes or temp profile dirs: PARTIALLY
+CONFIRMED.** One leftover temp profile survives a run:
+`/tmp/s10-outline-live-*` with its `profile/` inside, from
+`tests/test_s10_text_outline.py:549-553` (Popen with no timeout) and
+`:651-654` (`proc.terminate()` without wait or process-group kill, then
+`rmtree(ignore_errors=True)` racing the still-running browser). Latent at
+every other site: `subprocess.run(timeout=...)`
+(`tests/test_highlight_alignment.py:127`,
+`tests/test_theme_v2_animation_runtime.py:299`,
+`tests/test_display_render_matrix.py:196`,
+`tools/autosize_table.py:178`, and the copies in the s4/s6/s10 tests) kills
+only the launcher on timeout, never Chrome's ~12-process group. No
+subprocess or directory leak was observed on those files (0 children,
+0 directories), so this is a hazard, not an observed leak, except at
+`s10_text_outline`.
+
+**(d) Earlier tests' widgets kept alive by fixtures: CONFIRMED, same
+instances as (a).** The s8/s9 fixtures append every `Tab` to a list and
+release it only when the fixture's frame is collected; `close()` does not
+destroy the C++ widget, so neither the page nor its renderer goes away.
+That is why the peak (2317/3165 MB) is much larger than the worst single
+test (+416 MB): the file accumulates.
+
+**(e) A local HTTP server or port not released: REFUTED.** No test starts
+an HTTP server; the only port strings are payload text
+(`tests/test_output_links.py:51`), and the DevTools harness already asks
+Chrome for port 0 (`tests/test_s10_text_outline.py:551`). The earlier
+"preview page never loaded" is the `_page_ready` assert
+(`tests/test_s8_live_state.py:78`, `tests/test_s9_width_growth.py:116`)
+after a 20-25 s wait: `loadFinished` never fired while dozens of renderers
+were alive. That is renderer contention from (a), not port contention.
+
+### What item 2 will change
+
+Delete every view/page in teardown and flush the deferred delete; one
+Chrome helper with a hard timeout, process-group kill and `finally`
+cleanup; condition waits instead of fixed sleeps; port 0.

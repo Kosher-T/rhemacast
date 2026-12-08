@@ -16,9 +16,46 @@ before the patch.
 """
 
 import os
+import sys
 import tempfile
+from pathlib import Path
 
 import pytest
+
+
+@pytest.fixture(autouse=True)
+def _proc_watch(request):
+    """Record the process tree around every test (S11, opt-in).
+
+    Enabled by ``RHEMACAST_PROC_WATCH=1``; the normal run pays one stat of an
+    environment variable. Prints, and appends to
+    ``RHEMACAST_PROC_WATCH_OUT``, any test that leaves more QtWebEngine or
+    Chrome children than it found or grows the tree by more than 150 MB, so
+    ``tools/proc_watch.py`` can name the worst test per file.
+
+    ``RHEMACAST_PROC_WATCH_STRICT=1`` also fails a test that ends with more
+    than one renderer alive: the suite is meant to share one profile.
+    """
+    if not os.environ.get("RHEMACAST_PROC_WATCH"):
+        yield
+        return
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+    import proc_watch
+
+    before = proc_watch.snapshot()
+    try:
+        yield
+    finally:
+        after = proc_watch.snapshot()
+        line = proc_watch.write_record(request.node.nodeid, before, after)
+        reporter = request.config.pluginmanager.getplugin("terminalreporter")
+        if line and reporter is not None:
+            reporter.write_line(line)
+        if os.environ.get("RHEMACAST_PROC_WATCH_STRICT") and \
+                after.qt_count > 1:
+            raise AssertionError(
+                f"{request.node.nodeid} ended with {after.qt_count} "
+                f"QtWebEngineProcess children: one renderer at a time")
 
 
 @pytest.fixture(scope="session", autouse=True)
