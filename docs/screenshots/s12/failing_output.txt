@@ -1,0 +1,82 @@
+# S12 test failures
+FFFFFFFFFFFFFFFsF.                                                       [100%]
+=================================== FAILURES ===================================
+_____________________ test_new_theme_has_no_theme_type_key _____________________
+
+tmp_path = PosixPath('/tmp/pytest-of-itorousa/pytest-2/test_new_theme_has_no_theme_ty0')
+
+    def test_new_theme_has_no_theme_type_key(tmp_path):
+        from core import theme_loader
+    
+        created = theme_loader.create_theme("s12_copy", source_name="template",
+                                            label="S12")
+        on_disk = json.loads(Path(created).read_text()) \
+            if isinstance(created, str) else created
+>       assert "kind" not in on_disk
+E       AssertionError: assert 'kind' not in {'schema_version': 2, 'name': 's12_copy', 'label': 'S12', 'kind': 'scripture', ...}
+
+tests/test_s12_one_theme.py:43: AssertionError
+_____ test_classification_derived_from_container_payloads[kinds0-freeform] _____
+
+kinds = [], want = 'freeform'
+
+    @pytest.mark.parametrize("kinds,want", [
+        ([], "freeform"),
+        (["custom"], "freeform"),
+        (["none"], "freeform"),
+        (["custom", "none"], "freeform"),
+        (["verse"], "scripture"),
+        (["reference"], "scripture"),
+        (["translation"], "scripture"),
+        (["verse", "custom"], "scripture"),
+        (["reference", "custom"], "scripture"),
+        (["translation", "custom"], "scripture"),
+        (["verse", "reference", "translation", "custom"], "scripture"),
+    ])
+    def test_classification_derived_from_container_payloads(kinds, want):
+>       from core.theme_classify import classify
+E       ModuleNotFoundError: No module named 'core.theme_classify'
+
+tests/test_s12_one_theme.py:76: ModuleNotFoundError
+_____ test_classification_derived_from_container_payloads[kinds1-freeform] _____
+
+kinds = ['custom'], want = 'freeform'
+
+    @pytest.mark.parametrize("kinds,want", [
+        ([], "freeform"),
+        (["custom"], "freeform"),
+        (["none"], "freeform"),
+        (["custom", "none"], "freeform"),
+        (["verse"], "scripture"),
+        (["reference"], "scripture"),
+        (["translation"], "scripture"),
+        (["verse", "custom"], "scripture"),
+        (["reference", "custom"], "scripture"),
+        (["translation", "custom"], "scripture"),
+        (["verse", "reference", "translation", "custom"], "scripture"),
+    ])
+    def test_classification_derived_from_container_payloads(kinds, want):
+>       from core.theme_classify import classify
+E       ModuleNotFoundError: No module named 'core.theme_classify'
+
+...
+
+tests/test_s12_one_theme.py:146: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_s12_one_theme.py::test_new_theme_has_no_theme_type_key - As...
+FAILED tests/test_s12_one_theme.py::test_classification_derived_from_container_payloads[kinds0-freeform]
+FAILED tests/test_s12_one_theme.py::test_classification_derived_from_container_payloads[kinds1-freeform]
+FAILED tests/test_s12_one_theme.py::test_classification_derived_from_container_payloads[kinds2-freeform]
+FAILED tests/test_s12_one_theme.py::test_classification_derived_from_container_payloads[kinds3-freeform]
+FAILED tests/test_s12_one_theme.py::test_classification_derived_from_container_payloads[kinds4-scripture]
+FAILED tests/test_s12_one_theme.py::test_classification_derived_from_container_payloads[kinds5-scripture]
+FAILED tests/test_s12_one_theme.py::test_classification_derived_from_container_payloads[kinds6-scripture]
+FAILED tests/test_s12_one_theme.py::test_classification_derived_from_container_payloads[kinds7-scripture]
+FAILED tests/test_s12_one_theme.py::test_classification_derived_from_container_payloads[kinds8-scripture]
+FAILED tests/test_s12_one_theme.py::test_classification_derived_from_container_payloads[kinds9-scripture]
+FAILED tests/test_s12_one_theme.py::test_classification_derived_from_container_payloads[kinds10-scripture]
+FAILED tests/test_s12_one_theme.py::test_classification_flips_live_and_writes_nothing
+FAILED tests/test_s12_one_theme.py::test_schema_renderer_loader_do_not_call_classifier
+FAILED tests/test_s12_one_theme.py::test_only_one_bundled_theme_exists - Asse...
+FAILED tests/test_s12_one_theme.py::test_no_stored_kind_anywhere_in_bundled_themes
+16 failed, 1 passed, 1 skipped in 0.19s
