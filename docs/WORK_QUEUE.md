@@ -165,4 +165,4 @@ Full matrix; Qt `_renderDisplay` per-param in both; screenshots not viewed; fram
 Pre-existing failures list from S11 (`test_display_js test_v2_block_visibility_toggles`, six/four drag, test_baseline_move_alignment, test_container_selection_drives_animation_panel, test_page_markup..., test_phase9_ui, roundtrip, external edit, migration, panel tiers, `test_s3b...`, `test_theme_designer_group_align`, `test_hovering...`, known S7e?) left; new S12 run exposes removed-theme tests + stale kind tests, which are S12 rewrites not known-unrelated. No blanket claim green.
 
 ## Git status / branch
-Branch `s12/one-theme`. No push. No `git stash`. S12 commits `24460db`, `a6dd9c2`, `271b23a`, `544a378`, `a8cf1dc`. Final `git status`, `git log`, `git diff`, byte check printed at end. 
+Branch `s12/one-theme`. No push. No `git stash`. S12 commits `24460db`, `a6dd9c2`, `271b23a`, `544a378`, `7b227ee`. Final `git status`, `git log`, `git diff`, byte check printed at end. 
