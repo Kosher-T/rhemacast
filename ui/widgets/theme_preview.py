@@ -139,12 +139,8 @@ class ThemePreview(QWidget):
         if not looks_v2(theme_data):
             return theme_data
         from core.theme_schema import normalize_theme
-        from core.theme_loader import FREEFORM, SCRIPTURE
-        kind = theme_data.get("kind")
-        if kind not in (SCRIPTURE, FREEFORM):
-            kind = FREEFORM if isinstance(theme_data.get("slide"), dict) else SCRIPTURE
         resolved, _report = normalize_theme(
-            theme_data, kind=kind, name=theme_data.get("name"))
+            theme_data, name=theme_data.get("name"))
         return resolved
 
     def _payload(self, verse_key: str, theme_data: dict | None = None) -> dict:
@@ -155,9 +151,7 @@ class ThemePreview(QWidget):
                     if theme is not None else None)
         # Designer samples are scripture verses unless the theme is
         # freeform: the pairing rule uses this label, not the theme name.
-        kind = (resolved or {}).get("kind") if isinstance(resolved, dict) else None
-        if kind not in ("scripture", "freeform"):
-            kind = "scripture"
+        kind = "scripture"   # payload motion kind; renderer needs no theme kind
         return {
             "action": "display",
             "kind": kind,

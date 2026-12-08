@@ -33,30 +33,38 @@ def theme(containers: list[dict]) -> dict:
             "containers": containers}
 
 
-def test_new_theme_has_no_theme_type_key(tmp_path):
+def test_new_theme_has_no_theme_type_key(tmp_path, monkeypatch):
     from core import theme_loader
+
+    monkeypatch.setattr(theme_loader, "_THEMES_DIR", tmp_path)
+    monkeypatch.setattr(theme_loader, "_loaded", False)
+    monkeypatch.setattr(theme_loader, "_cache", {})
+    monkeypatch.setattr(theme_loader, "_paths", {})
+    monkeypatch.setattr(theme_loader, "_file_mtimes", {})
+    monkeypatch.setattr(theme_loader, "_resolved_cache", {})
+    template = ROOT / "themes" / "template.json"
+    (tmp_path / "template.json").write_text(template.read_text())
 
     created = theme_loader.create_theme("s12_copy", source_name="template",
                                         label="S12")
-    on_disk = json.loads(Path(created).read_text()) \
-        if isinstance(created, str) else created
+    on_disk = json.loads((tmp_path / "s12_copy.json").read_text())
     assert "kind" not in on_disk
     assert "kind" not in theme_loader.get_theme("s12_copy")
+    for cont in on_disk.get("containers") or []:
+        assert "kind" not in cont
 
-    before = deepcopy(theme_loader.get_theme("s12_copy"))
-    verse = container("v", "verse")
-    source = before | {"containers": [*(before.get("containers") or []), verse]}
+    before = deepcopy(on_disk)
+    source = deepcopy(on_disk)
+    source["containers"].append(container("v", "verse"))
     source.pop("kind", None)
-    assert "kind" not in source
-    without = {k: v for k, v in before.items() if k != verse}
-    # Removing a verse container must not change any stored key besides
-    # `containers`; rendered scene changes are not persisted by this edit.
-    original = dict(before)
-    original.pop("kind", None)
-    original["containers"] = [c for c in original.get("containers", [])
-                              if c.get("type") != "verse"]
+    without = deepcopy(source)
+    without["containers"] = [c for c in without["containers"]
+                             if c["type"] != "verse"]
+    changed = [k for k in sorted(set(before) | set(without) - set())
+               if k != "containers" and before.get(k) != without.get(k)]
+    assert changed == [], (changed, before, without)
     print("keys with verse:", sorted(source.keys()))
-    print("keys without verse:", sorted(original.keys()))
+    print("keys without verse:", sorted(without.keys()))
 
 
 @pytest.mark.parametrize("kinds,want", [

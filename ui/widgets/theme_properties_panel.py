@@ -525,7 +525,7 @@ class ThemePropertiesPanel(QWidget):
         super().__init__(parent)
         self._loading = False
         self._active_element = "text"
-        self._theme_name = "default"
+        self._theme_name = "template"
         self._theme_label = "Default"
         self._source_theme: dict = {}
         self._active_container = "main"
@@ -1008,7 +1008,7 @@ class ThemePropertiesPanel(QWidget):
         self._loading = True
         theme = copy.deepcopy(theme_dict)
         self._source_theme = copy.deepcopy(theme_dict)
-        self._theme_name = theme.get("name", "default")
+        self._theme_name = theme.get("name", "template")
         self._theme_label = theme.get("label", theme.get("name", "Default"))
         from core.theme_compat import looks_v2
         self._is_v2 = looks_v2(theme)

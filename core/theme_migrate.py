@@ -20,7 +20,6 @@ import re
 from typing import Any, Optional
 
 from core.theme_schema import (
-    FREEFORM,
     SCRIPTURE,
     ThemeReport,
     parse_number,
@@ -545,15 +544,12 @@ def migrate_v1_to_v2(raw: Any, *, kind: str = SCRIPTURE,
     if not isinstance(raw, dict):
         report.warn("", "v1 theme root is not an object", type(raw).__name__, "{}")
         raw = {}
-    if kind not in (SCRIPTURE, FREEFORM):
-        kind = SCRIPTURE
-
     data = copy.deepcopy(raw)
+    data.pop("kind", None)   # retired; classification is derived, never stored
     version = data.get("schema_version")
     if version is not None:
         report.warn("schema_version", "migrating a v1 theme", version, 2)
     data["schema_version"] = 2
-    data["kind"] = kind
     data.setdefault("canvas", {
         "width": 1920,
         "height": 1080,
@@ -564,6 +560,9 @@ def migrate_v1_to_v2(raw: Any, *, kind: str = SCRIPTURE,
     containers = _migrate_containers(data, kind=kind, report=report,
                                      animation=animation)
     data["containers"] = containers
+    for container in containers:
+        if isinstance(container, dict):
+            container.pop("kind", None)
 
     if animation and containers:
         containers[0]["animation"] = animation

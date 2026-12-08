@@ -213,10 +213,10 @@ class StartupValidator:
             # a deleted output is dormant, not a broken configuration.
             for oid in active_outputs("SCRIPTURE"):
                 configured[f"display.output_{oid}_theme"] = get_setting(
-                    f"display.output_{oid}_theme", "default")
+                    f"display.output_{oid}_theme", "template")
             for oid in active_outputs("SLIDES"):
                 configured[f"display.slides_output_{oid}_theme"] = get_setting(
-                    f"display.slides_output_{oid}_theme", "slides")
+                    f"display.slides_output_{oid}_theme", "template")
             bad = {k: v for k, v in configured.items() if v not in known}
             if not bad:
                 self._add_result("Output Themes", CheckStatus.PASS,

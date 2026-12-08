@@ -177,7 +177,7 @@ def _build_page(rel_path: str, tmp: Path) -> Path:
         "</head>",
         "<script>window.WebSocket = function () {this.close = function () {};"
         "this.send = function () {}; this.readyState = 3;}</script></head>", 1)
-    theme = json.loads((ROOT / "themes/freeform/slides.json").read_text())
+    theme = json.loads((ROOT / "themes/template.json").read_text())
     boot = ("<script>window.__realTheme = " + json.dumps(theme) + ";"
             + DRIVER +
             "__drive(" + json.dumps([

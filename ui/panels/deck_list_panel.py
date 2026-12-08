@@ -243,7 +243,7 @@ class DeckListPanel(QWidget):
         # taller than this narrow panel.
         self._outputs_themes = ThemesPanel(
             output_ids=active_outputs("SLIDES"), theme_kind=FREEFORM,
-            setting_prefix="display.slides_output", default_theme="slides",
+            setting_prefix="display.slides_output", default_theme="template",
             main_label="Main", tab_key="SLIDES", allow_add_remove=True)
         self._outputs_themes.theme_changed.connect(
             self.output_theme_changed.emit)

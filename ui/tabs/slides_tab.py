@@ -60,11 +60,11 @@ class SlidesTab(QWidget):
         # deleted outputs stop broadcasting entirely.
         self._themes_by_output: dict[str, str] = {}
         for oid in active_outputs("SLIDES"):
-            self._themes_by_output[oid] = get_setting(f"display.slides_output_{oid}_theme", "slides")
+            self._themes_by_output[oid] = get_setting(f"display.slides_output_{oid}_theme", "template")
         # The main output is this set's first active id — it follows the
         # Outputs page when the operator deletes/adds outputs.
         self._main_output = main_output_for_tab("SLIDES") or "4"
-        self._current_theme = self._themes_by_output.get(self._main_output, "slides")
+        self._current_theme = self._themes_by_output.get(self._main_output, "template")
         # Verses shown here (schedule items, recall) render with the SCRIPTURE
         # output themes — theme follows content type, not the tab. Mapped
         # positionally by POOL position (4<-1, 5<-2, 6<-3) so a deck output
@@ -76,7 +76,7 @@ class SlidesTab(QWidget):
             verse_oid = scripture_pool.get(deck_oid)
             if verse_oid:
                 self._verse_themes_by_output[deck_oid] = get_setting(
-                    f"display.output_{verse_oid}_theme", "default")
+                    f"display.output_{verse_oid}_theme", "template")
 
         # Slide section-hop navigation (Ctrl+Left/Right) transient state:
         # highlight position decoupled from the displayed slide while held.
@@ -295,12 +295,12 @@ class SlidesTab(QWidget):
         from core.theme_loader import resolve_theme
         output_id = output_id or self._main_output_id()
         if is_slide:
-            theme_name = self._themes_by_output.get(output_id, "slides")
+            theme_name = self._themes_by_output.get(output_id, "template")
             # Slides fall back to the freeform "slides" theme — never the
             # scripture "default" (per-kind defaults, not app-wide).
-            theme_name, theme_data = resolve_theme(theme_name, fallback="slides")
+            theme_name, theme_data = resolve_theme(theme_name, fallback="template")
         else:
-            theme_name = self._verse_themes_by_output.get(output_id, "default")
+            theme_name = self._verse_themes_by_output.get(output_id, "template")
             theme_name, theme_data = resolve_theme(theme_name)
         # The citation line is the BARE reference. `ref` already carries the
         # translation prefix ("[NKJV] Genesis 1:9"), and the renderer prints
@@ -382,15 +382,15 @@ class SlidesTab(QWidget):
         scripture_pool = dict(zip(DECK_OUTPUTS, SCRIPTURE_OUTPUTS))
         for oid in active:
             themes[oid] = self._themes_by_output.get(oid) or get_setting(
-                f"display.slides_output_{oid}_theme", "slides")
+                f"display.slides_output_{oid}_theme", "template")
             verse_oid = scripture_pool.get(oid)
             if verse_oid:
                 verse_themes[oid] = self._verse_themes_by_output.get(oid) or \
-                    get_setting(f"display.output_{verse_oid}_theme", "default")
+                    get_setting(f"display.output_{verse_oid}_theme", "template")
         self._themes_by_output = themes
         self._verse_themes_by_output = verse_themes
         self._main_output = main_output_for_tab("SLIDES") or (active[0] if active else "4")
-        self._current_theme = themes.get(self._main_output, "slides")
+        self._current_theme = themes.get(self._main_output, "template")
         # The operator screens follow the main output's theme immediately.
         if self._current_preview is not None:
             self._display.publish_preview(
@@ -530,7 +530,7 @@ class SlidesTab(QWidget):
         """
         from core.theme_loader import resolve_theme, slide_title_visible
         _, theme = resolve_theme(
-            self._themes_by_output.get(output_id, "slides"), fallback="slides")
+            self._themes_by_output.get(output_id, "template"), fallback="template")
         if not slide_title_visible(theme):
             return ""
         if data.get("ref"):

@@ -517,22 +517,22 @@ def test_old_format_files_fail_gracefully():
 
 # ─── theme files ────────────────────────────────────────────────────────────
 
-def test_default_json_bak_is_never_loaded_as_a_theme():
+def test_only_one_bundled_template_and_nothing_else():
     theme_loader.reload_themes()
     names = theme_loader.get_theme_names()
-    assert "default" in names
-    files = [p.name for p in theme_loader.iter_theme_files()]
-    assert all(not name.endswith(".bak") for name in files)
-    assert "default.json.bak" not in files
-    assert (ROOT / "themes/scripture/default.json.bak").is_file()
+    assert names == ["template"], names
+    files = [p for p in theme_loader.iter_theme_files()]
+    assert files == [ROOT / "themes/template.json"], files
+    assert not any(p.suffix == ".bak" for p in (ROOT / "themes").rglob("*.bak"))
+    assert "kind" not in theme_loader.get_theme("template")
 
 
-def test_the_starter_set_is_two_scripture_and_two_freeform_themes():
+def test_template_classification_is_derived():
     theme_loader.reload_themes()
     scripture = theme_loader.get_themes_by_kind(theme_loader.SCRIPTURE)
     freeform = theme_loader.get_themes_by_kind(theme_loader.FREEFORM)
-    assert len(scripture) == 2
-    assert len(freeform) == 2
+    assert len(scripture) + len(freeform) == 1
+    assert freeform.keys() == {"template"}, (scripture, freeform)
     theme_loader.reload_themes()
 
 

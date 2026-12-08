@@ -466,15 +466,11 @@ class AnimationPanel(QWidget):
         self._theme = document.snapshot()
 
     def _target_options(self) -> list[ChoiceOption]:
-        kind = self._theme.get("kind") if isinstance(self._theme, dict) else None
-        if kind not in schema.KINDS:
-            kind = (schema.FREEFORM if isinstance(self._theme.get("slide"), dict)
-                    else schema.SCRIPTURE)
         options = [ChoiceOption("", "Container")]
         if self._container() is not None and not self._block:
             for target, label in PROPERTY_TARGET_LABELS.items():
                 options.append(ChoiceOption(target, label))
-        for block in schema.BLOCK_IDS.get(kind, ()):
+        for block in schema.BLOCK_IDS:
             options.append(ChoiceOption(
                 block, BLOCK_LABELS.get(block, block.title())))
         return options

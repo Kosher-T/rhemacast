@@ -483,7 +483,7 @@ class SlideGridPanel(QWidget):
 
         from core.theme_loader import get_theme
         try:
-            theme = get_theme("default")
+            theme = get_theme("template")
         except Exception as e:
             logger.warning(f"Preview theme unavailable ({e}); using bare styling")
             theme = {}

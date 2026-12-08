@@ -583,19 +583,17 @@ class ThemeDocument(QObject):
         copy. A structural add that skipped normalization therefore made the
         panel show no Color/Size while the preview painted CSS defaults.
         """
-        kind = str(self._theme.get("kind") or "scripture")
         canvas = self._theme.get("canvas")
         if not isinstance(canvas, dict):
             canvas = {"width": 1920, "height": 1080}
         try:
             resolved, _report = schema.normalize_theme({
                 "schema_version": 2,
-                "kind": kind,
                 "name": self._theme.get("name") or "untitled",
                 "canvas": canvas,
                 "groups": {},
                 "containers": [copy.deepcopy(raw)],
-            }, kind=kind, name=self._theme.get("name"))
+            }, name=self._theme.get("name"))
         except Exception:  # a broken default must never block the add
             return copy.deepcopy(raw)
         containers = resolved.get("containers") if isinstance(resolved, dict) else None

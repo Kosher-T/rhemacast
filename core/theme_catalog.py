@@ -121,10 +121,11 @@ def parse_sort_order(value) -> Optional[float]:
 
 
 def sort_key(entry: ThemeEntry) -> tuple:
-    """Explicit `sort_order` themes lead; everything else is A→Z by label."""
+    """Scripture first, then explicit order, then label A→Z."""
+    kind_rank = 0 if entry.kind == "scripture" else 1
     if entry.sort_order is None:
-        return (1, 0.0, entry.label.casefold(), entry.id)
-    return (0, entry.sort_order, entry.label.casefold(), entry.id)
+        return (kind_rank, 1, 0.0, entry.label.casefold(), entry.id)
+    return (kind_rank, 0, entry.sort_order, entry.label.casefold(), entry.id)
 
 
 def build_entry(theme_id: str, name: str, path: Path, kind: str,

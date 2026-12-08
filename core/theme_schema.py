@@ -12,7 +12,7 @@ Public API:
     ThemeReport
     SAFE_THEME
     BUILTIN_ANIMATIONS
-    normalize_theme(raw, kind=None, name=None) -> (resolved, report)
+    normalize_theme(raw, name=None) -> (resolved, report)
 
 The resolved dict is complete: every documented default is filled, shared
 references are expanded, v1 themes are migrated, and every value is safe to
@@ -45,7 +45,6 @@ from core.animation_registry import (
 
 SCHEMA_VERSION = 2
 
-KINDS = ("scripture", "freeform")
 OVERFLOWS = ("hidden", "visible")
 VALIGNS = ("top", "center", "bottom")
 TEXT_ALIGNS = ("left", "center", "right", "justify")
@@ -69,7 +68,6 @@ SLOT_MAX_LENGTH = 32
 #: Shared group background: off by default, padding starts at 24 px.
 GROUP_PADDING_DEFAULT = 24
 SCRIPTURE = "scripture"
-FREEFORM = "freeform"
 
 ANCHORS = (
     "top_left", "top_right", "bottom_left", "bottom_right",
@@ -283,10 +281,7 @@ FILTER_FUNCS = {
 #: One text block plus the container's layout block. Content types replaced
 #: the old per-content blocks (reference/translation/verse_num/title): what a
 #: container shows is its `type`, never its id.
-BLOCK_IDS = {
-    SCRIPTURE: ("body", "text"),
-    FREEFORM: ("body", "text"),
-}
+BLOCK_IDS = ("body", "text")
 BLOCK_ALIASES: dict = {}
 #: Blocks the old multi-block container schema used. A file that carries one
 #: is old-format: it is rejected with a clear message, never migrated.
@@ -2041,9 +2036,6 @@ def _validate_container(raw: Any, index: int, *, theme_kind: str,
         "id": cid,
         "label": clean_text(raw.get("label"), 80, path=f"{path}.label",
                             report=report, default=cid),
-        "kind": coerce_enum(raw.get("kind", theme_kind),
-                            ("scripture", "freeform", "any"), theme_kind,
-                            path=f"{path}.kind", report=report),
         "layer": coerce_number(raw.get("layer", index * 10), index * 10, 0, 100,
                                path=f"{path}.layer", report=report,
                                integer=True, label="layer"),
@@ -2099,9 +2091,7 @@ def _validate_container(raw: Any, index: int, *, theme_kind: str,
         "overflow": coerce_enum(raw.get("overflow", "hidden"),
                                 OVERFLOWS, "hidden",
                                 path=f"{path}.overflow", report=report),
-        # What rides in the container. `kind` stays authoring metadata (the
-        # theme-level kind lives on the theme), so the content type gets its
-        # own key; rendering never looks at the id.
+        # What rides in the container; rendering never looks at the id.
         "type": coerce_enum(raw.get("type", CONTENT_TYPE_DEFAULT),
                             CONTENT_TYPES, CONTENT_TYPE_DEFAULT,
                             path=f"{path}.type", report=report),
@@ -2146,7 +2136,7 @@ def _validate_container(raw: Any, index: int, *, theme_kind: str,
         if key in raw:
             report.warn(f"{path}.{key}", "legacy flex key is ignored", raw[key])
     known = {
-        "id", "label", "kind", "layer", "visible", "position", "width",
+        "id", "label", "layer", "visible", "position", "width",
         "height", "max_width", "max_height",
         "container_background", "background", "border", "border_padding",
         "border_radius", "box_shadow", "border_shadow",
@@ -2182,8 +2172,8 @@ def _validate_container(raw: Any, index: int, *, theme_kind: str,
             "old multi-block container format is not supported; give each "
             "container one type instead", legacy)
         return None
-    allowed = BLOCK_IDS[theme_kind]
-    aliases = BLOCK_ALIASES.get(theme_kind, {})
+    allowed = BLOCK_IDS
+    aliases = BLOCK_ALIASES
     blocks: dict = {}
     for block_id, block_raw in raw_blocks.items():
         canonical = aliases.get(block_id, block_id)
@@ -2380,14 +2370,6 @@ def _validate_top(raw: dict, *, kind: str, name: str,
                                     path="description", report=report)
     out["author"] = clean_text(raw.get("author"), 120, path="author",
                                report=report)
-    theme_kind = raw.get("kind")
-    if theme_kind is not None:
-        theme_kind = coerce_enum(theme_kind, KINDS, kind, path="kind",
-                                 report=report)
-        if theme_kind != kind:
-            report.warn("kind", "theme kind disagrees with its folder", theme_kind,
-                        kind)
-    out["kind"] = kind
     out["canvas"] = _validate_canvas(raw.get("canvas"), report=report)
     out["motion"] = _validate_motion(raw.get("motion"), report=report)
 
@@ -2482,7 +2464,7 @@ def _validate_top(raw: dict, *, kind: str, name: str,
                                       path="slide.show_title", report=report)
         }
     unknown = set(raw) - {
-        "schema_version", "name", "label", "description", "author", "kind",
+        "schema_version", "name", "label", "description", "author",
         "canvas", "motion", "containers", "groups", "animations", "slide",
     }
     if unknown:
@@ -2540,9 +2522,6 @@ def normalize_theme(raw: Any, kind: Optional[str] = None,
 
     theme_name = name or raw.get("name") or "theme"
     report.theme = str(theme_name)
-    if not isinstance(kind, str) or kind not in KINDS:
-        kind = raw.get("kind") if raw.get("kind") in KINDS else SCRIPTURE
-
     version = raw.get("schema_version", 1)
     if isinstance(version, str) and _NUM_RE.match(version.strip()):
         version = int(float(version))
@@ -2617,7 +2596,6 @@ def _safe_theme() -> dict:
         "label": "Safe fallback",
         "description": "Built-in fallback matching the shipped fullscreen theme.",
         "author": "RhemaCast",
-        "kind": "scripture",
         "canvas": {"width": 1920, "height": 1080,
                    "background": "transparent"},
         "motion": {"in_out": "sequential", "transition": "sequential",
@@ -2626,7 +2604,6 @@ def _safe_theme() -> dict:
         "containers": [{
             "id": "main",
             "label": "Verse",
-            "kind": "scripture",
             "type": "verse",
             "slot": SLOT_DEFAULT,
             "show_verse_numbers": True,

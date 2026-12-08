@@ -1,10 +1,9 @@
 {
     "schema_version": 2,
-    "name": "default",
-    "label": "Standard",
-    "description": "Full-screen verse with reference and translation as one centred convoy. One text block per container.",
+    "name": "template",
+    "label": "Template",
+    "description": "Single shipped template.",
     "author": "RhemaCast",
-    "kind": "scripture",
     "canvas": {
         "width": 1920,
         "height": 1080,
@@ -14,7 +13,6 @@
         {
             "id": "verse",
             "label": "Verse",
-            "kind": "scripture",
             "type": "verse",
             "show_verse_numbers": true,
             "layer": 0,
@@ -81,7 +79,6 @@
         {
             "id": "reference",
             "label": "Reference",
-            "kind": "scripture",
             "type": "reference",
             "layer": 0,
             "visible": true,
@@ -134,7 +131,6 @@
         {
             "id": "translation",
             "label": "Translation",
-            "kind": "scripture",
             "type": "translation",
             "layer": 0,
             "visible": true,

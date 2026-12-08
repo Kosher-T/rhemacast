@@ -784,7 +784,6 @@ class ThemePropertyEditor(QWidget):
         self._empty = False
         self._document: Optional[ThemeDocument] = None
         self._doc: dict = {}
-        self._kind = schema.SCRIPTURE
         self._container_index = 0
         self._selected_group = ""
         self._block = "text"
@@ -881,12 +880,11 @@ class ThemePropertyEditor(QWidget):
         self._loading = True
         try:
             self._doc = copy.deepcopy(theme) if isinstance(theme, dict) else {}
-            self._kind = str(self._doc.get("kind") or schema.SCRIPTURE)
             ids = self._container_ids()
             wanted = selected_id if selected_id in ids else (
                 current if current in ids else (ids[0] if ids else ""))
             self._container_index = ids.index(wanted) if wanted in ids else 0
-            allowed = list(schema.BLOCK_IDS.get(self._kind, ()))
+            allowed = list(schema.BLOCK_IDS)
             if first or self._block not in allowed:
                 self._block = "text" if "text" in allowed else (
                     allowed[0] if allowed else "body")
@@ -1113,7 +1111,7 @@ class ThemePropertyEditor(QWidget):
         bar. The target is still remembered for the animation panel's own
         path, but it never moves this panel.
         """
-        allowed = list(schema.BLOCK_IDS.get(self._kind, ()))
+        allowed = list(schema.BLOCK_IDS)
         if block not in allowed:
             return
         self._block = block
@@ -3005,9 +3003,7 @@ class ThemePropertyEditor(QWidget):
         self.container_selected.emit(renamed)
 
     def _add_block_bar(self) -> None:
-        allowed = list(schema.BLOCK_IDS.get(self._kind, ()))
-        if self._kind == schema.FREEFORM and "title" in allowed:
-            allowed = ["title" if b == "reference" else b for b in allowed]
+        allowed = list(schema.BLOCK_IDS)
         if self._block not in allowed:
             self._block = allowed[0] if allowed else "body"
         bar = BlockTabBar([(b, b.replace("_", " ").title())
@@ -3025,8 +3021,6 @@ class ThemePropertyEditor(QWidget):
 
     def _add_slide_options(self) -> None:
         """Show-title is the only slide switch, so it lives on the Canvas page."""
-        if self._kind != schema.FREEFORM:
-            return
         slide = self._doc.get("slide")
         current = True
         if isinstance(slide, dict):
@@ -3690,7 +3684,7 @@ class ThemePropertyEditor(QWidget):
         try:
             # normalize_theme deep-copies its input itself; a second copy here
             # doubled the cost of every committed edit.
-            _, report = schema.normalize_theme(self._doc, kind=self._kind)
+            _, report = schema.normalize_theme(self._doc)
             items = _report_items(report)
         except Exception:  # never let a report crash the editor
             items = []

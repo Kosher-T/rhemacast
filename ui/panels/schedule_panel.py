@@ -305,7 +305,7 @@ class ScheduleItem(QFrame):
     def _add_themes_submenu(self, parent_menu: QMenu):
         """Populate a Themes submenu with human-readable labels."""
         themes_menu = parent_menu.addMenu("Themes")
-        current_theme = self._data.get("theme", "default")
+        current_theme = self._data.get("theme", "template")
         for section, items in _grouped_themes():
             themes_menu.addSection(section)
             for name, theme_data in items:
@@ -810,7 +810,7 @@ class SchedulePanel(QWidget):
 
         # Show current theme of first selected item as checked (for reference)
         first_widget = selected_items[0].data(Qt.ItemDataRole.UserRole + 1)
-        current_theme = first_widget.data.get("theme", "default") if first_widget else "default"
+        current_theme = first_widget.data.get("theme", "template") if first_widget else "template"
 
         for section, items in _grouped_themes():
             menu.addSection(section)

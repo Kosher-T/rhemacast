@@ -148,12 +148,12 @@ class PresentationTab(QWidget):
         # stop broadcasting entirely.
         self._themes_by_output: dict[str, str] = {}
         for oid in active_outputs("SCRIPTURE"):
-            self._themes_by_output[oid] = get_setting(f"display.output_{oid}_theme", "default")
+            self._themes_by_output[oid] = get_setting(f"display.output_{oid}_theme", "template")
 
         # Main output = this set's first active id (follows the Outputs
         # page when the operator deletes/adds outputs).
         self._main_output = main_output_for_tab("SCRIPTURE") or "1"
-        self._current_theme = self._themes_by_output.get(self._main_output, "default")
+        self._current_theme = self._themes_by_output.get(self._main_output, "template")
 
         root_layout = QVBoxLayout(self)
         root_layout.setContentsMargins(4, 4, 4, 4)
@@ -473,10 +473,10 @@ class PresentationTab(QWidget):
         """
         from core.theme_loader import resolve_theme
         output_id = output_id or self._main_output_id()
-        theme_name = self._themes_by_output.get(output_id, "default")
+        theme_name = self._themes_by_output.get(output_id, "template")
         # Per-kind fallback: slide content never falls back app-wide to the
         # scripture theme.
-        fallback = "slides" if content == "slide" else "default"
+        fallback = "template"
         theme_name, theme_data = resolve_theme(theme_name, fallback=fallback)
         payload = {
             "action": "display",
@@ -1238,12 +1238,12 @@ class PresentationTab(QWidget):
         active = list(output_ids or active_outputs("SCRIPTURE"))
         themes = {
             oid: self._themes_by_output.get(oid)
-            or get_setting(f"display.output_{oid}_theme", "default")
+            or get_setting(f"display.output_{oid}_theme", "template")
             for oid in active
         }
         self._themes_by_output = themes
         self._main_output = main_output_for_tab("SCRIPTURE") or (active[0] if active else "1")
-        self._current_theme = themes.get(self._main_output, "default")
+        self._current_theme = themes.get(self._main_output, "template")
         if self._current_preview:
             self._display.publish_preview(
                 self._payload_for_display(self._current_preview),
@@ -1531,7 +1531,7 @@ class PresentationTab(QWidget):
 
     def _on_schedule_click(self, data: dict):
         """Single-click schedule item: navigate to verse in browser + update preview."""
-        theme = data.get("theme", "default")
+        theme = data.get("theme", "template")
 
         # ── Slide deck item ──
         if data.get("item_type") == "slide":
@@ -1595,7 +1595,7 @@ class PresentationTab(QWidget):
 
     def _on_schedule_double_click(self, data: dict):
         """Double-click schedule item: navigate to verse + push to live with its frozen theme."""
-        theme = data.get("theme", "default")
+        theme = data.get("theme", "template")
 
         # ── Slide deck item ──
         if data.get("item_type") == "slide":

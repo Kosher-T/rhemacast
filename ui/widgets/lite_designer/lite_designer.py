@@ -177,7 +177,7 @@ class LiteDesigner(QWidget):
     theme_saved = pyqtSignal(str)
     edit_full_requested = pyqtSignal(str)
 
-    def __init__(self, parent=None, deck_id=None, theme_name="slides",
+    def __init__(self, parent=None, deck_id=None, theme_name="template",
                  default_tab="freeform", freeform_enabled=True, live=False):
         super().__init__(parent)
         self._deck_id = deck_id
@@ -602,7 +602,7 @@ class LiteDesigner(QWidget):
         """
         try:
             _name, theme_data = core.theme_loader.resolve_theme(
-                self._theme_name, fallback="slides")
+                self._theme_name, fallback="template")
             self._ribbon.set_theme_defaults(
                 core.theme_loader.display_format_defaults(theme_data))
         except Exception:
@@ -2559,7 +2559,7 @@ class LiteDesigner(QWidget):
         title = self._title or "(untitled)"
         section = slide.get("section")
         theme_name, theme_data = core.theme_loader.resolve_theme(
-            self._theme_name, fallback="slides")
+            self._theme_name, fallback="template")
         ref = core.theme_loader.slide_display_ref(title, section, theme_data)
         payload = {
             "action": "display",

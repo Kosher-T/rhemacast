@@ -280,8 +280,8 @@ class ThemeDesignerTab(QWidget):
         super().__init__(parent)
         # ID = permanent theme identity (file name stem). The label is display
         # text only and may change at any time without moving the file.
-        self._theme_id: str = "default"
-        self._theme_name: str = "default"
+        self._theme_id: str = "template"
+        self._theme_name: str = "template"
         self._catalog = ThemeCatalog()
         self._original_theme: dict = {}
         # A disk change that arrived while the open theme had unsaved edits.
@@ -435,7 +435,7 @@ class ThemeDesignerTab(QWidget):
         # The catalog is the one in-memory store the selector reads, keyed by
         # ID; the file watcher keeps it current from disk.
         self._catalog.load()
-        self.set_theme("default")
+        self.set_theme("template")
 
         # ── Watch the themes folder for edits made outside the app ──
         self._watcher = ThemeFolderWatcher(self)
@@ -1088,7 +1088,7 @@ class ThemeDesignerTab(QWidget):
         was_dirty = self.is_dirty()
         label = (clean_label(self._original_theme.get("label"))
                  or prettify_id(change.theme_id))
-        fallback = "default" if self._catalog.get("default") else (
+        fallback = "template" if self._catalog.get("template") else (
             self._catalog.entries()[0].id if len(self._catalog) else "")
         if fallback:
             self.set_theme(fallback)

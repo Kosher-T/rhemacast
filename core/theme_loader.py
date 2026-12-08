@@ -1,26 +1,19 @@
+"""Theme loader: one template, no per-kind type.
+
+Themes are JSON files under `themes/`. `kind`, `scripture`, `freeform`,
+`slides`, and `mode` are not per-kind renderer switches. `classify()` in
+`core.theme_classify` derives `scripture` vs `freeform` at runtime for UI
+listing only. Payload kind is separate. `SCRIPTURE` / `FREEFORM` names remain
+for derived classification lists. `SCHEMA_VERSION` stays 2.
+
+1. Copy `themes/template.json`.
+2. Edit the copy.
+3. Save it anywhere under `themes/` (not in `_shared/`); the id is the
+   filename stem. Container `type` is verse, reference, translation, custom,
+   or none; renderer `kind` fields are retired. Shared border/shadow/animation
+   defs live in `themes/_shared/`.
 """
-core/theme_loader.py
 
-Modular theme system. Themes are JSON files grouped by kind:
-  themes/scripture/*.json  — verse/schedule display themes
-  themes/freeform/*.json   — song/slide display themes
-
-To create a new theme:
-1. Copy themes/scripture/default.json (or the freeform slides theme)
-2. Modify the values
-3. Save under themes/scripture/ or themes/freeform/ as your_theme_name.json
-4. The theme appears automatically in the matching picker.
-
-Two shapes live side by side:
-
-- **raw** (`get_theme`) — exactly what is on disk. v1 themes stay v1 until the
-  designer saves them as v2. The designer edits this dict.
-- **resolved** (`resolve_theme`) — a complete, validated, migrated v2 theme.
-  Every payload builder and preview uses this.
-
-Paths whose name starts with `_` (`themes/_shared/`) are support files, not
-themes: they never appear in a picker and never count as a theme kind.
-"""
 
 import copy
 import json
@@ -48,7 +41,7 @@ _resolved_cache: dict[str, tuple[float, dict]] = {}
 # name -> source file path (so saves write back to the right subfolder)
 _paths: dict[str, Path] = {}
 _loaded = False
-_current_theme: str = "default"
+_current_theme: str = "template"
 # Track file modification times to detect edits
 _file_mtimes: dict[str, float] = {}
 
@@ -87,17 +80,6 @@ def get_current_theme_name() -> str:
     return _current_theme
 
 
-def _kind_for_path(path: Path) -> str:
-    """Theme kind from file location (subfolder name, else scripture)."""
-    try:
-        rel = path.relative_to(_THEMES_DIR)
-        if len(rel.parts) > 1:
-            return rel.parts[0]
-    except ValueError:
-        pass
-    return SCRIPTURE
-
-
 def _is_theme_path(path: Path) -> bool:
     """True unless any path segment under themes/ starts with `_`.
 
@@ -131,6 +113,10 @@ def strip_obsolete_keys(theme: Optional[dict]) -> dict:
     next save writes the cleaned theme.
     """
     if isinstance(theme, dict):
+        theme.pop("kind", None)   # retired per-theme type; classification derives
+        for container in theme.get("containers") or []:
+            if isinstance(container, dict):
+                container.pop("kind", None)
         canvas = theme.get("canvas")
         if isinstance(canvas, dict):
             for key in OBSOLETE_CANVAS_KEYS:
@@ -327,12 +313,7 @@ def get_theme(name: str) -> Optional[dict]:
 # Fallbacks are per content KIND, never app-wide: the scripture "default"
 # theme is only the default for scriptures. Slides/freeform fall back to
 # "slides"; future kinds (images, video) get their own entry here.
-_FALLBACK_THEME = "default"
-
-DEFAULT_THEME_FOR_KIND = {
-    SCRIPTURE: "default",
-    FREEFORM: "slides",
-}
+_FALLBACK_THEME = "template"
 
 
 def _resolved_for(name: str) -> dict:
@@ -340,7 +321,7 @@ def _resolved_for(name: str) -> dict:
     raw = _cache.get(name)
     if not isinstance(raw, dict):
         from core.theme_schema import normalize_theme
-        resolved, _report = normalize_theme({}, kind=SCRIPTURE, name=name)
+        resolved, _report = normalize_theme({}, name=name)
         return resolved
 
     path = _paths.get(name)
@@ -351,8 +332,7 @@ def _resolved_for(name: str) -> dict:
 
     try:
         from core.theme_schema import normalize_theme
-        kind = _kind_for_path(path) if path is not None else SCRIPTURE
-        resolved, _report = normalize_theme(raw, kind=kind, name=name)
+        resolved, _report = normalize_theme(raw, name=name)
     except Exception as exc:  # normalization must never break a broadcast
         from core.theme_schema import SAFE_THEME
         logger.exception("Theme '%s' failed to resolve: %s", name, exc)
@@ -365,11 +345,10 @@ def _resolved_for(name: str) -> dict:
 def resolve_theme(name: str, fallback: Optional[str] = None) -> tuple[str, dict]:
     """Resolve a theme name to (name, deepcopy of the resolved v2 theme).
 
-    Unknown/empty names fall back to `fallback` (default: the scripture
-    "default" theme) and log an error naming the bad configured value.
-    Slide/freeform callers MUST pass fallback="slides" (or
-    DEFAULT_THEME_FOR_KIND[FREEFORM]) so a missing slides theme never renders
-    with the scripture theme.
+    Unknown/empty names fall back to `fallback` (default: the shared
+    "template" theme) and log an error naming the bad configured value.
+    Slide/freeform callers share the same template; an unknown theme
+    falls back to `template`.
 
     The returned dict is migrated, validated, default-filled v2. It is a
     deepcopy: payload builders must never hand out (or mutate) the live cache
@@ -390,8 +369,8 @@ def resolve_theme(name: str, fallback: Optional[str] = None) -> tuple[str, dict]
         if name not in _cache:
             from core.theme_schema import SAFE_THEME
             safe = copy.deepcopy(SAFE_THEME)
-            safe["name"] = name or "default"
-            return name or "default", safe
+            safe["name"] = name or "template"
+            return name or "template", safe
     return name, copy.deepcopy(_resolved_for(name))
 
 
@@ -409,20 +388,18 @@ def get_theme_names() -> list[str]:
 
 
 def get_theme_kind(name: str) -> str:
-    """Return the kind ("scripture" / "freeform") of a theme by name."""
+    """Derived `scripture` / `freeform` classification for UI listing."""
+    from core.theme_classify import classify
     _load_all()
-    path = _paths.get(name)
-    if path is None:
-        return SCRIPTURE
-    return _kind_for_path(path)
+    return classify(_cache.get(name) or {})
 
 
 def get_themes_by_kind(kind: str) -> dict[str, dict]:
     """Return loaded raw themes of one kind as {name: theme_dict}."""
     _load_all()
     _check_for_changes()
-    return {n: t for n, t in _cache.items()
-            if _kind_for_path(_paths.get(n, _THEMES_DIR)) == kind}
+    from core.theme_classify import classify
+    return {n: t for n, t in _cache.items() if classify(t) == kind}
 
 
 # ─── ID-keyed file index (the designer's selector, the file watcher) ────────
@@ -450,12 +427,17 @@ def theme_name_for(theme: dict, path: Path) -> str:
 
 
 def theme_kind_for(path: Path) -> str:
-    """The kind a theme file belongs to, from its folder."""
-    return _kind_for_path(path)
+    """Derived classification for one loaded theme file."""
+    from core.theme_classify import classify
+    for name, known_path in _paths.items():
+        if known_path == path:
+            return classify(_cache.get(name) or {})
+    return FREEFORM
 
 
 def get_theme_refs() -> dict[str, ThemeRef]:
     """Every loaded theme keyed by its permanent ID (filename stem)."""
+    from core.theme_classify import classify
     _load_all()
     refs: dict[str, ThemeRef] = {}
     for name, path in _paths.items():
@@ -463,7 +445,7 @@ def get_theme_refs() -> dict[str, ThemeRef]:
             id=path.stem,
             name=name,
             path=path,
-            kind=_kind_for_path(path),
+            kind=classify(_cache.get(name) or {}),
         )
     return refs
 
@@ -717,7 +699,8 @@ def save_theme(name: str, theme_dict: dict, subdir: Optional[str] = None) -> Pat
     if name in _paths:
         path = _paths[name]
     else:
-        path = _THEMES_DIR / (subdir or SCRIPTURE) / f"{name}.json"
+        root = _THEMES_DIR / subdir if subdir else _THEMES_DIR
+        path = root / f"{name}.json"
         path.parent.mkdir(parents=True, exist_ok=True)
     try:
         with open(path, "w", encoding="utf-8") as f:
@@ -730,21 +713,16 @@ def save_theme(name: str, theme_dict: dict, subdir: Optional[str] = None) -> Pat
         raise
 
 
-def create_theme(name: str, label: str, source_name: str = "default",
+def create_theme(name: str, label: str, source_name: str = "template",
                  subdir: Optional[str] = None) -> dict:
-    """Create a new theme by cloning an existing one. Returns the new theme dict.
-
-    The clone is raw (whatever is on disk). Without subdir, the clone lands in
-    the source theme's own subfolder.
-    """
+    """Create a new theme by cloning the one template. Returns it."""
     _load_all()
-    source = _cache.get(source_name, _cache.get("default", {}))
+    source = _cache.get(source_name, _cache.get("template", {}))
     new_theme = copy.deepcopy(source)
     new_theme["name"] = name
     new_theme["label"] = label
     new_theme.pop("description", None)
     new_theme.pop("author", None)
-    if subdir is None and source_name in _paths:
-        subdir = _kind_for_path(_paths[source_name])
+    new_theme.pop("kind", None)
     save_theme(name, new_theme, subdir=subdir)
     return new_theme

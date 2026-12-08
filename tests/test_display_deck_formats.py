@@ -145,7 +145,7 @@ def _run(rel_path: str) -> dict:
             "function () {};this.send = function () {};this.readyState = 3;}"
             "</script></head>", 1)
         theme = json.loads(
-            (ROOT / "themes/freeform/slides.json").read_text())
+            (ROOT / "themes/template.json").read_text())
         boot = ("<script>window.__realTheme = " + json.dumps(theme) + ";"
                 + DRIVER + "__drive(" + json.dumps(SEQUENCE) + ");\n</script>")
         html = html.replace("</body>", boot + "</body>", 1)

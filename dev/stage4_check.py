@@ -22,7 +22,7 @@ from ui.tabs.theme_designer_tab import ThemeDesignerTab  # noqa: E402
 from ui.theme_kit import SplitEditor  # noqa: E402
 
 SHOTS = Path("dev/stage4_shots")
-BASE = json.loads(Path("themes/scripture/default.json").read_text())
+BASE = json.loads(Path("themes/template.json").read_text())
 
 
 def settle(ms=350):

@@ -46,7 +46,6 @@ Theme Designer.
 | `label` | string | prettified filename stem | Max 120. Human-facing theme name — this is the text every picker shows, and the Theme Designer's editable name field. Editing it never renames the file. Empty or absent falls back to the filename stem with `_`/`-` split into words and each word capitalised (`default_typewriter` → `Default Typewriter`). Duplicate labels stay legal; pickers add the ID in muted text to disambiguate. |
 | `description` | string | `""` | Max 500. Optional one-line blurb shown under the label in the Theme Designer's picker (truncated, never wrapped). |
 | `author` | string | `""` | Max 120. |
-| `kind` | enum | folder kind | `scripture` or `freeform`. The folder (or loader argument) is authoritative; a disagreeing value only warns. New themes must use the matching folder. |
 | `canvas` | object | see §2 | Design surface and background. |
 | `motion` | object | see §3.4 | Out/In ordering, transition ordering, overlap offset and sustain-while-cloaked policy. Unknown keys are noted and dropped. |
 | `containers` | array | `[{"id":"main","type":"none"}]` | 1–16 containers. An object map is repaired to an array. More than 16 are truncated. Duplicate IDs get an `_index` suffix. |
@@ -318,7 +317,6 @@ border visible. A container with no border width skips the track.
 | `type` | enum | `none` | What rides in the container: `verse`, `reference`, `translation`, `custom`, `none`. See §5.5. Easy to extend (image, video are reserved future values); never read the `id` to decide content. |
 | `slot` | string | `custom` | Only for `type: "custom"`. Named operator text slot; `^[a-zA-Z0-9_-]{1,32}$`. Two custom containers with the same slot share text. See §5.5. |
 | `show_verse_numbers` | boolean | `true` | Only for `type: "verse"`. The number itself is styled by `blocks.text.verse_num` (§6.4). |
-| `kind` | enum | theme kind | `scripture`, `freeform`, or `any`. **Authoring metadata only** (Designer grouping): it does not choose content, and the renderer never reads it. Kept in the file so round-trips do not lose it. |
 | `layer` | integer | `index * 10` | 0–100. Paint/render order. The shared group mat paints just below the lowest member (`.5` under it). |
 | `visible` | boolean | `true` | Hidden containers are not painted and are excluded from their group's box. Their type, text style and position stay in the file. |
 | `position` | object | `{anchor:"center"}` | Anchor, offsets, and the optional pin model. See §5.1. |
@@ -350,9 +348,8 @@ an integer percent `0`-`100` with `%`. `visible` absent means `true`
 | `group_padding_px` | length | `24` | 0–200 px. Only used when `group_padding` is on. |
 | `blocks` | object | `{}` | Exactly one text block plus the body layout: `{"text": {...}, "body": {...}}`. See §6. Missing `body` and `text` are injected with defaults; any other block id is an old-format error. |
 
-`type` is the only field that decides what a container shows. `kind`
-(container) and `kind` (theme) are authoring metadata and are deliberately not
-reused for it.
+`type` is the only field that decides what a container shows. No container or
+theme `kind`, `mode`, `slides`, `scripture`, or `freeform` type key is stored.
 
 **Where the Designer edits these.** `blocks.text` is the Stage bar's text
 panel (permanently beside the canvas, for the selected container).
@@ -957,13 +954,11 @@ omits keeps the default.
 | `vertical_align` | — | `top` |
 | `margin_right` | — | `0.15em` |
 
-The bundled starter set (round 7): `scripture/default` (verse root, reference
-tied below, translation tied below that, group-aligned, no shared mat),
-`scripture/lower_third` (grouped with a shared translucent mat and padding),
-`freeform/slides` (one centred custom container, `slot: "custom"`), and
-`freeform/slides_grouped` (two custom slots under one mat). The pre-round-7
-default is kept beside the new one as `themes/scripture/default.json.bak`; the
-loader only scans `*.json`, so it is never listed or loaded.
+Only one bundled theme exists: `themes/template.json`, a minimal custom
+container canvas. New themes are created by copying that template. Scripture
+vs freeform is derived at runtime, not stored: `classify()` returns
+`scripture` iff any container `type` is `verse`, `reference`, or `translation`;
+everything else, including `custom`, `none`, and empty, is `freeform`.
 
 ## 7. Shared files (`themes/_shared/`)
 
@@ -996,7 +991,7 @@ Rules:
 
 ## 8. Validation and resolution
 
-`normalize_theme(raw, kind=None, name=None)` returns `(resolved, report)` and
+`normalize_theme(raw, name=None)` returns `(resolved, report)` and
 never mutates the input.
 
 1. If `schema_version` is absent or `1`, `core.theme_migrate.migrate_v1_to_v2`
@@ -1043,16 +1038,12 @@ typed container per content. `schema_version` stays `2`: the discriminator is
 the container's `blocks`, so a version bump would invalidate every valid file
 for no gain.
 
-`themes/scripture/default.json.bak` is the pre-round-7 default kept for
-reference. It is not a theme: the loader scans `*.json` only, so it is never
-listed, loaded, or offered in a picker.
-
 ## 9. Lite and Theme Designer checklist
 
 - Persist and round-trip the **raw** theme document. The resolved document
   drops unknown keys and unreferenced animation definitions.
-- Write `schema_version: 2` and put the file in the folder matching `kind`
-  (`themes/scripture/` or `themes/freeform/`).
+- Write `schema_version: 2`; put the `*.json` file under `themes/` (not
+  `themes/_shared/`); no `kind` key.
 - Treat `core/theme_schema.py` as the validator. Do not reimplement defaults or
   ranges in the UI; call `normalize_theme` and display its `ThemeReport`
   warnings/notes.

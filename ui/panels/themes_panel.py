@@ -186,7 +186,7 @@ class OutputColumn(QWidget):
 
     def __init__(self, output_id: str, show_remove: bool = False, *,
                  theme_kind=None, setting_prefix: str = "display.output",
-                 default_theme: str = "default", title: str | None = None,
+                 default_theme: str = "template", title: str | None = None,
                  parent=None):
         super().__init__(parent)
         from core.theme_loader import SCRIPTURE
@@ -413,7 +413,7 @@ class ThemesPanel(QWidget):
 
     def __init__(self, parent=None, *, output_ids=("1",),
                  theme_kind=None, setting_prefix: str = "display.output",
-                 default_theme: str = "default",
+                 default_theme: str = "template",
                  main_label: str = "Main", tab_key: str | None = None,
                  allow_add_remove: bool = False):
         super().__init__(parent)

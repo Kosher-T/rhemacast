@@ -119,7 +119,15 @@ def _theme(*, height=150, max_height=300, autosize=True, order=None,
 
 
 def _old_theme():
-    return json.loads((ROOT / "themes/scripture/default.json").read_text())
+    data = json.loads((ROOT / "themes/template.json").read_text())
+    data.pop("kind", None)
+    def cont(cid, kind):
+        return {"id": cid, "label": cid, "type": kind, "visible": True,
+                "layer": 0, "position": {"mode": "canvas",
+                "anchor": "top_left", "canvas": {"x": 0, "y": 0}},
+                "width": 400, "height": 150, "blocks": {"text": {}, "body": {}}}
+    data["containers"] = [cont("c1", "verse"), cont("c2", "reference")]
+    return data
 
 
 def _text(n):
