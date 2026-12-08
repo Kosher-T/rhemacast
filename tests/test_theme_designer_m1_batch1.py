@@ -237,9 +237,10 @@ def test_container_selection_drives_animation_panel(designer):
     props = designer._properties_panel
     panel = designer._animations_panel
 
-    # The sidebar offers Canvas and Container only.
+    # The sidebar offers Canvas, Container and Group (D2 group styles);
+    # there is still no Blocks page.
     assert [option.value for option in props._pages._options] == [
-        "canvas", "container"]
+        "canvas", "container", "group"]
     assert designer._workspace.findChild(BlockTabBar) is None
 
     for index, container_id in enumerate(designer._container_ids()):
