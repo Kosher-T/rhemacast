@@ -1,0 +1,110 @@
+
+Enumerated panel leaves: 44
+- autosize
+- backdrop_filter
+- background
+- blocks.text.autosize
+- blocks.text.autosize_order
+- blocks.text.color
+- blocks.text.direction
+- blocks.text.font_family
+- blocks.text.letter_spacing
+- blocks.text.line_height
+- blocks.text.margin_bottom
+- blocks.text.margin_left
+- blocks.text.margin_right
+- blocks.text.margin_top
+- blocks.text.max_lines
+- blocks.text.min_size
+- blocks.text.padding_bottom
+- blocks.text.padding_left
+- blocks.text.padding_right
+- blocks.text.padding_top
+- blocks.text.size
+- blocks.text.style_chips
+- blocks.text.text_align
+- blocks.text.text_decoration
+- blocks.text.text_outline
+- blocks.text.text_shadow
+- blocks.text.transform_chips
+- blocks.text.weight
+- blocks.text.word_spacing
+- border
+- border_padding
+- border_radius
+- border_shadow
+- box_shadow
+- container_background
+- grow_order
+- height
+- layer
+- max_height
+- max_width
+- opacity
+- overflow
+- visible
+- width
+
+Payload kinds: verse, reference, translation, custom, none
+
+Renderer matrix: custom c1 with every safe probe value set
+param | scripture-theme result | freeform-theme result | same?
+rect.x | 0 | 0 | same
+rect.y | 0 | 0 | same
+rect.w | 412 | 412 | same
+rect.h | 214 | 214 | same
+multi | True | True | same
+container.width | 412px | 412px | same
+container.height | 214px | 214px | same
+container.left | 0px | 0px | same
+container.top | 0px | 0px | same
+container.padding-top | 0px | 0px | same
+container.padding-right | 0px | 0px | same
+container.padding-bottom | 0px | 0px | same
+container.padding-left | 0px | 0px | same
+container.border-top-width | 0px | 0px | same
+container.border-right-width | 0px | 0px | same
+container.border-bottom-width | 0px | 0px | same
+container.border-left-width | 0px | 0px | same
+container.border-top-color | rgb(0, 0, 0) | rgb(0, 0, 0) | same
+container.border-top-style | none | none | same
+container.background-color | rgb(18, 52, 86) | rgb(18, 52, 86) | same
+container.background-image | none | none | same
+container.box-shadow | rgba(0, 0, 0, 0.4) 0px 2px 4px 0px | rgba(0, 0, 0, 0.4) 0px 2px 4px 0px | same
+container.backdrop-filter | blur(2px) | blur(2px) | same
+container.opacity | 0.73 | 0.73 | same
+container.z-index | 4 | 4 | same
+container.overflow | hidden | hidden | same
+container.display | flex | flex | same
+container.flex-direction | column | column | same
+container.align-items | stretch | stretch | same
+container.justify-content | flow-start | flow-start | same
+container.row-gap | normal | normal | same
+text.font-family | sans-serif | sans-serif | same
+text.font-size | 37px | 37px | same
+text.font-weight | 800 | 800 | same
+text.font-style | italic | italic | same
+text.color | rgb(18, 58, 188) | rgb(18, 58, 188) | same
+text.line-height | 53.65px | 53.65px | same
+text.letter-spacing | 3.7px | 3.7px | same
+text.word-spacing | 7.4px | 7.4px | same
+text.text-shadow | rgb(0, 0, 0) 0px 1px 2px | rgb(0, 0, 0) 0px 1px 2px | same
+text.text-transform | uppercase | uppercase | same
+text.text-decoration-line | underline | underline | same
+text.text-align | right | right | same
+text.direction | rtl | rtl | same
+text.margin-top | 0px | 0px | same
+text.margin-right | 0px | 0px | same
+text.margin-bottom | 0px | 0px | same
+text.margin-left | 0px | 0px | same
+text.padding-top | 0px | 0px | same
+text.padding-right | 0px | 0px | same
+text.padding-bottom | 0px | 0px | same
+text.padding-left | 0px | 0px | same
+text.-webkit-text-stroke | 0px rgb(18, 58, 188) | 0px rgb(18, 58, 188) | same
+text.paint-order | normal | normal | same
+text.max-lines |  |  | same
+
+Summary: 55/55 same; 0 differ
+Renderer-structure observation: scripture case has verse + reference + translation + custom; custom case has customs. Both multi-container here.
+`not confirmed`: Qt panel/overlay half; stored-parameter renderer mapping for leaves not exposed to the shared renderer; run the S12 Qt test matrix.

@@ -135,7 +135,7 @@ window.__run = async function () {
 
 def custom_container(index: int = 1, slot: str = "custom") -> dict:
     return {"id": f"c{index}", "label": f"c{index}", "type": "custom",
-            "kind": None, "slot": slot, "visible": True, "layer": 0,
+            "slot": slot, "visible": True, "layer": 0,
             "position": {"mode": "canvas", "anchor": "top_left",
                          "canvas": {"x": 0, "y": 0}},
             "width": 400, "height": 150,
@@ -159,19 +159,18 @@ def apply_probe(container: dict) -> dict:
 def theme_kind(kind: str, *, scripture_payloads: bool,
                custom_only: bool = False) -> dict:
     target = apply_probe(custom_container(1))
-    target["kind"] = kind
     containers = [target]
     if custom_only:
-        containers.append(custom_container(2, slot="custom_2") | {"kind": kind})
+        containers.append(custom_container(2, slot="custom_2"))
     elif scripture_payloads:
         for cid, kind_name in (("c2", "verse"), ("c3", "reference"),
                                ("c4", "translation")):
             extra = custom_container(int(cid[1]))
-            extra["id"] = cid; extra["type"] = kind_name; extra["kind"] = kind
-            extra["slot"] = None
+            extra["id"] = cid; extra["type"] = kind_name
+            extra.pop("slot", None)
             extra.pop("slot", None)
             containers.append(extra)
-    return {"schema_version": 2, "kind": kind, "name": f"matrix_{kind}",
+    return {"schema_version": 2, "name": f"matrix_{kind}",
             "label": f"matrix_{kind}", "canvas": {"width": 800, "height": 600},
             "groups": {}, "containers": containers}
 
