@@ -1820,3 +1820,151 @@ tab and stopped in `closeEvent`.
 not part of this queue (`ui/widgets/theme_designer/property_editor.py:3437`,
 `NameError: name 'path' is not defined`) landed in the tree during the run
 and fails the file before it reaches Chrome. See the report.
+
+
+## S12 findings
+
+### Root cause scan: scripture vs freeform
+
+Confirmed `SCHEMA_VERSION=2`. Confirmed `SCRIPTURE="scripture"`,
+`FREEFORM="freeform"`, `KINDS=("scripture","freeform")`. **Theme `kind` is
+stored, but it is not a container type.** Container payloads are exactly
+`CONTENT_TYPES=("verse","reference","translation","custom","none")`
+(`core/theme_schema.py:64-68`, panel `CONTENT_TYPES`). Container `kind`
+(`scripture`/`freeform`/`any`) is normalized but renderer-inert. Content
+payload determines routing; it does not change which container or text
+parameters the panel exposes.
+
+User data check: repo `themes/` only; `~/.config/rhemacast`,
+`~/.local/share/rhemacast`, `~/.rhemacast`, and `windows_update/` user theme
+folders not found. Do not delete anything outside repo `themes/`. Existing
+dirty workspace files are not S12 inputs.
+
+#### Branch table
+
+| Location | What it branches on | What differs between the two paths |
+|---|---|---|
+| `core/theme_loader.py:41-42,90-98,330-425,512-528,677-690` | `_kind_for_path`, `kind`, `_paths`, `get_themes_by_kind`, `get_theme_kind`, `DEFAULT_THEME_FOR_KIND`, `slide_title_visible`, `slide_display_ref` | `scripture` folder vs `freeform` folder; per-kind listing/fallback (`default` vs `slides`); scripture vs slide payload source; `slide.show_title`. No other renderer parameter split. |
+| `core/theme_schema.py:48,71-72,286-293,2369-2498` | `kind`, `BLOCK_IDS`, `_kind`, `_theme_kind`, `slide`, `motion` | `kind` validated `scripture`/`freeform`; `slide.show_title`; `motion`; folder disagreement warning. `BLOCK_IDS` both kinds `body`,`text`. Freeform `title`/`reference` alias code remains but v2 `BLOCK_IDS` has no `title`. |
+| `core/theme_migrate.py:23-24,185-218,396,427,466,476-571` | `kind`, legacy `title`, `_apply_freeform_title`, `slide`, `motion` | V1 only: freeform title handling; validate kind; `slide`; `motion`. No runtime freeform renderer branch. |
+| `core/theme_catalog.py` + `ui/panels/themes_panel.py:184-492` + `ui/panels/deck_list_panel.py:236-246` | `kind`, `_theme_kind`, `theme_kind`, `setting_prefix`, output ids | Scripture picker `scripture` `display.output*`; freeform/deck picker `freeform` `display.slides_output*`; defaults `default`/`slides`. Separate lists today; classification for UI listing only in S12. |
+| `ui/panels/schedule_panel.py` | `get_theme_kind`, `kind`, `item_type`, `is_slide`, output ids | Schedule lists group scripture/freeform; slides vs verses; schedule can mix. Not renderer branching. |
+| `ui/tabs/presentation_tab.py:465-505`, `_apply_slide_display` | `content==verse/slide/other`, `kind`, `slots`, `slide_format`, `deck_id`, `fallback`, output ids | Slide payload vs verse payload; `kind="freeform"` vs `kind="scripture"`; slide `slots`, `slide_format`, `deck_id`. Same renderer receives both. |
+| `ui/tabs/slides_tab.py:291-335`, `_build_payload`, `_payload_for_display` | `is_slide`, `kind`, `content`, `slots`, `slide_format`, `deck_id`, per-kind theme maps | `is_slide` chooses `kind`, `content`, `slide_format`, `fallback`, `theme`. Custom text comes through slots; same pipeline. |
+| `ui/widgets/theme_preview.py`, `ui/widgets/theme_designer/*`, `ui/widgets/lite_designer/*` | `_kind`, `kind`, `FREEFORM`, `SCRIPTURE`, `BLOCK_IDS`, `CONTENT_TYPES`, `slot`, `_add_slide_options`, `_add_block_bar`, `_sync_type_rows`, `_sync_text_type_rows`, `_refresh_autosize` | Payload pills uniform for custom/verse/reference/translation; `none` hides text; verse-only verse numbers; `_add_slide_options` shown only `kind==freeform`; `_add_block_bar` title alias dead for v2; `_kind` slide options. Not per-payload renderer parameter hiding. |
+| `core/display_state.py`, `core/motion_state.py`, `core/outputs.py`, `core/output_router.py`, `core/slide_parser.py`, `core/slide_service.py`, `core/schedule_model.py` | `kind`, `content`, `item_type`, `is_slide`, `slides`, `format`, `motion`, `deck_steps`, output ids | Payload/motion routing and schedule source; scripture pair uses `kind==scripture`; deck `motion.deck_steps=instant`. No `kind==freeform` renderer choice; deck formatting differs by input shape, not theme kind. |
+| `display/display.js`, `ui/widgets/display_view.py` shared block | `_currentContainers.length`, `_contentType`, `_slotKey`, `_slotText`, `_contentFor`, `_makeContentEl`, `_renderDisplay`, `_renderMultiContainers`, `_renderMultiContainers`, `_applySplit`, `_applySplitLook`, `_layoutSplitUnits`, `_applyLook`, slides | **No `kind==scripture` / `kind==freeform`, `kind="scripture"`, `kind="freeform"`, `theme.kind`, `_currentKind==freeform`, `is_scripture`, `has_scripture`, `theme_type`, or `mode` split.** Actual `_applySplit`/`_applyLook` names not confirmed; shipped names are `_applySplitLook`, `_layoutSplitUnits`, `_runSplitAnimation`, `_renderMultiContainers`. |
+
+### Renderer findings
+
+* `applyTheme` `display/display.js:1009`, `ui/widgets/display_view.py:1294`
+  stores `_currentTheme`, `_currentContainers`, `_currentAllContainers`; no
+  `kind` test. `_renderDisplay` `display/display.js:4916`,
+  `ui/widgets/display_view.py:5201`. `handlePayload` `display/display.js:5172`,
+  `ui/widgets/display_view.py:5457`. `_currentKind` is payload kind for
+  motion, not `_kind`; `kind==scripture` is a *motion* pairing test at
+  `display/display.js:5299-5363`, not renderer type.
+* **Actual dispatch:** `_renderDisplay`, then if `_currentContainers.length>1`
+  `_renderMultiContainers`, else legacy `_renderDisplay` output +
+  `autoFitText`. Not `_renderMultiContainers`, scripture/freeform, or
+  container type.
+* **Single-panel caveat.** In single visible container mode,
+  `_renderDisplay` renders `data.text` into `.verse-text`, optional verse
+  numbers, `.verse-ref-text`, `.verse-ref-translation`; it does **not** call
+  `_contentFor`, `_slotKey`, `_slotText`, `_makeContentEl`, or
+  `_renderMultiContainers`. A `custom` in a one-custom theme reads
+  `data.text`, not `slots[slot]`; `none`, `custom`, `reference`, `translation`
+  do not change `data.text`. Two+ containers is required for per-type routing.
+* **Multi `_renderMultiContainers`.** `_resolveScene` `display/display.js:693`
+  receives all containers + `hidden` + groups; no `kind`. `_sceneRects` +
+  `_repositionAfterSize`. `_makeContentEl` `display/display.js:2335`; content
+  `verse` uses `renderInlineColors` + `.verse-num`, `reference`/`translation`/
+  `custom` use `textContent`, `none` no inner content. All `.verse-text`
+  output shares container + text styling. `_applyContainerPaint`.
+* **Fit.** `_fitPanelText` `display/display.js:1939`;
+  `_fitPanelTextGrow` `display/display.js:1784`;
+  `_fitPanelTextGrowCompute` `display/display.js:1880`;
+  `_panelFitTarget` `display/display.js:1681`; `_fitCache` `display.js:1698`;
+  `_clearFitCache`. Container type and theme `kind` are not cache keys or
+  gates. `_containerAutosizeOn`, `autosize`, `min_size`, `size`, `max_width`,
+  `max_height`, `autosize_order`, `grow_order`, `max_lines`, `_deckTextSize`
+  gate actual behavior, not `kind`.
+* **Transform + outline.** `_textTransformCss`, `_applyTextCase`,
+  `_applyMultiBlockOutlines`, `applyOutlineLayers`, `convertOutlineScope`,
+  `_applySplitLook`, `_layoutSplitUnits`. Container type not checked;
+  `_contentType=none` has no content. Split applies to `type=custom` when
+  animation split exists; outline applies to all `.verse-text`.
+* **Group + overlay.** `_nestedGroups`, `_paintGroupFrame`, `_paintGroupMat`,
+  `_repaintGroupFramesAfterFit`, `_unpaintedContainer`. Group membership
+  excludes `_currentEmpty`, hidden, blank non-`none`; `type=none` counts.
+  `reportGrownRects` emits rects + `empty`; `_sceneRects`. No content-type
+  filtering except `_contentIsEmpty`. `_group_scene` in Designer matches
+  renderer. S10 B4 evidence.
+
+### Content shape + adapters
+
+* Scripture payloads: `verses`, `text`, `ref`, `reference`, `translation`,
+  `book`, `chapter`, `verse`, `kind="scripture"`, `content="verse"`. Verse
+  reference `_payloadReference`. Bible DB `core/bible_service.py` returns
+  scripture fields; bible conversion `data/bible/bible_to_json.py`.
+* Freeform payloads: `slides`, `format`, `slide_format`, `deck`, `deck_id`,
+  `slots`, `kind="freeform"`, `content="slide"`. `core/slide_parser.py`
+  adapters: inline runs `[words (...)]`, `renderInlineColors`,
+  `_applySplit`, `_applySplitLook`, `_applyLook`, `_applyTextCase`,
+  `slide_format`, `_deckTextSize`, `_applySlideFormat`, `_renderMultiContainers`
+  output. Actual confirmed renderer name `_applySplitLook`, not `_applySplit`
+  or `_applyLook`. Freeform slot adapter `_slotText`, named `custom`, `custom_2`,
+  `lyrics`, `slides`, `slides_grouped`. 
+* Content shape differs only upstream; rendering target is always containers
+  with `blocks.text`, `blocks.body`, and payload `slots`. `custom` payload
+  kind vs `custom` container type are distinct.
+
+### All-caps reference and translation
+
+* Bundled `themes/scripture/default.json`, `themes/scripture/lower_third.json`
+  set reference/translation `blocks.text.text_transform="upper"`. There is no
+  all-caps field in the Bible importer `data/bible/bible_to_json.py`,
+  `core/bible_service.py`, or database loader; no import-time uppercasing
+  found. `_applyTextCase` `display/display.js:2320` applies `"upper"` at
+  render to reference/translation/custom content in `_makeContentEl`. 
+* `_textTransformCss` `display/display.js:2313` maps `upper` to CSS
+  `text-transform:uppercase`. `display/themes.css:189-233` has legacy
+  `#verse-ref-text { text-transform: uppercase; }` / `#verse-ref` reference
+  styling default `uppercase`; `applyTheme` can set `--rc-ref-text-transform`.
+  In v2 `_renderMultiContainers`, reference `.verse-text` receives inline
+  `textTransform` from `blocks.text` (chips), which can override inherited
+  CSS. But `_applyTextCase` has already transformed the actual string before
+  CSS; setting chips to Original prevents extra CSS transformation but cannot
+  recover original case if the source was already `_applyTextCase`-uppercased
+  because chips for Upper are the ones causing that. No code forces Uppercase
+  over an explicit `text_transform="original"` unless the legacy `#verse-ref`
+  path applies inherited uppercase and inline `none` on `#verse-ref-text`
+  inside it does not reset parent CSS. `applyTheme` `_renderDisplay` in v2
+  multi renders reference `.verse-text`, not `#verse-ref`. 
+* Source labelled applied at render, not import; report only, no change.
+
+### `tools/theme_param_matrix.py`
+
+Built. Enumerates `CONTAINER_SPECS`, `block_specs("text")`, `CONTENT_TYPES`,
+sets safe non-default probes, renders `custom` c1 inside a `scripture` theme
+with verse + reference + translation and inside a `freeform` theme with
+customs. Compares rect + printed container/text computed CSS. Output saved
+`docs/screenshots/s12/matrix_before.txt`. Container params enumerated include
+visible, layer, opacity, width, height, overflow, autosize, grow order, max
+width/height, container bg, border, fill, border pad/radius/shadow, shadow,
+backdrop, border padding/radius. Text params include every `_COMMON_BLOCK`
+row except removed `visible`, `opacity`, replaced `transform_chips`, etc.,
+plus `margin_*`, `padding_*`, min/autosize/order, `max_lines`, outline,
+shadow, transform, align, style, decoration, direction. `type`, payload kind,
+content preview slots, payload-only fields are not stored per-container
+params. 
+
+**Before matrix output:** `docs/screenshots/s12/matrix_before.txt`. No printed
+row currently differs in that renderer matrix. That confirms no `kind`-keyed
+styling in the renderer, but is not proof of parity for single-container
+routing, Qt panel binding, stored template differences, custom slots in
+custom-only rendering, or params with no safe probe. Qt half remains
+`not confirmed` until T1/T9.
+
+### S12 checklist status
+See `docs/WORK_QUEUE.md`. No product fixes in Item 1.

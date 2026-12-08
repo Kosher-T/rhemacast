@@ -8,11 +8,11 @@ rhemacast`, or `~/.rhemacast`. Pre-existing dirty work at branch start is not
 touched or committed.
 
 ## Item 1: investigate and prove the bug (no fixes yet)
-- [ ] Branch table: every scripture/freeform distinction, location, trigger, difference; print and commit.
-- [ ] Print top-level shape differences for one `themes/scripture/*` and one `themes/freeform/*` file.
-- [ ] Renderer analysis: freeform vs scripture fns; `_resolveScene`, grown rects, `_fitCache`, transform, outline, Max/Grow/Autosize.
+- [x] Branch table: every scripture/freeform distinction, location, trigger, difference; print and commit.
+- [x] Print top-level shape differences for one `themes/scripture/*` and one `themes/freeform/*` file.
+- [x] Renderer analysis: freeform vs scripture fns; `_resolveScene`, grown rects, `_fitCache`, transform, outline, Max/Grow/Autosize.
 - [ ] Build `tools/theme_param_matrix.py`; every container + text param, custom payload, with scripture payloads vs custom only, Chrome + Qt; print and save table.
-- [ ] All-caps reference and translation origin (bible.xml/database/renderer CSS/deck); report only.
+- [x] All-caps reference and translation origin (bible.xml/database/renderer CSS/deck); report only.
 - [ ] S12 findings in `docs/theme_designer_spec.md`; commit.
 
 ## Item 2: failing tests first
