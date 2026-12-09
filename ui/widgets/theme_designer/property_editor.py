@@ -1551,7 +1551,17 @@ class ThemePropertyEditor(QWidget):
 
     def _set_widget_value(self, widget: QWidget, spec: dict,
                           initial: Any) -> None:
-        """Load one bound widget without emitting a change."""
+        """Load one bound widget without emitting a change.
+
+        WHAT: show a stored value in its editor control.
+        WHY: keyed rebinds and page loads must not write the document back.
+        RULES: each spec kind has one conversion; emit=False on set_value.
+        INVARIANT: applying the same value twice gives the same control state
+        and emits no change signal.
+        PERF: one conversion and one setter call per widget; no rebuild.
+        SEE: tests/test_polish_autosize_characterization.py;
+        docs/POLISH_autosize_interaction.md.
+        """
         kind = spec["kind"]
         if kind == "style_chips":
             widget.set_value(list(initial or ()))

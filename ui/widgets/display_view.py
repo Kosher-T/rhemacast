@@ -2194,7 +2194,8 @@ function _smallestWidth(needAt, w0, wMax, target) {
 //        keep-ratio uses limit min(maxW/W, maxH/H), so equal width and max
 //        width cannot grow.
 // INVARIANT: the result is never smaller than nominal.
-// INTENDED: keep-ratio at the limit may still overflow (KOSHER DECIDES 4).
+// KOSHER-DECIDES: 4. keep-ratio at the limit may still overflow; see
+//       docs/POLISH_autosize_interaction.md. Left untouched.
 // SEE: docs/theme_file_reference.md:1125-1138;
 //       tests/test_polish_autosize_characterization.py::test_char_max_lines_and_keep_ratio_limits.
 function _growBox(order, W, H, maxW, maxH, needAt) {
@@ -2311,7 +2312,8 @@ function _fitPanelTextGrowCompute(el, c, h1, measure, nominal, minFont,
 //        separate switch and still runs when text autosize is off; max_lines
 //        skips growth and caps the font at the authored size.
 // INVARIANT: a block with no text or no usable target does nothing.
-// INTENDED: two independent autosize switches (KOSHER DECIDES 1).
+// KOSHER-DECIDES: 1. Two independent autosize switches; see
+//       docs/POLISH_autosize_interaction.md. Left untouched.
 // SEE: docs/theme_file_reference.md:908,1140-1148; tests/test_s7b_min_model.py;
 //       tests/test_polish_autosize_characterization.py::test_char_font_autosize_off_keeps_nominal_font,
 //       ::test_char_font_only_shrinks_when_container_autosize_off.
