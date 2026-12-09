@@ -3237,7 +3237,8 @@ class ThemePropertyEditor(QWidget):
         PERF: lazy build on first switch-on; one pass over bound widgets.
         SEE: docs/PANEL_ORGANIZATION.md:623-625;
         tests/test_s8_live_state.py::test_t11_text_autosize_rows;
-        tests/test_s3b_autosize_order.py.
+        tests/test_s3b_autosize_order.py;
+        tests/test_polish_autosize_characterization.py::test_char_panel_rows_hidden_when_text_autosize_off.
         """
         prefix = tuple(prefix)
         obj = self._get(prefix) if isinstance(self._get(prefix), dict) else {}
@@ -3599,7 +3600,10 @@ class ThemePropertyEditor(QWidget):
             #        writes autosize and min_size together, one undo step.
             # INVARIANT: an autosize-off edit never changes min_size.
             # INTENDED: tests/test_s7b_min_model.py pins both behaviors.
-            # SEE: tests/test_s7b_min_model.py; tests/test_s6a_clamping.py.
+            # SEE: tests/test_s7b_min_model.py; tests/test_s6a_clamping.py;
+            #       tests/test_polish_autosize_characterization.py::
+            #       test_char_panel_switch_on_captures_size_in_one_revision,
+            #       ::test_char_panel_clamp_only_while_on.
             if (self._page() == "text" and leaf in ("size", "min_size")
                     and len(path) >= 3
                     and bool(self._get(tuple(path[:-1]) + ("autosize",)))):

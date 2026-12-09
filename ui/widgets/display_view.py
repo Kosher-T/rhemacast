@@ -1994,7 +1994,8 @@ function _panelFitTarget(el) {
 // RULES: absent key means off; booleans are used as-is; string "true" is accepted.
 // INVARIANT: no inference from max_width or max_height; no file rewrite.
 // INTENDED: S7a growth ignores text Autosize (tests/test_s7a_growth_overlay.py).
-// SEE: docs/theme_file_reference.md:1118; tests/test_s4a2_old_file_guard.py.
+// SEE: docs/theme_file_reference.md:1118; tests/test_s4a2_old_file_guard.py;
+//       tests/test_polish_autosize_characterization.py::test_char_container_growth_is_independent.
 function _containerAutosizeOn(c) {
     // S6b: container autosize is an explicit key. Absent means OFF. No
     // effective-from-max inference. (_effectiveContainerAutosize removed.)
@@ -2067,7 +2068,8 @@ function _nominalLength(value, extent) {
 //        render stays grown, so one refit cannot reset another box.
 // INVARIANT: the same grown sizes give the same scene rects.
 // PERF: one scene resolve per changed box, and zero work while idle.
-// SEE: docs/theme_file_reference.md:595,1125; tests/test_s4a2_pin_invariance.py.
+// SEE: docs/theme_file_reference.md:595,1125; tests/test_s4a2_pin_invariance.py;
+//       tests/test_polish_autosize_characterization.py::test_char_growth_never_mutates_theme.
 function _repositionAfterSize(c, newW, newH) {
     // S9: the grown rect is a real container size on both axes, so the scene
     // pass places it with the same anchor/tie rules as a manual resize (the
@@ -2124,7 +2126,8 @@ function _grownMatches(c, w, h) {
 //        orders, textAutosize, transform and underline; cleared on theme change.
 // INVARIANT: a cache hit re-applies the cached font and rect; no file change.
 // PERF: one keyed lookup; bounded 12-probe searches only on a miss; zero idle work.
-// SEE: tests/test_s4a2_fit_cache.py; tests/test_s4a1_height_growth.py.
+// SEE: tests/test_s4a2_fit_cache.py; tests/test_s4a1_height_growth.py;
+//       tests/test_polish_autosize_characterization.py::test_char_fit_cache_does_no_repeat_work.
 function _fitPanelTextGrow(el, c, t, h1, measure, canvasW, canvasH, minPx,
                            maxPx, maxH, textAutosize) {
     // S9: cached result; the key is the nominal box and both limits, never the
@@ -2192,7 +2195,8 @@ function _smallestWidth(needAt, w0, wMax, target) {
 //        width cannot grow.
 // INVARIANT: the result is never smaller than nominal.
 // INTENDED: keep-ratio at the limit may still overflow (KOSHER DECIDES 4).
-// SEE: docs/theme_file_reference.md:1125-1138.
+// SEE: docs/theme_file_reference.md:1125-1138;
+//       tests/test_polish_autosize_characterization.py::test_char_max_lines_and_keep_ratio_limits.
 function _growBox(order, W, H, maxW, maxH, needAt) {
     // S9 model: nominal W/H never change; only the resolved rect grows.
     const clampH = function (value) {
@@ -2240,7 +2244,8 @@ function _growBox(order, W, H, maxW, maxH, needAt) {
 //        the font stays nominal and only the box grows.
 // INVARIANT: stored values never change; the same key gives the same result.
 // PERF: bounded searches, counted in window._rcFitSearchCount for tests.
-// SEE: tests/test_s7a_growth_overlay.py; tests/test_s4a1_height_growth.py.
+// SEE: tests/test_s7a_growth_overlay.py; tests/test_s4a1_height_growth.py;
+//       tests/test_polish_autosize_characterization.py::test_char_resize_order_exact_numbers.
 function _fitPanelTextGrowCompute(el, c, h1, measure, nominal, minFont,
                                   order, limits, nominalW, nominalH,
                                   textAutosize) {
@@ -2307,7 +2312,9 @@ function _fitPanelTextGrowCompute(el, c, h1, measure, nominal, minFont,
 //        skips growth and caps the font at the authored size.
 // INVARIANT: a block with no text or no usable target does nothing.
 // INTENDED: two independent autosize switches (KOSHER DECIDES 1).
-// SEE: docs/theme_file_reference.md:908,1140-1148; tests/test_s7b_min_model.py.
+// SEE: docs/theme_file_reference.md:908,1140-1148; tests/test_s7b_min_model.py;
+//       tests/test_polish_autosize_characterization.py::test_char_font_autosize_off_keeps_nominal_font,
+//       ::test_char_font_only_shrinks_when_container_autosize_off.
 function _fitPanelText(el, c) {
     // §4.2: every panel owns its own autosize. Without this the text renders
     // at the authored size and overflow hides it (a 76px verse measured 1067px

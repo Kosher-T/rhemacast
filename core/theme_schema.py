@@ -1861,7 +1861,8 @@ def _validate_block(block_id: str, raw: Any, *, path: str,
     # RULES: applies only when autosize is explicitly true; the file is not
     #        rewritten, only the normalized value changes.
     # INVARIANT: size is untouched when autosize is off or absent.
-    # SEE: tests/test_s7b_min_model.py::test_schema_clamps_only_when_autosize_on.
+    # SEE: tests/test_s7b_min_model.py::test_schema_clamps_only_when_autosize_on;
+    #       tests/test_polish_autosize_characterization.py::test_char_schema_defaults_and_clamp.
     _size_px = parse_length(out.get("size"))
     _min_px = parse_length(out.get("min_size"))
     _autosize_on = raw.get("autosize", out.get("autosize"))
