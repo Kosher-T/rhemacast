@@ -1,7 +1,0 @@
-PEAK RSS KiB self: 97868 children: 218508
-.......This plugin does not support propagateSizeHints()
-.This plugin does not support propagateSizeHints()
-.This plugin does not support propagateSizeHints()
-.This plugin does not support propagateSizeHints()
-..
-12 passed in 2.06s

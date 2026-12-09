@@ -1,0 +1,8 @@
+JS target functions 14 missing WHAT []
+PY target functions 5 missing WHAT []
+INTENT NOT CONFIRMED: 0
+KOSHER-DECIDES: 4
+INTENDED: 3
+INVARIANT: 38
+PERF: 19
+SEE: 32

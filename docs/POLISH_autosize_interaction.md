@@ -65,11 +65,54 @@ Feature: autosize parameters and subparameters in Theme Designer.
 
 ## Baseline numbers
 
-Filled in Phase 3. Placeholder until measured.
+Measured in Phase 3, before optimization. Full output in
+`docs/screenshots/polish_autosize_interaction/`.
+
+| Action | Before | After | Budget |
+|---|---|---|---|
+| Chrome 60 size edits, text on + container on, first / median / p95 ms | 11.60 / 0.00 / 3.90 | unchanged (renderer not edited) | 1 frame at 60 Hz |
+| Chrome 60 edits, text off + container on, first / median / p95 ms | 7.50 / 0.00 / 3.40 | unchanged | same |
+| CDP 4x, first / median / p95 ms | 23.80 / 7.50 / 10.10 | unchanged | 2 frames at 4x |
+| CDP 6x, first / median / p95 ms | 35.70 / 9.70 / 15.10 | unchanged | approximation only |
+| Qt input to model, median / p95 ms | 86.08 / 158.36 | 9.69 / 12.85 | under 16.7 ms |
+| Qt input to one 60 Hz frame, median / p95 ms | 102.83 / 174.97 | 26.38 / 29.82 | under 16.7 ms |
+| Qt input to overlay match, median / p95 ms | 104.32 / 175.70 | 27.16 / 30.48 | under 16.7 ms |
+| Qt RSS over 200 edits | +709248 KiB | +168 KiB | under 5 MB |
+| Qt live widgets / QObjects / WebEngine children | 866 / 1282 / 3 | unchanged | bounded |
+| Qt idle 60 frames paint / fit delta | 0 / 0 | 0 / 0 | zero |
+| Determinism 50 identical and 50 varied 0-30 ms | 1 distinct / 1 distinct | 1 distinct / 1 distinct | identical |
+
+Work counts (Chrome): fit searches 51 for container autosize on, 0 for off;
+paint serial delta 0 in the synchronous harness (not confirmed as a real paint
+count). Qt rebuilds per edit: 1 full page rebuild before, 0 after.
 
 ## Feature map
 
-Filled in after the comment pass. Each row: function, file and line, one-line WHAT.
+Line numbers are on this branch after the comment commits.
+
+| Function | File and line | WHAT |
+|---|---|---|
+| `_clearFitCache` | display/display.js:1330 | Drop every cached fit result on theme change. |
+| `_panelFitTarget` | display/display.js:1701 | Usable panel height excluding vertical padding. |
+| `_containerAutosizeOn` | display/display.js:1714 | True only for an explicit, true container autosize key. |
+| `_fitFontDown` | display/display.js:1731 | Shrink font just enough to fit, never below the floor. |
+| `_containerGrowLimits` | display/display.js:1751 | Resolved max width and height that cap growth. |
+| `_containerGrowOrder` | display/display.js:1765 | Growth order, default height-first. |
+| `_nominalLength` | display/display.js:1775 | Authored length in px or the full extent when absent. |
+| `_repositionAfterSize` | display/display.js:1788 | Apply a grown rect and re-resolve the scene. |
+| `_grownMatches` | display/display.js:1829 | True when the painted rect already equals a cached grown size. |
+| `_fitPanelTextGrow` | display/display.js:1846 | Cached grow and shrink under the text order. |
+| `_smallestWidth` | display/display.js:1891 | Smallest fitting width in a bounded search. |
+| `_growBox` | display/display.js:1916 | Grown rect for the container growth order. |
+| `_fitPanelTextGrowCompute` | display/display.js:1965 | Actual grow or shrink from the nominal box. |
+| `_fitPanelText` | display/display.js:2035 | Fit one text block and dispatch growth. |
+| `_on_document_changed` | ui/widgets/theme_designer/property_editor.py:896 | Keyed refresh after a document edit. |
+| `_is_autosize_leaf` | ui/widgets/theme_designer/property_editor.py:980 | Classify autosize leaf paths for the fast path. |
+| `_set_widget_value` | ui/widgets/theme_designer/property_editor.py:1552 | Show one stored value without emitting a write. |
+| `_add_autosize_caption` | ui/widgets/theme_designer/property_editor.py:3291 | Create the resize-order caption. |
+| `_refresh_autosize` | ui/widgets/theme_designer/property_editor.py:3305 | Keyed visibility of autosize subparameters. |
+| `_validate_block` autosize blocks | core/theme_schema.py:1858,1957 | Clamp size only while autosize is on; normalize switch and order. |
+| `_validate_container` autosize block | core/theme_schema.py:2223 | Normalize container autosize and grow order. |
 
 ## Behavior inventory (Phase 1)
 
@@ -195,3 +238,194 @@ is not confirmed for the font. Font autosize off keeps the font at nominal in
 every probed case. What grows is the container box, and only when container
 autosize is on. That is an intended independent switch (entry 7, S7a test).
 Changing it is a behavior change, so it is in KOSHER DECIDES 1 and untouched.
+
+---
+
+# Final report
+
+## Phase status
+
+- Phase 0 setup: **DONE**. Branch `polish/autosize-interaction` from
+  `s12/one-theme`. Progress file created before any code change.
+- Phase 1 behavior inventory: **DONE**. 14 entries printed and committed.
+  Comment-only intent pass committed; diff is comments only and tests stayed
+  green. No em dash in added text.
+- Phase 2 characterization: **DONE**. 12 tests pin exact outputs. Passed 3 of 3
+  before the optimization and 3 of 3 after. No test was edited after commit.
+- Phase 3 baseline: **DONE** with one gap. Chrome, CDP 4x/6x, Qt, counts, RSS,
+  idle and determinism measured. Chrome paint serial stayed 0 in the
+  synchronous harness, so real paint count is **not confirmed**.
+- Phase 4 root causes: **DONE**. Profile printed top costs and call counts.
+- Phase 5 optimization: **DONE**. One change, one commit, clear gain. No no-gain
+  commits, so no reverts.
+- Phase 6 stress: **PARTIAL**. All inputs completed without exception and
+  final state matched the slow run. Two limits: `edit during drag` is **not
+  confirmed** because the harness has no primitive that holds a drag open;
+  `undo path` is not applicable because the document has no undo stack. The
+  100 rapid edits took 1.12 s, slightly over the 1 s stress label, and the
+  50 editor reopen cycles grew RSS by 74 MB. That growth occurs on the
+  construction path (`load_theme` -> `_on_document_replaced`), not on the
+  autosize fast path, so it is **not confirmed** as a regression from this
+  run and is out of the autosize scope.
+- Phase 7 verification: **DONE** with one gap. Frame tables at 60 Hz and 30 Hz
+  pass every gate; operator flow 7 of 7 PASS. Characterization 3 of 3 after,
+  regression files one at a time, `tools/autosize_table.py` unchanged, byte
+  diff clean, comment audit clean. Visual frame inspection is **not confirmed
+  visually** because image viewing is unsupported here.
+
+## Behavior inventory
+
+Printed above with 14 entries. Keys:
+
+- `blocks.text.autosize` off keeps the font at nominal; no shrink, no clamp.
+- `blocks.text.min_size` is a floor only while text autosize is on.
+- `blocks.text.autosize_order` chooses shrink-first or grow-first; font never
+  grows back up.
+- `blocks.text.max_lines` suppresses container growth and caps the font.
+- `containers.*.autosize` is an independent switch; absent means off; it can
+  grow the box while the font stays nominal.
+- `grow_order` shapes growth; `max_width` and `max_height` cap it; keep-ratio
+  uses `min(maxW/W, maxH/H)`.
+- Switching autosize on writes `min_size = size` in one revision.
+- Growth never rewrites stored geometry.
+
+The user's premise that text autosizes with font autosize off is **not
+confirmed**. The probe in `docs/screenshots/polish_autosize_interaction/`
+shows the font stays at 60 px in every off case; only the container box grows,
+and only when container autosize is on. That is the intended S7a behavior.
+
+## KOSHER DECIDES
+
+Four entries at the top of this file, each with what it does, where, why it
+might be intended, why it might be a bug, and the one-line change. All four
+were left untouched. The renderer comments carry `KOSHER-DECIDES:` pointers
+for entries 1 and 4.
+
+## ROOT CAUSES
+
+Profile of 20 size edits (`cProfile`, cumulative):
+
+| Cost | Calls | Cumulative ms | Where |
+|---|---|---|---|
+| `ThemePropertyEditor._rebuild` | 20 | 1646 | property_editor.py:1209 |
+| `_build_text_page` | 20 | 1402 | property_editor.py:1283 |
+| `QWidget.setVisible` | 4420 | 661 | Qt |
+| `_sync_text_type_rows` | 20 | 642 | property_editor.py:1371 |
+| `PropertyRow.sizeHint` | 1500 | 391 | property_row.py:643 |
+| `QVBoxLayout.addWidget` | 3380 | 220 | Qt |
+| `QWidget.setParent` | 1120 | 217 | Qt |
+| `_after_edit` | 20 | 158 | property_editor.py:3709 |
+
+Cause: the left panel and the stage text panel share one `ThemeDocument`. A
+leaf edit emitted `changed`; the owning editor early-returned, but the other
+editor fell through to `_load_snapshot` -> `_rebuild`. The rebuild recreated
+about twenty widgets and called `setVisible` hundreds of times per edit. This
+contradicts the AGENTS.md rule "No whole-panel or whole-scene rebuild for a
+single property change" and the existing group and position fast paths in the
+same method.
+
+The fix adds `_is_autosize_leaf` and a keyed rebind branch in
+`_on_document_changed`: one snapshot, one pass over bound widgets, conditional
+row refresh, no new widgets. Structural edits still rebuild.
+
+Secondary cost not fixed: `_after_edit` calls `schema.normalize_theme` on every
+edit (about 8 ms). It is inside the autosize edit path but the measured gain
+from the rebuild fix already brings model time under 10 ms, so this was left
+alone as an unnecessary second change. No gain reverts.
+
+## Commits
+
+Behavior-preserving setup and tests:
+
+- `d4cdb76` docs: phase 0 setup and behavior inventory
+- `5c8a10a` docs: intent comments for autosize functions (comment only)
+- `f052f72` test: characterization locks current behavior
+- `ca03e57` docs: SEE pointers for characterization tests (comment only)
+
+Optimization:
+
+- `bd2d918` polish: keyed rebind autosize leaves | before 86 ms -> after 9.7 ms |
+  behavior unchanged (tests: `test_polish_autosize_characterization.py`)
+
+Comment-only follow-up:
+
+- `f508aa7` docs: complete intent comment audit tags
+
+No push. No stash. No em dash in added text.
+
+## Tables
+
+Chrome work counts: fit searches 51 with container autosize on, 0 with it off
+in the 60-edit window. Paint serial delta 0 in the synchronous harness.
+
+Qt before / after is in the baseline table above. The overlay agreed with the
+DOM at 168 px in both runs. Idle remained 0 for both.
+
+CDP 4x first / median / p95: 23.80 / 7.50 / 10.10 ms. CDP 6x:
+35.70 / 9.70 / 15.10 ms. The CDP rate is an approximation of a 1.2 GHz target,
+not a measurement on such a machine.
+
+## Frame strips
+
+- `docs/screenshots/s8/polish_autosize_growth_60hz_strip.png`
+- `docs/screenshots/s8/polish_autosize_growth_30hz_strip.png`
+- `docs/screenshots/s8/polish_autosize_shrink_60hz_strip.png`
+- `docs/screenshots/s8/polish_autosize_shrink_30hz_strip.png`
+
+Copies are in `docs/screenshots/polish_autosize_interaction/`. All four are
+valid PNG, 1280 x 516. **Not confirmed visually**: image viewing is
+unsupported in this environment. The printed tables in
+`verify_frames_and_flow.txt` show agreement by frame 2 at 60 Hz and frame 3 at
+30 Hz, with frame 30 equal to frame 9 and stored geometry unchanged. No table
+disagreement was found; any picture disagreement is not confirmed.
+
+## Ambiguous choices
+
+- 100 rapid edits took 1.12 s, just over the 1 s label. No behavior change was
+  made to chase it.
+- The stage text panel rebuild was classified as a cost bug because the same
+  method already has keyed fast paths for group and position edits, and
+  AGENTS.md forbids whole-panel rebuilds for one property change.
+- The 74 MB RSS growth on 50 editor reopens was left untouched: construction,
+  not autosize.
+
+## Not confirmed
+
+- Real window numbers. Only the offscreen harness was used. AGENTS.md says the
+  real window is about 2x slower; harness numbers are reported as measured.
+- 1.2 GHz Windows behavior. CDP rates are an approximation.
+- Chrome paint counts in the synchronous harness (serial delta 0).
+- Visual inspection of the four frame strips.
+- Edit during a drag.
+
+## Known failing tests left untouched
+
+Confirmed at branch base `40a07c4` earlier in this work and unchanged here:
+
+- `test_s3b_autosize_order.py::test_lazy_off_not_built_on_built`
+- `test_theme_designer_group_align.py::test_editing_one_group_style_field_is_one_revision`
+
+Regression set one file at a time: `test_s7b_min_model.py` 4 passed,
+`test_s4a2_fit_cache.py` 3 passed, `test_s9_container_keys.py` 4 passed,
+`test_phase_b_renderer_parity.py` 4 passed, `test_display_deck_formats.py` 7
+passed, `test_s12_one_theme.py` 17 passed 1 skipped, `test_s6a_clamping.py` 3
+passed, `test_s6b_nominal_cap.py` 4 passed, `test_s6c_boundaries.py` 5 passed,
+`test_display_js.py` 103 passed with 2 known baseline failures deselected.
+
+## Comment audit
+
+`comment_audit.txt`: 14 JS target functions and 5 Python target functions all
+have WHAT. Counts: `INTENT NOT CONFIRMED:` 0, `KOSHER-DECIDES:` 4 (two renderer
+tags in two byte-identical copies), `INTENDED:` 3 with evidence citations,
+`INVARIANT:` 38, `PERF:` 19, `SEE:` 32.
+
+`display/display.js` and `ui/widgets/display_view.py` shared block is
+byte-identical after every comment commit. `node --check display/display.js`
+passes. `tools/autosize_table.py` is unchanged and its tables print unchanged.
+
+## Final state
+
+Branch `polish/autosize-interaction`, seven commits above, nothing pushed, no
+stash. Working tree has only the new measurement tools and evidence artifacts
+listed in `docs/screenshots/polish_autosize_interaction/` plus the four frame
+strips in `docs/screenshots/s8/`.

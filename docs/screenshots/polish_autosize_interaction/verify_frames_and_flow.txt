@@ -1,0 +1,119 @@
+This plugin does not support createPlatformVulkanInstance
+QVulkanInstance: Failed to initialize Vulkan
+This plugin does not support propagateSizeHints()
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+GPUInfo not initialized on GpuInfoUpdate
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+This plugin does not support propagateSizeHints()
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+This plugin does not support propagateSizeHints()
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+This plugin does not support propagateSizeHints()
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+This plugin does not support propagateSizeHints()
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+
+polish_autosize_growth @ 60 Hz   (polish_autosize_growth_60hz_strip.png)
+frame   stored  resolved   dom_h  overlay   font              color  over
+    0      150     150.0     300    300.0     60    rgb(17, 17, 17)  True
+    1      150     150.0     300    300.0     60    rgb(17, 17, 17)  True
+    2      150     150.0     300    300.0     60    rgb(17, 17, 17)  True
+    3      150     150.0     300    300.0     60    rgb(17, 17, 17)  True
+    4      150     150.0     300    300.0     60    rgb(17, 17, 17)  True
+    5      150     150.0     300    300.0     60    rgb(17, 17, 17)  True
+    6      150     150.0     300    300.0     60    rgb(17, 17, 17)  True
+    7      150     150.0     300    300.0     60    rgb(17, 17, 17)  True
+    8      150     150.0     300    300.0     60    rgb(17, 17, 17)  True
+    9      150     150.0     300    300.0     60    rgb(17, 17, 17)  True
+   30      150     150.0     300    300.0     60    rgb(17, 17, 17)  True
+PASS L1/L2 by frame 2 dom=overlay=settle
+PASS resolved == stored (nominal)
+PASS stored never changes
+PASS frame 30 == frame 9
+
+polish_autosize_shrink @ 60 Hz   (polish_autosize_shrink_60hz_strip.png)
+frame   stored  resolved   dom_h  overlay   font              color  over
+    0      150     150.0     150    150.0     60    rgb(17, 17, 17)  True
+    1      150     150.0     150    150.0     60    rgb(17, 17, 17)  True
+    2      150     150.0     150    150.0     60    rgb(17, 17, 17)  True
+    3      150     150.0     150    150.0     60    rgb(17, 17, 17)  True
+    4      150     150.0     150    150.0     60    rgb(17, 17, 17)  True
+    5      150     150.0     150    150.0     60    rgb(17, 17, 17)  True
+    6      150     150.0     150    150.0     60    rgb(17, 17, 17)  True
+    7      150     150.0     150    150.0     60    rgb(17, 17, 17)  True
+    8      150     150.0     150    150.0     60    rgb(17, 17, 17)  True
+    9      150     150.0     150    150.0     60    rgb(17, 17, 17)  True
+   30      150     150.0     150    150.0     60    rgb(17, 17, 17)  True
+PASS L1/L2 by frame 2 dom=overlay=settle
+PASS resolved == stored (nominal)
+PASS stored never changes
+PASS frame 30 == frame 9
+
+polish_autosize_growth @ 30 Hz   (polish_autosize_growth_30hz_strip.png)
+frame   stored  resolved   dom_h  overlay   font              color  over
+    0      150     150.0     300    300.0     60    rgb(17, 17, 17)  True
+    1      150     150.0     300    300.0     60    rgb(17, 17, 17)  True
+    2      150     150.0     300    300.0     60    rgb(17, 17, 17)  True
+    3      150     150.0     300    300.0     60    rgb(17, 17, 17)  True
+    4      150     150.0     300    300.0     60    rgb(17, 17, 17)  True
+    5      150     150.0     300    300.0     60    rgb(17, 17, 17)  True
+    6      150     150.0     300    300.0     60    rgb(17, 17, 17)  True
+    7      150     150.0     300    300.0     60    rgb(17, 17, 17)  True
+    8      150     150.0     300    300.0     60    rgb(17, 17, 17)  True
+    9      150     150.0     300    300.0     60    rgb(17, 17, 17)  True
+   30      150     150.0     300    300.0     60    rgb(17, 17, 17)  True
+PASS L1/L2 by frame 3 dom=overlay=settle
+PASS resolved == stored (nominal)
+PASS stored never changes
+PASS frame 30 == frame 9
+
+polish_autosize_shrink @ 30 Hz   (polish_autosize_shrink_30hz_strip.png)
+frame   stored  resolved   dom_h  overlay   font              color  over
+    0      150     150.0     150    150.0     60    rgb(17, 17, 17)  True
+    1      150     150.0     150    150.0     60    rgb(17, 17, 17)  True
+    2      150     150.0     150    150.0     60    rgb(17, 17, 17)  True
+    3      150     150.0     150    150.0     60    rgb(17, 17, 17)  True
+    4      150     150.0     150    150.0     60    rgb(17, 17, 17)  True
+    5      150     150.0     150    150.0     60    rgb(17, 17, 17)  True
+    6      150     150.0     150    150.0     60    rgb(17, 17, 17)  True
+    7      150     150.0     150    150.0     60    rgb(17, 17, 17)  True
+    8      150     150.0     150    150.0     60    rgb(17, 17, 17)  True
+    9      150     150.0     150    150.0     60    rgb(17, 17, 17)  True
+   30      150     150.0     150    150.0     60    rgb(17, 17, 17)  True
+PASS L1/L2 by frame 3 dom=overlay=settle
+PASS resolved == stored (nominal)
+PASS stored never changes
+PASS frame 30 == frame 9
+
+FRAME SUMMARY {'growth-60': True, 'shrink-60': True, 'growth-30': True, 'shrink-30': True}
+
+OPERATOR FLOW
+PASS shown window preview ready: {'h': 150, 'font': 20, 'color': 'rgb(17, 17, 17)', 'overflow': True}
+PASS container autosize on grows box: 150 -> 168
+PASS container autosize off restores box: 150 vs 150
+PASS text autosize off keeps nominal font: {'h': 150, 'font': 60, 'color': 'rgb(17, 17, 17)', 'overflow': True}
+PASS text autosize on captures size as floor: min_size=60px font=60
+PASS size edit reaches preview: {'h': 150, 'font': 60, 'color': 'rgb(17, 17, 17)', 'overflow': True}
+PASS stored value matches edit: 90

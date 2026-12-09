@@ -1,0 +1,287 @@
+This plugin does not support createPlatformVulkanInstance
+QVulkanInstance: Failed to initialize Vulkan
+This plugin does not support propagateSizeHints()
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+GPUInfo not initialized on GpuInfoUpdate
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+theme=measure path=containers[1].blocks old multi-block container format is not supported; give each container one type instead value=['reference']
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+FAIL 100 rapid edits: 1.12s final=(88, 192, 20)
+PASS 100 rapid edits no exception: no exception
+PASS rapid equals slow final state: rapid=(88, 192, 20) slow=(88, 192, 20)
+PASS edit while another pending: stored=45 dom=192 font=20
+PASS extreme size values: {'min': (20, 192, 20), 'max': (400, 192, 20), 'low': (20, 192, 20)}
+PASS very long text: h=300 font=20
+PASS empty text: h=0 font=None
+PASS switch off mid-edit: autosize stored False
+PASS switch back on: autosize stored True
+PASS 50 editor reopen cycles: RSS delta=74368 KiB
+FAIL 50 editor reopen no growth: delta=74368 KiB (budget 5120 KiB)
+FAIL edit during drag: NOT CONFIRMED: no drag primitive
+FAIL undo path: NOT APPLICABLE: no document undo stack

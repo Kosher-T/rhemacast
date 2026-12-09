@@ -1,0 +1,4 @@
+CDP CPU throttling, 60 edits, text autosize on + container autosize on
+NOTE: CDP rate is an approximation of a 1.2 GHz target, not a measurement.
+rate=4x	first_ms=23.80	median_ms=7.50	p95_ms=10.10	fit_total=51	paint_total=0
+rate=6x	first_ms=35.70	median_ms=9.70	p95_ms=15.10	fit_total=51	paint_total=0
