@@ -250,7 +250,7 @@ def s12b_custom_theme() -> dict:
 
 def run_scenario(qapp, name, *, prepare=None, monotonic=False, action=None):
     print(f"\n=== S8 custom-only {name} @60 Hz frames 0-9 + 30 ===")
-    d = s12b_custom_theme(); 
+    d = s12b_custom_theme()
     if prepare: prepare(d)
     r = Ride(d)
     try:

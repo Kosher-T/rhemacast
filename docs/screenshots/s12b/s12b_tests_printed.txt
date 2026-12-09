@@ -7,7 +7,7 @@ configfile: pytest.ini
 plugins: anyio-4.14.0, qt-4.5.0
 collecting ... collected 9 items
 
-tests/test_s12b_one_pipeline.py::test_chrome_one_renderer_counter_any_container_count_and_routing 
+tests/test_s12b_one_pipeline.py::test_chrome_one_renderer_counter_any_container_count_and_routing
 === Chrome render counter: a/b/c + verse/reference/translation/custom/none ===
 {
   "case": "a one custom",
