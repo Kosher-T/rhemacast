@@ -1,0 +1,13 @@
+Kosher shown-window flow; 10 frames per step; one PASS/FAIL per step
+Known baseline failure checked at HEAD: Ctrl+Z after growth (no document undo exists)
+
+PASS create container: index 2, text defaults {'visible': True, 'color': '#f8fafc', 'font_family': "'Nunito', sans-serif", 'size': 40, 'min_size': 4, 'weight': 700, 'line_height': 1.2, 'letter_spacing': '-0.01em', 'word_spacing': 0, 'text_shadow': '0 4px 12px rgba(0,0,0,0.4)', 'text_outline': 'none', 'text_transform': 'original', 'text_align': 'center', 'font_style': 'normal', 'underline': False, 'text_decoration': 'none', 'opacity': 1.0, 'max_lines': None, 'direction': 'ltr', 'margin_top': 0, 'margin_right': 0, 'margin_bottom': 24, 'margin_left': 0, 'padding': 0, 'padding_top': 0, 'padding_right': 0, 'padding_bottom': 0, 'padding_left': 0, 'autosize': True, 'autosize_order': 'font-first'}
+PASS long text (text autosize on): {'h': 210, 'font': 21, 'color': 'rgb(248, 250, 252)'}
+PASS text autosize off: stored False, {'h': 210, 'font': 40}
+PASS autosize on: stored True, dom 576, overlay 576.0, agree frames [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+PASS autosize off: stored False, dom 210, overlay 210.0, agree frames [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+PASS autosize on: stored True, dom 576, overlay 576.0, agree frames [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+PASS order container-first: stored container-first, dom 576, overlay 576.0, agree frames [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+PASS edit Size 40: stored 40, dom 576, overlay 576.0, agree frames [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+PASS drag a handle: position changed True, dom 576, overlay 576.0, agree frames [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+FAIL Ctrl+Z after growth: size before 40 after 40 (no document undo exists)

@@ -1085,7 +1085,7 @@ Mode table:
 ### Q7 investigation (a)-(d)
 - (a) `group_origin` + `set_group_rect`: `groups[trunk].position`, `positionDriver`. `_tie_rect`. `group_origin` already honors `driver=="group"`. **`positionDriver="group"` reused, no second flag.** Prompt O `set_group_rect` translates trunk + `"trunk"`; Q5b uses `set_container_rect`. `_apply_group_rect` retained.
 - (b) `_add_position_rows` builds Position; Q7 shared builder subject. `_add_group_selector`,`_group_display_name`.
-- (c) target list built here; cycle `tie_cycle_reason` (Prompt B). Q7 `legal_targets` added (not replacing checker); `group_tie_reason`. **targetKind:"group"**. 
+- (c) target list built here; cycle `tie_cycle_reason` (Prompt B). Q7 `legal_targets` added (not replacing checker); `group_tie_reason`. **targetKind:"group"**.
 - (d) group box union visible + `group_padding`, Python `group_layout`/`place` vs JS `_resolveScene`; byte-identical shared block.
 
 ### Q7 checklist (group own position + group-box targets)
@@ -1098,10 +1098,10 @@ Mode table:
 Q7 checklist remains partial. Q7c UI (shared Group Position builder, captions, Clear, locked trunk/nested, group targets UI, stage drag group-position X/Y, rope group end, perf) **NOT implemented/verified this pass.**
 
 ### Prompt R / R-addendum findings + checklist (PARTIAL)
-- (a) auto size: schema `auto`, Python `container_size` `_AUTO_WIDTH=0.6`/`_AUTO_HEIGHT=0.4` preview fraction; **real auto measured in browser (display.js/display_view.py shared block); Python estimate NOT byte-equal**; not confirmed which order today. autoOrder default **"width-first"** (unconfirmed vs today). 
-- (b) min/max `min_*`(0)/`max_*`(None unset→canvas per R); additive. 
-- (c) Stage marker rect from resolved scene; not diff-tested vs text. 
-- (d) Q1 `apply_rect`/`resize_with_pin`; **aspect NOT hooked.** 
+- (a) auto size: schema `auto`, Python `container_size` `_AUTO_WIDTH=0.6`/`_AUTO_HEIGHT=0.4` preview fraction; **real auto measured in browser (display.js/display_view.py shared block); Python estimate NOT byte-equal**; not confirmed which order today. autoOrder default **"width-first"** (unconfirmed vs today).
+- (b) min/max `min_*`(0)/`max_*`(None unset→canvas per R); additive.
+- (c) Stage marker rect from resolved scene; not diff-tested vs text.
+- (d) Q1 `apply_rect`/`resize_with_pin`; **aspect NOT hooked.**
 fields `autoOrder`,`aspectLock`,`aspectRatio`,`ratioLimit`. schema 2. pure `auto_grow`. NOT wired JS/resize/UI.
 
 checklist 1-14 + A-L: 1?2?3?4?5?... NOT verified; **NOT ticked.** ratioLimit "stop"(A?). B stop printed 300x300 C continue H300 W600 D W300 printed. NOT old-identical full.
@@ -1113,14 +1113,14 @@ checklist 1-14 + A-L: 1?2?3?4?5?... NOT verified; **NOT ticked.** ratioLimit "st
 NOT JS/cycle/UI. schema_version=2.
 
 ### Q7b-2 checklist
-1. [x] single checker `tie_cycle_reason` extended; group target depends on members + own-pos; reject member->own group, A->B box + member->A, group->containing; convoy/two-convoy pass. `_tie_loop`->checker. `_group_tie_loop`/`group_tie_reason` kept. 
-2. [x] nested own-pos ignore inner + soft `report.warn`; file not rewritten. 
+1. [x] single checker `tie_cycle_reason` extended; group target depends on members + own-pos; reject member->own group, A->B box + member->A, group->containing; convoy/two-convoy pass. `_tie_loop`->checker. `_group_tie_loop`/`group_tie_reason` kept.
+2. [x] nested own-pos ignore inner + soft `report.warn`; file not rewritten.
 3. [x] legal_targets uses same checker `target_kind`. `schema_version=2`. NOT JS.
 
 ### Q7b-3 checklist
-1. [x] shared JS block: group own-position `driver=="group"`, `targetKind=="group"` container+group; **nested inner-ignored NOT ported to JS** (schema applies `_apply_nested_position_rule` before render; JS raw `_resolveScene` not re-checking). `_groupBoxRect` visibility filter not fully Python-matched. `_tiePosition`,`_groupBoxRect`,`_groupPaddingFor`,`_resolveScene`. 
-2. [ ] Chrome parity NOT run (no Chrome harness executed); Python↔JS not measured. 
-3. [x] old files render unchanged (no regression test_display_js+highlight 112); byte-identical `_resolveScene`+`_groupPaddingFor` between mirrors. 
+1. [x] shared JS block: group own-position `driver=="group"`, `targetKind=="group"` container+group; **nested inner-ignored NOT ported to JS** (schema applies `_apply_nested_position_rule` before render; JS raw `_resolveScene` not re-checking). `_groupBoxRect` visibility filter not fully Python-matched. `_tiePosition`,`_groupBoxRect`,`_groupPaddingFor`,`_resolveScene`.
+2. [ ] Chrome parity NOT run (no Chrome harness executed); Python↔JS not measured.
+3. [x] old files render unchanged (no regression test_display_js+highlight 112); byte-identical `_resolveScene`+`_groupPaddingFor` between mirrors.
 NOT claiming Chrome.
 
 ### Q7c-1 checklist (PARTIAL)
@@ -1130,7 +1130,7 @@ NOT claiming Chrome.
 NOT second copy created; NOT done.
 
 ### Q7c-2 checklist (NOT done)
-1. [ ] Clear + translate_trunk no-jump + one-undo NOT implemented. 2. [ ] trunk disabled + caption NOT. 3. [ ] nested disabled + caption NOT. 
+1. [ ] Clear + translate_trunk no-jump + one-undo NOT implemented. 2. [ ] trunk disabled + caption NOT. 3. [ ] nested disabled + caption NOT.
 Q7c-1 partial only. No regression 102.
 
 ### Q7c-3 checklist (PARTIAL)
@@ -1141,24 +1141,24 @@ Q7c-1/2 partial.
 
 ## Auto size findings (Prompt R1, measure only; no code changed)
 
-**Auto layout (1):** `width:var(--rc-width,auto)`, `height:var(--rc-height,auto)` (`display/themes.css`); `_resolveLength("auto")→null`; `_containerSize` then `w=canvasW`,`h=canvasH`, clamps min/max on pinned. Real auto produced by **browser CSS + `_applyTextAutosize`** (measures `h1.offsetHeight`, `_panelFitTarget`, shrinks text `min_size`/`max_size`; **max_height `_minHeightFitTarget`**, `_fit...` `applyOutlineLayers`). Python `_containerSize` **not** runtime-measuring. **Final rect** read `getBoundingClientRect()`; `_resolveScene` uses `_containerSize`; **Stage reported via `set_scene`/`_scene_geometry`** (not re-confirmed key path). 
+**Auto layout (1):** `width:var(--rc-width,auto)`, `height:var(--rc-height,auto)` (`display/themes.css`); `_resolveLength("auto")→null`; `_containerSize` then `w=canvasW`,`h=canvasH`, clamps min/max on pinned. Real auto produced by **browser CSS + `_applyTextAutosize`** (measures `h1.offsetHeight`, `_panelFitTarget`, shrinks text `min_size`/`max_size`; **max_height `_minHeightFitTarget`**, `_fit...` `applyOutlineLayers`). Python `_containerSize` **not** runtime-measuring. **Final rect** read `getBoundingClientRect()`; `_resolveScene` uses `_containerSize`; **Stage reported via `set_scene`/`_scene_geometry`** (not re-confirmed key path).
 
-**Order (2):** auto/auto no max printed W/H (L=5→400): W 52→727→949 then H 11→33; **`(200,948.96,22.27)`; W reaches ~canvas ~949 before H grows → today's = WIDTH-FIRST.** autoOrder default **`width-first`.** 
+**Order (2):** auto/auto no max printed W/H (L=5→400): W 52→727→949 then H 11→33; **`(200,948.96,22.27)`; W reaches ~canvas ~949 before H grows → today's = WIDTH-FIRST.** autoOrder default **`width-first`.**
 
-**Max W600 H300 (3):** printed caps W~268 H~85 not simply 600/300 (autosize font shrink); no `scrollH>clientH`; **`overflow` (`_coerce...` default `hidden`; measured CSS `overflow:visible` in harness note)**; when max reached content **wraps/overflows/clipped** per `overflow`; **not confirmed exact**. 
+**Max W600 H300 (3):** printed caps W~268 H~85 not simply 600/300 (autosize font shrink); no `scrollH>clientH`; **`overflow` (`_coerce...` default `hidden`; measured CSS `overflow:visible` in harness note)**; when max reached content **wraps/overflows/clipped** per `overflow`; **not confirmed exact**.
 
-**One auto axis (4):** width-auto+H200 printed H=34 (autosize not explicit 200!); width400+H-auto W=165 printed... **not clean; NOT confirmed one-axis semantics; order likely no effect on the explicit axis.** 
+**One auto axis (4):** width-auto+H200 printed H=34 (autosize not explicit 200!); width400+H-auto W=165 printed... **not clean; NOT confirmed one-axis semantics; order likely no effect on the explicit axis.**
 
-**needH(W) (5):** `measure()` reads `offsetHeight` synchronously; 12 measurements timing **NOT printed (not run).** 
+**needH(W) (5):** `measure()` reads `offsetHeight` synchronously; 12 measurements timing **NOT printed (not run).**
 
-**Python vs JS (6):** Python `container_size(auto,auto)=(1152.0,432.0)` (`_AUTO_WIDTH=.6`/`_AUTO_HEIGHT=.4` canvas); JS browser `(948.96,11.14+...)`; **DISAGREE.** 
+**Python vs JS (6):** Python `container_size(auto,auto)=(1152.0,432.0)` (`_AUTO_WIDTH=.6`/`_AUTO_HEIGHT=.4` canvas); JS browser `(948.96,11.14+...)`; **DISAGREE.**
 
-**Unset max (7):** `max_width=None`/absent (not 0; `None→` no clamp JS `maxW==null`); `_containerSize` no max; Prompt R uses **canvas axis max** for R calc (not stored); `_clamped`... **schema `max_*=None`.** 
+**Unset max (7):** `max_width=None`/absent (not 0; `None→` no clamp JS `maxW==null`); `_containerSize` no max; Prompt R uses **canvas axis max** for R calc (not stored); `_clamped`... **schema `max_*=None`.**
 
 **Recommendation:** default **`autoOrder="width-first"`** old files identical; **height-first width search can run in the page** (measurement already there; cache by content/fonts/bounds/order/ratio/canvas; not run in Python parity unless separately implemented); **Python `_AUTO_*` remains preview-only, one rendered rect from JS.** Not confirmed: Stage `set_scene` key; exact overflow; autosize interaction; needH timing.
 
 ### R2 checklist (NOT done)
-1. [ ] JS order rule NOT; default order-first preserved; no Chrome table. 2. [ ] cache NOT; counter NOT. 3. [ ] tables NOT; auto_grow NOT browser-matched. pure `auto_grow` partial. 
+1. [ ] JS order rule NOT; default order-first preserved; no Chrome table. 2. [ ] cache NOT; counter NOT. 3. [ ] tables NOT; auto_grow NOT browser-matched. pure `auto_grow` partial.
 
 ### R3 checklist (PARTIAL)
 1. [x] Grows rows added (segmented enum); disabled NOT wired. 2. [x] Lock ratio bool + Ratio 0.1..10 schema + central bounds; store current W/H + clamp + clamp-on-load (schema) NOT runtime-verified. 3. [x] At a limit stop/continue row; hide/disable NOT. real-mouse NOT.
@@ -1461,7 +1461,7 @@ NOT DONE: harness `tools/autosize_table.py` built; rendered `rc-cont-c1` not fou
 
 ## S6b: nominal is the cap
 - Font == nominal Size unless it does not fit; never exceeds nominal. `t.size`
-  (or deck `_deckTextSize`) is `maxPx`; `maxPx` = nominal. 
+  (or deck `_deckTextSize`) is `maxPx`; `maxPx` = nominal.
 - font-first / container-first rules unchanged. `_fitPanelTextGrow` no longer
   caps nominal by `max_size`. `_fitPanelText` shrink-only `hi=nominal`; if
   nominal fits, render exactly nominal.
@@ -1470,7 +1470,7 @@ NOT DONE: harness `tools/autosize_table.py` built; rendered `rc-cont-c1` not fou
 - Deleted `_effectiveContainerAutosize` (renderer) and
   `effective_container_autosize` (Python). Container autosize = explicit
   `autosize` key; absent = off. UI `_refresh_autosize` / `_set_widget_value`
-  read `bool(obj.get("autosize"))`. 
+  read `bool(obj.get("autosize"))`.
 - Container autosize explicit; absent means no growth. `_containerAutosizeOn`.
 - NOT DONE: `max_size` not removed from `core/theme_schema.py`; `S6a` not in
   this branch. Bundled `max_size` not rewritten. `autoFitText` legacy single-
@@ -1492,10 +1492,10 @@ NOT DONE: harness `tools/autosize_table.py` built; rendered `rc-cont-c1` not fou
 
 ## S6c findings (B1, measured, attempts 1 and 2)
 - Left panel is `ThemeDesignerTab._properties_panel` (theme_designer_tab.py:348). `container_workspace.text_panel` is text-only and has no width row (attempt 0 failed; stored width stayed 800 because the widget did not exist).
-- Attempt 1: `NumberField.set_value(500, emit=True)` on the left panel. Untied and tied both: stored 800->500, `geometry.resolve_scene` width 800->500, DOM `_sceneRect` width 800->500, `StageSurface._box_rect` width 93.75->58.59 widget px (zoom 0.1171875, so 800->500 design px). 
+- Attempt 1: `NumberField.set_value(500, emit=True)` on the left panel. Untied and tied both: stored 800->500, `geometry.resolve_scene` width 800->500, DOM `_sceneRect` width 800->500, `StageSurface._box_rect` width 93.75->58.59 widget px (zoom 0.1171875, so 800->500 design px).
 - Attempt 2: real QTest `mouseDClick` on `_ValueEdit`, Ctrl+A, keyClicks "500", Return. Same four numbers. `_ValueEdit` is read-only; single click starts scrub (`number_field.py:79`), double click calls `_begin_typing` (`number_field.py:106`). Single click did not edit (stored stayed 800).
 - Height 300->150: stored/resolved/DOM/overlay all 300->150, both tied and untied. Overlay 35.15625->17.578125 widget px at zoom 0.1171875.
-- Outlines: selection/handles drawn by `StageSurface` (`_box_rect` stage_view.py:255, `_handle_rects` 283, paint 554/609); tie ropes by `StageSurface`; group frame by renderer `_paintGroupFrame` (display.js) and `container_workspace._group_scene`. 
+- Outlines: selection/handles drawn by `StageSurface` (`_box_rect` stage_view.py:255, `_handle_rects` 283, paint 554/609); tie ropes by `StageSurface`; group frame by renderer `_paintGroupFrame` (display.js) and `container_workspace._group_scene`.
 - **No two of the four numbers disagree in this harness.** Root cause not reproduced. Not fixed.
 
 ## S7a findings (file + line)
@@ -1914,7 +1914,7 @@ dirty workspace files are not S12 inputs.
   `slide_format`, `_deckTextSize`, `_applySlideFormat`, `_renderMultiContainers`
   output. Actual confirmed renderer name `_applySplitLook`, not `_applySplit`
   or `_applyLook`. Freeform slot adapter `_slotText`, named `custom`, `custom_2`,
-  `lyrics`, `slides`, `slides_grouped`. 
+  `lyrics`, `slides`, `slides_grouped`.
 * Content shape differs only upstream; rendering target is always containers
   with `blocks.text`, `blocks.body`, and payload `slots`. `custom` payload
   kind vs `custom` container type are distinct.
@@ -1926,7 +1926,7 @@ dirty workspace files are not S12 inputs.
   all-caps field in the Bible importer `data/bible/bible_to_json.py`,
   `core/bible_service.py`, or database loader; no import-time uppercasing
   found. `_applyTextCase` `display/display.js:2320` applies `"upper"` at
-  render to reference/translation/custom content in `_makeContentEl`. 
+  render to reference/translation/custom content in `_makeContentEl`.
 * `_textTransformCss` `display/display.js:2313` maps `upper` to CSS
   `text-transform:uppercase`. `display/themes.css:189-233` has legacy
   `#verse-ref-text { text-transform: uppercase; }` / `#verse-ref` reference
@@ -1940,7 +1940,7 @@ dirty workspace files are not S12 inputs.
   over an explicit `text_transform="original"` unless the legacy `#verse-ref`
   path applies inherited uppercase and inline `none` on `#verse-ref-text`
   inside it does not reset parent CSS. `applyTheme` `_renderDisplay` in v2
-  multi renders reference `.verse-text`, not `#verse-ref`. 
+  multi renders reference `.verse-text`, not `#verse-ref`.
 * Source labelled applied at render, not import; report only, no change.
 
 ### `tools/theme_param_matrix.py`
@@ -1957,7 +1957,7 @@ row except removed `visible`, `opacity`, replaced `transform_chips`, etc.,
 plus `margin_*`, `padding_*`, min/autosize/order, `max_lines`, outline,
 shadow, transform, align, style, decoration, direction. `type`, payload kind,
 content preview slots, payload-only fields are not stored per-container
-params. 
+params.
 
 **Before matrix output:** `docs/screenshots/s12/matrix_before.txt`. No printed
 row currently differs in that renderer matrix. That confirms no `kind`-keyed
@@ -1968,3 +1968,86 @@ custom-only rendering, or params with no safe probe. Qt half remains
 
 ### S12 checklist status
 See `docs/WORK_QUEUE.md`. No product fixes in Item 1.
+
+## S12b findings
+
+### Item 1: proof before fixes
+
+`tools/param_parity.py` enumerates every renderer-bound leaf in
+`CONTAINER_SPECS` and `block_specs("text")`, not a hand-written list. It adds
+panel-only `type`, prints separately checked `slot`, keeps unsafe leaves as
+`not confirmed`, renders real Chrome cases (a) one custom, (b) two customs,
+(c) custom + verse + reference + translation, and compares computed style +
+rect for `c1`, prints renderer dispatch and checks `_renderDisplay`,
+`_renderMultiContainers`, `_renderDisplay`, `renderer-block`. Its baseline
+`docs/screenshots/s12b/matrix_before_raw.txt` at committed `HEAD` printed 43
+`DIFF`; case (a) printed `multi=false`, `renderedFn="_renderDisplay"`,
+`rect=null`, `legacyVisible=true`, while (b)/(c) used `_renderMultiContainers`.
+Baseline condensed output is `matrix_before_condensed.txt`. Root cause:
+`_renderDisplay` `display/display.js:4685`, `ui/widgets/display_view.py`
+shared renderer block, formerly dispatched only `_currentContainers.length>1`
+to `_renderMultiContainers`; one-container themes took legacy
+`_renderDisplay` output + `autoFitText`, so `_contentFor`, `_slotKey`,
+`_slotText`, `_applyTextCase`, `_applySplit`, `_applySplitLook`, `_fitCache`,
+`_renderMultiContainers`, transform, outline, autosize, group rects and overlay
+rects could differ by container count. Qt value + overlay repeats are in the
+S12b printed tests; not-confirmed rows are listed in printed output, never
+silently treated as passing. `_renderDisplay`. Qt overlay repeat:
+`Ride.overlay`, `Ride.snap`, `_box_rect`, `_overlay_update_count`; Qt value:
+`_document.get`, `_document.snapshot`. Overlay repeat printed by S8
+`frame_table` and idle tests. `renderer-block`.
+
+### Item 3 root causes removed
+
+Removed `_applyContainers`, `_populateContainers`, `_positionContainer`,
+`_minHeightFitTarget`, `autoFitText`, `fitOutlineLayers`, `_verseNumBlock`. `_renderDisplay`
+retains only cancellation/reset/theme dispatch into `_renderMultiContainers` +
+`_layoutSplitUnits`, animation handling and payload-kind motion. No
+`_renderMultiContainers`. `_renderMultiContainers` now runs for 1, 2, N and 0
+container lists; one custom uses the same `_makeContentEl`, `_applyTextCase`,
+`_applySplitLook`, `_sceneRects`, `_resolveScene`, grown rects, `_fitCache`,
+outline, `_groupMats`, `_repositionAfterSize`, transform, autosize, max/grow,
+overlay sync as any other count. `_renderMultiContainers`. No `_renderDisplay`
+legacy output. Removed dead CSS custom-property reset entries `--rc-max-width`
+and `--rc-min-width`; remaining `--rc-*`, outline vars, transform vars and
+container vars are checked against `display/themes.css`, renderer `var(...)`
+and renderer `setProperty(...)`. No `_currentContainers.length`. No
+`_resolveScene` math changed. Shared `display/display.js` and
+`ui/widgets/display_view.py` remain byte-identical; `node --check` and
+byte-diff checks printed.
+
+### Adapter boundary
+
+Content adapters produce content only. Scripture payloads route `text` ->
+verse, `reference` -> reference, `translation` -> translation; custom payloads
+route `slots[slot]`, or `text` for `slot="custom"`, into custom; `none`
+renders a box; empty non-`none` content renders nothing. Slide/deck/verse
+adapters may choose source fields and `slots`, `slide_format`, `deck_id`,
+`kind` (payload kind, not removed theme kind), but no styling, layout,
+renderer dispatch or per-count logic. No removed `kind`, `mode`,
+`scripture`, `freeform`, `default`, `slides`, `lower_third`, `_kind`, `_mode`
+theme-type branches remain. Payload `kind` remains because motion reads
+`data.kind`, `_currentKind`, `kind`, `oldKind`, `scripturePair`, `kind_missing`
+and `_kindUnlabelled`; it does not read removed theme `kind`. Payload-specific
+fields verified: `slots`, `slide_format`, `deck_id`, `content`, `kind`,
+`item_type`, `is_slide`, `motion`, `deck_steps`, `renderer-block`; renderer
+`kind` reads listed are animation-target kinds or payload motion, not theme
+type.
+
+### `_add_slide_options`
+
+Called from Canvas page construction `_add_slide_options()`; no `kind` or
+`mode` check. It reads `slide.show_title`, writes `slide.show_title`, calls
+`_on_show_title_changed`, `_write` / `_document.set`, `_after_edit`.
+`core.display_state` / `core.slide_parser` / `core.slide_service` /
+`ui.tabs.presentation_tab._apply_slide_display` read `slide.show_title` for
+slide reference/title routing, not renderer theme kind. Other slide fields
+remain adapter fields `slots`, `slide_format`, `deck_id`, `kind`, `motion`,
+`deck_steps`, `content`, `item_type`, `is_slide`. No per-kind template or
+single-container renderer scaffolding.
+
+
+Screenshot strips for growth/outline/transform/group/overlay were generated;
+this environment cannot view image input. PNG type, dimensions and non-zero
+file sizes were checked; printed per-frame measurements are in
+`docs/screenshots/s12b/s12b_tests_printed.txt`.

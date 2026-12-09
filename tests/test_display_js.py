@@ -199,28 +199,24 @@ console.log(JSON.stringify({
 
 
 @pytest.mark.parametrize("renderer", RENDERERS)
-def test_legacy_containers_use_the_canvas_not_a_1920_box(renderer):
-    """Positions are canvas pixels. A fixed 1920x1080 wrapper pushed every
-    verse into the left edge of a 4270x1080 wall and clipped the rest."""
+def test_canvas_containers_use_the_canvas_not_a_1920_box(renderer):
+    """Canvas-pixel positions are not clamped to a fixed 1920 frame."""
     body = """
-const theme = {
-    canvas: {width: 4270, height: 1080, background: "transparent", fit: "contain"},
-    containers: {
-        text: {x: 2135, y: 540, width: 3600, height: 600},
-        reference: {x: 2135, y: 900, width: 1200, height: 90},
-        translation: {x: 2135, y: 1000, width: 400, height: 40}
-    }
-};
-_applyContainers(theme);
-const c = document.getElementById("container");
-const t = document.getElementById("ct-text");
-console.log(JSON.stringify({w: c.style.width, h: c.style.height,
+const theme = {schema_version: 2, kind: "freeform",
+    canvas: {width: 4270, height: 1080, background: "transparent"},
+    containers: [{id:"c1", label:"c1", type:"custom", visible:true, layer:1,
+        position:{mode:"canvas", anchor:"top_left",
+            canvas:{x:335, y:240, aligned:"top_left", anchor:"top_left", offsets:true}},
+        width:3600, height:600, blocks:{text:{}, body:{}}}]};
+applyTheme(theme);
+_renderMultiContainers({text:"X", slots:{custom:"X"}});
+const t = document.getElementById("rc-cont-c1");
+console.log(JSON.stringify({w: t.style.width, h: t.style.height,
                             left: t.style.left, top: t.style.top}));
 """
     out = run(renderer, body)
-    assert out["w"] == "4270px", (renderer, out)
-    assert out["h"] == "1080px", (renderer, out)
-    # Centred on the canvas: x - width / 2, not clamped to a 1920 frame.
+    assert out["w"] == "3600px", (renderer, out)
+    assert out["h"] == "600px", (renderer, out)
     assert out["left"] == "335px", (renderer, out)
     assert out["top"] == "240px", (renderer, out)
 
@@ -1157,7 +1153,7 @@ def test_no_transition_slots_plays_nothing_for_scripture_pairing(renderer):
     body = _MOTION_THEME + """
 const t = {
   schema_version: 2,
-  containers: [{ id: "main", animation: { entry: "fade_in", out: "fade_out" } }],
+  containers: [{ id: "main", type: "verse", animation: { entry: "fade_in", out: "fade_out" } }],
   animations: {
     fade_in: { type: "fade_in", duration_ms: 100, easing: "linear" },
     fade_out: { type: "fade_out", duration_ms: 100, easing: "linear" }
@@ -1176,7 +1172,7 @@ setTimeout(function () {
   setTimeout(function () {
     console.log(JSON.stringify({
       played: played.slice(), plan: window.__rcMotionState.plan,
-      text: document.getElementById("verse-text").innerHTML
+      text: document.getElementById("rc-cont-main").children.filter(function (ch) { return ch.className === "verse-text"; }).map(function (ch) { return ch.innerHTML; }).join("")
     }));
   }, 300);
 }, 300);
@@ -1197,7 +1193,7 @@ def test_no_transition_slots_still_plays_out_then_in_for_a_slide(renderer):
     body = _MOTION_THEME + """
 const t = {
   schema_version: 2,
-  containers: [{ id: "main", animation: { entry: "fade_in", out: "fade_out" } }],
+  containers: [{ id: "main", type: "verse", animation: { entry: "fade_in", out: "fade_out" } }],
   animations: {
     fade_in: { type: "fade_in", duration_ms: 100, easing: "linear" },
     fade_out: { type: "fade_out", duration_ms: 100, easing: "linear" }
@@ -1216,7 +1212,7 @@ setTimeout(function () {
   setTimeout(function () {
     console.log(JSON.stringify({
       played: played.slice(), plan: window.__rcMotionState.plan,
-      text: document.getElementById("verse-text").innerHTML
+      text: document.getElementById("rc-cont-main").children.filter(function (ch) { return ch.className === "verse-text"; }).map(function (ch) { return ch.innerHTML; }).join("")
     }));
   }, 300);
 }, 300);
@@ -1634,22 +1630,21 @@ const theme = {
   schema_version: 2,
   canvas: { width: 1920, height: 1080 },
   containers: [{
-    id: "main", visible: true,
+    id: "main", type: "verse", visible: true,
     blocks: {
-      text: { visible: true },
-      verse_num: {
+      text: { visible: true, verse_num: {
         visible: true, mode: "inline", color: "#abcdef",
         size: "1.1em", weight: 800, opacity: 0.55,
         line_height: 1.4, vertical_align: "middle", margin_right: 12
-      }
+      } }
     }
   }]
 };
 handlePayload({ action: "display", text: "Hello", reference: "John 3:16",
                 theme_data: theme });
 console.log(JSON.stringify({
-  html: document.getElementById("verse-text").innerHTML,
-  attrs: _verseNumAttrs(theme.containers[0].blocks.verse_num)
+  html: document.getElementById("rc-cont-main").children.filter(function (ch) { return ch.className === "verse-text"; }).map(function (ch) { return ch.innerHTML; }).join(""),
+  attrs: _verseNumAttrs(theme.containers[0].blocks.text.verse_num)
 }));
 """
     res = run(renderer, body)

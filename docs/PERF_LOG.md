@@ -219,3 +219,20 @@ Prompt outline toggle layout (switch on the Outline label line, reset above; pen
 | 2026-12-08 | Click Outline toggle, full Theme Designer tab, 3 runs | pending | `tools/outline_toggle_preview_probe.py`: real QTest mouse -> UI settled -> DOM stroke | median 96.35 UI / 119.91 preview | median 97.17 UI / 122.81 preview | pending |
 
 Geometry: before label y=553, switch y=581, reset y=552; after label y=571, switch y=571, reset y=548. All timings are below the 150 ms no-optimisation threshold, so no optimisation was attempted.
+
+| Date | Action | Build / commit | Method | Before (ms) | After (ms) | Accepted by owner |
+|---|---|---|---|---|---|---|
+| 2026-12-08 | S12b one-custom render; preview updated + UI settled | `/tmp/rc-s12b-base` HEAD `40a07c4` vs `s12/one-theme` uncommitted S12b; median 3 shown-window runs; offscreen harness numbers not scaled | Real `ThemeDesignerTab` + QtWebEngine + `Ride`; `_renderDisplay` custom-only payload; `QEvent.Paint` filter; preview checks legacy `#verse-text` before vs `#rc-cont-c1 .verse-text` after; `rendered_ms` + last `QEvent.Paint` after 50 ms quiet | rendered 1.79; settled 13.39 | rendered 1.84; settled 11.24 | pending |
+
+S12b frame evidence, 60 Hz custom-only `Ride` + `frame_table`, frames 0-9 + 30:
+growth/outline/transform/group/overlay printed; idle 60 printed separately in
+`docs/screenshots/s12b/`; strips `s12b_custom_{growth,outline,transform,group,overlay}_60hz_strip.png`.
+
+| Date | Action | Build / commit | Method | Before (ms) | After (ms) | Accepted by owner |
+|---|---|---|---|---|---|---|
+| 2026-12-08 | S12b custom-only growth/outline/transform/group/overlay frames + idle 60 | `s12/one-theme` S12b | `tools.frame_capture.Ride`, `frame_table`, real shown QtWebEngine; 60 Hz; frames 0-9 + 30; printed per-frame `stored`, `resolved`, `dom`, `overlay`, `font`, `color`, `overflow`; idle 60 printed renderer + overlay deltas | not run on HEAD | printed in `docs/screenshots/s12b/`; idle 60 zero work | pending |
+
+| Date | Action | Build / commit | Method | Before (ms) | After (ms) | Accepted by owner |
+|---|---|---|---|---|---|---|
+| 2026-12-09 | `tools/autosize_table.py`, font-first, 60 nominal-size edits; tool file unchanged | `s12/one-theme` S12b | printed table + `TIMING`; first 7.6; per-edit median 0.0; p95 3.7; output `docs/screenshots/s12b/autosize_table_printed.txt`; `git diff --exit-code tools/autosize_table.py` clean | not measured in this S12b run | table printed; timing values above are not before/after deltas | pending |
+| 2026-12-09 | Kosher shown-window handtest, 10 frames per step, one PASS/FAIL per step | current vs committed `HEAD` baseline | `tools/s8_handtest.py`; printed `docs/screenshots/s12b/kosher_flow_printed.txt`; 9 PASS + `Ctrl+Z after growth` FAIL `(no document undo exists)`; same FAIL at `HEAD`; pre-existing not S12b | baseline same known failure | same known failure; no new failure | pending |

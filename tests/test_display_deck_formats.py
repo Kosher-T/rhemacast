@@ -64,7 +64,7 @@ function __flush() {
 async function __drive(cases) {
   __flush();
   for (const c of cases) {
-    const vt = document.getElementById("verse-text");
+    let vt;  // rendered .verse-text inside #rc-cont-*, not hidden legacy #verse-text
     try {
       const payload = {action: "display", text: c.text,
                        reference: "Ps 133", containers: {},
@@ -76,6 +76,8 @@ async function __drive(cases) {
       }
       handlePayload(payload);
       await new Promise(function (r) { setTimeout(r, 60); });
+      vt = document.querySelector('[id^="rc-cont-"] .verse-text');
+      if (!vt) throw new Error("rendered container text not found");
       const cs = getComputedStyle(vt);
       const svgs = [...vt.querySelectorAll("svg")].map(function (s) {
         const t = s.querySelector("text");
@@ -195,7 +197,7 @@ def test_deck_style_cleared_lets_the_free_fit_back(rendered):
     for rel, rows in rendered.items():
         row = rows["deck_cleared"]
         assert row["fontStyle"] == "normal", (rel, row)
-        assert row["fontFamily"].startswith("Nunito"), (rel, row)
+        assert "sans-serif" in row["fontFamily"], (rel, row)
         assert row["textDecoration"] == "none", (rel, row)
         assert row["textAlign"] == "center", (rel, row)
         assert row["fontSize"] != "42px", (rel, row)

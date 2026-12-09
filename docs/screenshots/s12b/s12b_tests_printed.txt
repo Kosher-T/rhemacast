@@ -256,6 +256,7 @@ PASSED
 tests/test_s12b_one_pipeline.py::test_shown_window_qtest_single_custom_uses_one_multi_renderer This plugin does not support createPlatformVulkanInstance
 QVulkanInstance: Failed to initialize Vulkan
 This plugin does not support propagateSizeHints()
+GPUInfo not initialized on GpuInfoUpdate
 
 === Shown window + QTest: template custom-only, one container ===
 Qt single custom: {
@@ -456,4 +457,4 @@ frame | render_display_cum | render_multi_cum | auto_fit_cum | outline_cum | lay
 idle totals: {'multi': 0, 'fit': 0, 'outline': 0, 'layout': 0, 'render': 0} overlay_delta: 0
 PASSED
 
-======================== 9 passed in 203.99s (0:03:23) =========================
+======================== 9 passed in 180.68s (0:03:00) =========================

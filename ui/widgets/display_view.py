@@ -341,7 +341,7 @@ function resetTheme() {
         "--rc-container-bg", "--rc-border-fill", "--rc-container-border",
         "--rc-border-radius",
         "--rc-container-shadow", "--rc-backdrop-filter", "--rc-padding",
-        "--rc-max-width", "--rc-min-width", "--rc-width", "--rc-height",
+        "--rc-width", "--rc-height",
         "--rc-container-display", "--rc-container-flex-direction",
         "--rc-container-justify-content", "--rc-container-align-items",
         "--rc-vertical-align", "--rc-padding-bottom",
@@ -1290,6 +1290,7 @@ if (typeof window !== "undefined" && window.addEventListener) {
 }
 
 let _deckTextSize = null;
+let _currentSlideFormat = null;
 
 function applyTheme(theme, slideFormat) {
     if (!theme) return;
@@ -1507,6 +1508,7 @@ function applyTheme(theme, slideFormat) {
     // Deck-level slide format overrides (cascade: theme < deck).
     const f = slideFormat || {};
     if (slideFormat !== undefined) {
+        _currentSlideFormat = slideFormat;
         _deckTextSize = (f.size_nominal != null) ? f.size_nominal : null;
     }
     if (f.color) root.style.setProperty("--rc-text-color", f.color);
@@ -1592,16 +1594,7 @@ function applyTheme(theme, slideFormat) {
     if (vn.color)        root.style.setProperty("--rc-verse-num-color", vn.color);
     if (vn.font_family)  root.style.setProperty("--rc-verse-num-font-family", vn.font_family);
 
-    autoFitText();
-    _applyContainers(theme);
-    // The first fit can run before the auto-height panel has its final box.
-    // Refit once for v2 min_height panels so a long verse cannot grow the
-    // frame off-stage.
-    if (typeof requestAnimationFrame === "function" && _minHeightFitTarget()) {
-        requestAnimationFrame(function () {
-            if (_currentTheme === theme) autoFitText();
-        });
-    }
+
 }
 
 function extractVerseNumber(reference) {
@@ -1613,98 +1606,7 @@ function extractVerseNumber(reference) {
     return null;
 }
 
-function fitOutlineLayers(containerH, minFontSize) {
-    for (let i = 0; i < 8; i++) {
-        const margin = parseInt(getComputedStyle(verseText).marginBottom) || 0;
-        const refH = (typeof verseRef !== "undefined" && verseRef)
-            ? verseRef.offsetHeight : 0;
-        const totalH = verseText.offsetHeight + margin + refH;
-        if (totalH <= containerH) return;
-        const cur = parseFloat(verseText.style.fontSize) || minFontSize;
-        const next = Math.max(minFontSize, Math.floor(cur * 0.9));
-        if (next >= cur) return;
-        verseText.style.fontSize = next + 'px';
-        invalidateOutlines();
-        applyOutlineLayers();
-    }
-}
-
-function _minHeightFitTarget() {
-    // §4.2 panels size themselves with min_height + height:auto. Reading the
-    // rendered box here is circular: an overflowing verse grows the auto-height
-    // panel, so the text always "fits" while the panel itself spills off-stage
-    // (the clipped-verse bug). The authored limit is the fit target, minus the
-    // panel's own padding and border, which are not available to the text.
-    // v1 and migrated themes keep min_height 0 and never enter this branch.
-    const theme = _currentTheme;
-    if (!theme || theme.schema_version !== 2 || !container) return null;
-    const c = themeContainer(theme);
-    if (!c) return null;
-    const canvasH = (theme.canvas && theme.canvas.height) || 1080;
-    let limit = null;
-    if (c.max_height != null) limit = _resolveLength(c.max_height, canvasH);
-    if (!limit || limit <= 0) return null;
-    const cs = getComputedStyle(container);
-    const pad = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0)
-        + (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
-    return Math.max(1, limit - pad);
-}
-
-function autoFitText() {
-    const rootStyle = getComputedStyle(document.documentElement);
-    let containerH = parseInt(rootStyle.getPropertyValue('--rc-height'));
-    if (!containerH || isNaN(containerH)) {
-        containerH = _minHeightFitTarget();
-    } else if (_currentTheme && _currentTheme.schema_version === 2) {
-        // A fixed-height v2 panel's text lives inside its padding; the fit
-        // target is the content box, not the border box.
-        const ccs = getComputedStyle(container);
-        containerH = Math.max(1, containerH
-            - (parseFloat(ccs.paddingTop) || 0)
-            - (parseFloat(ccs.paddingBottom) || 0));
-    }
-
-    invalidateOutlines();
-    verseText.style.fontSize = "";   // measure from authored nominal, not last fit
-    if (!containerH || isNaN(containerH)) {
-        verseText.style.fontSize = '';
-        applyOutlineLayers();
-        return;
-    }
-
-    if (!verseText.textContent.trim()) return;
-
-    const minFontSize = parseInt(rootStyle.getPropertyValue('--rc-text-min-size')) || 4;
-    // S6a A3: nominal is the maximum. No max_size ceiling.
-    let maxFontSize = parseFloat(getComputedStyle(verseText).fontSize) || 300;
-    if (_deckTextSize != null && _deckTextSize > 0) {
-        maxFontSize = _deckTextSize;
-    }
-    let lo = minFontSize, hi = maxFontSize;
-    if (_deckTextSize != null && _deckTextSize > 0) {
-        verseText.style.fontSize = _deckTextSize + 'px';
-        const margin = parseInt(getComputedStyle(verseText).marginBottom) || 0;
-        const totalH = verseText.offsetHeight + margin + verseRef.offsetHeight;
-        if (totalH <= containerH) {
-            lo = hi = _deckTextSize;
-        } else {
-            hi = _deckTextSize;
-            lo = Math.min(minFontSize, hi);
-        }
-    }
-    while (hi - lo > 0.5) {
-        const mid = (lo + hi) / 2;
-        verseText.style.fontSize = mid + 'px';
-
-        const margin = parseInt(getComputedStyle(verseText).marginBottom) || 0;
-        const totalH = verseText.offsetHeight + margin + verseRef.offsetHeight;
-
-        if (totalH <= containerH) { lo = mid; } else { hi = mid; }
-    }
-
-    verseText.style.fontSize = Math.floor(lo) + 'px';
-    applyOutlineLayers();
-}
+function _clearFitCache() { _fitCache = {}; }
 
 // ─── Designer preview paint scheduler ──────────────────────────────────────
 // Only the in-app preview (window.__RC_PREVIEW) runs through this; OBS still
@@ -1747,8 +1649,7 @@ function _rcPaint() {
     _rcDirty = false;
     _rcLastPaint = _rcClock();
     applyTheme(_rcLiveTheme, _rcLiveFormat);
-    if (_rcRefreshContainers && _prevPayload && _currentContainers
-            && _currentContainers.length > 1) {
+    if (_rcRefreshContainers && _prevPayload) {
         _renderMultiContainers(_prevPayload);
     }
     _rcRefreshContainers = false;
@@ -1835,133 +1736,240 @@ function previewRenderStats() {
 }
 
 function applyThemeInPlace(theme) {
-    // Style/geometry-only Designer edits. The single-container path is
-    // already handled by applyTheme(); multi-panel themes also need their
-    // geometry rebuilt from the payload already on screen. When that paint
-    // lands is the scheduler's decision: next frame, or now for a release.
+    // Style/geometry-only Designer edits rebuild the one renderer's geometry
+    // from the payload already on screen. When that paint lands is the
+    // scheduler's decision: next frame, or now for a release.
     _rcRefreshContainers = true;
     scheduleThemeApply(theme);
 }
 
-let _activeContainers = null;
-
-function _applyContainers(theme) {
-    const ct = theme.containers;
-    if (ct && typeof ct === "object" && (function () {
-        if (Array.isArray(ct)) return true;
-        for (const k of Object.keys(ct)) {
-            const v = ct[k];
-            if (v && typeof v === "object"
-                && (v.blocks || typeof v.text === "object" || typeof v.body === "object")) return true;
+function _makeContentEl(c, type, content, refText) {
+    const t = _authoredBlock(c, "text") || {};
+    const deck = _currentSlideFormat || {};
+    const el = document.createElement(type === "verse" ? "h1" : "p");
+    let textMode = t.text_transform;
+    if (deck.case === "upper") textMode = "upper";
+    else if (deck.case === "lower") textMode = "lower";
+    else if (deck.case === "origin") textMode = "original";
+    content = _applyTextCase(content, textMode);
+    // One class for every content type: autosize, split animation and the
+    // outline pass all target it, whatever the container carries.
+    el.className = "verse-text";
+    el.setAttribute("data-rc-content", type);
+    if (type === "verse") {
+        let html = renderInlineColors(content);
+        const vn = (t.verse_num && typeof t.verse_num === "object")
+            ? t.verse_num : {};
+        const num = (c.show_verse_numbers === false || vn.visible === false)
+            ? "" : extractVerseNumber(refText);
+        if (num && (vn.mode || "inline") === "inline") {
+            html = '<span class="verse-num"' + _verseNumAttrs(vn, "#cccccc")
+                + '>' + num + '</span> ' + html;
         }
-        return false;
-    })()) return;
-    const verseContent = document.getElementById("verse-content");
-    const ctText = document.getElementById("ct-text");
-    const ctRef = document.getElementById("ct-reference");
-    const ctTrans = document.getElementById("ct-translation");
-    if (!ctText || !ctRef || !ctTrans) return;
-
-    if (!ct) {
-        _activeContainers = null;
-        if (verseContent) verseContent.style.display = "";
-        ctText.style.display = "none";
-        ctRef.style.display = "none";
-        ctTrans.style.display = "none";
-        container.style.position = "";
-        container.style.width = "";
-        container.style.height = "";
-        container.style.left = "";
-        container.style.top = "";
-        return;
+        el.innerHTML = html;
+    } else {
+        el.textContent = content;
+    }
+    if (t.color) el.style.color = t.color;
+    if (t.size != null) {
+        el.dataset.rcAuthoredSize = String(t.size);
+        el.style.fontSize = typeof t.size === "number" ? (t.size + "px") : t.size;
+    }
+    if (t.weight != null) el.style.fontWeight = String(t.weight);
+    if (t.font_family) el.style.fontFamily = t.font_family;
+    if (t.line_height != null) el.style.lineHeight = String(t.line_height);
+    if (t.letter_spacing != null) el.style.letterSpacing = typeof t.letter_spacing === "number" ? (t.letter_spacing + "px") : t.letter_spacing;
+    if (t.text_align) el.style.textAlign = t.text_align;
+    if (t.text_transform) el.style.textTransform = _textTransformCss(t.text_transform);
+    const tShadow = _textShadowCss(t.text_shadow);
+    if (tShadow && tShadow !== "none") el.style.textShadow = tShadow;
+    if (t.word_spacing != null) el.style.wordSpacing = typeof t.word_spacing === "number" ? (t.word_spacing + "px") : t.word_spacing;
+    if (t.font_style) el.style.fontStyle = t.font_style;
+    if (t.text_decoration && t.text_decoration !== "none") el.style.textDecoration = t.text_decoration;
+    else if (t.underline === true) el.style.textDecoration = "underline";
+    if (t.direction) {
+        el.style.direction = t.direction;
+        if (t.direction === "rtl") el.style.unicodeBidi = "embed";
+    }
+    if (t.max_lines != null) {
+        // §4.3: clamp rendered lines. -webkit-box is the only cross-Chromium
+        // line clamp and OBS's renderer anyway.
+        el.style.display = "-webkit-box";
+        el.style.webkitBoxOrient = "vertical";
+        el.style.webkitLineClamp = String(t.max_lines);
+        el.style.overflow = "hidden";
     }
 
-    _activeContainers = ct;
-    if (verseContent) verseContent.style.display = "none";
-
-    // The wrapper is the canvas, not a 1920x1080 box: positions are authored
-    // in canvas pixels, so a fixed 1920 frame pushed every verse into the left
-    // edge of a wider wall (4270x1080) and clipped the rest.
-    const canvasW = (theme.canvas && theme.canvas.width) || 1920;
-    const canvasH = (theme.canvas && theme.canvas.height) || 1080;
-    container.style.position = "absolute";
-    container.style.width = canvasW + "px";
-    container.style.height = canvasH + "px";
-    container.style.left = "0";
-    container.style.top = "0";
-
-    const t = theme.text || {};
-    const r = theme.reference || {};
-    const tr = theme.translation || {};
-
-    _positionContainer(ctText, ct.text, t, "text");
-    _positionContainer(ctRef, ct.reference, r, "reference");
-    _positionContainer(ctTrans, ct.translation, tr, "translation");
+    // Deck-level slide_format overrides the same rendered text as theme
+    // blocks.  These are renderer styles, never payload-content rewrites.
+    if (deck.color) el.style.color = deck.color;
+    if (deck.bold === true) el.style.fontWeight = "800";
+    else if (deck.bold === false) el.style.fontWeight = "400";
+    if (deck.italics === true) el.style.fontStyle = "italic";
+    else if (deck.italics === false) el.style.fontStyle = "normal";
+    if (deck.font) el.style.fontFamily = "'" + String(deck.font).replace(/'/g, "") + "'";
+    if (deck.align) el.style.textAlign = deck.align;
+    if (deck.spacing != null) el.style.lineHeight = String(deck.spacing);
+    if (deck.dir) {
+        el.style.direction = deck.dir;
+        if (deck.dir === "rtl") el.style.unicodeBidi = "embed";
+    }
+    if (deck.case === "upper") el.style.textTransform = "uppercase";
+    else if (deck.case === "lower") el.style.textTransform = "lowercase";
+    else if (deck.case === "origin") el.style.textTransform = "none";
+    const deckDecorations = [];
+    if (deck.underline === true) deckDecorations.push("underline");
+    if (deck.strike === true) deckDecorations.push("line-through");
+    if (deckDecorations.length) el.style.textDecoration = deckDecorations.join(" ");
+    else if (deck.underline === false || deck.strike === false) el.style.textDecoration = "none";
+    if (deck.shadow === "none" || deck.shadow === "off") {
+        el.style.textShadow = "none";
+    } else if (deck.shadow) {
+        const ds = _parseShadow(deck.shadow);
+        if (ds && ds !== "none") el.style.textShadow = _shadowRing(ds);
+    }
+    return el;
 }
 
-function _positionContainer(el, pos, style, type) {
-    if (!pos || pos.follows || pos.visible === false) {
-        el.style.display = "none";
-        return;
-    }
+// The shared mat: the smallest rectangle covering every visible member of the
+// group (root included), grown by the optional group padding, painted once
+// beneath them with the root's own Container bg / Border / Shadow / Backdrop.
+function _paintGroupMat(root, memberIds, scene, canvasW) {
+    const rects = scene.rects || {};
+    const byId = scene.byId || {};
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    let layer = null;
+    memberIds.forEach(id => {
+        const rect = rects[id];
+        if (!rect) return;
+        minX = Math.min(minX, rect.left);
+        minY = Math.min(minY, rect.top);
+        maxX = Math.max(maxX, rect.left + rect.width);
+        maxY = Math.max(maxY, rect.top + rect.height);
+        const value = Number((byId[id] || {}).layer);
+        if (!isNaN(value)) layer = (layer == null) ? value : Math.min(layer, value);
+    });
+    if (minX === Infinity) return null;
+    const pad = _groupPaddingFor(root);
+    const el = document.createElement("div");
+    el.id = "rc-group-" + root.id;
+    el.className = "rc-group-mat rc-container";
+    el.setAttribute("aria-hidden", "true");
     el.style.display = "block";
     el.style.position = "absolute";
-    el.style.left = (pos.x - pos.width / 2) + "px";
-    el.style.top = (pos.y - pos.height / 2) + "px";
-    el.style.width = pos.width + "px";
-    el.style.height = pos.height + "px";
-    el.style.overflow = "hidden";
-
-    const inner = el.firstElementChild;
-    if (!inner) return;
-    inner.style.width = "100%";
-    inner.style.height = "100%";
-    inner.style.display = "flex";
-    inner.style.flexDirection = "column";
-    inner.style.justifyContent = "center";
-    inner.style.alignItems = "center";
-    inner.style.textAlign = "center";
-
-    if (type === "text") {
-        inner.style.color = style.color || "#ffffff";
-        inner.style.fontFamily = style.font_family || "'Nunito', sans-serif";
-        inner.style.fontWeight = style.weight || 700;
-        inner.style.lineHeight = style.line_height || "1.08";
-        inner.style.letterSpacing = style.letter_spacing || "-0.02em";
-        inner.style.textShadow = _textShadowCss(style.text_shadow);
-        inner.style.padding = "20px";
-    } else if (type === "reference") {
-        inner.style.color = style.color || "#cccccc";
-        inner.style.fontFamily = style.font_family || "'DM Sans', sans-serif";
-        inner.style.fontWeight = style.weight || 500;
-        inner.style.textTransform = style.text_transform || "uppercase";
-        inner.style.letterSpacing = style.letter_spacing || "0.1em";
-        inner.style.fontSize = style.size || "34px";
-    } else if (type === "translation") {
-        inner.style.color = style.color || "#999999";
-        inner.style.fontSize = "16px";
-    }
+    el.style.left = (minX - pad) + "px";
+    el.style.top = (minY - pad) + "px";
+    el.style.width = (maxX - minX + pad * 2) + "px";
+    el.style.height = (maxY - minY + pad * 2) + "px";
+    // Directly below its group: half a layer under the lowest member, so it
+    // stays under every member and above anything layered before the group.
+    el.style.zIndex = String((layer == null ? 0 : layer) - 0.5);
+    const stage = document.getElementById("stage") || document.body;
+    stage.appendChild(el);
+    _groupMats.push(el);
+    _applyContainerPaint(el, root, canvasW);
+    const shadow = el.__rcBorderShadow;
+    if (shadow) shadow.style.zIndex = el.style.zIndex;
+    return el;
 }
 
-function _populateContainers(data) {
-    if (!_activeContainers) return;
-    const refText = data.reference || (data.book && data.chapter && data.verse
-        ? data.book + " " + data.chapter + ":" + data.verse : "");
-    const verseNum = extractVerseNumber(refText);
 
-    const ctTextInner = document.querySelector("#ct-text > *");
-    if (ctTextInner) {
-        let html = renderInlineColors(data.text);
-        if (verseNum) html = '<span class="verse-num"' + _verseNumAttrs(_verseNumBlock()) + '>' + verseNum + '</span> ' + html;
-        ctTextInner.innerHTML = html;
-    }
-
-    const ctRefInner = document.querySelector("#ct-reference > *");
-    if (ctRefInner) ctRefInner.innerHTML = refText;
-
-    const ctTransInner = document.querySelector("#ct-translation > *");
-    if (ctTransInner) ctTransInner.innerHTML = data.translation || "";
+// A group's own frame: fill, border, shadow and backdrop from groups.<trunk>.
+// Frames are painted outer-first (lower z) so nested groups sit inside their
+// parent and every member paints on top.
+function _groupFrameStyle(rootId) {
+    const all = (_currentTheme && _currentTheme.groups) || {};
+    const value = all[rootId];
+    return (value && typeof value === "object") ? value : {};
 }
+
+function _nestedGroups(scene) {
+    const byId = scene.byId || {};
+    const children = {};
+    Object.keys(byId).forEach(function (id) {
+        const edge = _tieEdge(byId[id].position);
+        if (edge && byId[String(edge.target)]) {
+            const target = String(edge.target);
+            (children[target] = children[target] || []).push(id);
+        }
+    });
+    const found = {};
+    Object.keys(byId).forEach(function (cid) {
+        if (!(children[cid] || []).length) return;
+        const members = [];
+        const seen = {};
+        const stack = [cid];
+        while (stack.length) {
+            const node = stack.pop();
+            if (seen[node]) continue;
+            seen[node] = true;
+            members.push(node);
+            (children[node] || []).forEach(function (child) {
+                stack.push(child);
+            });
+        }
+        found[cid] = members;
+    });
+    return found;
+}
+
+function _hasGroupPaint(style) {
+    return !!(style.fill || style.border || style.shadow || style.backdrop);
+}
+
+function _paintGroupFrame(rootId, members, scene, canvasW, depth) {
+    const rects = scene.rects || {};
+    const byId = scene.byId || {};
+    const style = _groupFrameStyle(rootId);
+    const root = byId[rootId] || {};
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    let layer = null;
+    members.forEach(function (id) {
+        const rect = rects[id];
+        if (!rect) return;
+        minX = Math.min(minX, rect.left);
+        minY = Math.min(minY, rect.top);
+        maxX = Math.max(maxX, rect.left + rect.width);
+        maxY = Math.max(maxY, rect.top + rect.height);
+        const value = Number((byId[id] || {}).layer);
+        if (!isNaN(value)) layer = (layer == null) ? value : Math.min(layer, value);
+    });
+    if (minX === Infinity) return null;
+    const pad = _groupPaddingFor(root, style);
+    const el = document.createElement("div");
+    el.id = "rc-group-frame-" + rootId;
+    el.className = "rc-group-frame rc-container";
+    el.setAttribute("aria-hidden", "true");
+    // display.html hides .rc-container by default; the frame is paint-only
+    // and has no block content to re-enable it.
+    el.style.display = "block";
+    el.style.position = "absolute";
+    el.style.left = (minX - pad) + "px";
+    el.style.top = (minY - pad) + "px";
+    el.style.width = (maxX - minX + pad * 2) + "px";
+    el.style.height = (maxY - minY + pad * 2) + "px";
+    el.style.zIndex = String((layer == null ? 0 : layer) - 2 + depth);
+    const stage = document.getElementById("stage") || document.body;
+    stage.appendChild(el);
+    _groupMats.push(el);
+    const fill = (style.fill == null) ? "transparent" : style.fill;
+    _applyContainerPaint(el, {
+        container_background: fill,
+        background: fill,
+        border: (style.border == null) ? "none" : style.border,
+        box_shadow: (style.shadow == null) ? "none" : style.shadow,
+        border_shadow: "none",
+        backdrop_filter: (style.backdrop == null) ? "none" : style.backdrop,
+        border_padding: 0,
+        border_radius: 0,
+        opacity: (style.opacity == null) ? 1 : style.opacity
+    }, canvasW);
+    return el;
+}
+
 
 function _panelFitTarget(el) {
     const cs = getComputedStyle(el);
@@ -1980,9 +1988,6 @@ function _containerAutosizeOn(c) {
     return !!v;
 }
 
-let _fitCache = {};
-function _clearFitCache() { _fitCache = {}; }
-
 function _fitFontDown(setFont, fits, minPx, nominalPx) {
     // S4a1: bounded font search. At most 12 probes, 0.5 px tolerance.
     setFont(minPx);
@@ -1997,8 +2002,6 @@ function _fitFontDown(setFont, fits, minPx, nominalPx) {
     setFont(Math.floor(lo));
     return lo;
 }
-
-let _grownSizes = {};
 
 function _containerGrowLimits(c, canvasW, canvasH) {
     // S9: a missing max is the canvas (the existing rule).
@@ -2279,7 +2282,7 @@ function _fitPanelText(el, c) {
 }
 
 function _invalidatePanelOutlines() {
-    if (!_currentContainers || !_currentContainers.length) return;
+    if (!_currentContainers) return;
     _currentContainers.forEach(function (c) {
         const root = document.getElementById("rc-cont-" + c.id);
         const h1 = (root && typeof root.querySelector === "function")
@@ -2295,9 +2298,6 @@ function _invalidatePanelOutlines() {
         }
     });
 }
-
-const _SPLIT_MAX_UNITS = 160;
-const _SPLIT_MAX_DELAY = 5000;
 
 function _splitConfig(owner) {
     // Accept either a block (`.animation`) or a bare assignment.
@@ -2572,7 +2572,7 @@ function _runSplitAnimation(el, anim, phase, anims) {
 let _groupMats = [];
 
 function _autoFitPanels() {
-    if (!_currentContainers || !_currentContainers.length) return;
+    if (!_currentContainers) return;
     _invalidatePanelOutlines();
     _grownSizes = {};
     _currentContainers.forEach(function (c) {
@@ -2582,8 +2582,6 @@ function _autoFitPanels() {
     _applyMultiBlockOutlines();
 }
 
-// A member of a shared-background group keeps its paint in the file but paints
-// none of it: the root's mat, over the union box, owns the look.
 function _unpaintedContainer(c) {
     return Object.assign({}, c, {
         container_background: "transparent",
@@ -2615,199 +2613,6 @@ function _applyTextCase(text, mode) {
             function (_m, lead, ch) { return lead + ch.toUpperCase(); });
     }
     return raw;
-}
-
-function _makeContentEl(c, type, content, refText) {
-    const t = _authoredBlock(c, "text") || {};
-    const el = document.createElement(type === "verse" ? "h1" : "p");
-    content = _applyTextCase(content, t.text_transform);
-    // One class for every content type: autosize, split animation and the
-    // outline pass all target it, whatever the container carries.
-    el.className = "verse-text";
-    el.setAttribute("data-rc-content", type);
-    if (type === "verse") {
-        let html = renderInlineColors(content);
-        const vn = (t.verse_num && typeof t.verse_num === "object")
-            ? t.verse_num : {};
-        const num = (c.show_verse_numbers === false || vn.visible === false)
-            ? "" : extractVerseNumber(refText);
-        if (num && (vn.mode || "inline") === "inline") {
-            html = '<span class="verse-num"' + _verseNumAttrs(vn, "#cccccc")
-                + '>' + num + '</span> ' + html;
-        }
-        el.innerHTML = html;
-    } else {
-        el.textContent = content;
-    }
-    if (t.color) el.style.color = t.color;
-    if (t.size != null) {
-        el.dataset.rcAuthoredSize = String(t.size);
-        el.style.fontSize = typeof t.size === "number" ? (t.size + "px") : t.size;
-    }
-    if (t.weight != null) el.style.fontWeight = String(t.weight);
-    if (t.font_family) el.style.fontFamily = t.font_family;
-    if (t.line_height != null) el.style.lineHeight = String(t.line_height);
-    if (t.letter_spacing != null) el.style.letterSpacing = typeof t.letter_spacing === "number" ? (t.letter_spacing + "px") : t.letter_spacing;
-    if (t.text_align) el.style.textAlign = t.text_align;
-    if (t.text_transform) el.style.textTransform = _textTransformCss(t.text_transform);
-    const tShadow = _textShadowCss(t.text_shadow);
-    if (tShadow && tShadow !== "none") el.style.textShadow = tShadow;
-    if (t.word_spacing != null) el.style.wordSpacing = typeof t.word_spacing === "number" ? (t.word_spacing + "px") : t.word_spacing;
-    if (t.font_style) el.style.fontStyle = t.font_style;
-    if (t.text_decoration && t.text_decoration !== "none") el.style.textDecoration = t.text_decoration;
-    else if (t.underline === true) el.style.textDecoration = "underline";
-    if (t.direction) {
-        el.style.direction = t.direction;
-        if (t.direction === "rtl") el.style.unicodeBidi = "embed";
-    }
-    if (t.max_lines != null) {
-        // §4.3: clamp rendered lines. -webkit-box is the only cross-Chromium
-        // line clamp and OBS's renderer anyway.
-        el.style.display = "-webkit-box";
-        el.style.webkitBoxOrient = "vertical";
-        el.style.webkitLineClamp = String(t.max_lines);
-        el.style.overflow = "hidden";
-    }
-    return el;
-}
-
-// The shared mat: the smallest rectangle covering every visible member of the
-// group (root included), grown by the optional group padding, painted once
-// beneath them with the root's own Container bg / Border / Shadow / Backdrop.
-function _paintGroupMat(root, memberIds, scene, canvasW) {
-    const rects = scene.rects || {};
-    const byId = scene.byId || {};
-    let minX = Infinity;
-    let minY = Infinity;
-    let maxX = -Infinity;
-    let maxY = -Infinity;
-    let layer = null;
-    memberIds.forEach(id => {
-        const rect = rects[id];
-        if (!rect) return;
-        minX = Math.min(minX, rect.left);
-        minY = Math.min(minY, rect.top);
-        maxX = Math.max(maxX, rect.left + rect.width);
-        maxY = Math.max(maxY, rect.top + rect.height);
-        const value = Number((byId[id] || {}).layer);
-        if (!isNaN(value)) layer = (layer == null) ? value : Math.min(layer, value);
-    });
-    if (minX === Infinity) return null;
-    const pad = _groupPaddingFor(root);
-    const el = document.createElement("div");
-    el.id = "rc-group-" + root.id;
-    el.className = "rc-group-mat rc-container";
-    el.setAttribute("aria-hidden", "true");
-    el.style.display = "block";
-    el.style.position = "absolute";
-    el.style.left = (minX - pad) + "px";
-    el.style.top = (minY - pad) + "px";
-    el.style.width = (maxX - minX + pad * 2) + "px";
-    el.style.height = (maxY - minY + pad * 2) + "px";
-    // Directly below its group: half a layer under the lowest member, so it
-    // stays under every member and above anything layered before the group.
-    el.style.zIndex = String((layer == null ? 0 : layer) - 0.5);
-    const stage = document.getElementById("stage") || document.body;
-    stage.appendChild(el);
-    _groupMats.push(el);
-    _applyContainerPaint(el, root, canvasW);
-    const shadow = el.__rcBorderShadow;
-    if (shadow) shadow.style.zIndex = el.style.zIndex;
-    return el;
-}
-
-
-// A group's own frame: fill, border, shadow and backdrop from groups.<trunk>.
-// Frames are painted outer-first (lower z) so nested groups sit inside their
-// parent and every member paints on top.
-function _groupFrameStyle(rootId) {
-    const all = (_currentTheme && _currentTheme.groups) || {};
-    const value = all[rootId];
-    return (value && typeof value === "object") ? value : {};
-}
-
-function _nestedGroups(scene) {
-    const byId = scene.byId || {};
-    const children = {};
-    Object.keys(byId).forEach(function (id) {
-        const edge = _tieEdge(byId[id].position);
-        if (edge && byId[String(edge.target)]) {
-            const target = String(edge.target);
-            (children[target] = children[target] || []).push(id);
-        }
-    });
-    const found = {};
-    Object.keys(byId).forEach(function (cid) {
-        if (!(children[cid] || []).length) return;
-        const members = [];
-        const seen = {};
-        const stack = [cid];
-        while (stack.length) {
-            const node = stack.pop();
-            if (seen[node]) continue;
-            seen[node] = true;
-            members.push(node);
-            (children[node] || []).forEach(function (child) {
-                stack.push(child);
-            });
-        }
-        found[cid] = members;
-    });
-    return found;
-}
-
-function _hasGroupPaint(style) {
-    return !!(style.fill || style.border || style.shadow || style.backdrop);
-}
-
-function _paintGroupFrame(rootId, members, scene, canvasW, depth) {
-    const rects = scene.rects || {};
-    const byId = scene.byId || {};
-    const style = _groupFrameStyle(rootId);
-    const root = byId[rootId] || {};
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    let layer = null;
-    members.forEach(function (id) {
-        const rect = rects[id];
-        if (!rect) return;
-        minX = Math.min(minX, rect.left);
-        minY = Math.min(minY, rect.top);
-        maxX = Math.max(maxX, rect.left + rect.width);
-        maxY = Math.max(maxY, rect.top + rect.height);
-        const value = Number((byId[id] || {}).layer);
-        if (!isNaN(value)) layer = (layer == null) ? value : Math.min(layer, value);
-    });
-    if (minX === Infinity) return null;
-    const pad = _groupPaddingFor(root, style);
-    const el = document.createElement("div");
-    el.id = "rc-group-frame-" + rootId;
-    el.className = "rc-group-frame rc-container";
-    el.setAttribute("aria-hidden", "true");
-    // display.html hides .rc-container by default; the frame is paint-only
-    // and has no block content to re-enable it.
-    el.style.display = "block";
-    el.style.position = "absolute";
-    el.style.left = (minX - pad) + "px";
-    el.style.top = (minY - pad) + "px";
-    el.style.width = (maxX - minX + pad * 2) + "px";
-    el.style.height = (maxY - minY + pad * 2) + "px";
-    el.style.zIndex = String((layer == null ? 0 : layer) - 2 + depth);
-    const stage = document.getElementById("stage") || document.body;
-    stage.appendChild(el);
-    _groupMats.push(el);
-    const fill = (style.fill == null) ? "transparent" : style.fill;
-    _applyContainerPaint(el, {
-        container_background: fill,
-        background: fill,
-        border: (style.border == null) ? "none" : style.border,
-        box_shadow: (style.shadow == null) ? "none" : style.shadow,
-        border_shadow: "none",
-        backdrop_filter: (style.backdrop == null) ? "none" : style.backdrop,
-        border_padding: 0,
-        border_radius: 0,
-        opacity: (style.opacity == null) ? 1 : style.opacity
-    }, canvasW);
-    return el;
 }
 
 function _renderMultiContainers(data) {
@@ -2968,7 +2773,16 @@ function _applyMultiBlockOutlines() {
     // panel converts its own h1. Failure leaves readable plain text.
     _currentContainers.forEach(c => {
         const t = _authoredBlock(c, "text");
-        const outline = t ? _themeOutline(t) : "";
+        const rootStyle = document.documentElement.style;
+        const rawDeckOutline = (rootStyle.getPropertyValue("--rc-text-outline-value") || "").trim();
+        let outline = "";
+        if (rawDeckOutline === "none") {
+            outline = "";
+        } else if (rawDeckOutline) {
+            outline = rawDeckOutline;
+        } else {
+            outline = t ? _themeOutline(t) : "";
+        }
         const root = document.getElementById("rc-cont-" + c.id);
         const h1 = (root && typeof root.querySelector === "function")
             ? root.querySelector(".verse-text") : null;
@@ -3848,7 +3662,7 @@ function _animationTargets(theme) {
     if (!theme) return out;
     const containers = Array.isArray(theme.containers)
         ? theme.containers
-        : (_currentContainers.length ? _currentContainers : [themeContainer(theme)]);
+        : (_currentContainers || [themeContainer(theme)]);
     containers.forEach(c => {
         if (!c || typeof c !== "object" || c.visible === false) return;
         const el = _containerElement(c);
@@ -4826,12 +4640,6 @@ function _verseNumAttrs(vn, fallbackColor) {
     return parts.length ? ' style="' + parts.join(";") + '"' : "";
 }
 
-function _verseNumBlock(theme) {
-    theme = theme || _currentTheme || {};
-    return _authoredBlock(themeContainer(theme), "verse_num")
-        || theme.verse_num || {};
-}
-
 // "8px 40% 3px #000000" -> {size, opacity, distance, color} | null
 function _parseShadow(value) {
     const v = String(value == null ? "" : value).trim();
@@ -5200,50 +5008,6 @@ function _changedSources(previous, current) {
 
 function _renderDisplay(data, silent, changed, phase) {
     _cancelAllAnimations();
-    if (data.text) {
-        let verseTextContent = renderInlineColors(data.text);
-        const refText = data.reference || (data.book && data.chapter && data.verse
-            ? data.book + " " + data.chapter + ":" + data.verse
-            : null);
-        const verseNum = extractVerseNumber(refText);
-        if (verseNum) {
-            verseTextContent = '<span class="verse-num"' + _verseNumAttrs(_verseNumBlock(data.theme_data)) + '>' + verseNum + '</span> ' + verseTextContent;
-        }
-        verseText.innerHTML = verseTextContent;
-        delete verseText.dataset.rcOcSrc;
-        delete verseText.dataset.rcOcDone;
-        delete verseText.dataset.rcSplit;
-        delete verseText.dataset.rcSplitSrc;
-        delete verseText.dataset.rcSplitUnits;
-        delete verseText.dataset.rcSplitAnimated;
-    }
-
-    if (data.reference) {
-        verseRefText.innerHTML = data.reference;
-    } else if (data.book && data.chapter && data.verse) {
-        verseRefText.innerHTML = data.book + " " + data.chapter + ":" + data.verse;
-    } else if (data.ref) {
-        const m = data.ref.match(/^\[([^\]]+)\]\s*(.+)$/);
-        if (m) {
-            verseRefTranslation.innerHTML = m[1];
-            verseRefText.innerHTML = m[2];
-        } else {
-            verseRefText.innerHTML = data.ref;
-        }
-    } else {
-        verseRefText.innerHTML = "";
-    }
-
-    if (data.translation) {
-        verseRefTranslation.innerHTML = data.translation;
-    } else if (!data.ref) {
-        verseRefTranslation.innerHTML = "";
-    }
-
-    const refEmpty = !verseRefText.textContent.trim()
-        && !verseRefTranslation.textContent.trim();
-    verseRef.style.display = refEmpty ? "none" : "";
-    verseText.style.marginBottom = refEmpty ? "0px" : "";
 
     resetTheme();
     if (data.theme_data) {
@@ -5253,14 +5017,9 @@ function _renderDisplay(data, silent, changed, phase) {
         document.body.className = "theme-" + data.theme;
     }
 
-    if (_currentContainers && _currentContainers.length > 1) {
-        _renderMultiContainers(data);
-    } else {
-        container.classList.remove("hidden");
-        autoFitText();
-        _populateContainers(data);
-    }
-
+    // S12b: every container count uses the one renderer. Content adapters
+    // feed _renderMultiContainers; no single-container renderer exists.
+    _renderMultiContainers(data || {});
     _layoutSplitUnits(_currentTheme);
 
     if (!silent) {
@@ -5908,10 +5667,8 @@ if (document.fonts && document.fonts.ready) {
             // Bundled faces land after the first fit; re-fit v2 min_height
             // panels so autosized text matches the final metrics.
             if (_currentTheme && _currentTheme.schema_version === 2) {
-                autoFitText();
-                if (_currentContainers && _currentContainers.length > 1) _autoFitPanels();
+                _autoFitPanels();
             }
-            applyOutlineLayers();
             _layoutSplitUnits(_currentTheme);
         } catch (e) {}
     });
