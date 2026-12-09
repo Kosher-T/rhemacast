@@ -1,0 +1,53 @@
+# S12b matrix before
+
+param | result
+---|---
+`visible` | DIFF
+`layer` | DIFF
+`opacity` | DIFF
+`width` | DIFF
+`height` | DIFF
+`overflow` | DIFF
+`autosize` | DIFF
+`grow_order` | DIFF
+`max_width` | DIFF
+`max_height` | DIFF
+`container_background` | DIFF
+`border` | DIFF
+`background` | DIFF
+`border_padding` | DIFF
+`border_radius` | DIFF
+`border_shadow` | DIFF
+`box_shadow` | DIFF
+`backdrop_filter` | DIFF
+`type` | not confirmed
+`blocks.text.color` | DIFF
+`blocks.text.font_family` | DIFF
+`blocks.text.size` | DIFF
+`blocks.text.autosize` | DIFF
+`blocks.text.min_size` | DIFF
+`blocks.text.autosize_order` | DIFF
+`blocks.text.weight` | DIFF
+`blocks.text.line_height` | DIFF
+`blocks.text.letter_spacing` | DIFF
+`blocks.text.word_spacing` | DIFF
+`blocks.text.text_shadow` | DIFF
+`blocks.text.text_outline` | DIFF
+`blocks.text.transform_chips` | not confirmed
+`blocks.text.text_align` | DIFF
+`blocks.text.style_chips` | not confirmed
+`blocks.text.text_decoration` | DIFF
+`blocks.text.max_lines` | DIFF
+`blocks.text.direction` | DIFF
+`blocks.text.margin_top` | DIFF
+`blocks.text.margin_right` | DIFF
+`blocks.text.margin_bottom` | DIFF
+`blocks.text.margin_left` | DIFF
+`blocks.text.padding_top` | DIFF
+`blocks.text.padding_right` | DIFF
+`blocks.text.padding_bottom` | DIFF
+`blocks.text.padding_left` | DIFF
+
+Summary: 45 params; 45 differing or unconfirmed.
+
+Raw full output saved.

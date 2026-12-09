@@ -1,0 +1,53 @@
+# S12b matrix after
+
+param | result
+---|---
+`visible` | same
+`layer` | same
+`opacity` | same
+`width` | same
+`height` | same
+`overflow` | same
+`autosize` | same
+`grow_order` | same
+`max_width` | same
+`max_height` | same
+`container_background` | same
+`border` | same
+`background` | same
+`border_padding` | same
+`border_radius` | same
+`border_shadow` | same
+`box_shadow` | same
+`backdrop_filter` | same
+`type` | not confirmed
+`blocks.text.color` | same
+`blocks.text.font_family` | same
+`blocks.text.size` | same
+`blocks.text.autosize` | same
+`blocks.text.min_size` | same
+`blocks.text.autosize_order` | same
+`blocks.text.weight` | same
+`blocks.text.line_height` | same
+`blocks.text.letter_spacing` | same
+`blocks.text.word_spacing` | same
+`blocks.text.text_shadow` | same
+`blocks.text.text_outline` | same
+`blocks.text.transform_chips` | not confirmed
+`blocks.text.text_align` | same
+`blocks.text.style_chips` | not confirmed
+`blocks.text.text_decoration` | same
+`blocks.text.max_lines` | same
+`blocks.text.direction` | same
+`blocks.text.margin_top` | same
+`blocks.text.margin_right` | same
+`blocks.text.margin_bottom` | same
+`blocks.text.margin_left` | same
+`blocks.text.padding_top` | same
+`blocks.text.padding_right` | same
+`blocks.text.padding_bottom` | same
+`blocks.text.padding_left` | same
+
+Summary: 45 params; 3 differing or unconfirmed.
+
+Raw full output saved.
