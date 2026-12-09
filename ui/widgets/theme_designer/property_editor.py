@@ -894,6 +894,22 @@ class ThemePropertyEditor(QWidget):
         self._rebuild()
 
     def _on_document_changed(self, _paths, source) -> None:
+        """Refresh bound widgets after a document edit, without rebuilding.
+
+        WHAT: rebind only the rows whose stored path changed; keep the visible
+        page, selection and row visibility exactly as they were.
+        WHY: the left panel and the stage text panel share one document. A leaf
+        edit in one used to rebuild the other from scratch, recreating about
+        twenty widgets and growing RSS on every keystroke.
+        RULES: position edits rebind Position rows, group edits rebind group
+        rows, autosize leaf edits rebind those leaves; structural edits still
+        rebuild the page. Edits made by this editor are ignored.
+        INVARIANT: stored values, revision counts and row visibility are
+        unchanged; rebinding uses emit=False and is idempotent.
+        PERF: one snapshot and one pass over bound widgets; zero new widgets.
+        SEE: tests/test_polish_autosize_characterization.py;
+        tests/test_s7b_min_model.py; docs/POLISH_autosize_interaction.md.
+        """
         if source is self:
             return
         if self._loading:
@@ -928,7 +944,60 @@ class ThemePropertyEditor(QWidget):
                 self._loading = False
             self._sync_group_position()
             return
+        if self._loaded and (_paths or ()) and all(
+                self._is_autosize_leaf(path) for path in _paths):
+            # WHAT: rebind autosize leaves on the other editor that shares the
+            #       document, instead of rebuilding its whole page.
+            # WHY: the stage text panel used to recreate ~20 widgets for every
+            #       size, min_size, switch, order or max edit.
+            # RULES: only autosize leaves are eligible; any other path rebuilds.
+            # INVARIANT: values, revision counts and row visibility stay the
+            #       same as with a rebuild; rebinding never emits a write.
+            # PERF: one snapshot, one keyed pass, zero newly created widgets.
+            # SEE: tests/test_polish_autosize_characterization.py.
+            self._doc = self._document.snapshot()
+            wanted = {tuple(path) for path in _paths}
+            prefixes = set()
+            for path in _paths:
+                p = tuple(path)
+                if len(p) >= 5 and p[2] == "blocks" and p[3] == "text":
+                    prefixes.add(p[:5])
+                elif len(p) == 3 and p[0] == "containers":
+                    prefixes.add(p[:2])
+            self._loading = True
+            try:
+                for widget, spec, path in self._bound_widgets:
+                    if tuple(path) in wanted:
+                        self._set_widget_value(widget, spec, self._get(path))
+                for prefix in prefixes:
+                    self._refresh_autosize(prefix)
+            finally:
+                self._loading = False
+            return
         self._load_snapshot(self._document.snapshot())
+
+    @staticmethod
+    def _is_autosize_leaf(path) -> bool:
+        """True for a stored autosize leaf path; all other paths rebuild.
+
+        WHAT: classify a changed path as an autosize subparameter leaf.
+        WHY: a keyed rebind is only safe when no structure or unrelated row
+        can change.
+        RULES: text leaves are size, min_size, autosize, autosize_order and
+        max_lines; container leaves are autosize, grow_order, max_width and
+        max_height, each directly under containers[i].
+        INVARIANT: pure function of the path, no document access.
+        PERF: constant-time membership tests.
+        SEE: docs/POLISH_autosize_interaction.md.
+        """
+        p = tuple(path)
+        if len(p) == 5 and p[0] == "containers" and p[2] == "blocks" \
+                and p[3] == "text":
+            return p[4] in ("size", "min_size", "autosize", "autosize_order",
+                            "max_lines")
+        if len(p) == 3 and p[0] == "containers":
+            return p[2] in ("autosize", "grow_order", "max_width", "max_height")
+        return False
 
     def _on_document_replaced(self, source) -> None:
         if self._loading:
