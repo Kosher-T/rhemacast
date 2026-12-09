@@ -1606,6 +1606,12 @@ function extractVerseNumber(reference) {
     return null;
 }
 
+// WHAT: drop every cached fit result.
+// WHY: a new theme object can change any input to the fit.
+// RULES: called on theme identity change, not on a plain re-render.
+// INVARIANT: the cache is empty after the call.
+// PERF: clears one bounded object; no container traversal.
+// SEE: tests/test_s4a2_fit_cache.py.
 function _clearFitCache() { _fitCache = {}; }
 
 // ─── Designer preview paint scheduler ──────────────────────────────────────
@@ -1971,12 +1977,24 @@ function _paintGroupFrame(rootId, members, scene, canvasW, depth) {
 }
 
 
+// WHAT: the usable text height of a panel, excluding its vertical padding.
+// WHY: autosize measures text against the space inside the box, not the border.
+// RULES: never below 1 px, so a zero-height box cannot divide by zero.
+// INVARIANT: a pure read of one element; same element gives the same target.
+// PERF: one getComputedStyle read, no writes, no layout loop.
+// SEE: tests/test_s4a1_height_growth.py.
 function _panelFitTarget(el) {
     const cs = getComputedStyle(el);
     const pad = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
     return Math.max(1, el.clientHeight - pad);
 }
 
+// WHAT: true only when the container has an explicit autosize key set true.
+// WHY: growth is opt-in and independent of font autosize (S6b, S7a).
+// RULES: absent key means off; booleans are used as-is; string "true" is accepted.
+// INVARIANT: no inference from max_width or max_height; no file rewrite.
+// INTENDED: S7a growth ignores text Autosize (tests/test_s7a_growth_overlay.py).
+// SEE: docs/theme_file_reference.md:1118; tests/test_s4a2_old_file_guard.py.
 function _containerAutosizeOn(c) {
     // S6b: container autosize is an explicit key. Absent means OFF. No
     // effective-from-max inference. (_effectiveContainerAutosize removed.)
@@ -1988,6 +2006,12 @@ function _containerAutosizeOn(c) {
     return !!v;
 }
 
+// WHAT: shrink the font just enough to fit, never below minPx.
+// WHY: a long verse must stay readable at the shrink floor.
+// RULES: at most 12 probes and 0.5 px tolerance; the final applied value is floored.
+// INVARIANT: monotone non-increasing search; same inputs give the same font.
+// PERF: bounded; reached only after a failed fit.
+// SEE: docs/theme_file_reference.md:1146-1148.
 function _fitFontDown(setFont, fits, minPx, nominalPx) {
     // S4a1: bounded font search. At most 12 probes, 0.5 px tolerance.
     setFont(minPx);
@@ -2003,6 +2027,11 @@ function _fitFontDown(setFont, fits, minPx, nominalPx) {
     return lo;
 }
 
+// WHAT: the resolved max_width and max_height that cap container growth.
+// WHY: an unset max means the canvas is the bound (S9).
+// RULES: null or absent resolves to the canvas extent on that axis.
+// INVARIANT: no stored value is modified.
+// SEE: docs/theme_file_reference.md:1117.
 function _containerGrowLimits(c, canvasW, canvasH) {
     // S9: a missing max is the canvas (the existing rule).
     let maxW = _resolveLength(c && c.max_width, canvasW);
@@ -2012,17 +2041,33 @@ function _containerGrowLimits(c, canvasW, canvasH) {
     return {maxW: maxW, maxH: maxH};
 }
 
+// WHAT: the container growth order, defaulting to height-first.
+// WHY: the operator chooses which axis moves first at a given font size.
+// RULES: only width-first and keep-ratio are accepted; anything else is height-first.
+// INVARIANT: a derived read, never a file rewrite.
+// SEE: tests/test_s9_container_keys.py; docs/theme_file_reference.md:1119.
 function _containerGrowOrder(c) {
     const value = (c && c.grow_order != null) ? String(c.grow_order) : "";
     if (value === "width-first" || value === "keep-ratio") return value;
     return "height-first";
 }
 
+// WHAT: an authored length resolved to px, or the full extent when absent.
+// WHY: a missing width or height means the natural full canvas span.
+// RULES: falls back to the extent, not to a stored value.
+// INVARIANT: pure function of value and extent.
 function _nominalLength(value, extent) {
     const resolved = _resolveLength(value, extent);
     return resolved == null ? extent : resolved;
 }
 
+// WHAT: apply a grown rect to the painted boxes, then re-resolve the scene.
+// WHY: growth must move anchors and dependents exactly like a manual resize.
+// RULES: stored width and height are never written; every box grown in this
+//        render stays grown, so one refit cannot reset another box.
+// INVARIANT: the same grown sizes give the same scene rects.
+// PERF: one scene resolve per changed box, and zero work while idle.
+// SEE: docs/theme_file_reference.md:595,1125; tests/test_s4a2_pin_invariance.py.
 function _repositionAfterSize(c, newW, newH) {
     // S9: the grown rect is a real container size on both axes, so the scene
     // pass places it with the same anchor/tie rules as a manual resize (the
@@ -2060,6 +2105,10 @@ function _repositionAfterSize(c, newW, newH) {
     return scene.rects[String(c.id)] || null;
 }
 
+// WHAT: true when the painted scene rect already equals a cached grown size.
+// WHY: a render can reset a box to nominal while the element is still grown.
+// RULES: 0.5 px tolerance; compares the scene rect, not the element.
+// INVARIANT: pure comparison of the cached size and the scene rect.
 function _grownMatches(c, w, h) {
     // The element can already be the grown size while the last scene pass went
     // back to nominal (a render resets it). The painted rect is what the
@@ -2069,6 +2118,13 @@ function _grownMatches(c, w, h) {
         && Math.abs(rect.height - h) <= 0.5;
 }
 
+// WHAT: grow a container and shrink its font under the text order, using a cache.
+// WHY: long text must fit without rewriting the stored box or losing an edit.
+// RULES: keyed on text, nominal box, both limits, nominal font, min font, both
+//        orders, textAutosize, transform and underline; cleared on theme change.
+// INVARIANT: a cache hit re-applies the cached font and rect; no file change.
+// PERF: one keyed lookup; bounded 12-probe searches only on a miss; zero idle work.
+// SEE: tests/test_s4a2_fit_cache.py; tests/test_s4a1_height_growth.py.
 function _fitPanelTextGrow(el, c, t, h1, measure, canvasW, canvasH, minPx,
                            maxPx, maxH, textAutosize) {
     // S9: cached result; the key is the nominal box and both limits, never the
@@ -2109,6 +2165,11 @@ function _fitPanelTextGrow(el, c, t, h1, measure, canvasW, canvasH, minPx,
     };
 }
 
+// WHAT: the smallest width in [w0, wMax] whose text needs no more than target.
+// WHY: width growth stops at the first width that fits.
+// RULES: bounded to 12 probes and 1 px tolerance; need(w) is non-increasing.
+// INVARIANT: the result is inside [w0, wMax].
+// PERF: bounded binary search.
 function _smallestWidth(needAt, w0, wMax, target) {
     // S9: smallest width in [w0, wMax] whose text needs <= target. Bounded to
     // 12 probes and 1 px tolerance; need(w) is non-increasing in w.
@@ -2124,6 +2185,14 @@ function _smallestWidth(needAt, w0, wMax, target) {
     return Math.ceil(hi);
 }
 
+// WHAT: compute the grown rect for the container growth order.
+// WHY: the operator chooses whether height, width or the ratio moves first.
+// RULES: nominal W and H never change; axes clamp to [W,maxW] and [H,maxH];
+//        keep-ratio uses limit min(maxW/W, maxH/H), so equal width and max
+//        width cannot grow.
+// INVARIANT: the result is never smaller than nominal.
+// INTENDED: keep-ratio at the limit may still overflow (KOSHER DECIDES 4).
+// SEE: docs/theme_file_reference.md:1125-1138.
 function _growBox(order, W, H, maxW, maxH, needAt) {
     // S9 model: nominal W/H never change; only the resolved rect grows.
     const clampH = function (value) {
@@ -2165,6 +2234,13 @@ function _growBox(order, W, H, maxW, maxH, needAt) {
     return {width: w, height: h};
 }
 
+// WHAT: perform the actual grow or font shrink starting from the nominal box.
+// WHY: the search must start at nominal even if the last render left the box grown.
+// RULES: the font only shrinks and the box only grows; with textAutosize false
+//        the font stays nominal and only the box grows.
+// INVARIANT: stored values never change; the same key gives the same result.
+// PERF: bounded searches, counted in window._rcFitSearchCount for tests.
+// SEE: tests/test_s7a_growth_overlay.py; tests/test_s4a1_height_growth.py.
 function _fitPanelTextGrowCompute(el, c, h1, measure, nominal, minFont,
                                   order, limits, nominalW, nominalH,
                                   textAutosize) {
@@ -2224,6 +2300,14 @@ function _fitPanelTextGrowCompute(el, c, h1, measure, nominal, minFont,
     return grow();
 }
 
+// WHAT: fit one text block in its container, then hand growth to the grow path.
+// WHY: without it a large verse measured far wider than its panel and clipped.
+// RULES: text autosize off returns before any shrink; container growth is a
+//        separate switch and still runs when text autosize is off; max_lines
+//        skips growth and caps the font at the authored size.
+// INVARIANT: a block with no text or no usable target does nothing.
+// INTENDED: two independent autosize switches (KOSHER DECIDES 1).
+// SEE: docs/theme_file_reference.md:908,1140-1148; tests/test_s7b_min_model.py.
 function _fitPanelText(el, c) {
     // §4.2: every panel owns its own autosize. Without this the text renders
     // at the authored size and overflow hides it (a 76px verse measured 1067px

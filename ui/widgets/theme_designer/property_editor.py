@@ -3210,14 +3210,35 @@ class ThemePropertyEditor(QWidget):
             self._refresh_autosize(tuple(self._container_prefixes[0]))
 
     def _add_autosize_caption(self, section, prefix) -> None:
+        """Create the one-line caption for text Autosize.
+
+        WHAT: a note reading "Font shrinks first." or "Container grows first.".
+        WHY: the operator must see which side of the resize order moves first.
+        RULES: one caption per editor, created on the first switch-on.
+        INVARIANT: the same prefix and order give the same note.
+        SEE: docs/PANEL_ORGANIZATION.md:623-625.
+        """
         cap = self._note_label("")
         cap.setObjectName("autosize_caption")
         section.add_widget(cap)
         self._autosize_caption = cap
 
     def _refresh_autosize(self, prefix) -> None:
-        """S3b: keyed visibility; no rebuild. Text (min_size + Resize order)
-        OR container (max_width + max_height) shown only when Autosize on."""
+        """Keyed visibility of autosize subparameters; no rebuild.
+
+        WHAT: show min_size and Resize order only while text Autosize is on;
+        show grow_order, max_width and max_height only while container Autosize
+        is on.
+        WHY: a subparameter is meaningless while its switch is off, and building
+        those rows early costs a panel rebuild on first open.
+        RULES: text Autosize defaults on, container Autosize defaults off; rows
+        are hidden, not deleted; the container caption tracks grow_order.
+        INVARIANT: calling twice with the same theme gives the same visibility.
+        PERF: lazy build on first switch-on; one pass over bound widgets.
+        SEE: docs/PANEL_ORGANIZATION.md:623-625;
+        tests/test_s8_live_state.py::test_t11_text_autosize_rows;
+        tests/test_s3b_autosize_order.py.
+        """
         prefix = tuple(prefix)
         obj = self._get(prefix) if isinstance(self._get(prefix), dict) else {}
         is_text = (len(prefix) >= 1 and prefix[-1] == "text")
@@ -3571,6 +3592,14 @@ class ThemePropertyEditor(QWidget):
                 self._write_size(leaf, path, widget)
                 return
             value = self._doc_value(spec, widget)
+            # WHAT: apply the two autosize-only rules after a text panel edit.
+            # WHY: keep nominal size at the shrink floor, and capture the size
+            #       as the floor in the same revision as the switch-on edit.
+            # RULES: clamp only while blocks.text.autosize is true; switch-on
+            #        writes autosize and min_size together, one undo step.
+            # INVARIANT: an autosize-off edit never changes min_size.
+            # INTENDED: tests/test_s7b_min_model.py pins both behaviors.
+            # SEE: tests/test_s7b_min_model.py; tests/test_s6a_clamping.py.
             if (self._page() == "text" and leaf in ("size", "min_size")
                     and len(path) >= 3
                     and bool(self._get(tuple(path[:-1]) + ("autosize",)))):

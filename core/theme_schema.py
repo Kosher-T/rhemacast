@@ -1855,8 +1855,13 @@ def _validate_block(block_id: str, raw: Any, *, path: str,
         put("min_size", coerce_length(raw["min_size"], out["min_size"],
                                       path=f"{path}.min_size", report=report,
                                       minimum=1, maximum=400, label="min_size"))
-    # S6a A2: nominal Size is the maximum; clamp on load so size >= min_size.
-    # No migration: only the normalized value changes, not the file.
+    # WHAT: keep nominal size at or above the shrink floor while text autosize
+    #       is on.
+    # WHY: S6a A2. Nominal is the maximum and min_size is the floor.
+    # RULES: applies only when autosize is explicitly true; the file is not
+    #        rewritten, only the normalized value changes.
+    # INVARIANT: size is untouched when autosize is off or absent.
+    # SEE: tests/test_s7b_min_model.py::test_schema_clamps_only_when_autosize_on.
     _size_px = parse_length(out.get("size"))
     _min_px = parse_length(out.get("min_size"))
     _autosize_on = raw.get("autosize", out.get("autosize"))
@@ -1949,6 +1954,12 @@ def _validate_block(block_id: str, raw: Any, *, path: str,
                                path=f"{path}.{key}", report=report,
                                minimum=0, maximum=400))
 
+    # WHAT: normalize the text autosize switch and its resize order.
+    # WHY: font-first matches the existing fit path; container-first is opt-in.
+    # RULES: autosize defaults true, order defaults font-first, unknown orders
+    #        fall back to font-first.
+    # INVARIANT: absent keys stay absent; no default is written back to the file.
+    # SEE: docs/theme_file_reference.md:908,1140-1143.
     if block_id == "text":
         if "autosize" in raw:
             put("autosize", coerce_bool(raw["autosize"], True,
@@ -2209,7 +2220,12 @@ def _validate_container(raw: Any, index: int, *, theme_kind: str,
         # so switching back restores it.
         out_blocks["text"] = _text_defaults()
     out["blocks"] = out_blocks
-    # S3b/S6b: container autosize; explicit key, absent means off; not rewritten.
+    # WHAT: normalize the container autosize switch and its growth order.
+    # WHY: growth is opt-in and independent of font autosize (S6b, S9).
+    # RULES: an explicit key wins; absent means off; grow_order defaults to
+    #        height-first and unknown values fall back to it.
+    # INVARIANT: the stored file is not rewritten to add defaults.
+    # SEE: tests/test_s9_container_keys.py; docs/theme_file_reference.md:1118-1119.
     if "autosize" in raw:
         out["autosize"] = coerce_bool(raw["autosize"], True,
                                       path=f"{path}.autosize", report=report)
