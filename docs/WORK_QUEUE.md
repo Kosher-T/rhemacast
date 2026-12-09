@@ -34,8 +34,8 @@ Restore artifacts done. Pre-existing work preserved.
 
 ### S12b verification results
 
-- **Items 0-3: DONE in working tree.** No S12b commits/push in this transcript;
-  commits are made per item below before final verification. Branch
+- **Items 0-3: DONE.** Committed per item, unpushed: `cf7ff79` item1,
+  `ab6002e` item2, `bb51606` item3, `36b86a7` whitespace. Branch
   `s12/one-theme`. `SCHEMA_VERSION=2`. No backward compatibility. No em dash
   in added text. No `_resolveScene` math change. `tools/autosize_table.py`
   unchanged. `/tmp/s12_preserved_user_slides.json` preserved. Restore
