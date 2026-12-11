@@ -202,3 +202,15 @@ commented-out code. No em dash.
   numbers **not confirmed**. Visual picture inspection **not confirmed
   visually**. 1.2 GHz / 4x throttle numbers from prior autosize run only,
   not re-measured for Item 4. No push. No stash. No em dash added.
+
+
+## Commits
+
+- Item 0 `062bf5f` base branch + checklist.
+- Item 1 `d4c1fc1` Decoration.
+- Item 2 `4bc2557` autosize visibility.
+- Item 3 `f909284` align + direction icons.
+- Item 4 `0640626` Box.
+- Base branch includes merged `polish/autosize-interaction`, whose own commits
+  remain on that separate branch. `themes/template.json`, unrelated generated
+  artifacts and everything in Effects are not touched. No push, no stash.

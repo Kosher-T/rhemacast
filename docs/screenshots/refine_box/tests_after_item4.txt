@@ -5,7 +5,7 @@ PyQt6 6.11.0 -- Qt runtime 6.11.1 -- Qt compiled 6.11.0
 rootdir: /home/itorousa/Documents/Code/rhemacast
 configfile: pytest.ini
 plugins: anyio-4.14.0, qt-4.5.0
-collecting ... collected 110 items
+collecting ... collected 111 items
 
 tests/test_refine_box.py::test_schema_box_ranges[-50-0-margin_top] PASSED
 tests/test_refine_box.py::test_schema_box_ranges[-50-0-margin_right] PASSED
@@ -126,5 +126,6 @@ tests/test_refine_box.py::test_multiple_containers_and_content_size_clamps PASSE
 tests/test_refine_box.py::test_container_growth_all_orders_text_and_container_autosize PASSED
 tests/test_refine_box.py::test_link_on_off_edits_and_revision[margin-margin] PASSED
 tests/test_refine_box.py::test_link_on_off_edits_and_revision[padding-padding] PASSED
+tests/test_refine_box.py::test_box_idle_60_frames_zero_work PASSED
 
-======================== 110 passed in 80.78s (0:01:20) ========================
+======================== 111 passed in 88.63s (0:01:28) ========================
