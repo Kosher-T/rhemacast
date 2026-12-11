@@ -125,12 +125,11 @@
     "needs": "length tracks; most are not read today"
    },
    {
-    "property": "body gap/padding",
+    "property": "body gap",
     "atlas_paths": [
-     "containers.*.blocks.body.gap",
-     "containers.*.blocks.body.padding*"
+     "containers.*.blocks.body.gap"
     ],
-    "needs": "length tracks on the flex container"
+    "needs": "length track on the flex container"
    },
    {
     "property": "container size/min/max and layer",
@@ -1552,52 +1551,7 @@
    "evidence": "display.js:409-425 body flex/padding",
    "verified_by": "code reading"
   },
-  {
-   "path": "containers.*.blocks.body.padding",
-   "display_js": true,
-   "display_view": true,
-   "designer_control": true,
-   "verdict": "works",
-   "evidence": "display.js:409-425 body flex/padding",
-   "verified_by": "code reading"
-  },
-  {
-   "path": "containers.*.blocks.body.padding_top",
-   "display_js": true,
-   "display_view": true,
-   "designer_control": true,
-   "verdict": "works",
-   "evidence": "display.js:409-425 body flex/padding",
-   "verified_by": "code reading"
-  },
-  {
-   "path": "containers.*.blocks.body.padding_right",
-   "display_js": true,
-   "display_view": true,
-   "designer_control": true,
-   "verdict": "works",
-   "evidence": "display.js:409-425 body flex/padding",
-   "verified_by": "code reading"
-  },
-  {
-   "path": "containers.*.blocks.body.padding_bottom",
-   "display_js": true,
-   "display_view": true,
-   "designer_control": true,
-   "verdict": "works",
-   "evidence": "display.js:409-425 body flex/padding",
-   "verified_by": "code reading"
-  },
-  {
-   "path": "containers.*.blocks.body.padding_left",
-   "display_js": true,
-   "display_view": true,
-   "designer_control": true,
-   "verdict": "works",
-   "evidence": "display.js:409-425 body flex/padding",
-   "verified_by": "code reading"
-  },
-  {
+            {
    "path": "containers.*.blocks.body.animation.entry.use",
    "display_js": true,
    "display_view": true,

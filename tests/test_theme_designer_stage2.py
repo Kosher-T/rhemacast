@@ -80,8 +80,6 @@ def _theme():
             "blocks": {
                 "body": {
                     "visible": True, "valign": "center", "gap": 0,
-                    "padding": 0, "padding_top": 0, "padding_right": 0,
-                    "padding_bottom": 0, "padding_left": 0,
                 },
                 "text": {
                     "visible": True, "color": "@accent",
@@ -94,7 +92,7 @@ def _theme():
                     "text_align": "center", "font_style": "normal",
                     "text_decoration": "none", "opacity": 1,
                     "max_lines": None, "direction": "ltr",
-                    "margin_top": 0, "margin_right": 0, "margin_bottom": 24,
+                    "margin_top": 0, "margin_right": 0, "margin_bottom": 0,
                     "margin_left": 0, "padding": 0, "padding_top": 0,
                     "padding_right": 0, "padding_bottom": 0,
                     "padding_left": 0, "autosize": True,
@@ -153,7 +151,7 @@ def test_canvas_and_container_groups(qapp):
 def test_block_groups(qapp):
     theme = _theme()
     editor = _editor(theme)
-    editor.set_field("containers.0.blocks.body.padding", 16)
+    editor.set_field("containers.0.blocks.text.padding", 16)
     editor.set_field("containers.0.blocks.text.size", "48px")
     editor.set_field("containers.0.blocks.text.weight", 600)
     editor.set_field("containers.0.blocks.text.text_transform", "uppercase")
@@ -165,7 +163,7 @@ def test_block_groups(qapp):
 
     doc = editor.get_theme()
     blocks = doc["containers"][0]["blocks"]
-    assert blocks["body"]["padding"] == 16
+    assert blocks["text"]["padding"] == 16
     assert blocks["text"]["size"] == "48px"
     assert blocks["text"]["weight"] == 600
     assert blocks["text"]["text_transform"] == "uppercase"
@@ -220,7 +218,7 @@ def test_every_group_is_reachable(qapp):
                  "containers.0.blocks.text.margin_top",
                  "containers.0.blocks.text.padding"):
         assert path in block_paths
-    assert "containers.0.blocks.body.padding" in block_paths
+
     text.close()
 
 

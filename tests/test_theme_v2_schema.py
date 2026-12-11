@@ -31,7 +31,6 @@ def test_minimal_theme_fills_documented_defaults():
     assert resolved["schema_version"] == SCHEMA_VERSION == 2
     assert resolved["name"] == "probe"
     assert resolved["label"] == "probe"
-    assert resolved["kind"] == "scripture"
     assert resolved["canvas"] == {
         "width": 1920, "height": 1080,
         "background": "transparent",
@@ -40,7 +39,6 @@ def test_minimal_theme_fills_documented_defaults():
     container = resolved["containers"][0]
     assert container["id"] == "main"
     assert container["label"] == "main"
-    assert container["kind"] == "scripture"
     assert container["layer"] == 0
     assert container["visible"] is True
     assert container["position"] == {"anchor": "center"}
@@ -71,8 +69,6 @@ def test_one_text_block_is_always_synthesized():
     assert resolved["containers"][0]["type"] == "none"
     assert blocks["body"] == {
         "visible": True, "valign": "center", "gap": 0,
-        "padding": 0, "padding_top": 0, "padding_right": 0,
-        "padding_bottom": 0, "padding_left": 0,
     }
 
 
@@ -300,12 +296,14 @@ def test_invalid_ids_and_names_fall_back():
     assert any("invalid container id" in e for e in report.warnings)
 
 
-def test_container_kind_is_clamped_to_the_theme_kind_family():
-    resolved, _ = normalize_theme({
-        "schema_version": 2,
+def test_one_theme_model_drops_legacy_kind_keys():
+    resolved, report = normalize_theme({
+        "schema_version": 2, "kind": "freeform",
         "containers": [{"id": "a", "kind": "any"}, {"id": "b", "kind": "banana"}],
-    }, name="probe")
-    assert [c["kind"] for c in resolved["containers"]] == ["any", "scripture"]
+    }, kind="scripture", name="probe")
+    assert "kind" not in resolved
+    assert all("kind" not in container for container in resolved["containers"])
+    assert report.ok and report.warnings == []
 
 
 def test_theme_kind_disagreeing_with_its_folder_is_overridden():
@@ -313,8 +311,8 @@ def test_theme_kind_disagreeing_with_its_folder_is_overridden():
         "schema_version": 2, "kind": "freeform",
         "containers": [{"id": "main"}],
     }, kind="scripture", name="probe")
-    assert resolved["kind"] == "scripture"
-    assert any("disagrees with its folder" in e for e in report.warnings)
+    assert "kind" not in resolved
+    assert report.warnings == []
 
 
 def test_container_type_and_slot_round_trip():
@@ -457,17 +455,16 @@ def test_builtin_animations_are_complete_definitions():
     assert BUILTIN_ANIMATIONS["typewriter"]["reveal"] == "char"
 
 
-@pytest.mark.parametrize("kind", ["scripture", "freeform"])
-def test_every_shipped_theme_resolves_without_warnings(kind):
-    from core.theme_loader import get_themes_by_kind
+def test_every_shipped_theme_resolves_without_warnings():
+    from core.theme_loader import get_all_themes
 
-    themes = get_themes_by_kind(kind)
-    assert themes, f"no shipped {kind} themes"
+    themes = get_all_themes()
+    assert themes, "no shipped themes"
     for name, raw in themes.items():
-        resolved, report = normalize_theme(raw, kind=kind, name=name)
+        resolved, report = normalize_theme(raw, name=name)
         assert report.warnings == [], (name, report.warnings)
         assert report.errors == [], (name, report.errors)
-        assert resolved["kind"] == kind
+        assert "kind" not in resolved
         assert resolved["containers"], name
 
 

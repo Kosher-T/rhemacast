@@ -185,7 +185,7 @@ body, html {
     text-decoration: var(--rc-text-decoration, none);
     direction: var(--rc-text-direction, ltr);
     text-shadow: var(--rc-text-shadow, 0 4px 12px rgba(0, 0, 0, 0.4));
-    margin-bottom: var(--rc-text-margin-bottom, 24px);
+    margin-bottom: var(--rc-text-margin-bottom, 0px);
     letter-spacing: var(--rc-text-letter-spacing, -0.01em);
     min-font-size: var(--rc-text-min-size, 4px);
 }

@@ -83,10 +83,9 @@ Pre-existing worktree change `themes/template.json`, not touched. Its `margin` /
 
 | Control / value | UI binding | Model writes | Normalize | Renderer before | Break / result after |
 |---|---|---|---|---|---|
-| `margin_top` `_right` `_bottom` `_left`; base `margin` alias | `_add_sides` `blocks.text.margin*`, px + em | one keyed side edit; Box emits all four per-side keys; linked writes all in one revision | `_validate_block`, clamp em/px to rendered 0..200 px; per-side wins; base fills absent per-side; `margin_bottom=24`, other margins default 0; `margin_top`,`margin_right`,`margin_left` added | `blocks.text` margins not read; only body Layout separate | `_boxInsets` reads per-side + base; `_insetRect` shifts/insets painted rect per side; outer scene + stored rect unchanged; rendered px clamps 0..200; size clamps at 0 |
-| `padding_top` `_right` `_bottom` `_left`; base `padding` alias | `_add_sides` `blocks.text.padding*`, px only | one keyed side edit; Box emits all four per-side keys; linked writes all in one revision | `_validate_block`, px value clamps 0..200; per-side wins; base `padding` fills absent per-side; all Box padding defaults 0; Body Layout padding separate | `blocks.text` padding not read; only `blocks.body.padding*` read | Box per-side px added inside `blocks.body.padding*` + Box; autosize measures actual padded content area; effective rendered Box padding scales down only when available room is smaller, stored value unchanged |
-| Box `margin` base | panel uses per-side but raw alias accepted | panel emits per-side | fills absent per-side | not read | `_boxInsets` base fallback; renderer + schema test |
-| Box `padding` base | panel uses per-side but raw alias accepted | panel emits per-side | fills absent per-side | only `blocks.body.padding`, not Box | `blocks.text.padding` base fallback + per-side; renderer test |
+| `margin_top`, `margin_right`, `margin_bottom`, `margin_left` | `_add_sides` `blocks.text.margin*`, px + em | one keyed side edit; Box emits all four per-side keys; linked writes all in one revision | `_validate_block`, clamp em/px to rendered 0..200 px; unset defaults 0 on all sides | `blocks.text` margins not read | `_boxInsets` reads per-side keys; `_insetRect` shifts/insets painted rect per side; outer scene + stored rect unchanged; rendered px clamps 0..200; size clamps at 0 |
+| `padding`, `padding_top`, `padding_right`, `padding_bottom`, `padding_left` | `_add_sides` `blocks.text.padding*`, px only | one keyed side edit; Box emits all four per-side keys; linked writes all in one revision | `_validate_block`, px value clamps 0..200; per-side wins; base `padding` fills absent per-side; unset default 0 | only `blocks.body.padding*` read | Box padding is the sole container inside padding; autosize measures actual padded content area; effective rendered Box padding scales down only when available room is smaller, stored value unchanged |
+| Box `padding` base | panel uses per-side; base alias accepted | panel emits per-side | fills absent per-side | only `blocks.body.padding`, not Box | `blocks.text.padding` base fallback + per-side; renderer test |
 | Margin link / Padding link | separate `FourSideField._link`, `linked=false` / `true` | linked `_sync_others`, one document `set_many`, one revision; unlinked only edited side | unaffected | link did not reach renderer because per-side was absent | pinned full emission; Box supplies all four current per-side keys; `ThemeDocument` applies only actual changes; rendered per-side keys correct. Link state itself is not stored; margins and padding linked separately |
 
 - Units: Box margins keep px + em; Box padding is px. em is converted using
@@ -97,10 +96,9 @@ Pre-existing worktree change `themes/template.json`, not touched. Its `margin` /
   bundled scans clean; pre-existing uncommitted `themes/template.json`
   `padding:324` conflicts and was left untouched. No disallowed unit was
   introduced.
-- Unset rendered Box margins / padding are 0 except existing schema default
-  `margin_bottom=24`; other Box margins are 0; verified raw renderer unset,
-  schema-normalized unset, Box panel unset. Existing Body Layout `padding`
-  separate value 0. If both Box + Layout padding are set, padding is additive.
+- Unset rendered Box margins / padding are 0 on every side; verified raw
+  renderer unset, schema-normalized unset, Box panel unset. Body Layout has
+  no padding.
 - Range is 0..200 px per Box side. Stored geometry and per-side stored values
   are never changed by rendered insetting. Content-box dimensions clamp at
   0. Because border-box cannot render a box narrower than padding, rendered
@@ -139,22 +137,19 @@ not visual confirmation. Idle 60 printed in printed frame protocol runs.
 
 ## KOSHER DECIDES
 
-1. Preserve existing `margin_bottom=24` default vs make every unset Box
-   margin render 0. Existing schema says `margin_bottom=24`; other margins 0;
-   requirement says render 0 unless existing default says otherwise. Untouched.
-2. Box `margin` / `padding` base alias in addition to per-side keys. Supported
-   and tested; Box panel itself emits per-side. Untouched.
-3. Body Layout padding is separate from Box `blocks.text.padding`. Box +
-   Layout padding are additive; requirement names Box, renderer already reads
-   Layout. Untouched.
+1. Resolved: every unset Box margin renders and defaults to 0. The safe
+   explicit designed fallback keeps its chosen bottom spacing.
+2. Resolved: shorthand Box `margin` is removed. Per-side Box margins plus
+   `padding` base/per-side remain.
+3. Resolved: Body Layout padding is removed. Box `blocks.text.padding*` is
+   the only container inside padding path.
 4. Conflicting extreme rendered Box padding scaling. Stored per-side value
    remains valid, but rendered CSS padding shrinks when margins leave no
    room; protects drawn rect from expanding and content size from negative.
    Not applied to stored data or non-Box padding.
-5. Pre-existing uncommitted `themes/template.json`. Contains `margin` /
-   `padding` user changes (`padding=324`, margin base `margin=200`, etc.);
-   tests can fail in current tree because renderer honors Box. Verified my
-   changes pass with tracked template in isolated worktree. Not touched.
+5. Resolved: `themes/template.json` Box conflicts are removed from the
+   template, including shorthand `margin`, invalid `padding=324`, and Body
+   `padding`. Other operator Box/style values remain.
 6. Current `test_display_deck_formats.py` two failures in this checkout are
    from that pre-existing template change; same 7 tests passed in clean
    isolated worktree. No test was weakened.
@@ -211,6 +206,42 @@ commented-out code. No em dash.
 - Item 2 `4bc2557` autosize visibility.
 - Item 3 `f909284` align + direction icons.
 - Item 4 `0640626` Box.
+- Decisions after Item 4 change defaults, remove shorthand Box `margin`, remove
+  Body Layout padding, clean the template, and redesign affected tests.
 - Base branch includes merged `polish/autosize-interaction`, whose own commits
-  remain on that separate branch. `themes/template.json`, unrelated generated
-  artifacts and everything in Effects are not touched. No push, no stash.
+  remain on that separate branch. generated artifacts and everything in Effects are not touched; template
+  Box conflicts are removed. No push, no stash.
+
+## Decisions follow-up
+
+1. Every unset Box margin defaults and renders as 0. Explicit values remain
+   respected. The designed safe fallback keeps its explicit bottom spacing.
+2. Supported: per-side Box margins plus `padding` base/per-side keys.
+3. and 5. Shorthand Box `margin` and Body Layout padding are removed from the
+   panel, schema defaults/normalization, migration, legacy properties panel,
+   renderer padding paths, effect matrix and current docs. Box
+   `blocks.text.padding*` is the only container inside-padding path. The
+   committed template already had neither shorthand `margin` nor Layout
+   padding; the pre-existing working-copy template conflicts were removed
+   and that file remains uncommitted with its other operator edits intact.
+4. Extreme Box padding remains clamped at render time only: stored values
+   stay 0..200, but CSS padding shrinks when margins leave no room so the
+   painted box cannot expand and content cannot go negative.
+6. and 9. Tests redesigned rather than weakened: deck-format checks isolate
+   operator template fields while keeping every deck assertion; shipped
+   schema checks use the one-theme model and all shipped themes; grouping,
+   stage2, migration, legacy round-trip and Box tests now assert no Body
+   padding and per-side Box behavior.
+7. Margin em uses authored block size when available, otherwise 40 px, then
+   rendered px clamps to 0..200.
+8. Shorthand `margin` is removed; per-side margins remain.
+9. Schema shipped-theme test updated to the one-theme model.
+
+Verification after the follow-up: `test_refine_box.py` 111 passed;
+`test_display_deck_formats.py` 7 passed; `test_display_js.py` 103 passed with
+2 known baseline cases deselected; `test_theme_v2_schema.py` 35 passed;
+`test_theme_designer_stage2.py` 10 passed; `test_text_page_grouping.py` 6
+passed; `test_theme_v2_designer_roundtrip.py` 12 passed and 2 known baseline
+failures; `test_theme_v2_migration.py` 36 passed and 6 known baseline
+failures. No push. No stash. Effects untouched. Visual strips remain not
+confirmed visually.

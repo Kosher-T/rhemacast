@@ -587,11 +587,10 @@ bar beside the Stage changed.
   mounted in `text_only=True`: Tier-1 `PropertySection` headings, the same
   `PropertyRow` grid, the same remembered open state under
   `ui.designer.panel.*`.
-- **Body folded in**: `blocks.body.valign` and `gap` are rows of **Layout**,
-  and `blocks.body.padding` is the same four-side control it always was.
-  Stored paths do not move, so no migration is needed. Nothing else reads
-  Body: the renderer reads it to place the container's own text, and nothing
-  in the whole-view chrome does.
+- **Body folded in**: `blocks.body.valign` and `gap` are rows of **Layout**.
+  Container inside padding is the Box `blocks.text.padding*` group. Nothing
+  else reads Body: the renderer reads it to place the container's own text,
+  and nothing in the whole-view chrome does.
 - **Geometry removed**: Anchor, X, Y, Width, Height, Layer and Visible are all
   in the sidebar's Container page (Position / Size / Visibility). The bar does
   not repeat them.
@@ -647,9 +646,9 @@ current defaults + remembered state). Order within a group follows the table.
 | 4 | **Spacing** | `text.spacing` | collapsed | Line height → `blocks.text.line_height`; Letter space → `blocks.text.letter_spacing`; Word space → `blocks.text.word_spacing`; Max lines → `blocks.text.max_lines` |
 | 5 | **Text style** | `text.style` | collapsed | Transform → `blocks.text.text_transform`; Align → `blocks.text.text_align`; Decoration → `blocks.text.text_decoration`; Direction → `blocks.text.direction` |
 | 6 | **Effects** | `text.effects` | collapsed | Shadow → `blocks.text.text_shadow`; Outline → `blocks.text.text_outline`. Outline is an `OutlineField`: on/off; when on, integer width `1..12 px` and lowercase `#rrggbb`. Width + color are shown only when on; toggling off retains remembered width + color; `none` / `off` load as off; `off` is saved as `none`. One revision per edit; keyed rebinds retain the control. |
-| 7 | **Box** | `text.box` | collapsed | Margins → `blocks.text.margin{,_top,_right,_bottom,_left}`; Padding → `blocks.text.padding{,_top,_right,_bottom,_left}`. Values clamp 0..200 px (margin em converts to px); Link toggles each group in one revision. |
+| 7 | **Box** | `text.box` | collapsed | Margins → `blocks.text.margin_top`, `margin_right`, `margin_bottom`, `margin_left`; Padding → `blocks.text.padding{,_top,_right,_bottom,_left}`. Values clamp 0..200 px (margin em converts to px); Link toggles each group in one revision. |
 | 8 | **SPLIT** | `Split` | expanded iff `blocks.text.animation.split` set | (unchanged SplitEditor; `blocks.text.animation.split`) |
-| 9 | **LAYOUT** | `Layout` | expanded | Align → `blocks.body.valign`; Gap → `blocks.body.gap`; Padding → `blocks.body.padding{,_top,_right,_bottom,_left}` |
+| 9 | **LAYOUT** | `Layout` | expanded | Align → `blocks.body.valign`; Gap → `blocks.body.gap`. Padding is Box. |
 | 10 | **VERSE NUMBERS** | `Verse numbers` | expanded; shown only for `verse` | Mode → `blocks.text.verse_num.mode`; Size; Weight; Opacity; Color; V align → `blocks.text.verse_num.vertical_align`; Margin right → `blocks.text.verse_num.margin_right` (all `blocks.text.verse_num.*`) |
 
 `TEXT_SECTIONS` in `property_editor.py` is the source of truth for sections

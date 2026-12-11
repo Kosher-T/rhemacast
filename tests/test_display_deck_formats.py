@@ -148,6 +148,16 @@ def _run(rel_path: str) -> dict:
             "</script></head>", 1)
         theme = json.loads(
             (ROOT / "themes/template.json").read_text())
+        # Isolate slide-format precedence from operator-authored template
+        # Box, autosize and base styles. The assertions below are unchanged.
+        text = theme["containers"][0]["blocks"]["text"]
+        text.update({
+            "autosize": True, "text_decoration": "none",
+            "font_style": "normal", "text_align": "center", "margin_top": 0, "margin_right": 0,
+            "margin_bottom": 0, "margin_left": 0, "padding": 0,
+            "padding_top": 0, "padding_right": 0, "padding_bottom": 0,
+            "padding_left": 0,
+        })
         boot = ("<script>window.__realTheme = " + json.dumps(theme) + ";"
                 + DRIVER + "__drive(" + json.dumps(SEQUENCE) + ");\n</script>")
         html = html.replace("</body>", boot + "</body>", 1)

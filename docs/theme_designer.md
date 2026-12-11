@@ -113,7 +113,7 @@ Earlier iterations of RhemaCast used flat top-level blocks (`container`, `text`,
     "line_height": "1.4",
     "text_shadow": "0 4px 12px rgba(0,0,0,0.4)",
     "letter_spacing": "-0.02em",
-    "margin_bottom": "24px",
+    "margin_bottom": "0px",
     "text_align": "center",
     "visible": true
   },

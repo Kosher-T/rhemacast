@@ -91,28 +91,25 @@ def test_synthesized_position_keeps_v1_width_defaults():
     assert container["max_height"] is None
 
 
-def test_container_padding_becomes_body_padding_only():
+def test_container_padding_does_not_create_layout_padding():
     resolved, _ = _resolve({"containers": {"main": {
         "padding": "0", "body": {"padding_bottom": "120px"}, "text": {},
     }}})
     body = resolved["containers"][0]["blocks"]["body"]
-    # Container padding initializes the content inset ...
-    assert body["padding"] == 0
-    assert (body["padding_top"], body["padding_right"],
-            body["padding_bottom"], body["padding_left"]) == (0, 0, 0, 0)
-    # ... while the v1 body padding_bottom is a *page* inset, consumed by the
-    # synthesized position and never merged into the content inset.
+    assert not any(key == "padding" or key.startswith("padding_")
+                   for key in body)
+    # The v1 body padding_bottom is a *page* inset, consumed by the
+    # synthesized position and never merged into content inset.
     assert resolved["containers"][0]["position"]["y"] == 120
-    assert body["padding_bottom"] == 0
 
 
-def test_hand_written_container_padding_is_carried():
+def test_hand_written_container_padding_does_not_create_layout_padding():
     resolved, _ = _resolve({"containers": {"main": {
         "padding": "32px", "x": 0, "y": 0, "text": {},
     }}})
     body = resolved["containers"][0]["blocks"]["body"]
-    assert body["padding"] == 32
-    assert body["padding_top"] == 32
+    assert not any(key == "padding" or key.startswith("padding_")
+                   for key in body)
 
 
 def test_missing_form_keys_take_the_v1_css_fallbacks():
@@ -288,7 +285,8 @@ def test_flat_themes_get_one_container_and_a_40px_content_padding():
     assert container["id"] == "main"
     assert container["position"] == {"anchor": "center", "x": 0, "y": 0}
     assert container["background"] == "#101010"
-    assert container["blocks"]["body"]["padding"] == 40
+    assert not any(key == "padding" or key.startswith("padding_")
+                   for key in container["blocks"]["body"])
     assert container["blocks"]["text"]["size"] == 44
     assert set(container["blocks"]) == {"body", "text", "reference"}
 
@@ -313,7 +311,8 @@ def test_oldest_absolute_boxes_use_center_coordinates():
         "anchor": "top_left", "x": 1150, "y": 680,
     }
     # The hardcoded v1 per-box defaults are carried into the blocks.
-    assert boxes["text"]["blocks"]["body"]["padding"] == 20
+    assert not any(key == "padding" or key.startswith("padding_")
+                   for key in boxes["text"]["blocks"]["body"])
     assert boxes["reference"]["blocks"]["reference"]["size"] == 34
     assert boxes["translation"]["blocks"]["translation"]["size"] == 16
 

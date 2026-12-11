@@ -512,7 +512,6 @@ class ThemePropertiesPanel(QWidget):
         ("border_radius", "Radius"),
         ("box_shadow", "Shadow"),
         ("backdrop_filter", "Backdrop"),
-        ("padding", "Padding"),
         ("width", "Width"),
         ("height", "Height"),
         ("max_width", "Max W"),
@@ -909,18 +908,6 @@ class ThemePropertiesPanel(QWidget):
                     cont["position"] = position
                 position[key] = number
                 continue
-            if key == "padding":
-                number = _number_value(value)
-                if number is None:
-                    continue
-                body = blocks.get("body")
-                if not isinstance(body, dict):
-                    body = {}
-                    blocks["body"] = body
-                body["padding"] = number
-                for side in ("top", "right", "bottom", "left"):
-                    body[f"padding_{side}"] = number
-                continue
             if not str(value).strip():
                 continue
             if key in ("background", "border", "box_shadow", "backdrop_filter"):
@@ -1047,8 +1034,6 @@ class ThemePropertiesPanel(QWidget):
             for key, row in self._container_rows.items():
                 if key in ("x", "y"):
                     value = position.get(key, "")
-                elif key == "padding":
-                    value = body.get("padding", "")
                 elif key in ("flex_direction", "justify_content", "align_items"):
                     value = ""
                 else:

@@ -41,9 +41,7 @@ EXPECTED_ROWS = frozenset({
     ("text", "verse_num.color"), ("text", "verse_num.vertical_align"),
     ("text", "verse_num.margin_right"),
     # LAYOUT (blocks.body.*)
-    ("body", "valign"), ("body", "gap"), ("body", "padding"),
-    ("body", "padding_top"), ("body", "padding_right"),
-    ("body", "padding_bottom"), ("body", "padding_left"),
+    ("body", "valign"), ("body", "gap"),
 })
 
 SECTION_TITLES = ["Font", "Color", "Spacing", "Text style",

@@ -613,10 +613,10 @@ set. The defaults below are the **text** defaults; per-block overrides are in
 | `opacity` | number | 0.0–1.0 | 1.0 | |
 | `max_lines` | integer / null | 1–20 / `null` | `null` | `null` = unlimited. Implemented with `-webkit-line-clamp` after autosize. |
 | `direction` | enum | `ltr`, `rtl` | `ltr` | |
-| `margin_top` | length | -400–400 px | 0 | |
-| `margin_right` | length | -400–400 px | 0 | |
-| `margin_bottom` | length | -400–400 px | 24 (text), 0 others | Today's text margin. |
-| `margin_left` | length | -400–400 px | 0 | |
+| `margin_top` | length | 0 to 200 px | 0 | |
+| `margin_right` | length | 0 to 200 px | 0 | |
+| `margin_bottom` | length | 0 to 200 px | 0 | Today's text margin. |
+| `margin_left` | length | 0 to 200 px | 0 | |
 | `padding` | length | 0–400 px | 0 | Content inset inside this block's row. |
 | `padding_top/right/bottom/left` | length | 0–400 px | `padding` | |
 | `animation` | animation | see 4.9 | `{}` | Entry / transition / out assignments for this block. |
@@ -663,7 +663,7 @@ behavior), applied only to the `text` block.
 | `letter_spacing` | length | px / em / `inherit` | `0.1em` |
 | `text_transform` | enum | `none`/`uppercase`/`lowercase`/`capitalize`/`inherit` | `uppercase` |
 | `text_align` | enum | `left`/`center`/`right`/`justify` | `center` |
-| `margin_*` | length | -400–400 px | 0 |
+| `margin_*` | length | 0 to 200 px | 0 |
 
 These are today's `#verse-ref` values. `above_verse` renders the reference
 above the text; `below_verse` renders it below (today). If the container has
@@ -676,8 +676,8 @@ by `body.valign`.
 |---|---|---|---|
 | `position` | enum | `above_verse`, `below_verse`, `above_reference`, `below_reference`, `left_of_reference`, `right_of_reference` | `right_of_reference` |
 | `color` | color | validated / `inherit` | `#64748b` |
-| `margin_left` | length | -400–400 px | 8 |
-| `margin_right` | length | -400–400 px | 0 |
+| `margin_left` | length | 0 to 200 px | 8 |
+| `margin_right` | length | 0 to 200 px | 0 |
 
 - `left_of_reference` / `right_of_reference` place the translation on the same
   visual line as the reference, separated by `margin_left`/`margin_right`
@@ -1349,7 +1349,7 @@ the authoritative gate is the normalizer.
         "line_height": 1.08, "letter_spacing": "-0.02em",
         "text_shadow": "none", "text_outline": "none",
         "text_transform": "none", "text_align": "center",
-        "margin_top": 0, "margin_right": 0, "margin_bottom": 24, "margin_left": 0
+        "margin_top": 0, "margin_right": 0, "margin_bottom": 0, "margin_left": 0
       },
       "reference": {
         "visible": true, "position": "below_verse",

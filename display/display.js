@@ -1154,19 +1154,8 @@ function applyTheme(theme, slideFormat) {
         root.style.setProperty("--rc-vertical-align", b.vertical_align);
     }
     if (b.gap != null) container.style.gap = b.gap + "px";
-    if (b.padding_top != null || b.padding_bottom != null || b.padding_left != null || b.padding_right != null || b.padding != null) {
-        const pt = (b.padding_top != null ? b.padding_top : b.padding) || 0;
-        const pr = (b.padding_right != null ? b.padding_right : b.padding) || 0;
-        const pb = (b.padding_bottom != null ? b.padding_bottom : b.padding) || 0;
-        const pl = (b.padding_left != null ? b.padding_left : b.padding) || 0;
-        root.style.setProperty("--rc-padding", `${pt}px ${pr}px ${pb}px ${pl}px`);
-        root.style.setProperty("--rc-padding-bottom", `${pb}px`);
-    } else if (b.padding_bottom) {
-        root.style.setProperty("--rc-padding-bottom", b.padding_bottom);
-    }
-
-    // Both paints are applied last: the content padding above decides where
-    // the content sits inside the assigned rectangle.
+    // Both paints are applied last; Box padding is applied per rendered
+    // container, not through Body Layout.
     _applyContainerPaint(container, c, canvasW);
 
     // Resolved v2 themes carry no `container.display`/flex keys (those were
@@ -1836,20 +1825,17 @@ function _boxMarginPx(value, emRefPx) {
 
 // WHAT: resolved top, right, bottom and left Box margins in px.
 // WHY: renderer and autosize must subtract exactly the same inset on each side.
-// RULES: per-side value wins; base `margin` fills an absent side; each side
+// RULES: per-side value wins; omitted per-side keys render 0; each side
 //       clamps independently to 0..200 px.
-// INVARIANT: omitted values render 0 unless a current default supplies one.
+// INVARIANT: omitted values render 0.
 // SEE: tests/test_refine_box.py.
 function _boxInsets(c, emRefPx) {
     const t = _authoredBlock(c, "text") || {};
-    const base = t.margin || 0;
     return {
-        top: _boxMarginPx(t.margin_top != null ? t.margin_top : base, emRefPx),
-        right: _boxMarginPx(t.margin_right != null ? t.margin_right : base,
-            emRefPx),
-        bottom: _boxMarginPx(t.margin_bottom != null ? t.margin_bottom : base,
-            emRefPx),
-        left: _boxMarginPx(t.margin_left != null ? t.margin_left : base, emRefPx),
+        top: _boxMarginPx(t.margin_top, emRefPx),
+        right: _boxMarginPx(t.margin_right, emRefPx),
+        bottom: _boxMarginPx(t.margin_bottom, emRefPx),
+        left: _boxMarginPx(t.margin_left, emRefPx),
     };
 }
 
@@ -2693,11 +2679,7 @@ function _renderMultiContainers(data) {
         const valign = b.valign || "center";
         el.style.justifyContent = valign === "top" ? "flex-start" : valign === "bottom" ? "flex-end" : "center";
         if (b.gap != null) el.style.gap = b.gap + "px";
-        const pt0 = (b.padding_top != null ? b.padding_top : b.padding) || 0;
-        const pr0 = (b.padding_right != null ? b.padding_right : b.padding) || 0;
-        const pb0 = (b.padding_bottom != null ? b.padding_bottom : b.padding) || 0;
-        const pl0 = (b.padding_left != null ? b.padding_left : b.padding) || 0;
-        // Box padding comes from blocks.text; Layout padding from blocks.body.
+        // Box padding comes from blocks.text; Layout has no padding.
         const box = _authoredBlock(c, "text") || {};
         let boxPt = _clampPx(
             box.padding_top != null ? box.padding_top
@@ -2713,8 +2695,8 @@ function _renderMultiContainers(data) {
                 : (box.padding || 0), 0, 200);
         // border-box must not expand a margin-inset drawn rect. Scale only
         // rendered Box padding; stored per-side values are never rewritten.
-        const roomW = Math.max(0, paintedPos.width - pl0 - pr0);
-        const roomH = Math.max(0, paintedPos.height - pt0 - pb0);
+        const roomW = Math.max(0, paintedPos.width);
+        const roomH = Math.max(0, paintedPos.height);
         const usedW = boxPl + boxPr;
         const usedH = boxPt + boxPb;
         if (usedW > roomW) {
@@ -2725,10 +2707,10 @@ function _renderMultiContainers(data) {
             const scaleH = usedH > 0 ? roomH / usedH : 0;
             boxPt *= scaleH; boxPb *= scaleH;
         }
-        const pt = pt0 + boxPt;
-        const pr = pr0 + boxPr;
-        const pb = pb0 + boxPb;
-        const pl = pl0 + boxPl;
+        const pt = boxPt;
+        const pr = boxPr;
+        const pb = boxPb;
+        const pl = boxPl;
         el.style.padding = `${pt}px ${pr}px ${pb}px ${pl}px`;
 
         _applyContainerPaint(el, sharedRoot[c.id] ? _unpaintedContainer(c) : c, canvasW);

@@ -262,15 +262,11 @@ def _migrate_body(container: dict, *, path: str, report: ThemeReport) -> dict:
     out: dict = {}
     for key, value in raw_body.items():
         # Page placement, not content inset: consumed by position synthesis.
-        if key in ("vertical_align", "padding_bottom"):
+        if key in ("vertical_align", "padding_bottom") or \
+                key == "padding" or key.startswith("padding_"):
             continue
         out[key] = copy.deepcopy(value)
     out["valign"] = _valign_from_justify(container, path=path, report=report)
-
-    padding = _number(container.get("padding"))
-    if padding is None:
-        padding = 40  # #container CSS fallback
-    out["padding"] = padding
     return out
 
 
@@ -413,11 +409,10 @@ def _migrate_flat(data: dict, *, path: str, report: ThemeReport) -> dict:
     body: dict = {}
     raw_body = _as_dict(data.get("body"))
     for key, value in raw_body.items():
-        if key in ("vertical_align", "padding_bottom"):
+        if key in ("vertical_align", "padding_bottom") or \
+                key == "padding" or key.startswith("padding_"):
             continue
         body[key] = copy.deepcopy(value)
-    padding = _number(form.get("padding"))
-    body["padding"] = 40 if padding is None else padding
     body["valign"] = _valign_from_justify(form, path=path, report=report)
 
     out["blocks"] = _migrate_blocks(
@@ -460,8 +455,6 @@ def _migrate_absolute_boxes(containers: dict, *, report: ThemeReport) -> list:
         elif cid == "translation":
             block.setdefault("size", 16)
         body = _migrate_body(box, path=path, report=report)
-        # The oldest shape hardcoded a 20px inset around every box.
-        body["padding"] = 20
         blocks = _migrate_blocks({cid: block}, align=None, kind=SCRIPTURE,
                                  path=path, report=report)
         blocks["body"] = body

@@ -398,7 +398,7 @@
      "direction": "(one of: ltr | rtl; default ltr)",
      "margin_top": "(length, -400 to 400 px or em, default 0)",
      "margin_right": "(length, -400 to 400 px or em, default 0)",
-     "margin_bottom": "(length, -400 to 400 px or em, default 24)",
+     "margin_bottom": "(length, rendered px clamps 0..200; default 0)",
      "margin_left": "(length, -400 to 400 px or em, default 0)",
      "padding": "(length, 0 to 400 px or %, default 0)",
      "padding_top": "(length, 0 to 400 px or %, default padding)",

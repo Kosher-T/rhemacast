@@ -216,19 +216,15 @@ def test_geometry_edits_land_in_position_not_container_x_y(qapp):
         assert legacy_key not in container
 
 
-def test_padding_edits_land_in_blocks_body(qapp):
+def test_layout_padding_row_is_removed(qapp):
     panel = _panel(_theme())
-    panel._container_rows["padding"].set_value("30")
+    assert "padding" not in panel._container_rows
     result = _collect(panel)
-
-    container = result["containers"][0]
-    body = container["blocks"]["body"]
-    assert body["padding"] == 30
-    assert body["padding_top"] == 30
-    assert body["padding_right"] == 30
-    assert body["padding_bottom"] == 30
-    assert body["padding_left"] == 30
-    assert "padding" not in container
+    resolved, _report = normalize_theme(result, kind="scripture", name="probe")
+    body = resolved["containers"][0]["blocks"]["body"]
+    assert not any(key == "padding" or key.startswith("padding_")
+                   for key in body)
+    assert "padding" not in resolved["containers"][0]
 
 
 def test_the_v2_adapter_never_writes_legacy_flex_keys(qapp):

@@ -908,13 +908,13 @@ container switches the style being edited.
 |---|---|---|
 | `blocks.body.valign` | editable | Body tab, chips. |
 | `blocks.body.gap` | editable | Body tab. |
-| `blocks.body.padding` | editable | Body tab, linked four-side field. |
-| `blocks.body.padding_top` / `_right` / `_bottom` / `_left` | editable | Body tab, four-side field. |
+| `blocks.text.padding` | editable | Box, linked four-side field; `padding` base or per-side keys; 0..200 px. |
+| `blocks.text.padding_top` / `_right` / `_bottom` / `_left` | editable | Box, four-side field; per-side value wins; 0..200 px. |
 | `blocks.body.visible` | preserve-only | Accepted and preserved; the renderer does not read it and the container `visible` switch is the supported control. |
 | `blocks.body.animation` | needs control | No body animation UI. |
 | `blocks.text` typography (`visible`, `color`, `font_family`, `size`, `min_size`, `max_size`, `weight`, `line_height`, `letter_spacing`, `word_spacing`, `text_shadow`, `text_outline`, `text_transform`, `text_align`, `font_style`, `text_decoration`, `opacity`, `max_lines`, `direction`, margins, padding) | editable | **Text** tab. Shown for Verse, Reference, Translation and Custom. At None the stored values are kept and the controls are replaced by *This container shows no text.* |
 | `blocks.text.autosize` | editable | Text tab. |
-| `blocks.text.margin_bottom` | editable | Text tab, Margins group (default 24). |
+| `blocks.text.margin_bottom` | editable | Text tab, Margins group (default 0). |
 | `blocks.text.animation` (split) | editable | Text tab; split units for text-bearing blocks. |
 | `blocks.text.verse_num.mode` | editable | Text tab ▸ **Verse number**, verse containers only. |
 | `blocks.text.verse_num.vertical_align` | editable | Same group. |

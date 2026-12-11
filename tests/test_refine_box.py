@@ -142,8 +142,7 @@ def test_box_unset_and_defaults():
     row = render([_container()])[0]
     for key in BOX_KEYS:
         print("rendered unset check", key)
-    assert all(t[k] in (0, 40) or k != "margin_bottom" or t[k] == 24
-               for k in BOX_KEYS)
+    assert all(t[k] == 0 for k in BOX_KEYS)
 
 
 @pytest.mark.parametrize("key", MARGIN_KEYS)

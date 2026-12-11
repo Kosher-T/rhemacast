@@ -1706,11 +1706,11 @@ class ThemePropertyEditor(QWidget):
                                         else None)
 
     def _add_text_layout_section(self) -> None:
-        """Body's align/gap/padding, folded into the text style.
+        """Body's align/gap, folded into the text style.
 
         The rows read and write ``blocks.body.*`` exactly as before; only the
         place they are shown changed. The text box is what they position, so
-        they belong with the text.
+        they belong with the text. Box padding lives in Box.
         """
         prefix = ["containers", self._container_index, "blocks", "body"]
         self._text_prefixes.append(prefix)
@@ -1719,7 +1719,9 @@ class ThemePropertyEditor(QWidget):
                                   expanded=expanded)
         section.expanded_changed.connect(self._on_group_toggled)
         specs = [spec for spec in block_specs("body")
-                 if spec["kind"] != "note"]
+                 if spec["kind"] != "note"
+                 and not (spec["kind"] == "sides"
+                          and spec.get("base") == "padding")]
         built = [False]
 
         def build() -> None:
@@ -1728,8 +1730,7 @@ class ThemePropertyEditor(QWidget):
             built[0] = True
             self._add_specs(specs, prefix, section=section)
             section.add_widget(self._note_label(
-                "Align places the text inside the container; padding insets "
-                "it."))
+                "Align places the text inside the container."))
 
         if expanded:
             build()

@@ -897,7 +897,7 @@ def _text_defaults() -> dict:
     out.update({
         "size": 40,
         "letter_spacing": "-0.01em",
-        "margin_bottom": 24,
+        "margin_bottom": 0,
         "text_shadow": "0 4px 12px rgba(0,0,0,0.4)",
         "autosize": True,
     })
@@ -950,11 +950,6 @@ def _body_defaults() -> dict:
         "visible": True,
         "valign": "center",
         "gap": 0,
-        "padding": 0,
-        "padding_top": 0,
-        "padding_right": 0,
-        "padding_bottom": 0,
-        "padding_left": 0,
     }
 
 
@@ -1816,23 +1811,13 @@ def _validate_block(block_id: str, raw: Any, *, path: str,
                                     path=f"{path}.valign", report=report)
         out["gap"] = coerce_length(raw.get("gap", 0), 0, path=f"{path}.gap",
                                    report=report, minimum=0, maximum=200)
-        base_pad = coerce_length(raw.get("padding", 0), 0,
-                                 path=f"{path}.padding", report=report,
-                                 minimum=0, maximum=400)
-        out["padding"] = base_pad
-        for side in ("top", "right", "bottom", "left"):
-            key = f"padding_{side}"
-            out[key] = coerce_length(raw.get(key, base_pad), base_pad,
-                                     path=f"{path}.{key}", report=report,
-                                     minimum=0, maximum=400)
+
         if "animation" in raw:
             anim = normalize_animation_assignment(
                 raw["animation"], path=f"{path}.animation", report=report)
             if anim:
                 out["animation"] = anim
-        inert = set(raw) - {"visible", "valign", "gap", "padding", "padding_top",
-                            "padding_right", "padding_bottom", "padding_left",
-                            "animation"}
+        inert = set(raw) - {"visible", "valign", "gap", "animation"}
         if inert:
             report.warn(path, "body typography/layout keys are inert",
                         sorted(inert))
@@ -1965,8 +1950,8 @@ def _validate_block(block_id: str, raw: Any, *, path: str,
     em_ref_px = max(1.0, _length_px(raw.get("size", 40), 40.0))
     for side in ("top", "right", "bottom", "left"):
         key = f"margin_{side}"
-        source = raw.get(key, raw.get("margin", out.get(key, 0)))
-        if key in raw or raw.get("margin") is not None or source != out.get(key, 0):
+        source = raw.get(key, out.get(key, 0))
+        if key in raw or source != out.get(key, 0):
             value = coerce_length(source, out[key], path=f"{path}.{key}",
                                   report=report, minimum=margin_min,
                                   maximum=margin_max, em=True)

@@ -903,7 +903,7 @@ Typography or layout keys on `body` are inert and warned.
 | `opacity` | number | `1` | 0–1. |
 | `max_lines` | integer / null | `null` | 1–20. Renderer clamp; split falls back to whole-block when set. |
 | `direction` | enum | `ltr` | `ltr`, `rtl`. |
-| `margin_top` / `_right` / `_bottom` / `_left` | length | `24` for `margin_bottom`, else `0` | Box inset per side; px or `em`; rendered px clamps 0..200. |
+| `margin_top` / `_right` / `_bottom` / `_left` | length | `0` for every margin, else `0` | Box inset per side; px or `em`; rendered px clamps 0..200. |
 | `padding*` | length | `0` | Box inside padding per side; px; value clamps 0..200; `padding` covers all sides. |
 | `autosize` | boolean | `true` | Shrinks between nominal Size and `min_size`; container may then grow to `max_height`. |
 | `verse_num` | object | absent | Verse-number sub-style; see §6.3. Only painted by `type: "verse"`. |
@@ -948,7 +948,7 @@ omits keeps the default.
 | `text_transform` | `none` | `none` |
 | `text_align` | `center` | `center` |
 | `opacity` | `1` | `0.7` |
-| `margin_bottom` | `24` | `0` |
+| `margin_bottom` | `0` | `0` |
 | `autosize` | `true` | — |
 | `mode` | — | `inline` |
 | `vertical_align` | — | `top` |
