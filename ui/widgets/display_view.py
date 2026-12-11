@@ -828,6 +828,7 @@ function _computePosition(pos, width, height, canvasW, canvasH) {
 // target, or a loop in the file) falls back to that container's own canvas
 // arithmetic and is reported in `errors`; nothing is rewritten.
 let _sceneRects = {};
+let _paintedRects = {};
 let _sceneErrors = {};
 
 function _sceneRect(c) {
@@ -845,7 +846,7 @@ function reportGrownRects() {
     const all = (_currentAllContainers && _currentAllContainers.length)
         ? _currentAllContainers : _currentContainers;
     (all || []).forEach(function (c) {
-        const r = _sceneRect(c);
+        const r = _paintedRects[String(c.id)] || _sceneRect(c);
         if (r) out[String(c.id)] = {x: r.left, y: r.top,
                                     width: r.width, height: r.height};
     });
@@ -2061,6 +2062,111 @@ function _nominalLength(value, extent) {
     return resolved == null ? extent : resolved;
 }
 
+
+// WHAT: clamp a number to a closed range, treating invalid input as low.
+// WHY: Box values, rendered insets and content sizes can never be negative
+//       or exceed their declared pixel bound.
+// RULES: non-finite values return low; endpoints are inclusive.
+// INVARIANT: pure function; result is always between low and high.
+// SEE: tests/test_refine_box.py.
+function _clampPx(value, low, high) {
+    const n = Number(value);
+    if (!isFinite(n)) return low;
+    return Math.max(low, Math.min(high, n));
+}
+
+// WHAT: the px-per-em reference for Box margins on one container.
+// WHY: px or em margins must clamp after conversion to rendered px.
+// RULES: numeric and px sizes are used directly; em uses authored size;
+//       missing sizes use 40 px; result is at least 1 px.
+// INVARIANT: pure read; stored size is never changed.
+// SEE: docs/theme_file_reference.md:906.
+function _boxEmRefPx(c, canvasH) {
+    const t = _authoredBlock(c, "text") || {};
+    const raw = t.size == null ? 40 : t.size;
+    if (typeof raw === "number") return Math.max(1, raw);
+    const text = String(raw).trim();
+    const px = text.match(/^(-?\d+(?:\.\d+)?)px$/i);
+    if (px) return Math.max(1, parseFloat(px[1]));
+    const em = text.match(/^(-?\d+(?:\.\d+)?)em$/i);
+    if (em) return Math.max(1, parseFloat(em[1]) * 16);
+    const resolved = _resolveLength(raw, canvasH);
+    return Math.max(1, resolved == null ? 40 : resolved);
+}
+
+// WHAT: one Box margin value converted to rendered px.
+// WHY: per-side margins inset the painted rect without changing scene geometry.
+// RULES: accepts px, em, bare numbers or blank; unknown values render 0;
+//       output clamps to 0..200 px.
+// INVARIANT: pure conversion; no DOM or stored value is written.
+// SEE: tests/test_refine_box.py::test_margin_side_rect_at_values.
+function _boxMarginPx(value, emRefPx) {
+    // Box margins are authored in px or em; rendered inset is clamped 0..200 px.
+    if (value == null || value === "" || value === "auto" || value === "none") return 0;
+    if (typeof value === "number") return _clampPx(value, 0, 200);
+    const text = String(value).trim();
+    let n;
+    const px = text.match(/^(-?\d+(?:\.\d+)?)px$/i);
+    if (px) n = parseFloat(px[1]);
+    else {
+        const em = text.match(/^(-?\d+(?:\.\d+)?)em$/i);
+        if (em) n = parseFloat(em[1]) * emRefPx;
+        else {
+            const bare = text.match(/^-?\d+(?:\.\d+)?$/);
+            n = bare ? parseFloat(text) : 0;
+        }
+    }
+    return _clampPx(n, 0, 200);
+}
+
+// WHAT: resolved top, right, bottom and left Box margins in px.
+// WHY: renderer and autosize must subtract exactly the same inset on each side.
+// RULES: per-side value wins; base `margin` fills an absent side; each side
+//       clamps independently to 0..200 px.
+// INVARIANT: omitted values render 0 unless a current default supplies one.
+// SEE: tests/test_refine_box.py.
+function _boxInsets(c, emRefPx) {
+    const t = _authoredBlock(c, "text") || {};
+    const base = t.margin || 0;
+    return {
+        top: _boxMarginPx(t.margin_top != null ? t.margin_top : base, emRefPx),
+        right: _boxMarginPx(t.margin_right != null ? t.margin_right : base,
+            emRefPx),
+        bottom: _boxMarginPx(t.margin_bottom != null ? t.margin_bottom : base,
+            emRefPx),
+        left: _boxMarginPx(t.margin_left != null ? t.margin_left : base, emRefPx),
+    };
+}
+
+// WHAT: shrink and shift one outer rect by per-side insets.
+// WHY: Box margins inset the drawn box inward without rewriting stored width.
+// RULES: left and top move inward; width and height lose both opposite insets;
+//       output size clamps at 0; inset values clamp to 0..200 px.
+// INVARIANT: zero insets return an equal rect; stored geometry is untouched.
+// SEE: tests/test_refine_box.py::test_margin_side_rect_at_values.
+function _insetRect(rect, insets) {
+    const left = _clampPx(insets.left, 0, 200);
+    const top = _clampPx(insets.top, 0, 200);
+    const right = _clampPx(insets.right, 0, 200);
+    const bottom = _clampPx(insets.bottom, 0, 200);
+    return {
+        left: (rect.left || 0) + left,
+        top: (rect.top || 0) + top,
+        width: Math.max(0, (rect.width || 0) - left - right),
+        height: Math.max(0, (rect.height || 0) - top - bottom),
+    };
+}
+
+// WHAT: the painted rect for one container after Box margin insetting.
+// WHY: overlay and group frames must read the rendered box, not stored width.
+// RULES: returns null for a missing id or rect; no DOM fallback here.
+// INVARIANT: `_paintedRects` mirrors the applied left/top/width/height styles.
+// SEE: tests/test_refine_box.py::test_multiple_containers_and_content_size_clamps.
+function _paintedRect(c) {
+    if (!c || c.id == null) return null;
+    return _paintedRects[String(c.id)] || null;
+}
+
 // WHAT: apply a grown rect to the painted boxes, then re-resolve the scene.
 // WHY: growth must move anchors and dependents exactly like a manual resize.
 // RULES: stored width and height are never written; every box grown in this
@@ -2075,11 +2181,17 @@ function _repositionAfterSize(c, newW, newH) {
     // pinned edge or point stays put, dependents follow). Every box grown in
     // this render stays grown: _grownSizes holds them all, so one container's
     // re-fit cannot reset another container's width or height.
+    // Box margins reduce the painted rect but never rewrite stored geometry.
     const canvasW = (_currentTheme && _currentTheme.canvas
         && _currentTheme.canvas.width) || 1920;
     const canvasH = (_currentTheme && _currentTheme.canvas
         && _currentTheme.canvas.height) || 1080;
-    _grownSizes[String(c.id)] = {width: newW, height: newH};
+    const insets = _boxInsets(c, _boxEmRefPx(c, canvasH));
+    const outerW = Math.max(0, Number(newW) || 0)
+        + insets.left + insets.right;
+    const outerH = Math.max(0, Number(newH) || 0)
+        + insets.top + insets.bottom;
+    _grownSizes[String(c.id)] = {width: outerW, height: outerH};
     const all = (_currentAllContainers && _currentAllContainers.length)
         ? _currentAllContainers : _currentContainers;
     const list = all.map(function (x) {
@@ -2094,16 +2206,22 @@ function _repositionAfterSize(c, newW, newH) {
                                 _currentTheme && _currentTheme.groups);
     _sceneRects = scene.rects;
     _sceneErrors = scene.errors;
+    _paintedRects = {};
     list.forEach(function (x) {
-        const el = document.getElementById("rc-cont-" + x.id);
         const rect = scene.rects[String(x.id)];
-        if (!el || !rect) return;
-        el.style.left = rect.left + "px";
-        el.style.top = rect.top + "px";
-        el.style.width = rect.width + "px";
-        el.style.height = rect.height + "px";
+        if (!rect) return;
+        const key = String(x.id);
+        const boxInsets = _boxInsets(x, _boxEmRefPx(x, canvasH));
+        const painted = _insetRect(rect, boxInsets);
+        _paintedRects[key] = painted;
+        const el = document.getElementById("rc-cont-" + x.id);
+        if (!el) return;
+        el.style.left = painted.left + "px";
+        el.style.top = painted.top + "px";
+        el.style.width = painted.width + "px";
+        el.style.height = painted.height + "px";
     });
-    return scene.rects[String(c.id)] || null;
+    return _paintedRects[String(c.id)] || null;
 }
 
 // WHAT: true when the painted scene rect already equals a cached grown size.
@@ -2114,15 +2232,16 @@ function _grownMatches(c, w, h) {
     // The element can already be the grown size while the last scene pass went
     // back to nominal (a render resets it). The painted rect is what the
     // overlay reads, so compare the scene, not the element.
-    const rect = _sceneRect(c);
+    const rect = _paintedRect(c);
     return !!rect && Math.abs(rect.width - w) <= 0.5
         && Math.abs(rect.height - h) <= 0.5;
 }
 
 // WHAT: grow a container and shrink its font under the text order, using a cache.
 // WHY: long text must fit without rewriting the stored box or losing an edit.
-// RULES: keyed on text, nominal box, both limits, nominal font, min font, both
-//        orders, textAutosize, transform; cleared on theme change.
+// RULES: keyed on text, painted nominal box, both limits, nominal font, min
+//        font, both orders, textAutosize, transform, container id, resolved
+//        padding and Box margins; cleared on theme change.
 // INVARIANT: a cache hit re-applies the cached font and rect; no file change.
 // PERF: one keyed lookup; bounded 12-probe searches only on a miss; zero idle work.
 // SEE: tests/test_s4a2_fit_cache.py; tests/test_s4a1_height_growth.py;
@@ -2141,12 +2260,26 @@ function _fitPanelTextGrow(el, c, t, h1, measure, canvasW, canvasH, minPx,
     const minFont = Math.min(minPx, nominal);
     const order = (t.autosize_order === "container-first")
         ? "container-first" : "font-first";
-    const limits = _containerGrowLimits(c, canvasW, canvasH);
-    const nominalW = _nominalLength(c && c.width, canvasW);
-    const nominalH = _nominalLength(c && c.height, canvasH);
+    const outerLimits = _containerGrowLimits(c, canvasW, canvasH);
+    const canvasHForBox = canvasH;
+    const insets = _boxInsets(c, _boxEmRefPx(c, canvasHForBox));
+    const outerNominalW = _nominalLength(c && c.width, canvasW);
+    const outerNominalH = _nominalLength(c && c.height, canvasH);
+    // _fitPanelTextGrowCompute measures the painted rect after Box margins.
+    const nominalW = Math.max(0, outerNominalW - insets.left - insets.right);
+    const nominalH = Math.max(0, outerNominalH - insets.top - insets.bottom);
+    const limits = {
+        maxW: Math.max(0, outerLimits.maxW - insets.left - insets.right),
+        maxH: Math.max(0, outerLimits.maxH - insets.top - insets.bottom),
+    };
+    const csFit = getComputedStyle(el);
     const key = [h1.textContent, nominalW, nominalH, limits.maxW, limits.maxH,
                  nominal, minFont, order, _containerGrowOrder(c),
-                 textAutosize, t.text_transform]
+                 textAutosize, t.text_transform,
+                 String(c.id || ""),
+                 csFit.paddingTop, csFit.paddingRight, csFit.paddingBottom,
+                 csFit.paddingLeft, insets.top, insets.right, insets.bottom,
+                 insets.left, h1.style.marginBottom]
         .join("\u0001");
     const cached = _fitCache[key];
     if (cached) {
@@ -2707,6 +2840,13 @@ function _applyTextCase(text, mode) {
     return raw;
 }
 
+// WHAT: render every container through one pipeline, then fit and report rects.
+// WHY: one-renderer output must match overlay and groups for any container count.
+// RULES: _resolveScene supplies outer rects; Box margins inset the painted
+//        rect; Box padding adds inside padding; stored geometry is untouched.
+// INVARIANT: _sceneRects and _paintedRects match scene and applied painted rects.
+// PERF: one scene pass, one keyed render pass and one bounded fit per render.
+// SEE: tests/test_s12b_one_pipeline.py; tests/test_refine_box.py.
 function _renderMultiContainers(data) {
     const stg = document.getElementById("stage") || document.body;
     if (container) container.style.display = "none";
@@ -2733,6 +2873,7 @@ function _renderMultiContainers(data) {
     });
     _currentEmpty = empty;
     _grownSizes = {};
+    _paintedRects = {};
     const scene = _resolveScene(all, canvasW, canvasH, empty,
                                 _currentTheme && _currentTheme.groups);
     _sceneRects = scene.rects;
@@ -2785,15 +2926,35 @@ function _renderMultiContainers(data) {
             if (maxH != null && h > maxH) h = maxH;
         }
 
-        const pos = _sceneRect(c)
+        const scenePos = _sceneRect(c)
             || _computePosition(c.position, w, h, canvasW, canvasH);
+        const pos = scenePos;
+        const canvasWForBox = canvasW;
+        const rect = {
+            left: pos.left || 0,
+            top: pos.top || 0,
+            width: pos.width || w,
+            height: pos.height || h,
+        };
+        const paintedPos = _insetRect(
+            rect, _boxInsets(c, _boxEmRefPx(c, canvasH)));
+        const boxInsets = _boxInsets(c, _boxEmRefPx(c, canvasH));
         el.style.position = "absolute";
-        el.style.left = pos.left + "px";
-        el.style.top = pos.top + "px";
-        el.style.width = (pos.width || w) + "px";
-        el.style.height = (pos.height || h) + "px";
-        if (c.max_width != null) el.style.maxWidth = _resolveLength(c.max_width, canvasW) + "px";
-        if (c.max_height != null) el.style.maxHeight = _resolveLength(c.max_height, canvasH) + "px";
+        el.style.left = paintedPos.left + "px";
+        el.style.top = paintedPos.top + "px";
+        el.style.width = paintedPos.width + "px";
+        el.style.height = paintedPos.height + "px";
+        _paintedRects[String(c.id)] = paintedPos;
+        if (c.max_width != null) {
+            el.style.maxWidth = Math.max(0, _resolveLength(
+                c.max_width, canvasWForBox) - boxInsets.left
+                - boxInsets.right) + "px";
+        }
+        if (c.max_height != null) {
+            el.style.maxHeight = Math.max(0, _resolveLength(
+                c.max_height, canvasH) - boxInsets.top
+                - boxInsets.bottom) + "px";
+        }
         if (c.layer != null) el.style.zIndex = c.layer;
         if (c.opacity != null) el.style.opacity = c.opacity;
         if (c.overflow) el.style.overflow = c.overflow;
@@ -2817,10 +2978,42 @@ function _renderMultiContainers(data) {
         const valign = b.valign || "center";
         el.style.justifyContent = valign === "top" ? "flex-start" : valign === "bottom" ? "flex-end" : "center";
         if (b.gap != null) el.style.gap = b.gap + "px";
-        const pt = (b.padding_top != null ? b.padding_top : b.padding) || 0;
-        const pr = (b.padding_right != null ? b.padding_right : b.padding) || 0;
-        const pb = (b.padding_bottom != null ? b.padding_bottom : b.padding) || 0;
-        const pl = (b.padding_left != null ? b.padding_left : b.padding) || 0;
+        const pt0 = (b.padding_top != null ? b.padding_top : b.padding) || 0;
+        const pr0 = (b.padding_right != null ? b.padding_right : b.padding) || 0;
+        const pb0 = (b.padding_bottom != null ? b.padding_bottom : b.padding) || 0;
+        const pl0 = (b.padding_left != null ? b.padding_left : b.padding) || 0;
+        // Box padding comes from blocks.text; Layout padding from blocks.body.
+        const box = _authoredBlock(c, "text") || {};
+        let boxPt = _clampPx(
+            box.padding_top != null ? box.padding_top
+                : (box.padding || 0), 0, 200);
+        let boxPr = _clampPx(
+            box.padding_right != null ? box.padding_right
+                : (box.padding || 0), 0, 200);
+        let boxPb = _clampPx(
+            box.padding_bottom != null ? box.padding_bottom
+                : (box.padding || 0), 0, 200);
+        let boxPl = _clampPx(
+            box.padding_left != null ? box.padding_left
+                : (box.padding || 0), 0, 200);
+        // border-box must not expand a margin-inset drawn rect. Scale only
+        // rendered Box padding; stored per-side values are never rewritten.
+        const roomW = Math.max(0, paintedPos.width - pl0 - pr0);
+        const roomH = Math.max(0, paintedPos.height - pt0 - pb0);
+        const usedW = boxPl + boxPr;
+        const usedH = boxPt + boxPb;
+        if (usedW > roomW) {
+            const scaleW = usedW > 0 ? roomW / usedW : 0;
+            boxPl *= scaleW; boxPr *= scaleW;
+        }
+        if (usedH > roomH) {
+            const scaleH = usedH > 0 ? roomH / usedH : 0;
+            boxPt *= scaleH; boxPb *= scaleH;
+        }
+        const pt = pt0 + boxPt;
+        const pr = pr0 + boxPr;
+        const pb = pb0 + boxPb;
+        const pl = pl0 + boxPl;
         el.style.padding = `${pt}px ${pr}px ${pb}px ${pl}px`;
 
         _applyContainerPaint(el, sharedRoot[c.id] ? _unpaintedContainer(c) : c, canvasW);
@@ -2836,7 +3029,7 @@ function _repaintGroupFramesAfterFit(roots, scene, canvasW) {
     // S10 B3: group frames are painted before fitting; re-emit them from the
     // rendered member rects after `_autoFitPanels` grew or shrank any member.
     const stage = document.getElementById("stage") || document.body;
-    const sceneNow = Object.assign({}, scene, { rects: _sceneRects });
+    const sceneNow = Object.assign({}, scene, { rects: _paintedRects });
     const empty = _currentEmpty || {};
     document.querySelectorAll("[id^=rc-group-frame-]").forEach(el => {
         if (el.parentElement) el.parentElement.removeChild(el);

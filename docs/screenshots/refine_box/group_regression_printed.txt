@@ -1,0 +1,17 @@
+.This plugin does not support propagateSizeHints()
+.This plugin does not support propagateSizeHints()
+.This plugin does not support propagateSizeHints()
+.This plugin does not support propagateSizeHints()
+.This plugin does not support propagateSizeHints()
+.This plugin does not support propagateSizeHints()
+.This plugin does not support propagateSizeHints()
+..This plugin does not support createPlatformVulkanInstance
+QVulkanInstance: Failed to initialize Vulkan
+This plugin does not support propagateSizeHints()
+GPUInfo not initialized on GpuInfoUpdate
+renderer empty {'b': True}
+workspace empty {'b': True}
+overlay None
+rendered frame False overlay present False
+.
+10 passed in 8.12s

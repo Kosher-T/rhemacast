@@ -1782,6 +1782,24 @@ def _validate_verse_num_style(raw: Any, *, path: str,
     return out
 
 
+
+def _clamp_em_margin(value: Any, *, path: str, report: ThemeReport,
+                     em_ref_px: float, max_px: float = 200.0) -> Any:
+    """Clamp an em length whose resolved px value must stay in bounds."""
+    text = str(value or "").strip()
+    match = _EM_RE.match(text)
+    if not match:
+        return value
+    number = float(match.group(1))
+    em_ref = max(1.0, float(em_ref_px or 1.0))
+    clamped_em = min(max_px / em_ref, max(0.0, number))
+    formatted = (str(int(clamped_em)) if float(clamped_em).is_integer()
+                 else str(clamped_em)) + "em"
+    if clamped_em != number:
+        report.warn(path, "length out of range", value, formatted)
+    return formatted
+
+
 def _validate_block(block_id: str, raw: Any, *, path: str,
                     report: ThemeReport, inherit_from: Optional[dict] = None) -> dict:
     if block_id == "body":
@@ -1939,20 +1957,32 @@ def _validate_block(block_id: str, raw: Any, *, path: str,
         put("direction", coerce_enum(raw["direction"], DIRECTIONS,
                                      out["direction"], path=f"{path}.direction",
                                      report=report))
+    box_text = block_id == "text"
+    margin_min = 0 if box_text else -400
+    margin_max = 200 if box_text else 400
+    pad_max = 200 if box_text else 400
+    # Box margins accept px or em; rendered inset clamps to 0..200 px.
+    em_ref_px = max(1.0, _length_px(raw.get("size", 40), 40.0))
     for side in ("top", "right", "bottom", "left"):
         key = f"margin_{side}"
-        if key in raw:
-            put(key, coerce_length(raw[key], out[key], path=f"{path}.{key}",
-                                   report=report, minimum=-400, maximum=400,
-                                   em=True))
+        source = raw.get(key, raw.get("margin", out.get(key, 0)))
+        if key in raw or raw.get("margin") is not None or source != out.get(key, 0):
+            value = coerce_length(source, out[key], path=f"{path}.{key}",
+                                  report=report, minimum=margin_min,
+                                  maximum=margin_max, em=True)
+            if box_text and isinstance(value, str) and value.lower().endswith("em"):
+                value = _clamp_em_margin(
+                    value, path=f"{path}.{key}", report=report,
+                    em_ref_px=em_ref_px, max_px=margin_max)
+            put(key, value)
     base_pad = coerce_length(raw.get("padding", 0), 0, path=f"{path}.padding",
-                             report=report, minimum=0, maximum=400)
+                             report=report, minimum=0, maximum=pad_max)
     put("padding", base_pad)
     for side in ("top", "right", "bottom", "left"):
         key = f"padding_{side}"
         put(key, coerce_length(raw.get(key, base_pad), base_pad,
                                path=f"{path}.{key}", report=report,
-                               minimum=0, maximum=400))
+                               minimum=0, maximum=pad_max))
 
     # WHAT: normalize the text autosize switch and its resize order.
     # WHY: font-first matches the existing fit path; container-first is opt-in.

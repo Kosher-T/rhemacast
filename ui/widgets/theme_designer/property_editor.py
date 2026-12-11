@@ -43,12 +43,14 @@ from ui.widgets.theme_designer.document import ThemeDocument
 _PX_RE = re.compile(r"^(-?\d+(?:\.\d+)?)\s*px$", re.I)
 
 def _stroke_icon(body: str) -> SvgIcon:
+    """Wrap SVG body shapes in one stroke icon using currentColor."""
     return SvgIcon(
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
         'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
         + body + '</svg>')
 
 
+# Single-select alignment icons; labels live on ChoiceOption.
 _ALIGN_ICONS = {
     "left": _stroke_icon(
         '<line x1="3" y1="6" x2="17" y2="6"/>'
@@ -68,6 +70,7 @@ _ALIGN_ICONS = {
         '<line x1="3" y1="18" x2="21" y2="18"/>'),
 }
 
+# Single-select text direction icons; LTR/RTL values stay unchanged.
 _DIRECTION_ICONS = {
     "ltr": _stroke_icon(
         '<path d="M4 6h12M4 12h10M4 18h12"/>'
@@ -77,6 +80,7 @@ _DIRECTION_ICONS = {
         '<path d="M7 12L4 9v6z" fill="currentColor" stroke="none"/>'),
 }
 
+# Single-select text decoration icons; stored text_decoration values stay unchanged.
 _DECORATION_ICONS = {
     "none": SvgIcon(
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
@@ -1431,6 +1435,19 @@ class ThemePropertyEditor(QWidget):
         for title, key, leaves, expanded in TEXT_SECTIONS:
             specs = [s for s in text_specs if _text_spec_key(s) in leaves]
             used.update(id(s) for s in specs)
+            if key == "text.box":
+                boxed = []
+                for original in specs:
+                    spec = copy.deepcopy(original)
+                    if spec.get("kind") == "sides":
+                        spec["minimum"] = 0
+                        spec["maximum"] = 200
+                        if spec.get("base") == "padding":
+                            spec["units"] = ["px"]
+                        else:
+                            spec["units"] = ["px", "em"]
+                    boxed.append(spec)
+                specs = boxed
             sec = self._add_text_section(title, key, specs, prefix, expanded)
             if key == "text.font":
                 self._autosize_section = sec
@@ -3496,8 +3513,35 @@ class ThemePropertyEditor(QWidget):
 
     def _add_sides(self, spec: dict, prefix: tuple,
                    section: Optional[PropertySection] = None) -> None:
+        """Bind four side fields; Box emits every per-side px/em value.
+
+        WHAT: show stored per-side lengths and emit a keyed edit per side.
+        WHY: renderer reads per-side values, and partial emits can leave stale
+        sides in an existing document.
+        RULES: linked synchronization writes all four in one revision;
+        unlinked edits change only the edited side. Box supplies all four
+        current per-side values and ThemeDocument suppresses unchanged keys;
+        Box uses 0 for unset sides. Box margins accept px/em; Box padding is
+        px; rendered insets clamp 0..200 px. Non-Box callers keep output.
+        INVARIANT: no unrelated section, stored value or renderer rect changes.
+        SEE: tests/test_refine_box.py::test_link_on_off_edits_and_revision.
+        """
         base = str(spec["base"])
         template = str(spec.get("template", base + "_{side}"))
+        is_box_sides = (base in ("margin", "padding")
+                        and len(prefix) >= 4
+                        and prefix[0] == "containers"
+                        and prefix[2] == "blocks" and prefix[3] == "text")
+        units = list(spec.get("units", ["px"]))
+        minimum = float(spec.get("minimum", 0))
+        maximum = float(spec.get("maximum", 400))
+        step = float(spec.get("step", 1))
+        unit_ranges = {name: (minimum, maximum, step) for name in units}
+        if base == "margin" and "em" in units:
+            side_path = self._joined_path(prefix, (template.format(
+                base=base, side="top"),))
+            em_ref = max(1.0, schema.em_reference(self._doc, side_path))
+            unit_ranges["em"] = (0.0, max(0.0, 200.0 / em_ref), 0.1)
         values: dict = {}
         for name, value in ((base, self._get(
                                 self._joined_path(prefix, (base,)))),
@@ -3505,11 +3549,13 @@ class ThemePropertyEditor(QWidget):
                                 prefix, (template.format(side=side),))))
                               for side in ("top", "right", "bottom", "left"))):
             values[name] = _length_text(value)
+            if is_box_sides and not values[name]:
+                values[name] = "0px"
         widget = FourSideField(
             values, base_key=base, side_template=template,
             linked=bool(spec.get("linked", True)),
-            units=spec.get("units", ["px"]), minimum=spec.get("minimum", 0),
-            maximum=spec.get("maximum", 400))
+            units=units, minimum=minimum, maximum=maximum, step=step,
+            unit_ranges=unit_ranges)
         row = PropertyRow(spec["label"], widget, label_width=76,
                           full_width=True)
         if section is not None:
@@ -3524,6 +3570,14 @@ class ThemePropertyEditor(QWidget):
             if self._loading:
                 return
             out = widget.value() or {}
+            if is_box_sides and hasattr(widget, "_fields"):
+                # Box stores per-side px values; renderer reads no base alias.
+                out = {
+                    template.format(base=base, side=side):
+                        (widget._fields[side].value()
+                         if widget._fields[side].value() is not None else 0)
+                    for side in ("top", "right", "bottom", "left")
+                }
             edits = [(self._joined_path(prefix, (key,)), _length_doc(value))
                      for key, value in out.items()]
             if self._document is not None:

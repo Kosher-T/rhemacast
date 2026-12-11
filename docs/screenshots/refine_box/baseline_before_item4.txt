@@ -1,0 +1,1135 @@
+FFFF............................FFFFFFFFFFFFFFFFFFFF.................... [ 65%]
+FFFFFFFFF.....FFFFFFFF....FFFFFFFFF.FF                                   [100%]
+=================================== FAILURES ===================================
+___________________ test_schema_box_ranges[-50-0-margin_top] ___________________
+
+key = 'margin_top', value = -50, expected = 0
+
+    @pytest.mark.parametrize("key", BOX_KEYS)
+    @pytest.mark.parametrize("value,expected", [
+        (-50, 0), (0, 0), (40, 40), (200, 200), (201, 200), (1000, 200),
+        ("-1px", 0), ("1px", 1), ("200px", 200), ("201px", 200),
+    ])
+    def test_schema_box_ranges(key, value, expected):
+        c = _container()
+        c["blocks"]["text"][key] = value
+        n, _report = normalize_theme(_theme([c]))
+>       assert n["containers"][0]["blocks"]["text"][key] == expected, key
+E       AssertionError: margin_top
+E       assert -50 == 0
+
+tests/test_refine_box.py:114: AssertionError
+__________________ test_schema_box_ranges[-50-0-margin_right] __________________
+
+key = 'margin_right', value = -50, expected = 0
+
+    @pytest.mark.parametrize("key", BOX_KEYS)
+    @pytest.mark.parametrize("value,expected", [
+        (-50, 0), (0, 0), (40, 40), (200, 200), (201, 200), (1000, 200),
+        ("-1px", 0), ("1px", 1), ("200px", 200), ("201px", 200),
+    ])
+    def test_schema_box_ranges(key, value, expected):
+        c = _container()
+        c["blocks"]["text"][key] = value
+        n, _report = normalize_theme(_theme([c]))
+>       assert n["containers"][0]["blocks"]["text"][key] == expected, key
+E       AssertionError: margin_right
+E       assert -50 == 0
+
+tests/test_refine_box.py:114: AssertionError
+_________________ test_schema_box_ranges[-50-0-margin_bottom] __________________
+
+key = 'margin_bottom', value = -50, expected = 0
+
+    @pytest.mark.parametrize("key", BOX_KEYS)
+    @pytest.mark.parametrize("value,expected", [
+        (-50, 0), (0, 0), (40, 40), (200, 200), (201, 200), (1000, 200),
+        ("-1px", 0), ("1px", 1), ("200px", 200), ("201px", 200),
+    ])
+    def test_schema_box_ranges(key, value, expected):
+        c = _container()
+        c["blocks"]["text"][key] = value
+        n, _report = normalize_theme(_theme([c]))
+>       assert n["containers"][0]["blocks"]["text"][key] == expected, key
+E       AssertionError: margin_bottom
+E       assert -50 == 0
+
+tests/test_refine_box.py:114: AssertionError
+__________________ test_schema_box_ranges[-50-0-margin_left] ___________________
+
+key = 'margin_left', value = -50, expected = 0
+
+    @pytest.mark.parametrize("key", BOX_KEYS)
+    @pytest.mark.parametrize("value,expected", [
+        (-50, 0), (0, 0), (40, 40), (200, 200), (201, 200), (1000, 200),
+        ("-1px", 0), ("1px", 1), ("200px", 200), ("201px", 200),
+    ])
+    def test_schema_box_ranges(key, value, expected):
+        c = _container()
+        c["blocks"]["text"][key] = value
+        n, _report = normalize_theme(_theme([c]))
+>       assert n["containers"][0]["blocks"]["text"][key] == expected, key
+E       AssertionError: margin_left
+E       assert -50 == 0
+
+tests/test_refine_box.py:114: AssertionError
+__________________ test_schema_box_ranges[201-200-margin_top] __________________
+
+key = 'margin_top', value = 201, expected = 200
+
+    @pytest.mark.parametrize("key", BOX_KEYS)
+    @pytest.mark.parametrize("value,expected", [
+        (-50, 0), (0, 0), (40, 40), (200, 200), (201, 200), (1000, 200),
+        ("-1px", 0), ("1px", 1), ("200px", 200), ("201px", 200),
+    ])
+    def test_schema_box_ranges(key, value, expected):
+        c = _container()
+        c["blocks"]["text"][key] = value
+        n, _report = normalize_theme(_theme([c]))
+>       assert n["containers"][0]["blocks"]["text"][key] == expected, key
+E       AssertionError: margin_top
+E       assert 201 == 200
+
+tests/test_refine_box.py:114: AssertionError
+_________________ test_schema_box_ranges[201-200-margin_right] _________________
+
+key = 'margin_right', value = 201, expected = 200
+
+    @pytest.mark.parametrize("key", BOX_KEYS)
+    @pytest.mark.parametrize("value,expected", [
+        (-50, 0), (0, 0), (40, 40), (200, 200), (201, 200), (1000, 200),
+        ("-1px", 0), ("1px", 1), ("200px", 200), ("201px", 200),
+    ])
+    def test_schema_box_ranges(key, value, expected):
+        c = _container()
+        c["blocks"]["text"][key] = value
+        n, _report = normalize_theme(_theme([c]))
+>       assert n["containers"][0]["blocks"]["text"][key] == expected, key
+E       AssertionError: margin_right
+E       assert 201 == 200
+
+tests/test_refine_box.py:114: AssertionError
+________________ test_schema_box_ranges[201-200-margin_bottom] _________________
+
+key = 'margin_bottom', value = 201, expected = 200
+
+    @pytest.mark.parametrize("key", BOX_KEYS)
+    @pytest.mark.parametrize("value,expected", [
+        (-50, 0), (0, 0), (40, 40), (200, 200), (201, 200), (1000, 200),
+        ("-1px", 0), ("1px", 1), ("200px", 200), ("201px", 200),
+    ])
+    def test_schema_box_ranges(key, value, expected):
+        c = _container()
+        c["blocks"]["text"][key] = value
+        n, _report = normalize_theme(_theme([c]))
+>       assert n["containers"][0]["blocks"]["text"][key] == expected, key
+E       AssertionError: margin_bottom
+E       assert 201 == 200
+
+tests/test_refine_box.py:114: AssertionError
+_________________ test_schema_box_ranges[201-200-margin_left] __________________
+
+key = 'margin_left', value = 201, expected = 200
+
+    @pytest.mark.parametrize("key", BOX_KEYS)
+    @pytest.mark.parametrize("value,expected", [
+        (-50, 0), (0, 0), (40, 40), (200, 200), (201, 200), (1000, 200),
+        ("-1px", 0), ("1px", 1), ("200px", 200), ("201px", 200),
+    ])
+    def test_schema_box_ranges(key, value, expected):
+        c = _container()
+        c["blocks"]["text"][key] = value
+        n, _report = normalize_theme(_theme([c]))
+>       assert n["containers"][0]["blocks"]["text"][key] == expected, key
+E       AssertionError: margin_left
+E       assert 201 == 200
+
+tests/test_refine_box.py:114: AssertionError
+_________________ test_schema_box_ranges[201-200-padding_top] __________________
+
+key = 'padding_top', value = 201, expected = 200
+
+    @pytest.mark.parametrize("key", BOX_KEYS)
+    @pytest.mark.parametrize("value,expected", [
+        (-50, 0), (0, 0), (40, 40), (200, 200), (201, 200), (1000, 200),
+        ("-1px", 0), ("1px", 1), ("200px", 200), ("201px", 200),
+    ])
+    def test_schema_box_ranges(key, value, expected):
+        c = _container()
+        c["blocks"]["text"][key] = value
+        n, _report = normalize_theme(_theme([c]))
+>       assert n["containers"][0]["blocks"]["text"][key] == expected, key
+E       AssertionError: padding_top
+E       assert 201 == 200
+
+tests/test_refine_box.py:114: AssertionError
+________________ test_schema_box_ranges[201-200-padding_right] _________________
+
+key = 'padding_right', value = 201, expected = 200
+
+    @pytest.mark.parametrize("key", BOX_KEYS)
+    @pytest.mark.parametrize("value,expected", [
+        (-50, 0), (0, 0), (40, 40), (200, 200), (201, 200), (1000, 200),
+        ("-1px", 0), ("1px", 1), ("200px", 200), ("201px", 200),
+    ])
+    def test_schema_box_ranges(key, value, expected):
+        c = _container()
+        c["blocks"]["text"][key] = value
+        n, _report = normalize_theme(_theme([c]))
+>       assert n["containers"][0]["blocks"]["text"][key] == expected, key
+E       AssertionError: padding_right
+E       assert 201 == 200
+
+tests/test_refine_box.py:114: AssertionError
+________________ test_schema_box_ranges[201-200-padding_bottom] ________________
+
+key = 'padding_bottom', value = 201, expected = 200
+
+    @pytest.mark.parametrize("key", BOX_KEYS)
+    @pytest.mark.parametrize("value,expected", [
+        (-50, 0), (0, 0), (40, 40), (200, 200), (201, 200), (1000, 200),
+        ("-1px", 0), ("1px", 1), ("200px", 200), ("201px", 200),
+    ])
+    def test_schema_box_ranges(key, value, expected):
+        c = _container()
+        c["blocks"]["text"][key] = value
+        n, _report = normalize_theme(_theme([c]))
+>       assert n["containers"][0]["blocks"]["text"][key] == expected, key
+E       AssertionError: padding_bottom
+E       assert 201 == 200
+
+tests/test_refine_box.py:114: AssertionError
+_________________ test_schema_box_ranges[201-200-padding_left] _________________
+
+key = 'padding_left', value = 201, expected = 200
+
+    @pytest.mark.parametrize("key", BOX_KEYS)
+    @pytest.mark.parametrize("value,expected", [
+        (-50, 0), (0, 0), (40, 40), (200, 200), (201, 200), (1000, 200),
+        ("-1px", 0), ("1px", 1), ("200px", 200), ("201px", 200),
+    ])
+    def test_schema_box_ranges(key, value, expected):
+        c = _container()
+        c["blocks"]["text"][key] = value
+        n, _report = normalize_theme(_theme([c]))
+>       assert n["containers"][0]["blocks"]["text"][key] == expected, key
+E       AssertionError: padding_left
+E       assert 201 == 200
+
+tests/test_refine_box.py:114: AssertionError
+_________________ test_schema_box_ranges[1000-200-margin_top] __________________
+
+key = 'margin_top', value = 1000, expected = 200
+
+    @pytest.mark.parametrize("key", BOX_KEYS)
+    @pytest.mark.parametrize("value,expected", [
+        (-50, 0), (0, 0), (40, 40), (200, 200), (201, 200), (1000, 200),
+        ("-1px", 0), ("1px", 1), ("200px", 200), ("201px", 200),
+    ])
+    def test_schema_box_ranges(key, value, expected):
+        c = _container()
+        c["blocks"]["text"][key] = value
+        n, _report = normalize_theme(_theme([c]))
+>       assert n["containers"][0]["blocks"]["text"][key] == expected, key
+E       AssertionError: margin_top
+E       assert 400 == 200
+
+tests/test_refine_box.py:114: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  core.theme_schema:theme_schema.py:342 theme=box path=containers[0].blocks.text.margin_top length out of range value=1000 fallback=400
+________________ test_schema_box_ranges[1000-200-margin_right] _________________
+
+key = 'margin_right', value = 1000, expected = 200
+
+    @pytest.mark.parametrize("key", BOX_KEYS)
+    @pytest.mark.parametrize("value,expected", [
+        (-50, 0), (0, 0), (40, 40), (200, 200), (201, 200), (1000, 200),
+        ("-1px", 0), ("1px", 1), ("200px", 200), ("201px", 200),
+    ])
+    def test_schema_box_ranges(key, value, expected):
+        c = _container()
+        c["blocks"]["text"][key] = value
+        n, _report = normalize_theme(_theme([c]))
+>       assert n["containers"][0]["blocks"]["text"][key] == expected, key
+E       AssertionError: margin_right
+E       assert 400 == 200
+
+tests/test_refine_box.py:114: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  core.theme_schema:theme_schema.py:342 theme=box path=containers[0].blocks.text.margin_right length out of range value=1000 fallback=400
+________________ test_schema_box_ranges[1000-200-margin_bottom] ________________
+
+key = 'margin_bottom', value = 1000, expected = 200
+
+    @pytest.mark.parametrize("key", BOX_KEYS)
+    @pytest.mark.parametrize("value,expected", [
+        (-50, 0), (0, 0), (40, 40), (200, 200), (201, 200), (1000, 200),
+        ("-1px", 0), ("1px", 1), ("200px", 200), ("201px", 200),
+    ])
+    def test_schema_box_ranges(key, value, expected):
+        c = _container()
+        c["blocks"]["text"][key] = value
+        n, _report = normalize_theme(_theme([c]))
+>       assert n["containers"][0]["blocks"]["text"][key] == expected, key
+E       AssertionError: margin_bottom
+E       assert 400 == 200
+
+tests/test_refine_box.py:114: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  core.theme_schema:theme_schema.py:342 theme=box path=containers[0].blocks.text.margin_bottom length out of range value=1000 fallback=400
+_________________ test_schema_box_ranges[1000-200-margin_left] _________________
+
+key = 'margin_left', value = 1000, expected = 200
+
+    @pytest.mark.parametrize("key", BOX_KEYS)
+    @pytest.mark.parametrize("value,expected", [
+        (-50, 0), (0, 0), (40, 40), (200, 200), (201, 200), (1000, 200),
+        ("-1px", 0), ("1px", 1), ("200px", 200), ("201px", 200),
+    ])
+    def test_schema_box_ranges(key, value, expected):
+        c = _container()
+        c["blocks"]["text"][key] = value
+        n, _report = normalize_theme(_theme([c]))
+>       assert n["containers"][0]["blocks"]["text"][key] == expected, key
+E       AssertionError: margin_left
+E       assert 400 == 200
+
+tests/test_refine_box.py:114: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  core.theme_schema:theme_schema.py:342 theme=box path=containers[0].blocks.text.margin_left length out of range value=1000 fallback=400
+_________________ test_schema_box_ranges[1000-200-padding_top] _________________
+
+key = 'padding_top', value = 1000, expected = 200
+
+    @pytest.mark.parametrize("key", BOX_KEYS)
+    @pytest.mark.parametrize("value,expected", [
+        (-50, 0), (0, 0), (40, 40), (200, 200), (201, 200), (1000, 200),
+        ("-1px", 0), ("1px", 1), ("200px", 200), ("201px", 200),
+    ])
+    def test_schema_box_ranges(key, value, expected):
+        c = _container()
+        c["blocks"]["text"][key] = value
+        n, _report = normalize_theme(_theme([c]))
+>       assert n["containers"][0]["blocks"]["text"][key] == expected, key
+E       AssertionError: padding_top
+E       assert 400 == 200
+
+tests/test_refine_box.py:114: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  core.theme_schema:theme_schema.py:342 theme=box path=containers[0].blocks.text.padding_top length out of range value=1000 fallback=400
+________________ test_schema_box_ranges[1000-200-padding_right] ________________
+
+key = 'padding_right', value = 1000, expected = 200
+
+    @pytest.mark.parametrize("key", BOX_KEYS)
+    @pytest.mark.parametrize("value,expected", [
+        (-50, 0), (0, 0), (40, 40), (200, 200), (201, 200), (1000, 200),
+        ("-1px", 0), ("1px", 1), ("200px", 200), ("201px", 200),
+    ])
+    def test_schema_box_ranges(key, value, expected):
+        c = _container()
+        c["blocks"]["text"][key] = value
+        n, _report = normalize_theme(_theme([c]))
+>       assert n["containers"][0]["blocks"]["text"][key] == expected, key
+E       AssertionError: padding_right
+E       assert 400 == 200
+
+tests/test_refine_box.py:114: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  core.theme_schema:theme_schema.py:342 theme=box path=containers[0].blocks.text.padding_right length out of range value=1000 fallback=400
+_______________ test_schema_box_ranges[1000-200-padding_bottom] ________________
+
+key = 'padding_bottom', value = 1000, expected = 200
+
+    @pytest.mark.parametrize("key", BOX_KEYS)
+    @pytest.mark.parametrize("value,expected", [
+        (-50, 0), (0, 0), (40, 40), (200, 200), (201, 200), (1000, 200),
+        ("-1px", 0), ("1px", 1), ("200px", 200), ("201px", 200),
+    ])
+    def test_schema_box_ranges(key, value, expected):
+        c = _container()
+        c["blocks"]["text"][key] = value
+        n, _report = normalize_theme(_theme([c]))
+>       assert n["containers"][0]["blocks"]["text"][key] == expected, key
+E       AssertionError: padding_bottom
+E       assert 400 == 200
+
+tests/test_refine_box.py:114: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  core.theme_schema:theme_schema.py:342 theme=box path=containers[0].blocks.text.padding_bottom length out of range value=1000 fallback=400
+________________ test_schema_box_ranges[1000-200-padding_left] _________________
+
+key = 'padding_left', value = 1000, expected = 200
+
+    @pytest.mark.parametrize("key", BOX_KEYS)
+    @pytest.mark.parametrize("value,expected", [
+        (-50, 0), (0, 0), (40, 40), (200, 200), (201, 200), (1000, 200),
+        ("-1px", 0), ("1px", 1), ("200px", 200), ("201px", 200),
+    ])
+    def test_schema_box_ranges(key, value, expected):
+        c = _container()
+        c["blocks"]["text"][key] = value
+        n, _report = normalize_theme(_theme([c]))
+>       assert n["containers"][0]["blocks"]["text"][key] == expected, key
+E       AssertionError: padding_left
+E       assert 400 == 200
+
+tests/test_refine_box.py:114: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  core.theme_schema:theme_schema.py:342 theme=box path=containers[0].blocks.text.padding_left length out of range value=1000 fallback=400
+__________________ test_schema_box_ranges[-1px-0-margin_top] ___________________
+
+key = 'margin_top', value = '-1px', expected = 0
+
+    @pytest.mark.parametrize("key", BOX_KEYS)
+    @pytest.mark.parametrize("value,expected", [
+        (-50, 0), (0, 0), (40, 40), (200, 200), (201, 200), (1000, 200),
+        ("-1px", 0), ("1px", 1), ("200px", 200), ("201px", 200),
+    ])
+    def test_schema_box_ranges(key, value, expected):
+        c = _container()
+        c["blocks"]["text"][key] = value
+        n, _report = normalize_theme(_theme([c]))
+>       assert n["containers"][0]["blocks"]["text"][key] == expected, key
+E       AssertionError: margin_top
+E       assert -1 == 0
+
+tests/test_refine_box.py:114: AssertionError
+_________________ test_schema_box_ranges[-1px-0-margin_right] __________________
+
+key = 'margin_right', value = '-1px', expected = 0
+
+    @pytest.mark.parametrize("key", BOX_KEYS)
+    @pytest.mark.parametrize("value,expected", [
+        (-50, 0), (0, 0), (40, 40), (200, 200), (201, 200), (1000, 200),
+        ("-1px", 0), ("1px", 1), ("200px", 200), ("201px", 200),
+    ])
+    def test_schema_box_ranges(key, value, expected):
+        c = _container()
+        c["blocks"]["text"][key] = value
+        n, _report = normalize_theme(_theme([c]))
+>       assert n["containers"][0]["blocks"]["text"][key] == expected, key
+E       AssertionError: margin_right
+E       assert -1 == 0
+
+tests/test_refine_box.py:114: AssertionError
+_________________ test_schema_box_ranges[-1px-0-margin_bottom] _________________
+
+key = 'margin_bottom', value = '-1px', expected = 0
+
+    @pytest.mark.parametrize("key", BOX_KEYS)
+    @pytest.mark.parametrize("value,expected", [
+        (-50, 0), (0, 0), (40, 40), (200, 200), (201, 200), (1000, 200),
+        ("-1px", 0), ("1px", 1), ("200px", 200), ("201px", 200),
+    ])
+    def test_schema_box_ranges(key, value, expected):
+        c = _container()
+        c["blocks"]["text"][key] = value
+        n, _report = normalize_theme(_theme([c]))
+>       assert n["containers"][0]["blocks"]["text"][key] == expected, key
+E       AssertionError: margin_bottom
+E       assert -1 == 0
+
+tests/test_refine_box.py:114: AssertionError
+__________________ test_schema_box_ranges[-1px-0-margin_left] __________________
+
+key = 'margin_left', value = '-1px', expected = 0
+
+    @pytest.mark.parametrize("key", BOX_KEYS)
+    @pytest.mark.parametrize("value,expected", [
+        (-50, 0), (0, 0), (40, 40), (200, 200), (201, 200), (1000, 200),
+        ("-1px", 0), ("1px", 1), ("200px", 200), ("201px", 200),
+    ])
+    def test_schema_box_ranges(key, value, expected):
+        c = _container()
+        c["blocks"]["text"][key] = value
+        n, _report = normalize_theme(_theme([c]))
+>       assert n["containers"][0]["blocks"]["text"][key] == expected, key
+E       AssertionError: margin_left
+E       assert -1 == 0
+
+tests/test_refine_box.py:114: AssertionError
+_________________ test_schema_box_ranges[201px-200-margin_top] _________________
+
+key = 'margin_top', value = '201px', expected = 200
+
+    @pytest.mark.parametrize("key", BOX_KEYS)
+    @pytest.mark.parametrize("value,expected", [
+        (-50, 0), (0, 0), (40, 40), (200, 200), (201, 200), (1000, 200),
+        ("-1px", 0), ("1px", 1), ("200px", 200), ("201px", 200),
+    ])
+    def test_schema_box_ranges(key, value, expected):
+        c = _container()
+        c["blocks"]["text"][key] = value
+        n, _report = normalize_theme(_theme([c]))
+>       assert n["containers"][0]["blocks"]["text"][key] == expected, key
+E       AssertionError: margin_top
+E       assert 201 == 200
+
+tests/test_refine_box.py:114: AssertionError
+________________ test_schema_box_ranges[201px-200-margin_right] ________________
+
+key = 'margin_right', value = '201px', expected = 200
+
+    @pytest.mark.parametrize("key", BOX_KEYS)
+    @pytest.mark.parametrize("value,expected", [
+        (-50, 0), (0, 0), (40, 40), (200, 200), (201, 200), (1000, 200),
+        ("-1px", 0), ("1px", 1), ("200px", 200), ("201px", 200),
+    ])
+    def test_schema_box_ranges(key, value, expected):
+        c = _container()
+        c["blocks"]["text"][key] = value
+        n, _report = normalize_theme(_theme([c]))
+>       assert n["containers"][0]["blocks"]["text"][key] == expected, key
+E       AssertionError: margin_right
+E       assert 201 == 200
+
+tests/test_refine_box.py:114: AssertionError
+_______________ test_schema_box_ranges[201px-200-margin_bottom] ________________
+
+key = 'margin_bottom', value = '201px', expected = 200
+
+    @pytest.mark.parametrize("key", BOX_KEYS)
+    @pytest.mark.parametrize("value,expected", [
+        (-50, 0), (0, 0), (40, 40), (200, 200), (201, 200), (1000, 200),
+        ("-1px", 0), ("1px", 1), ("200px", 200), ("201px", 200),
+    ])
+    def test_schema_box_ranges(key, value, expected):
+        c = _container()
+        c["blocks"]["text"][key] = value
+        n, _report = normalize_theme(_theme([c]))
+>       assert n["containers"][0]["blocks"]["text"][key] == expected, key
+E       AssertionError: margin_bottom
+E       assert 201 == 200
+
+tests/test_refine_box.py:114: AssertionError
+________________ test_schema_box_ranges[201px-200-margin_left] _________________
+
+key = 'margin_left', value = '201px', expected = 200
+
+    @pytest.mark.parametrize("key", BOX_KEYS)
+    @pytest.mark.parametrize("value,expected", [
+        (-50, 0), (0, 0), (40, 40), (200, 200), (201, 200), (1000, 200),
+        ("-1px", 0), ("1px", 1), ("200px", 200), ("201px", 200),
+    ])
+    def test_schema_box_ranges(key, value, expected):
+        c = _container()
+        c["blocks"]["text"][key] = value
+        n, _report = normalize_theme(_theme([c]))
+>       assert n["containers"][0]["blocks"]["text"][key] == expected, key
+E       AssertionError: margin_left
+E       assert 201 == 200
+
+tests/test_refine_box.py:114: AssertionError
+________________ test_schema_box_ranges[201px-200-padding_top] _________________
+
+key = 'padding_top', value = '201px', expected = 200
+
+    @pytest.mark.parametrize("key", BOX_KEYS)
+    @pytest.mark.parametrize("value,expected", [
+        (-50, 0), (0, 0), (40, 40), (200, 200), (201, 200), (1000, 200),
+        ("-1px", 0), ("1px", 1), ("200px", 200), ("201px", 200),
+    ])
+    def test_schema_box_ranges(key, value, expected):
+        c = _container()
+        c["blocks"]["text"][key] = value
+        n, _report = normalize_theme(_theme([c]))
+>       assert n["containers"][0]["blocks"]["text"][key] == expected, key
+E       AssertionError: padding_top
+E       assert 201 == 200
+
+tests/test_refine_box.py:114: AssertionError
+_______________ test_schema_box_ranges[201px-200-padding_right] ________________
+
+key = 'padding_right', value = '201px', expected = 200
+
+    @pytest.mark.parametrize("key", BOX_KEYS)
+    @pytest.mark.parametrize("value,expected", [
+        (-50, 0), (0, 0), (40, 40), (200, 200), (201, 200), (1000, 200),
+        ("-1px", 0), ("1px", 1), ("200px", 200), ("201px", 200),
+    ])
+    def test_schema_box_ranges(key, value, expected):
+        c = _container()
+        c["blocks"]["text"][key] = value
+        n, _report = normalize_theme(_theme([c]))
+>       assert n["containers"][0]["blocks"]["text"][key] == expected, key
+E       AssertionError: padding_right
+E       assert 201 == 200
+
+tests/test_refine_box.py:114: AssertionError
+_______________ test_schema_box_ranges[201px-200-padding_bottom] _______________
+
+key = 'padding_bottom', value = '201px', expected = 200
+
+    @pytest.mark.parametrize("key", BOX_KEYS)
+    @pytest.mark.parametrize("value,expected", [
+        (-50, 0), (0, 0), (40, 40), (200, 200), (201, 200), (1000, 200),
+        ("-1px", 0), ("1px", 1), ("200px", 200), ("201px", 200),
+    ])
+    def test_schema_box_ranges(key, value, expected):
+        c = _container()
+        c["blocks"]["text"][key] = value
+        n, _report = normalize_theme(_theme([c]))
+>       assert n["containers"][0]["blocks"]["text"][key] == expected, key
+E       AssertionError: padding_bottom
+E       assert 201 == 200
+
+tests/test_refine_box.py:114: AssertionError
+________________ test_schema_box_ranges[201px-200-padding_left] ________________
+
+key = 'padding_left', value = '201px', expected = 200
+
+    @pytest.mark.parametrize("key", BOX_KEYS)
+    @pytest.mark.parametrize("value,expected", [
+        (-50, 0), (0, 0), (40, 40), (200, 200), (201, 200), (1000, 200),
+        ("-1px", 0), ("1px", 1), ("200px", 200), ("201px", 200),
+    ])
+    def test_schema_box_ranges(key, value, expected):
+        c = _container()
+        c["blocks"]["text"][key] = value
+        n, _report = normalize_theme(_theme([c]))
+>       assert n["containers"][0]["blocks"]["text"][key] == expected, key
+E       AssertionError: padding_left
+E       assert 201 == 200
+
+tests/test_refine_box.py:114: AssertionError
+______________ test_schema_margins_keep_px_em_and_clamp_resolved _______________
+
+    def test_schema_margins_keep_px_em_and_clamp_resolved():
+        c = _container(size=40)
+        for key in MARGIN_KEYS:
+            c["blocks"]["text"][key] = "1em"
+        n, _report = normalize_theme(_theme([c]))
+        for key in MARGIN_KEYS:
+            assert n["containers"][0]["blocks"]["text"][key] == "1em"
+        c["blocks"]["text"]["margin_top"] = "-1em"
+        n, _report = normalize_theme(_theme([c]))
+>       assert n["containers"][0]["blocks"]["text"]["margin_top"] == "0em"
+E       AssertionError: assert '-1em' == '0em'
+E         
+E         - 0em
+E         + -1em
+
+tests/test_refine_box.py:126: AssertionError
+________________ test_margin_side_rect_at_values[40-margin_top] ________________
+
+key = 'margin_top', value = 40
+
+    @pytest.mark.parametrize("key", MARGIN_KEYS)
+    @pytest.mark.parametrize("value", [0, 40, 200])
+    def test_margin_side_rect_at_values(key, value):
+        row = render([_container(**{key: value})])[0]
+        side = key.removeprefix("margin_")
+        r = row["container"]
+        base = render([_container()])[0]["container"]
+        if side == "left":
+            assert r["left"] == pytest.approx(base["left"] + value)
+            assert r["width"] == pytest.approx(base["width"] - value)
+            assert r["right"] == pytest.approx(base["right"])
+        elif side == "right":
+            assert r["left"] == pytest.approx(base["left"])
+            assert r["width"] == pytest.approx(base["width"] - value)
+            assert r["right"] == pytest.approx(base["right"] - value)
+        elif side == "top":
+>           assert r["top"] == pytest.approx(base["top"] + value)
+E           assert 0 == 40 ± 4.0e-05
+E             
+E             comparison failed
+E             Obtained: 0
+E             Expected: 40 ± 4.0e-05
+
+tests/test_refine_box.py:165: AssertionError
+_______________ test_margin_side_rect_at_values[40-margin_right] _______________
+
+key = 'margin_right', value = 40
+
+    @pytest.mark.parametrize("key", MARGIN_KEYS)
+    @pytest.mark.parametrize("value", [0, 40, 200])
+    def test_margin_side_rect_at_values(key, value):
+        row = render([_container(**{key: value})])[0]
+        side = key.removeprefix("margin_")
+        r = row["container"]
+        base = render([_container()])[0]["container"]
+        if side == "left":
+            assert r["left"] == pytest.approx(base["left"] + value)
+            assert r["width"] == pytest.approx(base["width"] - value)
+            assert r["right"] == pytest.approx(base["right"])
+        elif side == "right":
+            assert r["left"] == pytest.approx(base["left"])
+>           assert r["width"] == pytest.approx(base["width"] - value)
+E           assert 400 == 360 ± 3.6e-04
+E             
+E             comparison failed
+E             Obtained: 400
+E             Expected: 360 ± 3.6e-04
+
+tests/test_refine_box.py:162: AssertionError
+______________ test_margin_side_rect_at_values[40-margin_bottom] _______________
+
+key = 'margin_bottom', value = 40
+
+    @pytest.mark.parametrize("key", MARGIN_KEYS)
+    @pytest.mark.parametrize("value", [0, 40, 200])
+    def test_margin_side_rect_at_values(key, value):
+        row = render([_container(**{key: value})])[0]
+        side = key.removeprefix("margin_")
+        r = row["container"]
+        base = render([_container()])[0]["container"]
+        if side == "left":
+            assert r["left"] == pytest.approx(base["left"] + value)
+            assert r["width"] == pytest.approx(base["width"] - value)
+            assert r["right"] == pytest.approx(base["right"])
+        elif side == "right":
+            assert r["left"] == pytest.approx(base["left"])
+            assert r["width"] == pytest.approx(base["width"] - value)
+            assert r["right"] == pytest.approx(base["right"] - value)
+        elif side == "top":
+            assert r["top"] == pytest.approx(base["top"] + value)
+            assert r["height"] == pytest.approx(base["height"] - value)
+            assert r["bottom"] == pytest.approx(base["bottom"])
+        else:
+            assert r["top"] == pytest.approx(base["top"])
+>           assert r["height"] == pytest.approx(base["height"] - value)
+E           assert 300 == 260 ± 2.6e-04
+E             
+E             comparison failed
+E             Obtained: 300
+E             Expected: 260 ± 2.6e-04
+
+tests/test_refine_box.py:170: AssertionError
+_______________ test_margin_side_rect_at_values[40-margin_left] ________________
+
+key = 'margin_left', value = 40
+
+    @pytest.mark.parametrize("key", MARGIN_KEYS)
+    @pytest.mark.parametrize("value", [0, 40, 200])
+    def test_margin_side_rect_at_values(key, value):
+        row = render([_container(**{key: value})])[0]
+        side = key.removeprefix("margin_")
+        r = row["container"]
+        base = render([_container()])[0]["container"]
+        if side == "left":
+>           assert r["left"] == pytest.approx(base["left"] + value)
+E           assert 0 == 40 ± 4.0e-05
+E             
+E             comparison failed
+E             Obtained: 0
+E             Expected: 40 ± 4.0e-05
+
+tests/test_refine_box.py:157: AssertionError
+_______________ test_margin_side_rect_at_values[200-margin_top] ________________
+
+key = 'margin_top', value = 200
+
+    @pytest.mark.parametrize("key", MARGIN_KEYS)
+    @pytest.mark.parametrize("value", [0, 40, 200])
+    def test_margin_side_rect_at_values(key, value):
+        row = render([_container(**{key: value})])[0]
+        side = key.removeprefix("margin_")
+        r = row["container"]
+        base = render([_container()])[0]["container"]
+        if side == "left":
+            assert r["left"] == pytest.approx(base["left"] + value)
+            assert r["width"] == pytest.approx(base["width"] - value)
+            assert r["right"] == pytest.approx(base["right"])
+        elif side == "right":
+            assert r["left"] == pytest.approx(base["left"])
+            assert r["width"] == pytest.approx(base["width"] - value)
+            assert r["right"] == pytest.approx(base["right"] - value)
+        elif side == "top":
+>           assert r["top"] == pytest.approx(base["top"] + value)
+E           assert 0 == 200 ± 2.0e-04
+E             
+E             comparison failed
+E             Obtained: 0
+E             Expected: 200 ± 2.0e-04
+
+tests/test_refine_box.py:165: AssertionError
+______________ test_margin_side_rect_at_values[200-margin_right] _______________
+
+key = 'margin_right', value = 200
+
+    @pytest.mark.parametrize("key", MARGIN_KEYS)
+    @pytest.mark.parametrize("value", [0, 40, 200])
+    def test_margin_side_rect_at_values(key, value):
+        row = render([_container(**{key: value})])[0]
+        side = key.removeprefix("margin_")
+        r = row["container"]
+        base = render([_container()])[0]["container"]
+        if side == "left":
+            assert r["left"] == pytest.approx(base["left"] + value)
+            assert r["width"] == pytest.approx(base["width"] - value)
+            assert r["right"] == pytest.approx(base["right"])
+        elif side == "right":
+            assert r["left"] == pytest.approx(base["left"])
+>           assert r["width"] == pytest.approx(base["width"] - value)
+E           assert 400 == 200 ± 2.0e-04
+E             
+E             comparison failed
+E             Obtained: 400
+E             Expected: 200 ± 2.0e-04
+
+tests/test_refine_box.py:162: AssertionError
+______________ test_margin_side_rect_at_values[200-margin_bottom] ______________
+
+key = 'margin_bottom', value = 200
+
+    @pytest.mark.parametrize("key", MARGIN_KEYS)
+    @pytest.mark.parametrize("value", [0, 40, 200])
+    def test_margin_side_rect_at_values(key, value):
+        row = render([_container(**{key: value})])[0]
+        side = key.removeprefix("margin_")
+        r = row["container"]
+        base = render([_container()])[0]["container"]
+        if side == "left":
+            assert r["left"] == pytest.approx(base["left"] + value)
+            assert r["width"] == pytest.approx(base["width"] - value)
+            assert r["right"] == pytest.approx(base["right"])
+        elif side == "right":
+            assert r["left"] == pytest.approx(base["left"])
+            assert r["width"] == pytest.approx(base["width"] - value)
+            assert r["right"] == pytest.approx(base["right"] - value)
+        elif side == "top":
+            assert r["top"] == pytest.approx(base["top"] + value)
+            assert r["height"] == pytest.approx(base["height"] - value)
+            assert r["bottom"] == pytest.approx(base["bottom"])
+        else:
+            assert r["top"] == pytest.approx(base["top"])
+>           assert r["height"] == pytest.approx(base["height"] - value)
+E           assert 300 == 100 ± 1.0e-04
+E             
+E             comparison failed
+E             Obtained: 300
+E             Expected: 100 ± 1.0e-04
+
+tests/test_refine_box.py:170: AssertionError
+_______________ test_margin_side_rect_at_values[200-margin_left] _______________
+
+key = 'margin_left', value = 200
+
+    @pytest.mark.parametrize("key", MARGIN_KEYS)
+    @pytest.mark.parametrize("value", [0, 40, 200])
+    def test_margin_side_rect_at_values(key, value):
+        row = render([_container(**{key: value})])[0]
+        side = key.removeprefix("margin_")
+        r = row["container"]
+        base = render([_container()])[0]["container"]
+        if side == "left":
+>           assert r["left"] == pytest.approx(base["left"] + value)
+E           assert 0 == 200 ± 2.0e-04
+E             
+E             comparison failed
+E             Obtained: 0
+E             Expected: 200 ± 2.0e-04
+
+tests/test_refine_box.py:157: AssertionError
+_______________ test_padding_side_rect_at_values[40-padding_top] _______________
+
+key = 'padding_top', value = 40
+
+    @pytest.mark.parametrize("key", PADDING_KEYS)
+    @pytest.mark.parametrize("value", [0, 40, 200])
+    def test_padding_side_rect_at_values(key, value):
+        row = render([_container(**{key: value})])[0]
+        side = key.removeprefix("padding_")
+        c = row["container"]; t = row["text"]
+        if side == "left":
+            assert t["left"] - c["left"] == pytest.approx(value)
+            assert t["width"] == pytest.approx(c["width"] - value)
+        elif side == "right":
+            assert c["right"] - t["right"] == pytest.approx(value)
+            assert t["width"] == pytest.approx(c["width"] - value)
+        elif side == "top":
+>           assert t["top"] - c["top"] == pytest.approx(value)
+E           assert 0 == 40 ± 4.0e-05
+E             
+E             comparison failed
+E             Obtained: 0
+E             Expected: 40 ± 4.0e-05
+
+tests/test_refine_box.py:187: AssertionError
+______________ test_padding_side_rect_at_values[40-padding_right] ______________
+
+key = 'padding_right', value = 40
+
+    @pytest.mark.parametrize("key", PADDING_KEYS)
+    @pytest.mark.parametrize("value", [0, 40, 200])
+    def test_padding_side_rect_at_values(key, value):
+        row = render([_container(**{key: value})])[0]
+        side = key.removeprefix("padding_")
+        c = row["container"]; t = row["text"]
+        if side == "left":
+            assert t["left"] - c["left"] == pytest.approx(value)
+            assert t["width"] == pytest.approx(c["width"] - value)
+        elif side == "right":
+>           assert c["right"] - t["right"] == pytest.approx(value)
+E           assert 0 == 40 ± 4.0e-05
+E             
+E             comparison failed
+E             Obtained: 0
+E             Expected: 40 ± 4.0e-05
+
+tests/test_refine_box.py:184: AssertionError
+_____________ test_padding_side_rect_at_values[40-padding_bottom] ______________
+
+key = 'padding_bottom', value = 40
+
+    @pytest.mark.parametrize("key", PADDING_KEYS)
+    @pytest.mark.parametrize("value", [0, 40, 200])
+    def test_padding_side_rect_at_values(key, value):
+        row = render([_container(**{key: value})])[0]
+        side = key.removeprefix("padding_")
+        c = row["container"]; t = row["text"]
+        if side == "left":
+            assert t["left"] - c["left"] == pytest.approx(value)
+            assert t["width"] == pytest.approx(c["width"] - value)
+        elif side == "right":
+            assert c["right"] - t["right"] == pytest.approx(value)
+            assert t["width"] == pytest.approx(c["width"] - value)
+        elif side == "top":
+            assert t["top"] - c["top"] == pytest.approx(value)
+            assert t["width"] == pytest.approx(c["width"] - value) or value != 0
+        elif side == "bottom":
+>           assert row["padding"]["bottom"] == value
+E           assert 0 == 40
+
+tests/test_refine_box.py:190: AssertionError
+______________ test_padding_side_rect_at_values[40-padding_left] _______________
+
+key = 'padding_left', value = 40
+
+    @pytest.mark.parametrize("key", PADDING_KEYS)
+    @pytest.mark.parametrize("value", [0, 40, 200])
+    def test_padding_side_rect_at_values(key, value):
+        row = render([_container(**{key: value})])[0]
+        side = key.removeprefix("padding_")
+        c = row["container"]; t = row["text"]
+        if side == "left":
+>           assert t["left"] - c["left"] == pytest.approx(value)
+E           assert 0 == 40 ± 4.0e-05
+E             
+E             comparison failed
+E             Obtained: 0
+E             Expected: 40 ± 4.0e-05
+
+tests/test_refine_box.py:181: AssertionError
+______________ test_padding_side_rect_at_values[200-padding_top] _______________
+
+key = 'padding_top', value = 200
+
+    @pytest.mark.parametrize("key", PADDING_KEYS)
+    @pytest.mark.parametrize("value", [0, 40, 200])
+    def test_padding_side_rect_at_values(key, value):
+        row = render([_container(**{key: value})])[0]
+        side = key.removeprefix("padding_")
+        c = row["container"]; t = row["text"]
+        if side == "left":
+            assert t["left"] - c["left"] == pytest.approx(value)
+            assert t["width"] == pytest.approx(c["width"] - value)
+        elif side == "right":
+            assert c["right"] - t["right"] == pytest.approx(value)
+            assert t["width"] == pytest.approx(c["width"] - value)
+        elif side == "top":
+>           assert t["top"] - c["top"] == pytest.approx(value)
+E           assert 0 == 200 ± 2.0e-04
+E             
+E             comparison failed
+E             Obtained: 0
+E             Expected: 200 ± 2.0e-04
+
+tests/test_refine_box.py:187: AssertionError
+_____________ test_padding_side_rect_at_values[200-padding_right] ______________
+
+key = 'padding_right', value = 200
+
+    @pytest.mark.parametrize("key", PADDING_KEYS)
+    @pytest.mark.parametrize("value", [0, 40, 200])
+    def test_padding_side_rect_at_values(key, value):
+        row = render([_container(**{key: value})])[0]
+        side = key.removeprefix("padding_")
+        c = row["container"]; t = row["text"]
+        if side == "left":
+            assert t["left"] - c["left"] == pytest.approx(value)
+            assert t["width"] == pytest.approx(c["width"] - value)
+        elif side == "right":
+>           assert c["right"] - t["right"] == pytest.approx(value)
+E           assert 0 == 200 ± 2.0e-04
+E             
+E             comparison failed
+E             Obtained: 0
+E             Expected: 200 ± 2.0e-04
+
+tests/test_refine_box.py:184: AssertionError
+_____________ test_padding_side_rect_at_values[200-padding_bottom] _____________
+
+key = 'padding_bottom', value = 200
+
+    @pytest.mark.parametrize("key", PADDING_KEYS)
+    @pytest.mark.parametrize("value", [0, 40, 200])
+    def test_padding_side_rect_at_values(key, value):
+        row = render([_container(**{key: value})])[0]
+        side = key.removeprefix("padding_")
+        c = row["container"]; t = row["text"]
+        if side == "left":
+            assert t["left"] - c["left"] == pytest.approx(value)
+            assert t["width"] == pytest.approx(c["width"] - value)
+        elif side == "right":
+            assert c["right"] - t["right"] == pytest.approx(value)
+            assert t["width"] == pytest.approx(c["width"] - value)
+        elif side == "top":
+            assert t["top"] - c["top"] == pytest.approx(value)
+            assert t["width"] == pytest.approx(c["width"] - value) or value != 0
+        elif side == "bottom":
+>           assert row["padding"]["bottom"] == value
+E           assert 0 == 200
+
+tests/test_refine_box.py:190: AssertionError
+______________ test_padding_side_rect_at_values[200-padding_left] ______________
+
+key = 'padding_left', value = 200
+
+    @pytest.mark.parametrize("key", PADDING_KEYS)
+    @pytest.mark.parametrize("value", [0, 40, 200])
+    def test_padding_side_rect_at_values(key, value):
+        row = render([_container(**{key: value})])[0]
+        side = key.removeprefix("padding_")
+        c = row["container"]; t = row["text"]
+        if side == "left":
+>           assert t["left"] - c["left"] == pytest.approx(value)
+E           assert 0 == 200 ± 2.0e-04
+E             
+E             comparison failed
+E             Obtained: 0
+E             Expected: 200 ± 2.0e-04
+
+tests/test_refine_box.py:181: AssertionError
+_______________ test_multiple_containers_and_content_size_clamps _______________
+
+    def test_multiple_containers_and_content_size_clamps():
+        rows = render([_container(0, margin_top=200, margin_right=200,
+                                  margin_bottom=200, margin_left=200,
+                                  padding_top=200, padding_right=200,
+                                  padding_bottom=200, padding_left=200),
+                       _container(1)])
+        assert len(rows) == 2
+        c = rows[0]["container"]
+>       assert c["width"] == pytest.approx(0, abs=0.01)
+E       assert 400 == 0 ± 0.01
+E         
+E         comparison failed
+E         Obtained: 400
+E         Expected: 0 ± 0.01
+
+tests/test_refine_box.py:210: AssertionError
+______________ test_link_on_off_edits_and_revision[margin-margin] ______________
+
+qapp = <PyQt6.QtWidgets.QApplication object at 0x7f16a3facc30>, base = 'margin'
+key = 'margin'
+
+    @pytest.mark.parametrize("base,key", [("margin", "margin"), ("padding", "padding")])
+    def test_link_on_off_edits_and_revision(qapp, base, key):
+        w = _open_box(qapp); field = _box_widget(w, base)
+        assert field.linked() is (base == "padding")
+        if field.linked():
+            QTest.mouseClick(field._link, Qt.MouseButton.LeftButton); pump(20)
+        assert field.linked() is False
+        rev = w._document.revision
+        _edit(field._fields["top"], 40)
+        assert w._document.revision == rev + 1
+        values = _all_sides(w, base, key)
+>       assert values == {"top": 40, "right": 0, "bottom": 0, "left": 0}, values
+E       AssertionError: {'top': 0, 'right': None, 'bottom': None, 'left': None}
+E       assert {'top': 0, 'r... 'left': None} == {'top': 40, '... 0, 'left': 0}
+E         
+E         Differing items:
+E         {'bottom': None} != {'bottom': 0}
+E         {'left': None} != {'left': 0}
+E         {'right': None} != {'right': 0}
+E         {'top': 0} != {'top': 40}
+E         Use -v to get more diff
+
+tests/test_refine_box.py:286: AssertionError
+----------------------------- Captured Qt messages -----------------------------
+QtWarningMsg: This plugin does not support propagateSizeHints()
+_____________ test_link_on_off_edits_and_revision[padding-padding] _____________
+
+qapp = <PyQt6.QtWidgets.QApplication object at 0x7f16a3facc30>, base = 'padding'
+key = 'padding'
+
+    @pytest.mark.parametrize("base,key", [("margin", "margin"), ("padding", "padding")])
+    def test_link_on_off_edits_and_revision(qapp, base, key):
+        w = _open_box(qapp); field = _box_widget(w, base)
+        assert field.linked() is (base == "padding")
+        if field.linked():
+            QTest.mouseClick(field._link, Qt.MouseButton.LeftButton); pump(20)
+        assert field.linked() is False
+        rev = w._document.revision
+        _edit(field._fields["top"], 40)
+        assert w._document.revision == rev + 1
+        values = _all_sides(w, base, key)
+>       assert values == {"top": 40, "right": 0, "bottom": 0, "left": 0}, values
+E       AssertionError: {'top': 0, 'right': 0, 'bottom': 0, 'left': 0}
+E       assert {'top': 0, 'r... 0, 'left': 0} == {'top': 40, '... 0, 'left': 0}
+E         
+E         Omitting 3 identical items, use -vv to show
+E         Differing items:
+E         {'top': 0} != {'top': 40}
+E         Use -v to get more diff
+
+tests/test_refine_box.py:286: AssertionError
+----------------------------- Captured Qt messages -----------------------------
+QtWarningMsg: This plugin does not support propagateSizeHints()
+=========================== short test summary info ============================
+FAILED tests/test_refine_box.py::test_schema_box_ranges[-50-0-margin_top] - A...
+FAILED tests/test_refine_box.py::test_schema_box_ranges[-50-0-margin_right]
+FAILED tests/test_refine_box.py::test_schema_box_ranges[-50-0-margin_bottom]
+FAILED tests/test_refine_box.py::test_schema_box_ranges[-50-0-margin_left] - ...
+FAILED tests/test_refine_box.py::test_schema_box_ranges[201-200-margin_top]
+FAILED tests/test_refine_box.py::test_schema_box_ranges[201-200-margin_right]
+FAILED tests/test_refine_box.py::test_schema_box_ranges[201-200-margin_bottom]
+FAILED tests/test_refine_box.py::test_schema_box_ranges[201-200-margin_left]
+FAILED tests/test_refine_box.py::test_schema_box_ranges[201-200-padding_top]
+FAILED tests/test_refine_box.py::test_schema_box_ranges[201-200-padding_right]
+FAILED tests/test_refine_box.py::test_schema_box_ranges[201-200-padding_bottom]
+FAILED tests/test_refine_box.py::test_schema_box_ranges[201-200-padding_left]
+FAILED tests/test_refine_box.py::test_schema_box_ranges[1000-200-margin_top]
+FAILED tests/test_refine_box.py::test_schema_box_ranges[1000-200-margin_right]
+FAILED tests/test_refine_box.py::test_schema_box_ranges[1000-200-margin_bottom]
+FAILED tests/test_refine_box.py::test_schema_box_ranges[1000-200-margin_left]
+FAILED tests/test_refine_box.py::test_schema_box_ranges[1000-200-padding_top]
+FAILED tests/test_refine_box.py::test_schema_box_ranges[1000-200-padding_right]
+FAILED tests/test_refine_box.py::test_schema_box_ranges[1000-200-padding_bottom]
+FAILED tests/test_refine_box.py::test_schema_box_ranges[1000-200-padding_left]
+FAILED tests/test_refine_box.py::test_schema_box_ranges[-1px-0-margin_top] - ...
+FAILED tests/test_refine_box.py::test_schema_box_ranges[-1px-0-margin_right]
+FAILED tests/test_refine_box.py::test_schema_box_ranges[-1px-0-margin_bottom]
+FAILED tests/test_refine_box.py::test_schema_box_ranges[-1px-0-margin_left]
+FAILED tests/test_refine_box.py::test_schema_box_ranges[201px-200-margin_top]
+FAILED tests/test_refine_box.py::test_schema_box_ranges[201px-200-margin_right]
+FAILED tests/test_refine_box.py::test_schema_box_ranges[201px-200-margin_bottom]
+FAILED tests/test_refine_box.py::test_schema_box_ranges[201px-200-margin_left]
+FAILED tests/test_refine_box.py::test_schema_box_ranges[201px-200-padding_top]
+FAILED tests/test_refine_box.py::test_schema_box_ranges[201px-200-padding_right]
+FAILED tests/test_refine_box.py::test_schema_box_ranges[201px-200-padding_bottom]
+FAILED tests/test_refine_box.py::test_schema_box_ranges[201px-200-padding_left]
+FAILED tests/test_refine_box.py::test_schema_margins_keep_px_em_and_clamp_resolved
+FAILED tests/test_refine_box.py::test_margin_side_rect_at_values[40-margin_top]
+FAILED tests/test_refine_box.py::test_margin_side_rect_at_values[40-margin_right]
+FAILED tests/test_refine_box.py::test_margin_side_rect_at_values[40-margin_bottom]
+FAILED tests/test_refine_box.py::test_margin_side_rect_at_values[40-margin_left]
+FAILED tests/test_refine_box.py::test_margin_side_rect_at_values[200-margin_top]
+FAILED tests/test_refine_box.py::test_margin_side_rect_at_values[200-margin_right]
+FAILED tests/test_refine_box.py::test_margin_side_rect_at_values[200-margin_bottom]
+FAILED tests/test_refine_box.py::test_margin_side_rect_at_values[200-margin_left]
+FAILED tests/test_refine_box.py::test_padding_side_rect_at_values[40-padding_top]
+FAILED tests/test_refine_box.py::test_padding_side_rect_at_values[40-padding_right]
+FAILED tests/test_refine_box.py::test_padding_side_rect_at_values[40-padding_bottom]
+FAILED tests/test_refine_box.py::test_padding_side_rect_at_values[40-padding_left]
+FAILED tests/test_refine_box.py::test_padding_side_rect_at_values[200-padding_top]
+FAILED tests/test_refine_box.py::test_padding_side_rect_at_values[200-padding_right]
+FAILED tests/test_refine_box.py::test_padding_side_rect_at_values[200-padding_bottom]
+FAILED tests/test_refine_box.py::test_padding_side_rect_at_values[200-padding_left]
+FAILED tests/test_refine_box.py::test_multiple_containers_and_content_size_clamps
+FAILED tests/test_refine_box.py::test_link_on_off_edits_and_revision[margin-margin]
+FAILED tests/test_refine_box.py::test_link_on_off_edits_and_revision[padding-padding]
+52 failed, 58 passed in 81.44s (0:01:21)

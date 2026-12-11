@@ -1,0 +1,130 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.1.0, pluggy-1.6.0 -- /home/itorousa/Documents/Code/rhemacast/venv/bin/python
+cachedir: .pytest_cache
+PyQt6 6.11.0 -- Qt runtime 6.11.1 -- Qt compiled 6.11.0
+rootdir: /home/itorousa/Documents/Code/rhemacast
+configfile: pytest.ini
+plugins: anyio-4.14.0, qt-4.5.0
+collecting ... collected 110 items
+
+tests/test_refine_box.py::test_schema_box_ranges[-50-0-margin_top] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[-50-0-margin_right] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[-50-0-margin_bottom] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[-50-0-margin_left] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[-50-0-padding_top] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[-50-0-padding_right] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[-50-0-padding_bottom] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[-50-0-padding_left] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[0-0-margin_top] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[0-0-margin_right] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[0-0-margin_bottom] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[0-0-margin_left] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[0-0-padding_top] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[0-0-padding_right] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[0-0-padding_bottom] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[0-0-padding_left] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[40-40-margin_top] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[40-40-margin_right] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[40-40-margin_bottom] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[40-40-margin_left] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[40-40-padding_top] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[40-40-padding_right] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[40-40-padding_bottom] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[40-40-padding_left] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[200-200-margin_top] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[200-200-margin_right] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[200-200-margin_bottom] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[200-200-margin_left] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[200-200-padding_top] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[200-200-padding_right] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[200-200-padding_bottom] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[200-200-padding_left] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[201-200-margin_top] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[201-200-margin_right] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[201-200-margin_bottom] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[201-200-margin_left] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[201-200-padding_top] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[201-200-padding_right] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[201-200-padding_bottom] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[201-200-padding_left] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[1000-200-margin_top] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[1000-200-margin_right] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[1000-200-margin_bottom] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[1000-200-margin_left] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[1000-200-padding_top] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[1000-200-padding_right] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[1000-200-padding_bottom] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[1000-200-padding_left] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[-1px-0-margin_top] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[-1px-0-margin_right] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[-1px-0-margin_bottom] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[-1px-0-margin_left] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[-1px-0-padding_top] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[-1px-0-padding_right] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[-1px-0-padding_bottom] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[-1px-0-padding_left] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[1px-1-margin_top] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[1px-1-margin_right] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[1px-1-margin_bottom] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[1px-1-margin_left] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[1px-1-padding_top] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[1px-1-padding_right] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[1px-1-padding_bottom] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[1px-1-padding_left] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[200px-200-margin_top] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[200px-200-margin_right] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[200px-200-margin_bottom] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[200px-200-margin_left] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[200px-200-padding_top] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[200px-200-padding_right] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[200px-200-padding_bottom] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[200px-200-padding_left] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[201px-200-margin_top] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[201px-200-margin_right] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[201px-200-margin_bottom] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[201px-200-margin_left] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[201px-200-padding_top] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[201px-200-padding_right] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[201px-200-padding_bottom] PASSED
+tests/test_refine_box.py::test_schema_box_ranges[201px-200-padding_left] PASSED
+tests/test_refine_box.py::test_schema_margins_keep_px_em_and_clamp_resolved PASSED
+tests/test_refine_box.py::test_box_unset_and_defaults unset Box: {'margin_top': 0, 'margin_right': 0, 'margin_bottom': 24, 'margin_left': 0, 'padding_top': 0, 'padding_right': 0, 'padding_bottom': 0, 'padding_left': 0} margin_bottom schema default: 24
+rendered unset check margin_top
+rendered unset check margin_right
+rendered unset check margin_bottom
+rendered unset check margin_left
+rendered unset check padding_top
+rendered unset check padding_right
+rendered unset check padding_bottom
+rendered unset check padding_left
+PASSED
+tests/test_refine_box.py::test_margin_side_rect_at_values[0-margin_top] PASSED
+tests/test_refine_box.py::test_margin_side_rect_at_values[0-margin_right] PASSED
+tests/test_refine_box.py::test_margin_side_rect_at_values[0-margin_bottom] PASSED
+tests/test_refine_box.py::test_margin_side_rect_at_values[0-margin_left] PASSED
+tests/test_refine_box.py::test_margin_side_rect_at_values[40-margin_top] PASSED
+tests/test_refine_box.py::test_margin_side_rect_at_values[40-margin_right] PASSED
+tests/test_refine_box.py::test_margin_side_rect_at_values[40-margin_bottom] PASSED
+tests/test_refine_box.py::test_margin_side_rect_at_values[40-margin_left] PASSED
+tests/test_refine_box.py::test_margin_side_rect_at_values[200-margin_top] PASSED
+tests/test_refine_box.py::test_margin_side_rect_at_values[200-margin_right] PASSED
+tests/test_refine_box.py::test_margin_side_rect_at_values[200-margin_bottom] PASSED
+tests/test_refine_box.py::test_margin_side_rect_at_values[200-margin_left] PASSED
+tests/test_refine_box.py::test_padding_side_rect_at_values[0-padding_top] PASSED
+tests/test_refine_box.py::test_padding_side_rect_at_values[0-padding_right] PASSED
+tests/test_refine_box.py::test_padding_side_rect_at_values[0-padding_bottom] PASSED
+tests/test_refine_box.py::test_padding_side_rect_at_values[0-padding_left] PASSED
+tests/test_refine_box.py::test_padding_side_rect_at_values[40-padding_top] PASSED
+tests/test_refine_box.py::test_padding_side_rect_at_values[40-padding_right] PASSED
+tests/test_refine_box.py::test_padding_side_rect_at_values[40-padding_bottom] PASSED
+tests/test_refine_box.py::test_padding_side_rect_at_values[40-padding_left] PASSED
+tests/test_refine_box.py::test_padding_side_rect_at_values[200-padding_top] PASSED
+tests/test_refine_box.py::test_padding_side_rect_at_values[200-padding_right] PASSED
+tests/test_refine_box.py::test_padding_side_rect_at_values[200-padding_bottom] PASSED
+tests/test_refine_box.py::test_padding_side_rect_at_values[200-padding_left] PASSED
+tests/test_refine_box.py::test_multiple_containers_and_content_size_clamps PASSED
+tests/test_refine_box.py::test_container_growth_all_orders_text_and_container_autosize PASSED
+tests/test_refine_box.py::test_link_on_off_edits_and_revision[margin-margin] PASSED
+tests/test_refine_box.py::test_link_on_off_edits_and_revision[padding-padding] PASSED
+
+======================== 110 passed in 80.78s (0:01:20) ========================

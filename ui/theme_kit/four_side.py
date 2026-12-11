@@ -50,7 +50,8 @@ class FourSideField(QWidget):
                  nullable: bool = False,
                  keywords: Iterable[str] = (),
                  side_labels: Optional[dict[str, str]] = None,
-                 parent=None):
+                 unit_ranges: Optional[dict[str, tuple[float, float, float]]]
+                 = None, parent=None):
         super().__init__(parent)
         self._sides = tuple(side_keys)
         self._base_key = base_key
@@ -88,10 +89,11 @@ class FourSideField(QWidget):
                 0, minimum=minimum, maximum=maximum, step=step,
                 integer=integer, decimals=decimals, unit=unit,
                 units=units, keywords=keywords, nullable=nullable,
-                unit_ranges=({str(name): (minimum, maximum, step)
-                              for name in units}
-                             if units else
-                             {"": (minimum, maximum, step)}),
+                unit_ranges=(unit_ranges if unit_ranges is not None else
+                             ({str(name): (minimum, maximum, step)
+                               for name in units}
+                              if units else
+                              {"": (minimum, maximum, step)})),
                 # At 240 px the side cells leave ~30 px of text beside the
                 # unit selector; "Not set" elides there, so use the short
                 # form (same reason as the keyframe track).

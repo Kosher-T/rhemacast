@@ -1,0 +1,129 @@
+This plugin does not support createPlatformVulkanInstance
+QVulkanInstance: Failed to initialize Vulkan
+This plugin does not support propagateSizeHints()
+theme=template path=containers[0].blocks.text.padding length out of range value=324 fallback=200
+GPUInfo not initialized on GpuInfoUpdate
+This plugin does not support propagateSizeHints()
+theme=template path=containers[0].blocks.text.padding length out of range value=324 fallback=200
+This plugin does not support propagateSizeHints()
+theme=template path=containers[0].blocks.text.padding length out of range value=324 fallback=200
+This plugin does not support propagateSizeHints()
+theme=template path=containers[0].blocks.text.padding length out of range value=324 fallback=200
+This plugin does not support propagateSizeHints()
+theme=template path=containers[0].blocks.text.padding length out of range value=324 fallback=200
+This plugin does not support propagateSizeHints()
+theme=template path=containers[0].blocks.text.padding length out of range value=324 fallback=200
+
+refine_box_margin_0 @ 60 Hz   (refine_box_margin_0_60hz_strip.png)
+frame   stored  resolved   dom_h  overlay   font              color  over
+    0      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+    1      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+    2      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+    3      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+    4      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+    5      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+    6      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+    7      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+    8      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+    9      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+   30      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+PASS L1/L2 by frame 2 dom=overlay=settle
+PASS resolved == stored (nominal)
+PASS stored never changes
+PASS frame 30 == frame 9
+STRIP /home/itorousa/Documents/Code/rhemacast/docs/screenshots/refine_box/refine_box_margin_0_60hz_strip.png PASS
+
+refine_box_margin_40 @ 60 Hz   (refine_box_margin_40_60hz_strip.png)
+frame   stored  resolved   dom_h  overlay   font              color  over
+    0      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+    1      300     300.0     220    220.0     40 rgb(248, 250, 252)  True
+    2      300     300.0     220    220.0     40 rgb(248, 250, 252)  True
+    3      300     300.0     220    220.0     40 rgb(248, 250, 252)  True
+    4      300     300.0     220    220.0     40 rgb(248, 250, 252)  True
+    5      300     300.0     220    220.0     40 rgb(248, 250, 252)  True
+    6      300     300.0     220    220.0     40 rgb(248, 250, 252)  True
+    7      300     300.0     220    220.0     40 rgb(248, 250, 252)  True
+    8      300     300.0     220    220.0     40 rgb(248, 250, 252)  True
+    9      300     300.0     220    220.0     40 rgb(248, 250, 252)  True
+   30      300     300.0     220    220.0     40 rgb(248, 250, 252)  True
+PASS L1/L2 by frame 2 dom=overlay=settle
+PASS resolved == stored (nominal)
+PASS stored never changes
+PASS frame 30 == frame 9
+STRIP /home/itorousa/Documents/Code/rhemacast/docs/screenshots/refine_box/refine_box_margin_40_60hz_strip.png PASS
+
+refine_box_margin_200 @ 60 Hz   (refine_box_margin_200_60hz_strip.png)
+frame   stored  resolved   dom_h  overlay   font              color  over
+    0      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+    1      300     300.0       0      0.0     40 rgb(248, 250, 252)  True
+    2      300     300.0       0      0.0     40 rgb(248, 250, 252)  True
+    3      300     300.0       0      0.0     40 rgb(248, 250, 252)  True
+    4      300     300.0       0      0.0     40 rgb(248, 250, 252)  True
+    5      300     300.0       0      0.0     40 rgb(248, 250, 252)  True
+    6      300     300.0       0      0.0     40 rgb(248, 250, 252)  True
+    7      300     300.0       0      0.0     40 rgb(248, 250, 252)  True
+    8      300     300.0       0      0.0     40 rgb(248, 250, 252)  True
+    9      300     300.0       0      0.0     40 rgb(248, 250, 252)  True
+   30      300     300.0       0      0.0     40 rgb(248, 250, 252)  True
+PASS L1/L2 by frame 2 dom=overlay=settle
+PASS resolved == stored (nominal)
+PASS stored never changes
+PASS frame 30 == frame 9
+STRIP /home/itorousa/Documents/Code/rhemacast/docs/screenshots/refine_box/refine_box_margin_200_60hz_strip.png PASS
+
+refine_box_padding_0 @ 60 Hz   (refine_box_padding_0_60hz_strip.png)
+frame   stored  resolved   dom_h  overlay   font              color  over
+    0      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+    1      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+    2      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+    3      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+    4      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+    5      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+    6      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+    7      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+    8      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+    9      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+   30      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+PASS L1/L2 by frame 2 dom=overlay=settle
+PASS resolved == stored (nominal)
+PASS stored never changes
+PASS frame 30 == frame 9
+STRIP /home/itorousa/Documents/Code/rhemacast/docs/screenshots/refine_box/refine_box_padding_0_60hz_strip.png PASS
+
+refine_box_padding_40 @ 60 Hz   (refine_box_padding_40_60hz_strip.png)
+frame   stored  resolved   dom_h  overlay   font              color  over
+    0      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+    1      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+    2      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+    3      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+    4      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+    5      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+    6      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+    7      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+    8      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+    9      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+   30      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+PASS L1/L2 by frame 2 dom=overlay=settle
+PASS resolved == stored (nominal)
+PASS stored never changes
+PASS frame 30 == frame 9
+STRIP /home/itorousa/Documents/Code/rhemacast/docs/screenshots/refine_box/refine_box_padding_40_60hz_strip.png PASS
+
+refine_box_padding_200 @ 60 Hz   (refine_box_padding_200_60hz_strip.png)
+frame   stored  resolved   dom_h  overlay   font              color  over
+    0      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+    1      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+    2      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+    3      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+    4      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+    5      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+    6      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+    7      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+    8      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+    9      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+   30      300     300.0     300    300.0     40 rgb(248, 250, 252)  True
+PASS L1/L2 by frame 2 dom=overlay=settle
+PASS resolved == stored (nominal)
+PASS stored never changes
+PASS frame 30 == frame 9
+STRIP /home/itorousa/Documents/Code/rhemacast/docs/screenshots/refine_box/refine_box_padding_200_60hz_strip.png PASS

@@ -903,8 +903,8 @@ Typography or layout keys on `body` are inert and warned.
 | `opacity` | number | `1` | 0–1. |
 | `max_lines` | integer / null | `null` | 1–20. Renderer clamp; split falls back to whole-block when set. |
 | `direction` | enum | `ltr` | `ltr`, `rtl`. |
-| `margin_top` / `_right` / `_bottom` / `_left` | length | `24` for `margin_bottom`, else `0` | px or `em`, −400–400. |
-| `padding*` | length | `0` | 0–400 px; `padding` covers all sides. |
+| `margin_top` / `_right` / `_bottom` / `_left` | length | `24` for `margin_bottom`, else `0` | Box inset per side; px or `em`; rendered px clamps 0..200. |
+| `padding*` | length | `0` | Box inside padding per side; px; value clamps 0..200; `padding` covers all sides. |
 | `autosize` | boolean | `true` | Shrinks between nominal Size and `min_size`; container may then grow to `max_height`. |
 | `verse_num` | object | absent | Verse-number sub-style; see §6.3. Only painted by `type: "verse"`. |
 | `animation` | assignment | absent | Accepts `split`; see §4.1. |

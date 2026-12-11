@@ -1,0 +1,16 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.1.0, pluggy-1.6.0 -- /home/itorousa/Documents/Code/rhemacast/venv/bin/python
+cachedir: .pytest_cache
+PyQt6 6.11.0 -- Qt runtime 6.11.1 -- Qt compiled 6.11.0
+rootdir: /home/itorousa/Documents/Code/rhemacast
+configfile: pytest.ini
+plugins: anyio-4.14.0, qt-4.5.0
+collecting ... collected 1 item
+
+tests/test_refine_box.py::test_box_idle_60_frames_zero_work This plugin does not support createPlatformVulkanInstance
+QVulkanInstance: Failed to initialize Vulkan
+This plugin does not support propagateSizeHints()
+GPUInfo not initialized on GpuInfoUpdate
+PASSED
+
+============================== 1 passed in 10.52s ==============================
