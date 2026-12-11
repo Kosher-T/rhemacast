@@ -31,8 +31,8 @@ from ui.theme_kit import (
     AnchorPicker, BackdropField, BlockTabBar, BorderField, ChipSelect,
     ChoiceOption, ColorField, CompactDropdown, FourSideField, IconButton,
     InlineMessage, NumberField, PaintField, ParamGroup, PropertyRow,
-    PropertySection, SegmentedToggle, ShadowField, SplitEditor, Switch,
-    TextInput, panel_state,
+    PropertySection, SegmentedToggle, ShadowField, SplitEditor, SvgIcon,
+    Switch, TextInput, panel_state,
 )
 from ui.theme_kit.paint_field import paint_mode
 from ui.theme_kit.panel_layout import PANEL_PAD
@@ -41,6 +41,23 @@ from ui.widgets.theme_designer.animation_panel import definitions_for
 from ui.widgets.theme_designer.document import ThemeDocument
 
 _PX_RE = re.compile(r"^(-?\d+(?:\.\d+)?)\s*px$", re.I)
+
+_DECORATION_ICONS = {
+    "none": SvgIcon(
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        'stroke-width="1.8" stroke-linecap="round">'
+        '<circle cx="12" cy="12" r="8"/>'
+        '<path d="M7 7l10 10"/></svg>'),
+    "underline": SvgIcon(
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+        '<path d="M8 5v6a4 4 0 0 0 8 0V5"/><path d="M6 19h12"/></svg>'),
+    "line-through": SvgIcon(
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+        '<path d="M4 12h16"/><path d="M8 6a4 4 0 0 1 8 0"/>'
+        '<path d="M8 18a4 4 0 0 0 8 0"/></svg>'),
+}
 
 #: Control kinds that sit under their label instead of beside it. At 240 px
 #: their content does not fit the shared value column and the label reads as
@@ -526,7 +543,10 @@ _COMMON_BLOCK = [
      "options": schema.TEXT_ALIGNS, "chips": True},
     {"path": ("style_chips",), "label": "Style", "kind": "style_chips"},
     {"path": ("text_decoration",), "label": "Decoration", "kind": "enum",
-     "options": schema.TEXT_DECORATIONS},
+     "options": schema.TEXT_DECORATIONS,
+     "labels": ("None", "Underline", "Strikethrough"),
+     "force_chips": True, "icons_only": True,
+     "icons": _DECORATION_ICONS},
     {"path": ("opacity",), "label": "Opacity", "kind": "opacity"},
     {"path": ("max_lines",), "label": "Max lines", "kind": "int_null"},
     {"path": ("direction",), "label": "Direction", "kind": "enum",
@@ -3395,8 +3415,6 @@ class ThemePropertyEditor(QWidget):
                     initial.append("Bold")
                 if block.get("font_style") == "italic":
                     initial.append("Italic")
-                if block.get("underline") is True:
-                    initial.append("Underline")
             elif spec["kind"] == "transform_chips":
                 initial = (self._get(tuple(prefix)) or {}).get(
                     "text_transform", "original")
@@ -3576,8 +3594,18 @@ class ThemePropertyEditor(QWidget):
         if kind == "enum":
             raw_options = list(spec["options"])
             labels = spec.get("labels")
-            options = ([ChoiceOption(v, labels[i]) for i, v in enumerate(raw_options)]
-                       if labels else [_option(v) for v in raw_options])
+            if spec.get("icons_only"):
+                icons = spec.get("icons") or {}
+                options = []
+                for i, value in enumerate(raw_options):
+                    label = labels[i] if labels else str(value)
+                    options.append(ChoiceOption(
+                        value, label, icon=icons.get(value),
+                        tooltip=label))
+            else:
+                options = ([ChoiceOption(v, labels[i])
+                            for i, v in enumerate(raw_options)]
+                           if labels else [_option(v) for v in raw_options])
             current = initial if initial in raw_options else (
                 raw_options[0] if raw_options else "")
             # Chips need room: at 240 px the control column is ~112 px, so
@@ -3585,9 +3613,11 @@ class ThemePropertyEditor(QWidget):
             # _add_specs); everything else uses the compact dropdown.
             short = sum(len(option.label) for option in options) <= 18
             if spec.get("force_chips") is True:
-                return ChipSelect(options, current)
+                return ChipSelect(options, current,
+                                  icons_only=bool(spec.get("icons_only")))
             if spec.get("chips") is True and len(options) <= 3 and short:
-                return ChipSelect(options, current)
+                return ChipSelect(options, current,
+                                  icons_only=bool(spec.get("icons_only")))
             return CompactDropdown(options, current)
         if kind == "color":
             return ColorField(str(initial or ""), palette=self._palette,
@@ -3614,7 +3644,7 @@ class ThemePropertyEditor(QWidget):
         if kind == "font_family":
             return self._make_font_dropdown(str(initial or ""))
         if kind == "style_chips":
-            return ChipSelect(("Bold", "Italic", "Underline"),
+            return ChipSelect(("Bold", "Italic"),
                               list(initial or ()), multi=True)
         if kind == "transform_chips":
             return ChipSelect(("Upper", "Lower", "Title", "Sentence",
@@ -3648,7 +3678,6 @@ class ThemePropertyEditor(QWidget):
                         (prefix + ("weight",), 700 if "Bold" in values else 400),
                         (prefix + ("font_style",),
                          "italic" if "Italic" in values else "normal"),
-                        (prefix + ("underline",), "Underline" in values),
                     ]
                 else:
                     edits = [(prefix + ("text_transform",),
@@ -3659,7 +3688,7 @@ class ThemePropertyEditor(QWidget):
                 if spec["kind"] == "style_chips":
                     for widget2, spec2, path2 in list(self._bound_widgets):
                         leaf = tuple(path2)[-1]
-                        if leaf in ("weight", "font_style", "underline"):
+                        if leaf in ("weight", "font_style"):
                             self._set_widget_value(
                                 widget2, spec2,
                                 self._get(tuple(path2)))

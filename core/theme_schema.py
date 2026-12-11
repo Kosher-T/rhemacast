@@ -289,7 +289,7 @@ LEGACY_BLOCKS = ("reference", "translation", "verse_num", "title")
 
 INHERITABLE_TRANSLATION_FIELDS = (
     "font_family", "size", "weight", "line_height", "letter_spacing",
-    "text_transform", "font_style", "underline",
+    "text_transform", "font_style",
 )
 
 _NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _.\-]{0,63}$")
@@ -876,7 +876,6 @@ def _shared_block_defaults() -> dict:
         "text_transform": "original",
         "text_align": "center",
         "font_style": "normal",
-        "underline": False,
         "text_decoration": "none",
         "opacity": 1.0,
         "max_lines": None,

@@ -23,8 +23,7 @@ def _theme():
                              "canvas": {"x": 0, "y": 0}},
                 "width": 400, "height": 300,
                 "blocks": {"text": {"weight": 400, "font_style": "normal",
-                                    "text_transform": "original",
-                                    "underline": False}, "body": {}},
+                                    "text_transform": "original"}, "body": {}},
             }]}
 
 
@@ -61,7 +60,7 @@ def _val(w, leaf):
     return w._document.get(("containers", 0, "blocks", "text", leaf))
 
 
-def test_style_chips_write_weight_italic_underline(qapp):
+def test_style_chips_write_weight_italic(qapp):
     app, w = _setup()
     style = _widget(w, "style_chips")
     assert isinstance(style, ChipSelect)
@@ -75,9 +74,6 @@ def test_style_chips_write_weight_italic_underline(qapp):
     app.processEvents()
     assert _val(w, "font_style") == "italic"
     assert _val(w, "weight") == 700
-    _click_chip(style, "Underline")
-    app.processEvents()
-    assert _val(w, "underline") is True
     weight_widget = next(wid for wid, sp, p in w._bound_widgets
                          if p[-1] == "weight")
     assert weight_widget.value() == 700
@@ -95,7 +91,7 @@ def test_transform_chips_are_exclusive(qapp):
     w.close()
 
 
-def test_dom_transform_and_underline():
+def test_dom_transform():
     from tests.test_s4a2_old_file_guard import _render_one
     for mode, expected in (("upper", "HELLO WORLD."),
                            ("lower", "hello world."),
@@ -111,7 +107,7 @@ def test_dom_transform_and_underline():
             "blocks": {"reference": {"size": "20px"}}})
         text = theme["containers"][0]["blocks"]["text"]
         text.update({"size": "20px", "text_transform": mode,
-                     "underline": True, "autosize": False})
+                     "autosize": False})
         row = _render_one("display/display.js", theme, "Hello world.")
         assert row["clientHeight"] == 300
         # Text case is applied before fitting; the renderer reports the

@@ -10,10 +10,12 @@ here knows a theme property name.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any, Iterable, Optional
 
 from PyQt6.QtCore import QRectF, QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QFontMetrics, QPainter, QPen
+from PyQt6.QtGui import QColor, QFontMetrics, QPainter, QPen, QPixmap
+from PyQt6.QtSvg import QSvgRenderer
 from PyQt6.QtWidgets import (
     QAbstractButton, QSizePolicy, QVBoxLayout, QWidget,
 )
@@ -27,15 +29,37 @@ from ui.theme_kit.flow import FlowLayout
 from ui.theme_kit.popup import attach_tooltip
 
 
+@dataclass(frozen=True)
+class SvgIcon:
+    """Inline SVG icon. `currentColor` is bound to the chip text color."""
+    svg: str
+
+
+def _chip_icon(icon: Any, size: int, color: QColor) -> QPixmap:
+    """Render a generated or file SVG icon in `color`, or return file pixmap."""
+    if isinstance(icon, SvgIcon):
+        svg = icon.svg.replace("currentColor", color.name())
+        pixmap = QPixmap(size, size)
+        pixmap.fill(Qt.GlobalColor.transparent)
+        renderer = QSvgRenderer(svg.encode("utf-8"))
+        painter = QPainter(pixmap)
+        renderer.render(painter)
+        painter.end()
+        return pixmap
+    return icon_pixmap(icon, size).pixmap(size, size)
+
+
 class _Chip(QAbstractButton):
     """One painted pill. Checkable state is owned by the parent group."""
 
-    def __init__(self, option: ChoiceOption, *, parent=None):
+    def __init__(self, option: ChoiceOption, *, parent=None,
+                 icons_only: bool = False):
         super().__init__(parent)
         self._option = option
         self._hover = False
         self._group: Optional["ChipSelect"] = None
-        self.setText(option.text)
+        self._icons_only = bool(icons_only)
+        self.setText("" if self._icons_only else option.text)
         self.setCheckable(True)
         self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor
@@ -54,9 +78,11 @@ class _Chip(QAbstractButton):
                                     tokens.WEIGHT_MEDIUM))
         # 22 px: 9 left inset + 8 right inset + antialias/rounding slack,
         # so the painted elide never eats the last glyph.
-        width = metrics.horizontalAdvance(self._option.text) + 22
-        if paints_icon(self._option.icon):
-            width += 18
+        width = 22 if self._icons_only else (
+            metrics.horizontalAdvance(self._option.text) + 22)
+        if paints_icon(self._option.icon) or isinstance(
+                self._option.icon, SvgIcon):
+            width += 18 if not self._icons_only else 0
         return QSize(max(34, width), tokens.CONTROL_HEIGHT_SM)
 
     def minimumSizeHint(self) -> QSize:
@@ -119,24 +145,29 @@ class _Chip(QAbstractButton):
         painter.setBrush(QColor(fill))
         painter.drawRoundedRect(rect, radius, radius)
 
-        left = rect.left() + 9
-        if paints_icon(self._option.icon):
-            pixmap = icon_pixmap(self._option.icon, 12).pixmap(12, 12)
+        has_icon = paints_icon(self._option.icon) or isinstance(
+            self._option.icon, SvgIcon)
+        if self._icons_only and has_icon:
+            left = rect.left() + (rect.width() - 12) / 2
+        else:
+            left = rect.left() + 9
+        if has_icon:
+            pixmap = _chip_icon(self._option.icon, 12, QColor(text))
             painter.drawPixmap(int(left), int(rect.center().y() - 6), pixmap)
-            left += 17
-        label_font = font(tokens.TYPE_CAPTION, tokens.WEIGHT_MEDIUM)
-        painter.setFont(label_font)
-        painter.setPen(QColor(text))
-        text_rect = QRectF(left, rect.top(),
-                           max(0.0, rect.right() - left - 8),
-                           rect.height())
-        painter.drawText(
-            text_rect,
-            int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
-            QFontMetrics(label_font).elidedText(
-                self.text(), Qt.TextElideMode.ElideRight,
-                int(text_rect.width())))
-
+            left += 17 if not self._icons_only else 0
+        if not self._icons_only:
+            label_font = font(tokens.TYPE_CAPTION, tokens.WEIGHT_MEDIUM)
+            painter.setFont(label_font)
+            painter.setPen(QColor(text))
+            text_rect = QRectF(left, rect.top(),
+                               max(0.0, rect.right() - left - 8),
+                               rect.height())
+            painter.drawText(
+                text_rect,
+                int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+                QFontMetrics(label_font).elidedText(
+                    self.text(), Qt.TextElideMode.ElideRight,
+                    int(text_rect.width())))
         if self.hasFocus():
             paint_focus_ring(painter, QRectF(self.rect()),
                              tokens.RADIUS_SM)
@@ -155,12 +186,14 @@ class ChipSelect(QWidget):
 
     def __init__(self, options: Iterable[Any] = (), value: Any = None, *,
                  multi: bool = False, allow_deselect: bool = False,
+                 icons_only: bool = False,
                  h_spacing: int = tokens.SPACE_4,
                  v_spacing: int = tokens.SPACE_4, parent=None):
         super().__init__(parent)
         self._options = coerce_options(options)
         self._multi = bool(multi)
         self._allow_deselect = bool(allow_deselect)
+        self._icons_only = bool(icons_only)
         self._selected: list[Any] = []
         self._chips: list[_Chip] = []
         self._last_width = 0
@@ -190,7 +223,7 @@ class ChipSelect(QWidget):
     def _build(self) -> None:
         self._clear_chips()
         for option in self._options:
-            chip = _Chip(option)
+            chip = _Chip(option, icons_only=self._icons_only)
             chip._group = self
             chip.clicked.connect(lambda _checked=False, c=chip: self._on_chip(c))
             self._layout.addWidget(chip)
@@ -401,4 +434,4 @@ class ChoiceField(QWidget):
             self._control.setAccessibleName(text)
 
 
-__all__ = ["ChipSelect", "ChoiceField"]
+__all__ = ["ChipSelect", "ChoiceField", "SvgIcon"]

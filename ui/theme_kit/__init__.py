@@ -25,7 +25,7 @@ from ui.theme_kit.border_editor import (
     BORDER_STYLES, SIDES, BorderEditor, BorderField, BorderSidesBox,
     border_summary, parse_border,
 )
-from ui.theme_kit.chip_select import ChipSelect, ChoiceField
+from ui.theme_kit.chip_select import ChipSelect, ChoiceField, SvgIcon
 from ui.theme_kit.color_field import ColorEditor, ColorField, parse_css_color
 from ui.theme_kit.container_canvas import (
     ContainerBox, ContainerCanvas, ContainerStrip,
@@ -69,7 +69,7 @@ __all__ = [
     "format_number",
     "BORDER_STYLES", "SIDES", "BorderEditor", "BorderField", "BorderSidesBox",
     "border_summary", "parse_border",
-    "ChipSelect", "ChoiceField",
+    "ChipSelect", "ChoiceField", "SvgIcon",
     "ColorEditor", "ColorField", "parse_css_color",
     "ContainerBox", "ContainerCanvas", "ContainerStrip",
     "CompactDropdown",

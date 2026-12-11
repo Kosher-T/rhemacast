@@ -1244,8 +1244,10 @@ autosize is on.
 
 ## S7c: Style and Transform chips
 Font Style is a multiselect chip group: Bold writes `weight` 700 (or 400 off),
-Italic writes `font_style: italic|normal`, Underline writes `underline: bool`.
-Weight remains its own row. Transform is single-select: Upper, Lower, Title,
+Italic writes `font_style: italic|normal`. Weight remains its own row.
+Decoration is single-select: None, Underline, Strikethrough write
+`text_decoration: none|underline|line-through`. Transform is single-select:
+Upper, Lower, Title,
 Sentence, Original stored as `text_transform: upper|lower|title|sentence|
 original` (default `original`). Transform is applied before measuring and
 fitting. Sentence uppercases the first letter after sentence boundaries.

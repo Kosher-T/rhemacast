@@ -1507,7 +1507,6 @@ function _makeContentEl(c, type, content, refText) {
     if (t.word_spacing != null) el.style.wordSpacing = typeof t.word_spacing === "number" ? (t.word_spacing + "px") : t.word_spacing;
     if (t.font_style) el.style.fontStyle = t.font_style;
     if (t.text_decoration && t.text_decoration !== "none") el.style.textDecoration = t.text_decoration;
-    else if (t.underline === true) el.style.textDecoration = "underline";
     if (t.direction) {
         el.style.direction = t.direction;
         if (t.direction === "rtl") el.style.unicodeBidi = "embed";
@@ -1838,7 +1837,7 @@ function _grownMatches(c, w, h) {
 // WHAT: grow a container and shrink its font under the text order, using a cache.
 // WHY: long text must fit without rewriting the stored box or losing an edit.
 // RULES: keyed on text, nominal box, both limits, nominal font, min font, both
-//        orders, textAutosize, transform and underline; cleared on theme change.
+//        orders, textAutosize, transform; cleared on theme change.
 // INVARIANT: a cache hit re-applies the cached font and rect; no file change.
 // PERF: one keyed lookup; bounded 12-probe searches only on a miss; zero idle work.
 // SEE: tests/test_s4a2_fit_cache.py; tests/test_s4a1_height_growth.py;
@@ -1862,7 +1861,7 @@ function _fitPanelTextGrow(el, c, t, h1, measure, canvasW, canvasH, minPx,
     const nominalH = _nominalLength(c && c.height, canvasH);
     const key = [h1.textContent, nominalW, nominalH, limits.maxW, limits.maxH,
                  nominal, minFont, order, _containerGrowOrder(c),
-                 textAutosize, t.text_transform, t.underline === true]
+                 textAutosize, t.text_transform]
         .join("\u0001");
     const cached = _fitCache[key];
     if (cached) {
