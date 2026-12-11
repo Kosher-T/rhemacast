@@ -42,6 +42,41 @@ from ui.widgets.theme_designer.document import ThemeDocument
 
 _PX_RE = re.compile(r"^(-?\d+(?:\.\d+)?)\s*px$", re.I)
 
+def _stroke_icon(body: str) -> SvgIcon:
+    return SvgIcon(
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+        + body + '</svg>')
+
+
+_ALIGN_ICONS = {
+    "left": _stroke_icon(
+        '<line x1="3" y1="6" x2="17" y2="6"/>'
+        '<line x1="3" y1="12" x2="21" y2="12"/>'
+        '<line x1="3" y1="18" x2="17" y2="18"/>'),
+    "center": _stroke_icon(
+        '<line x1="6" y1="6" x2="18" y2="6"/>'
+        '<line x1="3" y1="12" x2="21" y2="12"/>'
+        '<line x1="6" y1="18" x2="18" y2="18"/>'),
+    "right": _stroke_icon(
+        '<line x1="7" y1="6" x2="21" y2="6"/>'
+        '<line x1="3" y1="12" x2="21" y2="12"/>'
+        '<line x1="7" y1="18" x2="21" y2="18"/>'),
+    "justify": _stroke_icon(
+        '<line x1="3" y1="6" x2="21" y2="6"/>'
+        '<line x1="3" y1="12" x2="21" y2="12"/>'
+        '<line x1="3" y1="18" x2="21" y2="18"/>'),
+}
+
+_DIRECTION_ICONS = {
+    "ltr": _stroke_icon(
+        '<path d="M4 6h12M4 12h10M4 18h12"/>'
+        '<path d="M17 12l3-3v6z" fill="currentColor" stroke="none"/>'),
+    "rtl": _stroke_icon(
+        '<path d="M8 6h12M10 12h10M8 18h12"/>'
+        '<path d="M7 12L4 9v6z" fill="currentColor" stroke="none"/>'),
+}
+
 _DECORATION_ICONS = {
     "none": SvgIcon(
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
@@ -540,7 +575,9 @@ _COMMON_BLOCK = [
     {"path": ("transform_chips",), "label": "Transform",
      "kind": "transform_chips"},
     {"path": ("text_align",), "label": "Align", "kind": "enum",
-     "options": schema.TEXT_ALIGNS, "chips": True},
+     "options": schema.TEXT_ALIGNS,
+     "labels": ("Left", "Center", "Right", "Justify"),
+     "force_chips": True, "icons_only": True, "icons": _ALIGN_ICONS},
     {"path": ("style_chips",), "label": "Style", "kind": "style_chips"},
     {"path": ("text_decoration",), "label": "Decoration", "kind": "enum",
      "options": schema.TEXT_DECORATIONS,
@@ -550,7 +587,8 @@ _COMMON_BLOCK = [
     {"path": ("opacity",), "label": "Opacity", "kind": "opacity"},
     {"path": ("max_lines",), "label": "Max lines", "kind": "int_null"},
     {"path": ("direction",), "label": "Direction", "kind": "enum",
-     "options": schema.DIRECTIONS, "chips": True},
+     "options": schema.DIRECTIONS, "labels": ("LTR", "RTL"),
+     "force_chips": True, "icons_only": True, "icons": _DIRECTION_ICONS},
     {"path": (), "label": "Margins", "kind": "sides", "base": "margin",
      "template": "margin_{side}", "linked": False, "minimum": -400,
      "maximum": 400, "units": ["px", "em"]},
