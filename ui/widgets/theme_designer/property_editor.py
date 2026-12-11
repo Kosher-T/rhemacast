@@ -3541,7 +3541,7 @@ class ThemePropertyEditor(QWidget):
             side_path = self._joined_path(prefix, (template.format(
                 base=base, side="top"),))
             em_ref = max(1.0, schema.em_reference(self._doc, side_path))
-            unit_ranges["em"] = (0.0, max(0.0, 200.0 / em_ref), 0.1)
+            unit_ranges["em"] = (0.0, max(0.0, 200.0 / em_ref), step)
         values: dict = {}
         for name, value in ((base, self._get(
                                 self._joined_path(prefix, (base,)))),
