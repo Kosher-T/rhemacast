@@ -981,7 +981,7 @@ class ThemePropertyEditor(QWidget):
             for path in _paths:
                 p = tuple(path)
                 if len(p) >= 5 and p[2] == "blocks" and p[3] == "text":
-                    prefixes.add(p[:5])
+                    prefixes.add(p[:4])
                 elif len(p) == 3 and p[0] == "containers":
                     prefixes.add(p[:2])
             self._loading = True
@@ -1067,9 +1067,10 @@ class ThemePropertyEditor(QWidget):
                 self._empty = False
                 if index == self._container_index and not was_empty:
                     return
-                if self._text_only and not was_empty and self._text_prefixes:
+                if (not was_empty and self._text_prefixes
+                        and (self._text_only or self._page() == "text")):
                     # Prompt J: the text page is built once; only the values
-                    # and the type-specific row visibility change.
+                    # and type-specific row visibility change.
                     self._rebind_text(index)
                     return
                 if (not was_empty and not self._text_only
@@ -1494,6 +1495,13 @@ class ThemePropertyEditor(QWidget):
             for path in self._bound_paths:
                 if len(path) > 1 and path[0] == "containers":
                     path[1] = self._container_index
+            if previous_index != self._container_index:
+                # Keep keyed row registration on the selected container.
+                for key in list(self._bound_rows):
+                    if (len(key) > 1 and key[0] == "containers"
+                            and key[1] == previous_index):
+                        self._bound_rows[(key[0], self._container_index,
+                                          *key[2:])] = self._bound_rows.pop(key)
             for widget, spec, path in self._bound_widgets:
                 self._set_widget_value(widget, spec, self._get(path))
             for widget, prefix, spec in self._sides_fields:

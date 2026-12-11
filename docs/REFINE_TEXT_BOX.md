@@ -9,7 +9,7 @@ Effects section unchanged. Renderer shared block byte-identical.
 
 - [x] Item 0 base branch, merge, run polish and S12b tests.
 - [x] Item 1 Decoration: Bold + Italic style; Decoration None / Underline / Strikethrough chips; test.
-- [ ] Item 2 Autosize off hides Min size, Resize order, caption; test both panels.
+- [x] Item 2 Autosize off hides Min size, Resize order, caption; test both panels.
 - [ ] Item 3 Align + Direction single-select icon chips; test.
 - [ ] Item 4 Box: range, rendering, margins, padding, links, tests, strips.
 
