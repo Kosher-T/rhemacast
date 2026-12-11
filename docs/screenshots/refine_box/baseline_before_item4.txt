@@ -606,7 +606,7 @@ ______________ test_schema_margins_keep_px_em_and_clamp_resolved _______________
         n, _report = normalize_theme(_theme([c]))
 >       assert n["containers"][0]["blocks"]["text"]["margin_top"] == "0em"
 E       AssertionError: assert '-1em' == '0em'
-E         
+E
 E         - 0em
 E         + -1em
 
@@ -633,7 +633,7 @@ key = 'margin_top', value = 40
         elif side == "top":
 >           assert r["top"] == pytest.approx(base["top"] + value)
 E           assert 0 == 40 ± 4.0e-05
-E             
+E
 E             comparison failed
 E             Obtained: 0
 E             Expected: 40 ± 4.0e-05
@@ -658,7 +658,7 @@ key = 'margin_right', value = 40
             assert r["left"] == pytest.approx(base["left"])
 >           assert r["width"] == pytest.approx(base["width"] - value)
 E           assert 400 == 360 ± 3.6e-04
-E             
+E
 E             comparison failed
 E             Obtained: 400
 E             Expected: 360 ± 3.6e-04
@@ -691,7 +691,7 @@ key = 'margin_bottom', value = 40
             assert r["top"] == pytest.approx(base["top"])
 >           assert r["height"] == pytest.approx(base["height"] - value)
 E           assert 300 == 260 ± 2.6e-04
-E             
+E
 E             comparison failed
 E             Obtained: 300
 E             Expected: 260 ± 2.6e-04
@@ -711,7 +711,7 @@ key = 'margin_left', value = 40
         if side == "left":
 >           assert r["left"] == pytest.approx(base["left"] + value)
 E           assert 0 == 40 ± 4.0e-05
-E             
+E
 E             comparison failed
 E             Obtained: 0
 E             Expected: 40 ± 4.0e-05
@@ -739,7 +739,7 @@ key = 'margin_top', value = 200
         elif side == "top":
 >           assert r["top"] == pytest.approx(base["top"] + value)
 E           assert 0 == 200 ± 2.0e-04
-E             
+E
 E             comparison failed
 E             Obtained: 0
 E             Expected: 200 ± 2.0e-04
@@ -764,7 +764,7 @@ key = 'margin_right', value = 200
             assert r["left"] == pytest.approx(base["left"])
 >           assert r["width"] == pytest.approx(base["width"] - value)
 E           assert 400 == 200 ± 2.0e-04
-E             
+E
 E             comparison failed
 E             Obtained: 400
 E             Expected: 200 ± 2.0e-04
@@ -797,7 +797,7 @@ key = 'margin_bottom', value = 200
             assert r["top"] == pytest.approx(base["top"])
 >           assert r["height"] == pytest.approx(base["height"] - value)
 E           assert 300 == 100 ± 1.0e-04
-E             
+E
 E             comparison failed
 E             Obtained: 300
 E             Expected: 100 ± 1.0e-04
@@ -817,7 +817,7 @@ key = 'margin_left', value = 200
         if side == "left":
 >           assert r["left"] == pytest.approx(base["left"] + value)
 E           assert 0 == 200 ± 2.0e-04
-E             
+E
 E             comparison failed
 E             Obtained: 0
 E             Expected: 200 ± 2.0e-04
@@ -842,7 +842,7 @@ key = 'padding_top', value = 40
         elif side == "top":
 >           assert t["top"] - c["top"] == pytest.approx(value)
 E           assert 0 == 40 ± 4.0e-05
-E             
+E
 E             comparison failed
 E             Obtained: 0
 E             Expected: 40 ± 4.0e-05
@@ -864,7 +864,7 @@ key = 'padding_right', value = 40
         elif side == "right":
 >           assert c["right"] - t["right"] == pytest.approx(value)
 E           assert 0 == 40 ± 4.0e-05
-E             
+E
 E             comparison failed
 E             Obtained: 0
 E             Expected: 40 ± 4.0e-05
@@ -907,7 +907,7 @@ key = 'padding_left', value = 40
         if side == "left":
 >           assert t["left"] - c["left"] == pytest.approx(value)
 E           assert 0 == 40 ± 4.0e-05
-E             
+E
 E             comparison failed
 E             Obtained: 0
 E             Expected: 40 ± 4.0e-05
@@ -932,7 +932,7 @@ key = 'padding_top', value = 200
         elif side == "top":
 >           assert t["top"] - c["top"] == pytest.approx(value)
 E           assert 0 == 200 ± 2.0e-04
-E             
+E
 E             comparison failed
 E             Obtained: 0
 E             Expected: 200 ± 2.0e-04
@@ -954,7 +954,7 @@ key = 'padding_right', value = 200
         elif side == "right":
 >           assert c["right"] - t["right"] == pytest.approx(value)
 E           assert 0 == 200 ± 2.0e-04
-E             
+E
 E             comparison failed
 E             Obtained: 0
 E             Expected: 200 ± 2.0e-04
@@ -997,7 +997,7 @@ key = 'padding_left', value = 200
         if side == "left":
 >           assert t["left"] - c["left"] == pytest.approx(value)
 E           assert 0 == 200 ± 2.0e-04
-E             
+E
 E             comparison failed
 E             Obtained: 0
 E             Expected: 200 ± 2.0e-04
@@ -1015,7 +1015,7 @@ _______________ test_multiple_containers_and_content_size_clamps _______________
         c = rows[0]["container"]
 >       assert c["width"] == pytest.approx(0, abs=0.01)
 E       assert 400 == 0 ± 0.01
-E         
+E
 E         comparison failed
 E         Obtained: 400
 E         Expected: 0 ± 0.01
@@ -1040,7 +1040,7 @@ key = 'margin'
 >       assert values == {"top": 40, "right": 0, "bottom": 0, "left": 0}, values
 E       AssertionError: {'top': 0, 'right': None, 'bottom': None, 'left': None}
 E       assert {'top': 0, 'r... 'left': None} == {'top': 40, '... 0, 'left': 0}
-E         
+E
 E         Differing items:
 E         {'bottom': None} != {'bottom': 0}
 E         {'left': None} != {'left': 0}
@@ -1070,7 +1070,7 @@ key = 'padding'
 >       assert values == {"top": 40, "right": 0, "bottom": 0, "left": 0}, values
 E       AssertionError: {'top': 0, 'right': 0, 'bottom': 0, 'left': 0}
 E       assert {'top': 0, 'r... 0, 'left': 0} == {'top': 40, '... 0, 'left': 0}
-E         
+E
 E         Omitting 3 identical items, use -vv to show
 E         Differing items:
 E         {'top': 0} != {'top': 40}
