@@ -964,13 +964,13 @@ class ThemePropertyEditor(QWidget):
         edit in one used to rebuild the other from scratch, recreating about
         twenty widgets and growing RSS on every keystroke.
         RULES: position edits rebind Position rows, group edits rebind group
-        rows, autosize leaf edits rebind those leaves; structural edits still
-        rebuild the page. Edits made by this editor are ignored.
+        rows, autosize leaf edits rebind those leaves, and `text_align`
+        rebinds that chip group; structural edits still rebuild the page. Edits made by this editor are ignored.
         INVARIANT: stored values, revision counts and row visibility are
         unchanged; rebinding uses emit=False and is idempotent.
         PERF: one snapshot and one pass over bound widgets; zero new widgets.
         SEE: tests/test_polish_autosize_characterization.py;
-        tests/test_s7b_min_model.py; docs/POLISH_autosize_interaction.md.
+        tests/test_s7b_min_model.py; tests/test_polish_justify_alignment.py.
         """
         if source is self:
             return
@@ -1007,16 +1007,15 @@ class ThemePropertyEditor(QWidget):
             self._sync_group_position()
             return
         if self._loaded and (_paths or ()) and all(
-                self._is_autosize_leaf(path) for path in _paths):
-            # WHAT: rebind autosize leaves on the other editor that shares the
-            #       document, instead of rebuilding its whole page.
-            # WHY: the stage text panel used to recreate ~20 widgets for every
-            #       size, min_size, switch, order or max edit.
-            # RULES: only autosize leaves are eligible; any other path rebuilds.
-            # INVARIANT: values, revision counts and row visibility stay the
-            #       same as with a rebuild; rebinding never emits a write.
+                self._is_keyed_rebind_leaf(path) for path in _paths):
+            # WHAT: rebind autosize + Justify leaves on the other editor.
+            # WHY: the stage text panel used to recreate ~20 widgets for one edit.
+            # RULES: only keyed leaves are eligible; any other path rebuilds.
+            # INVARIANT: value, revision, rendered output + visibility unchanged;
+            #       rebinding never emits a write.
             # PERF: one snapshot, one keyed pass, zero newly created widgets.
-            # SEE: tests/test_polish_autosize_characterization.py.
+            # SEE: tests/test_polish_autosize_characterization.py;
+            #       tests/test_polish_justify_alignment.py.
             self._doc = self._document.snapshot()
             wanted = {tuple(path) for path in _paths}
             prefixes = set()
@@ -1037,6 +1036,24 @@ class ThemePropertyEditor(QWidget):
                 self._loading = False
             return
         self._load_snapshot(self._document.snapshot())
+
+    @staticmethod
+    def _is_keyed_rebind_leaf(path) -> bool:
+        """True when a leaf can rebind without rebuilding the page.
+
+        WHAT: includes existing autosize keys plus Text style `text_align`.
+        WHY: discrete style edits, including Justify, should update one chip,
+        not recreate every Font, Box, Effects and Layout widget.
+        RULES: only a single rendered value changes; structure still rebuilds.
+        INVARIANT: emitted value and revision count are identical.
+        PERF: one keyed pass over bound widgets; zero newly created widgets.
+        SEE: tests/test_polish_justify_alignment.py.
+        """
+        p = tuple(path)
+        return (ThemePropertyEditor._is_autosize_leaf(p)
+                or (len(p) == 5 and p[0] == "containers"
+                    and p[2] == "blocks" and p[3] == "text"
+                    and p[4] == "text_align"))
 
     @staticmethod
     def _is_autosize_leaf(path) -> bool:

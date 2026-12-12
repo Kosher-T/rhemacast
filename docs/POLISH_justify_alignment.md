@@ -12,7 +12,7 @@ Other alignment values and Effects are out of scope.
 - [x] Phase 3 baseline measurements; see results and honest gaps.
 - [x] Phase 4 root cause.
 - [x] Phase 5 one-change renderer fix; no separate performance optimization.
-- [ ] Phase 6 stress.
+- [x] Phase 6 stress; one measured speed miss remains, no memory regression confirmed.
 - [ ] Phase 7 verification + report.
 
 ## KOSHER DECIDES
