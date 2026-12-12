@@ -1457,6 +1457,7 @@ function applyThemeInPlace(theme) {
 // WHAT: render one container's content into .verse-text.
 // WHY: every container type uses the same inline styles and renderer fitting.
 // RULES: t.text_align maps to text-align; truthy slide_format.align wins.
+//        justify sets text-align-last=justify; other values restore auto.
 //        No stored value changes; content case + inline runs are separate.
 // INVARIANT: justify never changes stored geometry or other alignments.
 // SEE: tests/test_polish_justify_alignment.py; tests/test_refine_align_direction.py.
@@ -1525,6 +1526,10 @@ function _makeContentEl(c, type, content, refText) {
     else if (deck.italics === false) el.style.fontStyle = "normal";
     if (deck.font) el.style.fontFamily = "'" + String(deck.font).replace(/'/g, "") + "'";
     if (deck.align) el.style.textAlign = deck.align;
+    // Full justify stretches wrapped and final/short lines; other modes keep
+    // the browser's normal `auto` last-line behavior.
+    el.style.textAlignLast = el.style.textAlign === "justify"
+        ? "justify" : "auto";
     if (deck.spacing != null) el.style.lineHeight = String(deck.spacing);
     if (deck.dir) {
         el.style.direction = deck.dir;

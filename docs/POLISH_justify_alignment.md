@@ -8,10 +8,10 @@ Other alignment values and Effects are out of scope.
 
 - [x] Phase 0 branch + progress.
 - [x] Phase 1 inventory + comments.
-- [ ] Phase 2 characterization test, 3 of 3 before.
-- [ ] Phase 3 baseline measurements.
-- [ ] Phase 4 root cause.
-- [ ] Phase 5 one-change optimization or KOSHER DECIDES.
+- [x] Phase 2 failing characterization test first; reproduced 3 of 3. Existing characterization tests green; new regression test committed alone.
+- [x] Phase 3 baseline measurements; see results and honest gaps.
+- [x] Phase 4 root cause.
+- [x] Phase 5 one-change renderer fix; no separate performance optimization.
 - [ ] Phase 6 stress.
 - [ ] Phase 7 verification + report.
 
