@@ -1454,6 +1454,12 @@ function applyThemeInPlace(theme) {
     scheduleThemeApply(theme);
 }
 
+// WHAT: render one container's content into .verse-text.
+// WHY: every container type uses the same inline styles and renderer fitting.
+// RULES: t.text_align maps to text-align; truthy slide_format.align wins.
+//        No stored value changes; content case + inline runs are separate.
+// INVARIANT: justify never changes stored geometry or other alignments.
+// SEE: tests/test_polish_justify_alignment.py; tests/test_refine_align_direction.py.
 function _makeContentEl(c, type, content, refText) {
     const t = _authoredBlock(c, "text") || {};
     const deck = _currentSlideFormat || {};
@@ -2526,6 +2532,11 @@ function _textTransformCss(mode) {
     return "none";
 }
 
+// WHAT: apply original, upper, lower, title or sentence case before rendering.
+// WHY: case must happen before measuring and fitting, not after.
+// RULES: original and unknown modes return source text; case can change breaks.
+// INVARIANT: pure function; stored source is never rewritten.
+// SEE: tests/test_s7c_chips.py::test_transform_chips_are_exclusive.
 function _applyTextCase(text, mode) {
     const raw = String(text == null ? "" : text);
     if (mode === "upper") return raw.toUpperCase();
@@ -2544,7 +2555,8 @@ function _applyTextCase(text, mode) {
 // WHAT: render every container through one pipeline, then fit and report rects.
 // WHY: one-renderer output must match overlay and groups for any container count.
 // RULES: _resolveScene supplies outer rects; Box margins inset the painted
-//        rect; Box padding adds inside padding; stored geometry is untouched.
+//        rect; Box padding adds inside padding; stored geometry is untouched;
+//        rendered text alignment incl. justify lives on .verse-text.
 // INVARIANT: _sceneRects and _paintedRects match scene and applied painted rects.
 // PERF: one scene pass, one keyed render pass and one bounded fit per render.
 // SEE: tests/test_s12b_one_pipeline.py; tests/test_refine_box.py.
@@ -2749,6 +2761,12 @@ function _repaintGroupFramesAfterFit(roots, scene, canvasW) {
     });
 }
 
+// WHAT: apply text outline to rendered multi-container text.
+// WHY: outline is paint-only and must not change alignment or measurement.
+// RULES: disabled outline restores source; enabled outline preserves existing
+//        inline styles, `text-align`, `text-align-last`, spans and line breaks.
+// INVARIANT: outline + shadow compose; rendered geometry is unchanged.
+// SEE: docs/theme_file_reference.md text_outline; tests/test_s10_text_outline.py.
 function _applyMultiBlockOutlines() {
     // Block-level text_outline in a split theme. applyOutlineLayers() only
     // owns #verse-text, which is display:none once panels render, so each
@@ -4890,6 +4908,12 @@ function spanStyle(p) {
     return styles.join(";");
 }
 
+// WHAT: render supported inline colored/styled runs as inline HTML spans.
+// WHY: inline runs must not defeat block-level text alignment.
+// RULES: unknown syntax stays literal; runs are not split per word; breaks are
+//        separate; no style is applied to `text-align` or `text-align-last`.
+// INVARIANT: rendered text content is preserved for supported inline runs.
+// SEE: tests/test_display_js.py renderInlineColors tests.
 function renderInlineColors(text) {
     const raw = text || "";
     const runRe = /\[([^\[\]]+?)(?:\s*\(([^()]*)\))?\]/g;
