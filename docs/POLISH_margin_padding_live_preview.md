@@ -56,7 +56,9 @@ but **not edited** in this phase; the shared block remains byte-identical.
 
 - [ ] Phase 0 setup
 - [x] Phase 1 behavior inventory + intent comments
-- [ ] Phase 2 characterization tests (3 of 3 green before any change)
+- [x] Phase 2 characterization tests: FEATURE tests 3 of 3 green before change;
+      BUG reproduction `test_box_margin_drag_publishes_before_release` 3 of 3
+      failed before change (expected, inventory row 10).
 - [ ] Phase 3 baseline measurements
 - [ ] Phase 4 root causes
 - [ ] Phase 5 one-change commits

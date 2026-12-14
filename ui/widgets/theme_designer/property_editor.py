@@ -3553,6 +3553,7 @@ class ThemePropertyEditor(QWidget):
         PERF: this builder wires only the commit signal today; no live value
         reaches `ThemeDocument.preview` during a scrub (inventory row 10).
         SEE: tests/test_refine_box.py::test_link_on_off_edits_and_revision;
+        tests/test_polish_margin_padding_live_preview.py;
         docs/POLISH_margin_padding_live_preview.md (inventory rows 3,9,10).
         """
         base = str(spec["base"])
