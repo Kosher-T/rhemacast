@@ -1,7 +1,8 @@
 # POLISH: Verse number under outline (verse-num-outline)
 
 Branch: `polish/verse-num-outline` from `polish/justify-narrow-width`
-(`9f20f76`). Target: verse payload first line. Problem: the first line has a
+(`9f20f76`); follow-up fixes on `polish/verse-num-overlap-2` from `6b52731`
+after the operator reported the number still misbehaving. Target: verse payload first line. Problem: the first line has a
 different look from the rest when verse num is toggled on. Screenshot not on
 disk; visual statements are "not confirmed visually". No push. No stash.
 No em dash in added text. `SCHEMA_VERSION=2`.
@@ -28,6 +29,8 @@ No em dash in added text. `SCHEMA_VERSION=2`.
 | 3 | Under a block outline the number was grouped as its own line: own SVG plus `<br>`, h1 grew by one full line (301 vs 251 px in the probe), and the number detached from the text. | `display/display.js:4272-4290` (line grouping by rect top, 1 px tolerance) | probe `probe_verse_num_lines`: number svg `8` then text svg; without number height 251 | **BUG** (layout contradicts documented "folded into the first line") |
 | 4 | After the fix the number is folded into the first SVG line at its measured x; line count and height match the no-number render. | `display/display.js:4272` conversion | test `test_verse_number_folds_into_the_first_line_under_outline` | FIXED |
 | 5 | Justify stretches wrapped lines; the last line keeps its natural width. | `display/display.js:1528-1532` | operator refinement; test `test_justify_last_line_is_not_stretched` | FEATURE (changed by operator request) |
+| 6 | Each word token in the converted SVG consumed characters from the start of the line, because the cursor reset in every run. Later words were painted on earlier words (indeed/baptize overlapped 98 px). | `display/display.js:4389` before the follow-up fix | probe `probe_overlap2`: overlaps `8/11=24`, `indeed/baptize=98` | **BUG** |
+| 7 | The line SVG set one font-size on `<text>` from the first run. With the verse number first, every word of line 1 rendered at 0.6em (indeed 137.3 px wide instead of 228.8). | `display/display.js` `mkText` before the follow-up fix | probe: indeed bbox 137.3 before, 228.8 after | **BUG** |
 
 ## Root cause (file and line)
 
@@ -43,7 +46,14 @@ line (`docs/theme_file_reference.md:248-250`), which `_splitLines`
 
 ## Fix
 
-Commit `2e4dea8`: characters from `.verse-num` are collected separately and
+Follow-up root causes (branch `polish/verse-num-overlap-2`):
+
+- `8d65c6a`: the char cursor is declared once per line, not per run, so each
+  run continues where the previous one stopped.
+- `198e3bc`: every tspan carries its own run font size, so the 0.6em verse
+  number only affects itself.
+
+Original fix, commit `2e4dea8`: characters from `.verse-num` are collected separately and
 prepended to the first measured line before planning. Positions already come
 from measured rects, so the number keeps its true x. INVARIANT: no character
 is dropped; if there is no text line the number still renders.
@@ -58,6 +68,8 @@ stretches the last line (operator refinement). Wrapped lines still justify.
 | SVG lines for the same verse, verse num on vs off | 4 vs 3 | 3 vs 3 |
 | h1 height, verse num on (probe) | 301 px | 251 px (equal to off) |
 | `convertOutlineScope` median / p95, 59 samples, `taskset -c 0` | 2.5 to 2.7 / 3.6 to 4.1 ms (previous commit) | 2.7 / 4.9 ms |
+| First-line word overlap, operator theme (center and justify) | indeed/baptize 98 px, number/text 24 px | 0 px |
+| Rendered width of "indeed" (operator theme) | 137.3 px (0.6em) | 228.8 px (full size) |
 
 No gain claimed; the change is correctness. The conversion remains a one-time
 cost per paint of changed text, not per frame.
@@ -96,12 +108,17 @@ cost per paint of changed text, not per frame.
 
 - `2e4dea8` polish(verse-num-outline): fold verse number into first line
 - `14f4150` polish(justify-last-line): keep last line at natural width
+- `6b52731` docs(verse-num-outline): report
+- `8d65c6a` polish(verse-num-overlap): carry the char cursor across runs
+- `198e3bc` polish(verse-num-font): keep each run's font size in the SVG
 - report commit (this file)
 
 ## Regressions (one file at a time)
 
-- `tests/test_polish_verse_num_outline.py` 1 passed 3 of 3 after; failed at
-  base `9f20f76` (4 vs 3 SVG lines).
+- `tests/test_polish_verse_num_outline.py` 3 passed 3 of 3 after; the fold
+  test fails at `9f20f76` (4 vs 3 SVG lines), the overlap test fails at
+  `6b52731` (words stacked at x=0), the font-size test fails without
+  `198e3bc`.
 - `tests/test_polish_justify_alignment.py` 8 passed 3 of 3.
 - `tests/test_display_js.py` 103 passed, 2 deselected known
   (`test_v2_block_visibility_toggles`).
