@@ -31,6 +31,7 @@ Printed in this section. Every row cites file:line and backing evidence.
 2. **Live values increment the document revision.** What: `document.preview` calls `_set` and `_revision += 1` on every drag step. Where: `ui/widgets/theme_designer/document.py:160-175`. Why intended: the theme dict is the single source of truth for the preview and this is the existing pattern for paint/size drags. Why bug: revision and JSON pane change during a drag that may be cancelled. One-line change that would alter it: write previews to a separate transient store outside `ThemeDocument`. **Left untouched** (would change write/undo architecture).
 3. **Margin accepts px/em; padding is px only; unset sides are stored as 0.** What/where: `property_editor.py:3553-3562`, `:3591-3598`. Why intended: explicit owner decision in commit `c9c30de` and `docs/REFINE_TEXT_BOX.md:80-89`. Why bug: none found. **Left untouched.**
 4. **Release is one revision for all four sides.** Why intended: `docs/REFINE_TEXT_BOX.md:80-89` and `tests/test_refine_box.py::test_link_on_off_edits_and_revision`. **Left untouched.**
+5. **Commit-time RSS growth in the harness.** What: 200 real margin commit cycles grew RSS by about 1.16 GB with constant widget count. Where: observed through document `changed` slots; drag-move path and bare document writes do not grow. Why intended: none established. Why bug: could be an unbounded Qt scene/allocator churn on every commit. One-line change that would alter it: not identified without a profile outside this target. **Left untouched (out of scope, cause not confirmed).**
 
 
 ## Feature map (Phase 1 comments)
@@ -52,6 +53,60 @@ Printed in this section. Every row cites file:line and backing evidence.
 Renderer files `display/display.js` and `ui/widgets/display_view.py` were read
 but **not edited** in this phase; the shared block remains byte-identical.
 
+
+## Phase 3 baseline measurements (before any change)
+
+Harness: `taskset -c 0 venv/bin/python /tmp/opencode/measure_margin_live.py`,
+Qt offscreen, real QTest press/move/release on the shown Box Margin top field,
+stub `ThemePreview` and recording `PreviewManager` at the tab boundary. Output
+`docs/screenshots/polish_margin_padding_live_preview/measure_before.txt`.
+Peak RSS printed from `resource.getrusage`. The 1.2 GHz target is approximated
+by single-core pinning only; CDP 4x/6x applies to the renderer, which was not
+changed here and already has a rAF live path, so no renderer throttle number
+is claimed for this Python-side fix.
+
+| Metric | Before |
+|---|---|
+| Drag step (mouseMove processed) first / median / p95 | 0.26 / 0.147 / 0.266 ms |
+| Publishes in 60 separate press-move-release drags | 62 (all from release flush) |
+| `previewed` emits in 60 drags | **0** |
+| `changed` emits in 60 drags | 61 |
+| 12-move burst: publishes before frame / after frame | **0 / 0** |
+| Burst final commit: publishes / flush publishes | 1 / 1 |
+| Idle 60 frames: publishes / previewed / changed | 0 / 0 / 0 |
+| Determinism 50 identical drags | True (value 2 each time) |
+| RSS 200 alternating drags: before / after / delta / peak KiB | 711964 / 1870844 / **1158880** / 1870756 |
+| Widgets before / after 200 | 1168 / 1168 |
+
+**Budget miss:** the preview never updates during a drag (0 publishes, 0
+`previewed`), so the interactive-edit budget cannot be met at all before the
+fix. Idle and determinism pass. RSS grew about 1.16 GB over 200 commit cycles
+in this harness; isolated probes showed the growth is in the commit signal
+path (one `document.set` with connected slots grows about 4 to 6 MB), not in
+the drag-move path and not in `ThemeDocument.set` with no listeners. Widget
+count stayed constant. The exact cause is **not confirmed** and is outside
+this target (preview live path). It is recorded in KOSHER DECIDES.
+
+## Phase 4 root causes (measured, not theorized)
+
+**Primary, confirmed.** `ui/widgets/theme_designer/property_editor.py:3532`
+`_add_sides` wires only the commit signal at line 3609 via `_connect`, and
+`_connect` (line 360) looks only at `changed` / `textChanged`. `FourSideField`
+emits `preview` on every drag step (`ui/theme_kit/four_side.py:104-106` and
+`:204`, from `NumberField.scrub_to` at `ui/theme_kit/number_field.py:792-794`)
+but nothing listens. The working pattern is `_bind` at
+`property_editor.py:3868-3870`, which connects `preview` to `_preview_value`
+and `ThemeDocument.preview` (`document.py:160`). This contradicts the written
+rule `docs/theme_designer_spec.md:96-99` and the app's own consistent pattern,
+so inventory row 10 is a BUG.
+
+**Not a cause.** `blockSignals` / `_updating` in `FourSideField.set_value`
+(`four_side.py:148-166,188-198`) only suppress programmatic rebinds; the
+`mouseMove` probe emitted `preview` with no RSS growth. The 16 ms frame timer
+(`theme_designer_tab.py:1188-1195`) is a coalescer and is unused because no
+`previewed` emit occurs. The renderer rAF path (`display.js:1390-1455`) is
+unused until an in-place theme publish arrives.
+
 ## Checklist
 
 - [ ] Phase 0 setup
@@ -59,8 +114,8 @@ but **not edited** in this phase; the shared block remains byte-identical.
 - [x] Phase 2 characterization tests: FEATURE tests 3 of 3 green before change;
       BUG reproduction `test_box_margin_drag_publishes_before_release` 3 of 3
       failed before change (expected, inventory row 10).
-- [ ] Phase 3 baseline measurements
-- [ ] Phase 4 root causes
+- [x] Phase 3 baseline measurements
+- [x] Phase 4 root causes
 - [ ] Phase 5 one-change commits
 - [ ] Phase 6 stress and failure cases
 - [ ] Phase 7 verify like Kosher would

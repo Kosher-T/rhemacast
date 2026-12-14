@@ -1,0 +1,37 @@
+..F                                                                      [100%]
+=================================== FAILURES ===================================
+________________ test_box_margin_drag_publishes_before_release _________________
+
+box_editor = (<ui.widgets.theme_designer.property_editor.ThemePropertyEditor object at 0x7e239b207390>, <ui.widgets.theme_designer.document.ThemeDocument object at 0x7e239b206a30>, <function box_editor.<locals>.find at 0x7e239b205080>)
+
+    def test_box_margin_drag_publishes_before_release(box_editor):
+        """Inventory row 10 BUG: a Box margin scrub must publish an in-flight value.
+    
+        Fails on unmodified code because _add_sides wires only `changed`, so no
+        value reaches ThemeDocument.preview during the pointer drag.
+        """
+        editor, document, find = box_editor
+        widget, prefix, _spec = find("margin")
+        previews, changed = [], []
+        document.previewed.connect(lambda paths, src: previews.append(paths))
+        document.changed.connect(lambda paths, src: changed.append(paths))
+        path = prefix + ("margin_top",)
+        before = document.get(path)
+        number = widget._fields["top"]
+        start = QPoint(max(10, number.width() // 2), number.height() // 2)
+        QTest.mousePress(number, Qt.MouseButton.LeftButton, pos=start)
+        QTest.mouseMove(number, pos=QPoint(start.x() + 12, start.y()))
+        pump(20)
+        during = document.get(path)
+>       assert during != before, (
+            f"drag did not publish a live value: before={before!r} during={during!r}")
+E       AssertionError: drag did not publish a live value: before=0 during=0
+E       assert 0 != 0
+
+tests/test_polish_margin_padding_live_preview.py:160: AssertionError
+----------------------------- Captured Qt messages -----------------------------
+QtWarningMsg: This plugin does not support propagateSizeHints()
+QtWarningMsg: This plugin does not support grabbing the mouse
+=========================== short test summary info ============================
+FAILED tests/test_polish_margin_padding_live_preview.py::test_box_margin_drag_publishes_before_release
+1 failed, 2 passed in 0.66s

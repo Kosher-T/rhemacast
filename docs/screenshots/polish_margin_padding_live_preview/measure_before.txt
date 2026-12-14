@@ -1,0 +1,9 @@
+MODEL qwidgets 1090 revision0 2
+DRAG_STEP first/median/p95 ms 0.26 0.147 0.266
+DRAG_STEP publishes_for_60_bursts 62 previewed_emits 0 changed_emits 61
+BURST publishes_immediate 0 after_frame 0 previewed 0 changed 0
+BURST final_value 134 total_publishes 1 changed 1
+BURST flush_publishes 1 [(134, (('containers', 0, 'blocks', 'text', 'margin_top'),), True)]
+IDLE_60 publishes 0 previewed 0 changed 0
+DETERMINISM50 identical True values_sample [2, 2, 2]
+MEMORY200 rss_before_KiB 711964 rss_after_KiB 1870844 delta_KiB 1158880 peak_rss_KiB 1870756 widgets_before 1168 widgets_after 1168
