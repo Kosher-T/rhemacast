@@ -4223,6 +4223,8 @@ function convertOutlineScope(el, width, color) {
     // Rebuild one outlined scope (.rc-oc run, or #verse-text for a block
     // outline) as per-line inline SVGs. True when converted OR when the
     // cached conversion is still current; false leaves the HTML untouched.
+    // Words keep their measured x positions, so Justify's stretched gaps and
+    // word-spacing survive the conversion.
     if (!el || typeof document.createTreeWalker !== "function"
         || typeof document.createElementNS !== "function"
         || typeof document.createRange !== "function"
@@ -4315,6 +4317,12 @@ function convertOutlineScope(el, width, color) {
         while (seq.length && /\s/.test(seq[0].ch)) seq.shift();
         while (seq.length && /\s/.test(seq[seq.length - 1].ch)) seq.pop();
         if (!seq.length) continue;
+        let inkL = Infinity, inkR = -Infinity;
+        for (const c of seq) {
+            if (!c.rect) continue;
+            if (c.rect.left < inkL) inkL = c.rect.left;
+            if (c.rect.right > inkR) inkR = c.rect.right;
+        }
         const runs = [];
         for (const c of seq) {
             const k = JSON.stringify(c.style);
@@ -4347,15 +4355,31 @@ function convertOutlineScope(el, width, color) {
             if (!m || !(m.ascent > 0)) { failed = true; break; }
             ascent = Math.max(ascent, m.ascent);
             descent = Math.max(descent, m.descent);
-            measured.push({ style: r.style, tokens: _ocTokens(text, r.style) });
+            const tokens = _ocTokens(text, r.style);
+            // INTENDED: each token starts where the browser painted its first
+            // char, so justify gaps (and word-spacing) survive conversion.
+            // Sequential advances would re-render the line at natural spacing,
+            // which made Justify look like Left whenever an outline is on.
+            // INVARIANT: a token with no measured char falls back to the
+            // running advance, so no text is ever dropped or overlapped.
+            // SEE: tests/test_polish_justify_alignment.py
+            //      ::test_justify_renders_under_block_outline.
+            let cursor = 0;
+            for (const tok of tokens) {
+                tok.x = null;
+                const spaced = !tok.text;
+                while (cursor < seq.length) {
+                    const c = seq[cursor];
+                    if ((/\s/.test(c.ch || "")) !== spaced) break;
+                    if (!spaced && tok.x == null && c.rect) {
+                        tok.x = c.rect.left - inkL;
+                    }
+                    cursor++;
+                }
+            }
+            measured.push({ style: r.style, tokens: tokens });
         }
         if (failed || !measured.length) return false;   // never drop text
-        let inkL = Infinity, inkR = -Infinity;
-        for (const c of seq) {
-            if (!c.rect) continue;
-            if (c.rect.left < inkL) inkL = c.rect.left;
-            if (c.rect.right > inkR) inkR = c.rect.right;
-        }
         plan.push({ lineH: lineH, ascent: ascent, descent: descent,
                     measured: measured, runs: runs,
                     inkW: (inkR > inkL) ? (inkR - inkL) : 0,
@@ -4443,6 +4467,7 @@ function convertOutlineScope(el, width, color) {
             // size the way browsers place them.
             const runX0 = x;
             for (const k of m.tokens) {
+                if (k.x != null) x = k.x;
                 if (k.text) {
                     const ouW = (m.style.ouW > 0) ? m.style.ouW : width;
                     const ouC = m.style.ouC || color;
