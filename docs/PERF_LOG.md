@@ -259,3 +259,11 @@ Prompt polish-margin-padding-live-preview, shown offscreen harness via QTest rea
 |---|---|---|---|---|---|---|
 | 2026-12-12 | Box margintop scrub step + burst publishes; 60 repeats, `taskset -c 0`; peak RSS printed | pre-fix `measure_margin_live`, post-fix `18eac96`; output `docs/screenshots/polish_margin_padding_live_preview/measure_*` | real QTest press/move/release on shown field; `_preview_timer` frame; recorder at `PreviewManager`; idle60 | step first/median/p95 0.26/0.147/0.266; **previewed emits 0**; 12-move burst publishes 0/0 before frame; only release flushed | step first/median/p95 0.26/0.272/0.405; previewed emits 61/61; burst 0 immediate, 1 after frame (coalesced), release flush 1; idle 0/0/0 | pending |
 | 2026-12-12 | Margin drags 200 alternating; determinism 50; 100 edits in 1s; frames 0-9+30 at 60/30 Hz | `polish/margin-padding-live-preview` `18eac96`; printed `docs/screenshots/polish_margin_padding_live_preview/` | `taskset -c 0`; RSS via psutil + `ru_maxrss` peak; rapid vs slow equality; frame tables stored vs published | RSS 200 delta 1158880 KiB (grew in commit `changed` slots; cause not confirmed, out of scope); determinism True; idle 0 | RSS 200 delta 152 KiB (commit write dedupes after preview, so `changed` slots no longer fire per drag); determinism True; 100 edits 0.142 s; frames monotonic, stored==published, frame30==frame9 | pending |
+
+Prompt polish-justify-narrow-width, block outline conversion fidelity fix; one-time cost, pending owner acceptance:
+
+| Date | Action | Build / commit | Method | Before (ms) | After (ms) | Accepted by owner |
+|---|---|---|---|---|---|---|
+| 2026-12-14 | `convertOutlineScope` on a fresh clone of an outlined justified verse, 59 samples x 3 runs | before `81d175c`, after `777946d`; Chrome harness `taskset -c 0` | `performance.now` around the conversion; median / p95 per run | median 2.7 / 2.6 / 3.1; p95 4.5 / 5.0 / 5.3 | median 2.5 / 2.6 / 2.7; p95 3.6 / 4.1 / 3.6 | pending |
+
+Correctness context: before the fix the outlined SVG lines were 693.6 to 823.2 px wide against a 827.4 px content width; after, each line matches the HTML layout within 0.6 px for left, center, right and justify. No per-frame work added.
