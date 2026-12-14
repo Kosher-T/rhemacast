@@ -96,7 +96,7 @@ def _container(i=0):
             "blocks": {"text": {"text_align": "justify"}, "body": {}}}
 
 
-def _render(count=1, reload=False, text=LONG_TEXT):
+def _render(count=1, reload=False, text=LONG_TEXT, text_outline=None):
     """One-line docstring: justify renders real justified lines after reload."""
     from tests.test_theme_v2_animation_runtime import _build_page
     from tests.harness.webengine import run_chrome
@@ -104,6 +104,8 @@ def _render(count=1, reload=False, text=LONG_TEXT):
     theme = {"schema_version": 2, "name": "justify", "kind": "scripture",
              "canvas": {"width": 1920, "height": 1080}, "groups": {},
              "containers": [_container(0)]}
+    if text_outline is not None:
+        theme["containers"][0]["blocks"]["text"]["text_outline"] = text_outline
     if reload:
         from core.theme_schema import normalize_theme
         theme, _report = normalize_theme(theme)
@@ -132,6 +134,22 @@ def test_justify_renders_actual_justification(count, reload):
         for line in row["lines"]:
             assert abs(line["leftGap"]) <= 0.5, (row, line)
             assert abs(line["rightGap"]) <= 0.5, (row, line)
+
+
+def test_justify_renders_under_block_outline():
+    """Inventory BUG: a block outline must not re-lay words at natural spacing.
+
+    The outline pass rebuilds each line as an inline SVG. It used to place
+    words by sequential advances, so every justified line collapsed to Left.
+    """
+    rows = _render(count=1, text_outline="3px #000000")
+    assert len(rows) == 1, rows
+    row = rows[0]
+    assert row["computedAlign"] == "justify", row
+    assert len(row["lines"]) > 1, row
+    for line in row["lines"]:
+        assert abs(line["leftGap"]) <= 1.5, (row, line)
+        assert abs(line["rightGap"]) <= 1.5, (row, line)
 
 
 def test_justify_single_line_is_not_left_aligned():
