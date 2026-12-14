@@ -1526,10 +1526,11 @@ function _makeContentEl(c, type, content, refText) {
     else if (deck.italics === false) el.style.fontStyle = "normal";
     if (deck.font) el.style.fontFamily = "'" + String(deck.font).replace(/'/g, "") + "'";
     if (deck.align) el.style.textAlign = deck.align;
-    // Full justify stretches wrapped and final/short lines; other modes keep
-    // the browser's normal `auto` last-line behavior.
-    el.style.textAlignLast = el.style.textAlign === "justify"
-        ? "justify" : "auto";
+    // INTENDED: Justify stretches wrapped lines only. The last line keeps its
+    // normal start alignment (operator decision), so text-align-last is auto.
+    // SEE: tests/test_polish_justify_alignment.py
+    //      ::test_justify_last_line_is_not_stretched.
+    el.style.textAlignLast = "auto";
     if (deck.spacing != null) el.style.lineHeight = String(deck.spacing);
     if (deck.dir) {
         el.style.direction = deck.dir;

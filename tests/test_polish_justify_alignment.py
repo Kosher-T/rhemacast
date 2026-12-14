@@ -40,7 +40,7 @@ window.__run = async function () {
       th.containers.push(c);
     }
     th.containers.slice(0, count).forEach(function (c) {
-      c.blocks.text.text_align = "justify";
+      c.blocks.text.text_align = window.__align;
       c.blocks.text.autosize = false;
       c.blocks.text.size = "20px";
       c.blocks.text.margin_top = 0; c.blocks.text.margin_right = 0;
@@ -96,7 +96,8 @@ def _container(i=0):
             "blocks": {"text": {"text_align": "justify"}, "body": {}}}
 
 
-def _render(count=1, reload=False, text=LONG_TEXT, text_outline=None):
+def _render(count=1, reload=False, text=LONG_TEXT, text_outline=None,
+            align="justify"):
     """One-line docstring: justify renders real justified lines after reload."""
     from tests.test_theme_v2_animation_runtime import _build_page
     from tests.harness.webengine import run_chrome
@@ -111,7 +112,8 @@ def _render(count=1, reload=False, text=LONG_TEXT, text_outline=None):
         theme, _report = normalize_theme(theme)
     driver = (DRIVER + "\nwindow.__th = " + json.dumps(theme)
               + ";\nwindow.__text = " + json.dumps(text)
-              + ";\nwindow.__counts = " + json.dumps([count]) + ";\n")
+              + ";\nwindow.__counts = " + json.dumps([count])
+              + ";\nwindow.__align = " + json.dumps(align) + ";\n")
     html = _build_page(str(ROOT / "display/display.js"), theme=theme,
                        driver=driver)
     out = run_chrome(html, window_size=(1200, 800), budget_ms=12000,
@@ -125,13 +127,17 @@ def _render(count=1, reload=False, text=LONG_TEXT, text_outline=None):
 @pytest.mark.parametrize("count", [1, 3])
 @pytest.mark.parametrize("reload", [False, True])
 def test_justify_renders_actual_justification(count, reload):
-    """Inventory FEATURE/BUG: every rendered line reaches both line edges."""
+    """Inventory FEATURE: every wrapped line reaches both edges.
+
+    The last line is excluded: the operator refined Justify so the last line
+    keeps its natural width (see test_justify_last_line_is_not_stretched).
+    """
     rows = _render(count=count, reload=reload)
     assert len(rows) == count, rows
     for row in rows:
         assert row["computedAlign"] == "justify", row
         assert len(row["lines"]) > 1, row
-        for line in row["lines"]:
+        for line in row["lines"][:-1]:
             assert abs(line["leftGap"]) <= 0.5, (row, line)
             assert abs(line["rightGap"]) <= 0.5, (row, line)
 
@@ -142,23 +148,45 @@ def test_justify_renders_under_block_outline():
     The outline pass rebuilds each line as an inline SVG. It used to place
     words by sequential advances, so every justified line collapsed to Left.
     """
-    rows = _render(count=1, text_outline="3px #000000")
+    rows = _render(count=1, text_outline="3px #000000",
+                   text=LONG_TEXT + " finis")
     assert len(rows) == 1, rows
     row = rows[0]
     assert row["computedAlign"] == "justify", row
     assert len(row["lines"]) > 1, row
-    for line in row["lines"]:
+    for line in row["lines"][:-1]:
         assert abs(line["leftGap"]) <= 1.5, (row, line)
         assert abs(line["rightGap"]) <= 1.5, (row, line)
+    # The last line keeps its natural width even with an outline.
+    assert row["lines"][-1]["rightGap"] > 20, row
 
 
-def test_justify_single_line_is_not_left_aligned():
-    """Inventory FEATURE/BUG: short content on one line is fully justified."""
+def test_justify_last_line_is_not_stretched():
+    """Inventory FEATURE: wrapped lines justify, the last line does not.
+
+    Operator refinement after the first justify fix: the last line must keep
+    its natural width. Compared against a Left render of the same text, so
+    the check does not depend on where the browser happens to wrap.
+    """
+    short_last = LONG_TEXT + " finis"
+    justified = _render(count=1, text=short_last)[0]
+    left = _render(count=1, text=short_last, align="left")[0]
+    assert justified["computedLast"] == "auto", justified
+    assert len(justified["lines"]) == len(left["lines"])
+    for line in justified["lines"][:-1]:
+        assert abs(line["rightGap"]) <= 0.5, (justified, line)
+    last_j, last_l = justified["lines"][-1], left["lines"][-1]
+    assert last_l["rightGap"] > 20, (left, last_l)
+    assert abs(last_j["rightGap"] - last_l["rightGap"]) <= 0.5, (last_j, last_l)
+
+
+def test_justify_single_line_keeps_natural_width():
+    """Inventory FEATURE: a single line is a last line, so it is not stretched."""
     row = _render(count=1, text="Hello world")[0]
     assert len(row["lines"]) == 1, row
     line = row["lines"][0]
     assert abs(line["leftGap"]) <= 0.5, line
-    assert abs(line["rightGap"]) <= 0.5, line
+    assert line["rightGap"] > 20, line
 
 
 def test_justify_chip_is_single_select_and_writes_justify(qapp):
