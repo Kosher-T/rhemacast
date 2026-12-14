@@ -4353,6 +4353,9 @@ function convertOutlineScope(el, width, color) {
         let ascent = 0, descent = 0;
         const measured = [];
         let failed = false;
+        // One cursor per line: each run continues where the previous run
+        // stopped, so every token maps to its own characters.
+        let cursor = 0;
         for (const r of runs) {
             let text = r.chars.map((c) => c.ch).join("");
             if (!r.style.pre) text = text.replace(/\s+/g, " ");
@@ -4379,11 +4382,12 @@ function convertOutlineScope(el, width, color) {
             // char, so justify gaps (and word-spacing) survive conversion.
             // Sequential advances would re-render the line at natural spacing,
             // which made Justify look like Left whenever an outline is on.
-            // INVARIANT: a token with no measured char falls back to the
-            // running advance, so no text is ever dropped or overlapped.
+            // INVARIANT: tokens consume their own chars in line order, so no
+            // word overlaps its neighbor; a token with no measured char falls
+            // back to the running advance.
             // SEE: tests/test_polish_justify_alignment.py
-            //      ::test_justify_renders_under_block_outline.
-            let cursor = 0;
+            //      ::test_justify_renders_under_block_outline;
+            //      tests/test_polish_verse_num_outline.py.
             for (const tok of tokens) {
                 tok.x = null;
                 const spaced = !tok.text;

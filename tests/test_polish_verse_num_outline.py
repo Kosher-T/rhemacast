@@ -40,6 +40,18 @@ window.__run = async function () {
       const fill = texts[texts.length - 1];
       return fill ? fill.textContent : "";
     });
+    out.words = Array.from(h1.querySelectorAll("svg")).map(function (svg) {
+      const texts = svg.querySelectorAll("text");
+      const fill = texts[texts.length - 1];
+      if (!fill) return [];
+      return Array.from(fill.querySelectorAll("tspan")).filter(function (t) {
+        return t.textContent.trim();
+      }).map(function (t) {
+        const b = t.getBBox();
+        return {w: t.textContent, x: parseFloat(t.getAttribute("x")) || 0,
+                width: b.width, fs: t.getAttribute("font-size")};
+      });
+    });
   }
   const tag = document.createElement("script"); tag.type = "text/plain";
   tag.setAttribute("data-rc", "log"); tag.textContent = JSON.stringify(out);
@@ -93,3 +105,16 @@ def test_verse_number_folds_into_the_first_line_under_outline():
     first = with_num["svgs"][0]
     assert first.startswith("8"), first
     assert first[1:].startswith("I"), first
+
+
+def test_first_line_words_do_not_overlap():
+    """Inventory BUG: the number and text words keep their own x positions.
+
+    Each run's tokens must consume their own characters. A per-run cursor
+    reset put later words on earlier words (indeed/baptize overlapped 98 px).
+    """
+    data = _render("Mark 1:8")
+    first = data["words"][0]
+    assert len(first) > 3, first
+    for prev, nxt in zip(first, first[1:]):
+        assert prev["x"] + prev["width"] <= nxt["x"] + 1, (prev, nxt)
