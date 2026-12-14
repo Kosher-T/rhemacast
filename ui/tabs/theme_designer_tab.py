@@ -909,7 +909,14 @@ class ThemeDesignerTab(QWidget):
         self._update_json_display()
 
     def _on_document_previewed(self, _paths, _source):
-        """A live left-panel value landed in the document: publish it now."""
+        """WHAT: publish an in-flight left-panel value to the preview.
+
+        WHY: a drag must not wait for LMB release before the operator sees it.
+        RULES: clears any pending commit state, then arms one frame.
+        INVARIANT: the newest value is published; earlier burst values are not.
+        PERF: one publish per burst through `_apply_to_previews`.
+        SEE: tests/test_theme_designer_live_preview.py.
+        """
         self._preview_pending = None
         self._preview_paths = ()
         self._apply_to_previews()
@@ -1185,6 +1192,9 @@ class ThemeDesignerTab(QWidget):
         later ones, so a burst of drag events costs one publish and always
         publishes the latest value. `_flush_preview(flush=True)` paints a
         commit synchronously instead of waiting for the frame.
+        INVARIANT: a burst of any size produces one publish with the last value.
+        PERF: zero work while idle; one timer, started once per burst.
+        SEE: tests/test_theme_designer_live_preview.py.
         """
         if not hasattr(self, "_preview_timer"):
             self._preview_timer = QTimer(self)
@@ -1195,6 +1205,16 @@ class ThemeDesignerTab(QWidget):
             self._preview_timer.start()
 
     def _flush_preview(self, flush: bool = False):
+        """WHAT: publish the newest theme to the preview and stop the timer.
+
+        WHY: a drag burst must cost one repaint; a commit must paint at once.
+        RULES: `flush=True` calls `applyThemeNow`, otherwise `applyThemeInPlace`;
+        a document replace reloads the page instead of patching it.
+        INVARIANT: `_preview_pending` and `_preview_paths` are cleared after
+        every publish.
+        PERF: one publish per frame, coalesced; zero work when idle.
+        SEE: tests/test_theme_designer_live_preview.py.
+        """
         timer = getattr(self, "_preview_timer", None)
         if timer is not None:
             timer.stop()

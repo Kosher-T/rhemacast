@@ -769,6 +769,13 @@ class NumberField(QWidget):
 
     def scrub_to(self, dx: int,
                  modifiers=Qt.KeyboardModifier.NoModifier) -> None:
+        """WHAT: move the value by the drag delta and publish a live preview.
+
+        WHY: the operator needs frame-rate feedback while scrubbing.
+        RULES: step depends on modifier keys; emit once per changed step only.
+        INVARIANT: the release still commits the last published value.
+        SEE: tests/test_theme_kit_paint_field.py:86-109; module docstring.
+        """
         if self._keyword:
             self._ensure_numeric_unit()
         if self._scrub_start_value is None:
@@ -794,6 +801,14 @@ class NumberField(QWidget):
             self.preview.emit(current)
 
     def _scrub_release(self) -> None:
+        """WHAT: commit a moved scrub, or focus the field on a plain click.
+
+        WHY: one press-release is one undo step; a plain click is a focus
+        gesture and must not write.
+        RULES: `changed` is emitted only when the value moved.
+        INVARIANT: a cancelled or zero-movement scrub emits no commit.
+        SEE: module docstring lines 6-9.
+        """
         was_candidate = self._scrub_candidate
         self._scrub_candidate = False
         self._release_scrub_grab()

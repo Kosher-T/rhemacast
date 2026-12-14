@@ -194,6 +194,16 @@ class FourSideField(QWidget):
             self._updating = False
 
     def _on_field_changed(self, side: str, *, commit: bool) -> None:
+        """WHAT: forward one side edit as a live or committed value.
+
+        WHY: the link toggle switches between uniform and per-side spacing
+        without leaving the Box section.
+        RULES: commit=True emits `changed` on release; commit=False emits
+        `preview` on each drag step; programmatic rebinds are ignored.
+        INVARIANT: linked emits carry all four sides on both paths.
+        SEE: tests/test_refine_box.py::test_link_on_off_edits_and_revision;
+        docs/POLISH_margin_padding_live_preview.md (inventory rows 2,5,10).
+        """
         if self._updating:
             return
         if self.linked():

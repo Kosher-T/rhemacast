@@ -166,6 +166,11 @@ class ThemeDocument(QObject):
         edits: validation, the JSON pane, structure rebuilds and the tab's
         immediate paint. No caller ever sees a partial object — ``value`` is
         the whole new paint string.
+        INVARIANT: a live value that is never committed is still in the theme
+        dict; the next committed edit wins.
+        PERF: one emit per changed value; the tab coalesces bursts to one frame.
+        SEE: tests/test_theme_designer_live_preview.py;
+        docs/POLISH_margin_padding_live_preview.md (inventory rows 7,8).
         """
         path = tuple(path)
         if not path or not self._set(path, value):

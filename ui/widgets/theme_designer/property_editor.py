@@ -358,6 +358,14 @@ def _widget_value(widget: Any) -> Any:
 
 
 def _connect(widget: Any, handler) -> None:
+    """WHAT: wire a widget's commit signal only.
+
+    WHY: one committed edit gets one document write, not one per keystroke.
+    RULES: checks `changed`, then `textChanged`; never `preview`. Live values
+    are wired separately by `_bind`.
+    INVARIANT: a widget with neither signal stays unconnected.
+    SEE: docs/POLISH_margin_padding_live_preview.md (inventory rows 5-10).
+    """
     signal = getattr(widget, "changed", None)
     if signal is None:
         signal = getattr(widget, "textChanged", None)
@@ -3542,7 +3550,10 @@ class ThemePropertyEditor(QWidget):
         Box uses 0 for unset sides. Box margins accept px/em; Box padding is
         px; rendered insets clamp 0..200 px. Non-Box callers keep output.
         INVARIANT: no unrelated section, stored value or renderer rect changes.
-        SEE: tests/test_refine_box.py::test_link_on_off_edits_and_revision.
+        PERF: this builder wires only the commit signal today; no live value
+        reaches `ThemeDocument.preview` during a scrub (inventory row 10).
+        SEE: tests/test_refine_box.py::test_link_on_off_edits_and_revision;
+        docs/POLISH_margin_padding_live_preview.md (inventory rows 3,9,10).
         """
         base = str(spec["base"])
         template = str(spec.get("template", base + "_{side}"))
@@ -3777,6 +3788,17 @@ class ThemePropertyEditor(QWidget):
         return tuple(prefix) + tuple(relative)
 
     def _bind(self, widget: QWidget, path: Any, spec: dict) -> None:
+        """WHAT: bind commit writes and live preview values for a control.
+
+        WHY: the preview must follow a drag before LMB release.
+        RULES: commits write the document and run validation; `preview`
+        publishes in-flight values through `ThemeDocument.preview`. Autosize
+        and size rules apply on the commit path only.
+        INVARIANT: one revision per commit; live publishes coalesce per frame.
+        PERF: one keyed publish per drag burst, zero panel rebuilds.
+        SEE: tests/test_theme_designer_live_preview.py;
+        tests/test_theme_designer_stage2.py::test_live_paint_value_is_written_without_being_a_commit.
+        """
         if isinstance(path, list):
             # Prompt J: text-page bindings stay mutable so a selection can
             # repoint them at another container index without rebuilding.
@@ -3871,7 +3893,17 @@ class ThemePropertyEditor(QWidget):
 
     def _preview_value(self, path: tuple, spec: dict,
                        widget: QWidget) -> None:
-        """Publish an in-flight value without the commit-side work."""
+        """WHAT: show the current drag value on the preview immediately.
+
+        WHY: the operator sees the result while the pointer moves.
+        RULES: writes only through `ThemeDocument.preview`; skips validation,
+        normalization and panel rebuilds until the commit.
+        INVARIANT: the later commit writes the same value again, so no edit is
+        lost when a frame fires late.
+        PERF: one document write per frame burst, coalesced by the tab timer.
+        SEE: tests/test_theme_designer_live_preview.py;
+        docs/POLISH_margin_padding_live_preview.md (inventory rows 7,8).
+        """
         if self._loading:
             return
         value = self._doc_value(spec, widget)

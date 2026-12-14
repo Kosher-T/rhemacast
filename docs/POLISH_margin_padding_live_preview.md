@@ -32,10 +32,30 @@ Printed in this section. Every row cites file:line and backing evidence.
 3. **Margin accepts px/em; padding is px only; unset sides are stored as 0.** What/where: `property_editor.py:3553-3562`, `:3591-3598`. Why intended: explicit owner decision in commit `c9c30de` and `docs/REFINE_TEXT_BOX.md:80-89`. Why bug: none found. **Left untouched.**
 4. **Release is one revision for all four sides.** Why intended: `docs/REFINE_TEXT_BOX.md:80-89` and `tests/test_refine_box.py::test_link_on_off_edits_and_revision`. **Left untouched.**
 
+
+## Feature map (Phase 1 comments)
+
+| Function | File:line | One-line WHAT |
+|---|---|---|
+| `FourSideField._on_field_changed` | `ui/theme_kit/four_side.py:196` | Forward one side edit as a live `preview` or committed `changed` value; link syncs all four. |
+| `NumberField.scrub_to` | `ui/theme_kit/number_field.py:770` | Move value by drag delta and emit one live preview per changed step. |
+| `NumberField._scrub_release` | `ui/theme_kit/number_field.py:803` | Commit a moved scrub on release; a plain click only focuses. |
+| `_connect` | `ui/widgets/theme_designer/property_editor.py:360` | Wire a widget's commit signal (`changed` / `textChanged`) only, never `preview`. |
+| `ThemePropertyEditor._add_sides` | `ui/widgets/theme_designer/property_editor.py:3540` | Build the Box Margin/Padding rows and write all four per-side keys on commit. |
+| `ThemePropertyEditor._bind` | `ui/widgets/theme_designer/property_editor.py:3790` | Bind commit writes plus the live `preview` path for ordinary controls. |
+| `ThemePropertyEditor._preview_value` | `ui/widgets/theme_designer/property_editor.py:3894` | Publish an in-flight value through `ThemeDocument.preview` without commit work. |
+| `ThemeDocument.preview` | `ui/widgets/theme_designer/document.py:160` | Put a live value in the theme dict and emit `previewed`; keep `changed` for commits. |
+| `ThemeDesignerTab._on_document_previewed` | `ui/tabs/theme_designer_tab.py:911` | Arm one preview frame when an in-flight left-panel value lands. |
+| `ThemeDesignerTab._apply_to_previews` | `ui/tabs/theme_designer_tab.py:1188` | Start a one-shot 16 ms frame timer once per burst, never restart it. |
+| `ThemeDesignerTab._flush_preview` | `ui/tabs/theme_designer_tab.py:1207` | Publish the newest theme once, immediate on commit, in place on a frame. |
+
+Renderer files `display/display.js` and `ui/widgets/display_view.py` were read
+but **not edited** in this phase; the shared block remains byte-identical.
+
 ## Checklist
 
 - [ ] Phase 0 setup
-- [ ] Phase 1 behavior inventory + intent comments
+- [x] Phase 1 behavior inventory + intent comments
 - [ ] Phase 2 characterization tests (3 of 3 green before any change)
 - [ ] Phase 3 baseline measurements
 - [ ] Phase 4 root causes
