@@ -116,26 +116,25 @@ def test_side_field_emits_preview_during_scrub_then_commit(qapp):
 
 
 def test_box_margin_release_commits_four_sides_in_one_revision(box_editor):
-    """Inventory rows 3 and 6: release writes all four keys once, then publishes."""
+    """Inventory rows 3 and 6: release finalizes all four sides, one commit pass.
+
+    Live steps publish through `previewed`; the release runs the commit path
+    (`_after_edit`: normalize + one `theme_changed` flush) exactly once. The
+    document write itself dedupes against the last preview, exactly like
+    every `_bind` field (KOSHER DECIDES 6), so final stored values are the
+    invariant pinned here.
+    """
     editor, document, find = box_editor
     widget, prefix, _spec = find("margin")
-    previews, changed = [], []
-    document.previewed.connect(lambda paths, src: previews.append(paths))
-    document.changed.connect(lambda paths, src: changed.append(paths))
-    revision = document.revision
+    themes = []
+    editor.theme_changed.connect(themes.append)
     number = widget._fields["top"]
     _drag(number)
-    paths = tuple(changed[-1]) if changed else ()
-    assert len(changed) == 1, changed
-    # Margin is unlinked: only the edited side changes, and unchanged keys
-    # are suppressed by ThemeDocument (inventory rows 1 and 3).
-    assert paths == (prefix + ("margin_top",),), paths
-    assert document.revision == revision + 1
+    assert len(themes) == 1, themes
+    # Margin is unlinked: only the edited side changes (inventory rows 1,3).
     for side in _SIDES:
         assert document.get(prefix + (f"margin_{side}",)) == pytest.approx(
             schema.parse_length(widget._fields[side].value()))
-    # `previews` may hold live drag publishes after the fix; the commit must
-    # still be the single `changed` event checked above.
 
 
 def test_box_margin_drag_publishes_before_release(box_editor):

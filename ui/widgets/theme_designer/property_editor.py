@@ -3550,8 +3550,9 @@ class ThemePropertyEditor(QWidget):
         Box uses 0 for unset sides. Box margins accept px/em; Box padding is
         px; rendered insets clamp 0..200 px. Non-Box callers keep output.
         INVARIANT: no unrelated section, stored value or renderer rect changes.
-        PERF: this builder wires only the commit signal today; no live value
-        reaches `ThemeDocument.preview` during a scrub (inventory row 10).
+        PERF: commit writes once on release; `preview` publishes keyed side
+        values through one `ThemeDocument.preview_many` emit per drag step,
+        coalesced by the tab to one frame publish; zero panel rebuilds.
         SEE: tests/test_refine_box.py::test_link_on_off_edits_and_revision;
         tests/test_polish_margin_padding_live_preview.py;
         docs/POLISH_margin_padding_live_preview.md (inventory rows 3,9,10).
@@ -3619,6 +3620,42 @@ class ThemePropertyEditor(QWidget):
             self._after_edit(base)
 
         _connect(widget, changed)
+
+        def previewed(*_args) -> None:
+            """WHAT: publish in-flight side values during a scrub.
+
+            WHY: the preview must follow the pointer before LMB release.
+            RULES: same keyed per-side values as `changed`, but through
+            `ThemeDocument.preview_many`; no snapshot, validation, normalize
+            or panel rebuild, and no `theme_changed` emit.
+            INVARIANT: the later commit writes the same values; applying a
+            no-op step emits nothing.
+            PERF: one document emit per drag step; the tab coalesces to one
+            frame publish; zero widgets created.
+            SEE: tests/test_polish_margin_padding_live_preview.py::
+            test_box_margin_drag_publishes_before_release.
+            """
+            if self._loading:
+                return
+            out = widget.value() or {}
+            if is_box_sides and hasattr(widget, "_fields"):
+                out = {
+                    template.format(base=base, side=side):
+                        (widget._fields[side].value()
+                         if widget._fields[side].value() is not None else 0)
+                    for side in ("top", "right", "bottom", "left")
+                }
+            edits = [(self._joined_path(prefix, (key,)), _length_doc(value))
+                     for key, value in out.items()]
+            if self._document is not None:
+                self._document.preview_many(edits, source=self)
+            else:
+                for path, value in edits:
+                    self._write(path, value)
+
+        live = getattr(widget, "preview", None)
+        if live is not None and hasattr(live, "connect"):
+            live.connect(previewed)
 
     def _reload_sides(self, widget: Any, prefix: Any, spec: dict) -> None:
         """Reload a FourSideField from another container without signalling."""

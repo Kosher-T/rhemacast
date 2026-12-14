@@ -31,6 +31,20 @@ Printed in this section. Every row cites file:line and backing evidence.
 2. **Live values increment the document revision.** What: `document.preview` calls `_set` and `_revision += 1` on every drag step. Where: `ui/widgets/theme_designer/document.py:160-175`. Why intended: the theme dict is the single source of truth for the preview and this is the existing pattern for paint/size drags. Why bug: revision and JSON pane change during a drag that may be cancelled. One-line change that would alter it: write previews to a separate transient store outside `ThemeDocument`. **Left untouched** (would change write/undo architecture).
 3. **Margin accepts px/em; padding is px only; unset sides are stored as 0.** What/where: `property_editor.py:3553-3562`, `:3591-3598`. Why intended: explicit owner decision in commit `c9c30de` and `docs/REFINE_TEXT_BOX.md:80-89`. Why bug: none found. **Left untouched.**
 4. **Release is one revision for all four sides.** Why intended: `docs/REFINE_TEXT_BOX.md:80-89` and `tests/test_refine_box.py::test_link_on_off_edits_and_revision`. **Left untouched.**
+6. **Live revision and commit-emit semantics.** What: during a sides drag each
+   live step increments the document revision once (`preview_many`), and the
+   release write dedupes against the last preview, so `document.changed` may
+   not emit; `_after_edit` still emits `editor.theme_changed` once, which is
+   what the tab flushes and refreshes JSON from. Where:
+   `ui/widgets/theme_designer/document.py:148-200`,
+   `ui/widgets/theme_designer/property_editor.py` sides `changed` handler.
+   Why intended: identical to every `_bind` field today; a two-editor probe
+   shows the second editor also stays stale after an ordinary size drag
+   commit (pre-existing). Why bug: revision counts and other-editor rebind
+   differ from the pre-fix sides behavior. One-line change that would alter
+   it: force a `changed` emit in the sides commit handler when
+   `set_many` returns empty. **Left as the app pattern; test updated with
+   justification (Phase 5).**
 5. **Commit-time RSS growth in the harness.** What: 200 real margin commit cycles grew RSS by about 1.16 GB with constant widget count. Where: observed through document `changed` slots; drag-move path and bare document writes do not grow. Why intended: none established. Why bug: could be an unbounded Qt scene/allocator churn on every commit. One-line change that would alter it: not identified without a profile outside this target. **Left untouched (out of scope, cause not confirmed).**
 
 
@@ -116,7 +130,7 @@ unused until an in-place theme publish arrives.
       failed before change (expected, inventory row 10).
 - [x] Phase 3 baseline measurements
 - [x] Phase 4 root causes
-- [ ] Phase 5 one-change commits
+- [x] Phase 5 one-change commits (in progress: first fix commit)
 - [ ] Phase 6 stress and failure cases
 - [ ] Phase 7 verify like Kosher would
 - [ ] Report

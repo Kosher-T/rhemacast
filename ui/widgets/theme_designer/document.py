@@ -172,12 +172,32 @@ class ThemeDocument(QObject):
         SEE: tests/test_theme_designer_live_preview.py;
         docs/POLISH_margin_padding_live_preview.md (inventory rows 7,8).
         """
-        path = tuple(path)
-        if not path or not self._set(path, value):
-            return False
-        self._revision += 1
-        self.previewed.emit((path,), source)
-        return True
+        return bool(self.preview_many([(path, value)], source=source))
+
+    def preview_many(self, edits: Iterable[tuple[Path, Any]], *,
+                     source=None) -> tuple[tuple, ...]:
+        """WHAT: publish several in-flight values with one `previewed` emit.
+
+        WHY: a linked Box side drag moves four keys; per-key emits would make
+        four revisions and four tab notifications for one pointer step.
+        RULES: only changed paths are published; one revision per non-empty
+        burst; `changed` is never emitted, so validation and save stay put.
+        INVARIANT: applying the same burst twice is a no-op the second time.
+        PERF: one emit per burst; the tab coalesces further to one frame.
+        SEE: tests/test_polish_margin_padding_live_preview.py;
+        docs/POLISH_margin_padding_live_preview.md (inventory rows 7,8,10).
+        """
+        changed: list[tuple] = []
+        for path, value in edits:
+            path = tuple(path)
+            if not path:
+                continue
+            if self._set(path, value):
+                changed.append(path)
+        if changed:
+            self._revision += 1
+            self.previewed.emit(tuple(changed), source)
+        return tuple(changed)
 
     def replace(self, theme: dict, *, source=None) -> None:
         """Replace the whole document (load, import, JSON apply)."""
