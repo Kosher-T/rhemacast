@@ -1,0 +1,57 @@
+
+ORDER font-first  TEXT_AUTOSIZE True  nominal height 150  max_height 300  nominal font 60  min_size 20
+length	font_px	container_height_px	overflow
+5	60.0	150.0	no
+10	60.0	150.0	no
+20	60.0	150.0	no
+40	57.0	150.0	no
+60	41.0	150.0	no
+100	31.0	150.0	no
+150	29.0	150.0	no
+200	25.0	150.0	no
+300	20.0	150.0	no
+400	20.0	168.0	no
+
+ORDER container-first  TEXT_AUTOSIZE True  nominal height 150  max_height 300  nominal font 60  min_size 20
+length	font_px	container_height_px	overflow
+5	60.0	150.0	no
+10	60.0	150.0	no
+20	60.0	150.0	no
+40	60.0	216.0	no
+60	60.0	288.0	no
+100	50.0	300.0	no
+150	41.0	300.0	no
+200	35.0	300.0	no
+300	31.0	300.0	no
+400	25.0	300.0	no
+
+ORDER font-first  TEXT_AUTOSIZE False  nominal height 150  max_height 300  nominal font 60  min_size 20
+length	font_px	container_height_px	overflow
+5	60.0	150.0	no
+10	60.0	150.0	no
+20	60.0	150.0	no
+40	60.0	216.0	no
+60	60.0	288.0	no
+100	60.0	300.0	yes
+150	60.0	300.0	yes
+200	60.0	300.0	yes
+300	60.0	300.0	yes
+400	60.0	300.0	yes
+
+ORDER container-first  TEXT_AUTOSIZE False  nominal height 150  max_height 300  nominal font 60  min_size 20
+length	font_px	container_height_px	overflow
+5	60.0	150.0	no
+10	60.0	150.0	no
+20	60.0	150.0	no
+40	60.0	216.0	no
+60	60.0	288.0	no
+100	60.0	300.0	yes
+150	60.0	300.0	yes
+200	60.0	300.0	yes
+300	60.0	300.0	yes
+400	60.0	300.0	yes
+TIMING font-first: first 16.2 ms, 60 nominal-size edits median 0.0 ms, p95 0.0 ms
+TIMING container-first: first 29.0 ms, 60 nominal-size edits median 0.0 ms, p95 0.0 ms
+SCREENSHOT /home/itorousa/Documents/Code/rhemacast/docs/screenshots/s4a1/font_first_400.png
+SCREENSHOT /home/itorousa/Documents/Code/rhemacast/docs/screenshots/s4a1/container_first_400.png
+ORDER ASSERTS PASS

@@ -1,0 +1,11 @@
+GPUInfo not initialized on GpuInfoUpdate
+peak RSS start KiB 77724
+CHROME first 15.600000000093132 median 0.0 p95 3.1000000000931323 fit 0 paint 0 errs []
+QT model first/median/p95 (0.3141299998787872, 9.937613000147394, 17.81609199997547)
+QT paint first/median/p95 (16.49582299978647, 26.918648999981087, 48.497195999971154)
+QT overlay first/median/p95 (17.579711999587744, 28.02737399997568, 50.28318199993009)
+QT idle paint 0 fit 0
+QT live widgets 1171 qobjects 1739 webengine children 3
+QT RSS delta KiB 444
+QT determinism 50 True {'justify'}
+peak RSS end KiB 347340

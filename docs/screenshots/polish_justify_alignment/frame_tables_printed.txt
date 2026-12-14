@@ -1,0 +1,37 @@
+GPUInfo not initialized on GpuInfoUpdate
+
+justify_60hz fields: frame stored resolved DOM last visible rect overlay
+frame   stored  resolved
+    0  justify   justify justify justify True rect={'height': 102.09375, 'left': 45.375, 'top': 33.40625, 'width': 136.125} overlay={'left': 0.0, 'top': 0.0, 'width': 400.0, 'height': 300.0}
+    1  justify   justify justify justify True rect={'height': 102.09375, 'left': 45.375, 'top': 33.40625, 'width': 136.125} overlay={'left': 0.0, 'top': 0.0, 'width': 400.0, 'height': 300.0}
+    2  justify   justify justify justify True rect={'height': 102.09375, 'left': 45.375, 'top': 33.40625, 'width': 136.125} overlay={'left': 0.0, 'top': 0.0, 'width': 400.0, 'height': 300.0}
+    3  justify   justify justify justify True rect={'height': 102.09375, 'left': 45.375, 'top': 33.40625, 'width': 136.125} overlay={'left': 0.0, 'top': 0.0, 'width': 400.0, 'height': 300.0}
+    4  justify   justify justify justify True rect={'height': 102.09375, 'left': 45.375, 'top': 33.40625, 'width': 136.125} overlay={'left': 0.0, 'top': 0.0, 'width': 400.0, 'height': 300.0}
+    5  justify   justify justify justify True rect={'height': 102.09375, 'left': 45.375, 'top': 33.40625, 'width': 136.125} overlay={'left': 0.0, 'top': 0.0, 'width': 400.0, 'height': 300.0}
+    6  justify   justify justify justify True rect={'height': 102.09375, 'left': 45.375, 'top': 33.40625, 'width': 136.125} overlay={'left': 0.0, 'top': 0.0, 'width': 400.0, 'height': 300.0}
+    7  justify   justify justify justify True rect={'height': 102.09375, 'left': 45.375, 'top': 33.40625, 'width': 136.125} overlay={'left': 0.0, 'top': 0.0, 'width': 400.0, 'height': 300.0}
+    8  justify   justify justify justify True rect={'height': 102.09375, 'left': 45.375, 'top': 33.40625, 'width': 136.125} overlay={'left': 0.0, 'top': 0.0, 'width': 400.0, 'height': 300.0}
+    9  justify   justify justify justify True rect={'height': 102.09375, 'left': 45.375, 'top': 33.40625, 'width': 136.125} overlay={'left': 0.0, 'top': 0.0, 'width': 400.0, 'height': 300.0}
+   30  justify   justify justify justify True rect={'height': 102.09375, 'left': 45.375, 'top': 33.40625, 'width': 136.125} overlay={'left': 0.0, 'top': 0.0, 'width': 400.0, 'height': 300.0}
+STRIP /home/itorousa/Documents/Code/rhemacast/docs/screenshots/polish_justify_alignment/justify_60hz_60hz_strip.png
+PASS stored+rendered justify frame30==frame9
+PASS no flicker in justify fields
+PASS overlay rect stable
+
+justify_30hz fields: frame stored resolved DOM last visible rect overlay
+frame   stored  resolved
+    0  justify   justify justify justify True rect={'height': 102.09375, 'left': 45.375, 'top': 33.40625, 'width': 136.125} overlay={'left': 0.0, 'top': 0.0, 'width': 400.0, 'height': 300.0}
+    1  justify   justify justify justify True rect={'height': 102.09375, 'left': 45.375, 'top': 33.40625, 'width': 136.125} overlay={'left': 0.0, 'top': 0.0, 'width': 400.0, 'height': 300.0}
+    2  justify   justify justify justify True rect={'height': 102.09375, 'left': 45.375, 'top': 33.40625, 'width': 136.125} overlay={'left': 0.0, 'top': 0.0, 'width': 400.0, 'height': 300.0}
+    3  justify   justify justify justify True rect={'height': 102.09375, 'left': 45.375, 'top': 33.40625, 'width': 136.125} overlay={'left': 0.0, 'top': 0.0, 'width': 400.0, 'height': 300.0}
+    4  justify   justify justify justify True rect={'height': 102.09375, 'left': 45.375, 'top': 33.40625, 'width': 136.125} overlay={'left': 0.0, 'top': 0.0, 'width': 400.0, 'height': 300.0}
+    5  justify   justify justify justify True rect={'height': 102.09375, 'left': 45.375, 'top': 33.40625, 'width': 136.125} overlay={'left': 0.0, 'top': 0.0, 'width': 400.0, 'height': 300.0}
+    6  justify   justify justify justify True rect={'height': 102.09375, 'left': 45.375, 'top': 33.40625, 'width': 136.125} overlay={'left': 0.0, 'top': 0.0, 'width': 400.0, 'height': 300.0}
+    7  justify   justify justify justify True rect={'height': 102.09375, 'left': 45.375, 'top': 33.40625, 'width': 136.125} overlay={'left': 0.0, 'top': 0.0, 'width': 400.0, 'height': 300.0}
+    8  justify   justify justify justify True rect={'height': 102.09375, 'left': 45.375, 'top': 33.40625, 'width': 136.125} overlay={'left': 0.0, 'top': 0.0, 'width': 400.0, 'height': 300.0}
+    9  justify   justify justify justify True rect={'height': 102.09375, 'left': 45.375, 'top': 33.40625, 'width': 136.125} overlay={'left': 0.0, 'top': 0.0, 'width': 400.0, 'height': 300.0}
+   30  justify   justify justify justify True rect={'height': 102.09375, 'left': 45.375, 'top': 33.40625, 'width': 136.125} overlay={'left': 0.0, 'top': 0.0, 'width': 400.0, 'height': 300.0}
+STRIP /home/itorousa/Documents/Code/rhemacast/docs/screenshots/polish_justify_alignment/justify_30hz_30hz_strip.png
+PASS stored+rendered justify frame30==frame9
+PASS no flicker in justify fields
+PASS overlay rect stable

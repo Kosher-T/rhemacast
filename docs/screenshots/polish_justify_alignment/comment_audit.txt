@@ -1,0 +1,6 @@
+INTENT NOT CONFIRMED source tags: 0
+KOSHER-DECIDES source tags: 4 (two renderer tags in each byte-identical copy)
+ui/widgets/display_view.py:2326:// KOSHER-DECIDES: 4. keep-ratio at the limit may still overflow; see
+ui/widgets/display_view.py:2444:// KOSHER-DECIDES: 1. Two independent autosize switches; see
+display/display.js:2041:// KOSHER-DECIDES: 4. keep-ratio at the limit may still overflow; see
+display/display.js:2159:// KOSHER-DECIDES: 1. Two independent autosize switches; see

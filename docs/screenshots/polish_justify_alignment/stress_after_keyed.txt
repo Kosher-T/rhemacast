@@ -1,0 +1,11 @@
+GPUInfo not initialized on GpuInfoUpdate
+PASS 100 real events in 1s no exception: elapsed=1.693s error=None
+FAIL 100 real events in 1s: elapsed=1.693s
+PASS rapid equals slow final + rendered: rapid=justify slow=justify rendered=justify expected=justify
+PASS edit while another pending last value: justify
+PASS other edit pending preserves justify last write: left
+PASS selection mid-edit: c1=justify c2=justify
+PASS external revert + reapply: justify
+PASS close reopen 50 no exception; RSS delta KiB 47264 delta only, peak RSS cannot fall
+No document undo stack found; external revert tested. Discrete chip has no drag; edit during drag not applicable. Other-alignment and out-of-scope checks separate.
+peak RSS KiB 400068

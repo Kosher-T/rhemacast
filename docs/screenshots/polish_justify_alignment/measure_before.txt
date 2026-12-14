@@ -1,0 +1,16 @@
+GPUInfo not initialized on GpuInfoUpdate
+peak RSS start KiB 77656
+CHROME first 7.300000000279397 median 0.0 p95 1.2000000001862645 fit 0 paint 0 errs []
+QT model first/median/p95 (29.33363800002553, 138.15847700016093, 158.03348500003267)
+QT paint first/median/p95 (45.79570999976568, 163.6485559997709, 184.836679)
+QT overlay first/median/p95 (47.24434799982191, 165.8563820001291, 186.56598600000507)
+QT idle paint 1 fit 0
+QT live widgets 1171 qobjects 1739 webengine children 3
+Traceback (most recent call last):
+  File "/tmp/opencode/measure_justify.py", line 59, in <module>
+    if __name__=='__main__':print('peak RSS start KiB',resource.getrusage(resource.RUSAGE_SELF).ru_maxrss);chrome();qt();print('peak RSS end KiB',resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
+                                                                                                                    ^^^^
+  File "/tmp/opencode/measure_justify.py", line 51, in qt
+    for i in range(200):QTest.mouseClick(justify if i%2 else left,Qt.MouseButton.LeftButton);pump(1);QTest.mouseClick(left if i%2 else justify,Qt.MouseButton.LeftButton);pump(1)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: wrapped C/C++ object of type _Chip has been deleted
