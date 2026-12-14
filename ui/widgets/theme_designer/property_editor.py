@@ -1544,6 +1544,9 @@ class ThemePropertyEditor(QWidget):
         The page is uniform on purpose (Prompt J): verse has a Verse numbers
         section, `none` hides every style row, and every other type shows the
         same rows. Keeping this in one place means selection never rebuilds.
+        The Verse numbers section is also gated on the container's
+        `show_verse_numbers` switch (absent means on), so its rows only
+        appear when the number itself is shown.
         """
         content_type = str(self._get(
             ("containers", self._container_index, "type"))
@@ -1557,8 +1560,11 @@ class ThemePropertyEditor(QWidget):
                 continue
             widget.setVisible(not is_none)
         if self._text_verse_section is not None:
+            verse_on = self._get(
+                ("containers", self._container_index, "show_verse_numbers"))
             self._text_verse_section.setVisible(
-                not is_none and content_type == "verse")
+                not is_none and content_type == "verse"
+                and (True if verse_on is None else bool(verse_on)))
         self._refresh_autosize(("containers", self._container_index,
                                 "blocks", "text"))
 
