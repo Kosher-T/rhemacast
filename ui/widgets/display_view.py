@@ -4541,6 +4541,8 @@ function convertOutlineScope(el, width, color) {
         }
         const style = _ocSnapshot(node);
         const text = node.nodeValue || "";
+        const inVerseNum = !!(node.parentElement && node.parentElement.closest
+            && node.parentElement.closest(".verse-num"));
         const range = document.createRange();
         for (let i = 0; i < text.length; i++) {
             range.setStart(node, i);
@@ -4550,15 +4552,24 @@ function convertOutlineScope(el, width, color) {
                 const r = range.getBoundingClientRect();
                 if (r && (r.width > 0 || r.height > 0)) rect = r;
             } catch (e) { /* detached mid-rebuild: treat as collapsed */ }
-            chars.push({ ch: text[i], style: style, rect: rect });
+            chars.push({ ch: text[i], style: style, rect: rect,
+                         num: inVerseNum });
         }
     }
     if (exotic || !chars.length) return false;
     // Group chars into rendered lines (1px tolerance for subpixel jitter).
+    // INTENDED: the verse number is folded into the first line, matching
+    // _splitLines and docs/theme_file_reference.md. Its raised 0.6em box has a
+    // different top, so grouping by top alone used to give it its own SVG line
+    // and push the verse down by one full line.
+    // INVARIANT: no character is dropped; with no text line the number stays.
+    // SEE: tests/test_polish_verse_num_outline.py.
     const lines = [];
+    const verseNumChars = [];
     let line = null;
     for (const c of chars) {
         if (c.br) { line = null; continue; }
+        if (c.num) { verseNumChars.push(c); continue; }
         if (c.rect && (!line || Math.abs(line.top - c.rect.top) > 1)) {
             line = { top: c.rect.top, bottom: c.rect.bottom, chars: [] };
             lines.push(line);
@@ -4572,6 +4583,13 @@ function convertOutlineScope(el, width, color) {
             line.bottom = Math.max(line.bottom, c.rect.bottom);
         }
         line.chars.push(c);
+    }
+    if (verseNumChars.length) {
+        if (lines.length) {
+            lines[0].chars = verseNumChars.concat(lines[0].chars);
+        } else {
+            lines.push({ top: 0, bottom: 0, chars: verseNumChars });
+        }
     }
     // Whitespace-only lines are collapsed gaps: no ink, no SVG.
     const ink = lines.filter((l) => l.chars.some((c) => c.rect && /\S/.test(c.ch || "")));
