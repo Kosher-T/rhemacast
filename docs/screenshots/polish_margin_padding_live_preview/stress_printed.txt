@@ -1,0 +1,9 @@
+PASS 100 real edits in 1s: elapsed=0.142s
+PASS 100 real edits no exception; final margin_top= 0
+PASS rapid equals slow final: rapid=10 slow=10
+PASS pending edit published before release: 13
+PASS external revert during drag no exception; final= 12
+PASS extreme max clamps 200: 200
+PASS extreme min clamps 0: 0
+PASS close/reopen editor 50 no exception err=None
+PASS peak RSS KiB 163908

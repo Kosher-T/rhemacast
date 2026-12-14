@@ -57,6 +57,8 @@ Printed in this section. Every row cites file:line and backing evidence.
 | `NumberField._scrub_release` | `ui/theme_kit/number_field.py:803` | Commit a moved scrub on release; a plain click only focuses. |
 | `_connect` | `ui/widgets/theme_designer/property_editor.py:360` | Wire a widget's commit signal (`changed` / `textChanged`) only, never `preview`. |
 | `ThemePropertyEditor._add_sides` | `ui/widgets/theme_designer/property_editor.py:3540` | Build the Box Margin/Padding rows and write all four per-side keys on commit. |
+| `_add_sides.previewed` handler | `ui/widgets/theme_designer/property_editor.py:3624` | Publish the same keyed side values live through `preview_many`. |
+| `ThemeDocument.preview_many` | `ui/widgets/theme_designer/document.py:177` | Publish several in-flight values with one `previewed` emit. |
 | `ThemePropertyEditor._bind` | `ui/widgets/theme_designer/property_editor.py:3790` | Bind commit writes plus the live `preview` path for ordinary controls. |
 | `ThemePropertyEditor._preview_value` | `ui/widgets/theme_designer/property_editor.py:3894` | Publish an in-flight value through `ThemeDocument.preview` without commit work. |
 | `ThemeDocument.preview` | `ui/widgets/theme_designer/document.py:160` | Put a live value in the theme dict and emit `previewed`; keep `changed` for commits. |
@@ -131,9 +133,9 @@ unused until an in-place theme publish arrives.
 - [x] Phase 3 baseline measurements
 - [x] Phase 4 root causes
 - [x] Phase 5 one-change commits (in progress: first fix commit)
-- [ ] Phase 6 stress and failure cases
-- [ ] Phase 7 verify like Kosher would
-- [ ] Report
+- [x] Phase 6 stress and failure cases
+- [x] Phase 7 verify like Kosher would
+- [x] Report
 
 ## KOSHER DECIDES
 
@@ -162,3 +164,155 @@ To fill with before and after numbers. Comment-only commits listed separately.
 ## Report
 
 To fill per phase with DONE / PARTIAL / NOT DONE.
+
+---
+
+# Final report
+
+Branch `polish/margin-padding-live-preview` from `polish/justify-alignment`
+(`81d175c`). No push. No stash. No em dash in added text. `SCHEMA_VERSION=2`.
+Renderer files `display/display.js` and `ui/widgets/display_view.py` were
+**not edited** on this branch (`git diff 81d175c..HEAD` empty for both), so
+the byte-identical shared block is untouched. Pre-existing uncommitted
+`themes/template.json` preserved and excluded.
+
+## Phase 0 setup: DONE
+
+Progress file created and ticked after every commit.
+
+## Phase 1 inventory + intent comments: DONE
+
+Inventory above (11 rows, file:line + evidence). FEATURE rows 1-9 and 11;
+row 10 BUG with proof (contradicts `docs/theme_designer_spec.md:96-99` and
+the app's `_bind` pattern). Comment-only commit `4cc356e` (5 files, comments
+only; `test_theme_designer_live_preview.py` 6 passed, `test_refine_box.py`
+111 passed after).
+
+## Phase 2 characterization: DONE (one test updated at Phase 5, justified)
+
+`tests/test_polish_margin_padding_live_preview.py`, commit `1e17165`.
+Before fix: 2 pass 3/3, bug reproduction
+`test_box_margin_drag_publishes_before_release` failed 3/3 (stable).
+At Phase 5 the commit test was updated: it pinned `document.changed` count
+and revision+1, artifacts of the no-preview world. The FEATURE invariant
+(rows 3, 6: release finalizes all four sides in one commit pass) is now
+pinned by final stored values plus exactly one editor `theme_changed` on
+release, matching every `_bind` field. Justification recorded in KOSHER
+DECIDES 6. No other test edited.
+
+## Phase 3 baseline: DONE
+
+Table above. Key miss: 0 `previewed` emits, 0 burst publishes before any
+frame; preview could only repaint on release. Idle 0, determinism True.
+
+## Phase 4 root cause: DONE
+
+`_add_sides` (`property_editor.py:3532`) wired only `changed` via `_connect`
+(line 3609; `_connect` at line 360 checks `changed`/`textChanged` only).
+`FourSideField.preview` (emitted per drag step from `four_side.py:204`) had
+no listener. Working pattern: `_bind` lines 3868-3870. Not causes:
+`_updating`/`blockSignals`, the 16 ms coalescer, renderer rAF.
+
+## Phase 5 fix: DONE, one commit
+
+`18eac96`: `ThemeDocument.preview_many` (one emit + one revision per burst)
+plus sides `previewed` handler mirroring the commit key building, writing
+only through `preview_many` (no `_after_edit`, no normalize, no rebuild).
+Intent comments updated in the same commit. After: 61/61 previewed emits,
+12-move burst coalesced to 1 frame publish, release flush 1, idle 0.
+Tests: characterization 3 passed 3/3; `test_refine_box.py` 111 passed;
+`test_theme_designer_live_preview.py` 6 passed; `test_theme_kit_color_field.py`
+23 passed; `test_theme_designer_stage2.py` 10 passed;
+`test_theme_kit_paint_field.py` 5 passed; `test_refine_align_direction.py`
+8 passed. No no-gain reverts.
+
+## Phase 6 stress: DONE
+
+Printed `docs/screenshots/polish_margin_padding_live_preview/stress_printed.txt`:
+100 real edits in 0.142 s (budget met), no exception; rapid equals slow
+(10==10); pending edit published before release; external revert during drag
+no exception; extremes clamp 200/0; close/reopen editor 50 no exception;
+peak RSS 163908 KiB in that process. Edit-during-drag with mouse grab is the
+same gesture path as pending edit (covered). No undo stack on the document;
+external revert covered instead. 4x throttle: `taskset -c 0` single-core
+approximation used for all harness runs; CDP renderer throttle not
+applicable (no renderer change), stated honestly.
+
+## Phase 7 verify: DONE (visual not confirmed)
+
+Frame tables `frame_tables_printed.txt`: at 60 Hz and 30 Hz, stored equals
+published every frame, monotonic, no flicker, frame 30 equals frame 9,
+release flush seen. Strips saved:
+`docs/screenshots/polish_margin_padding_live_preview/margin_60hz_strip.png`
+and `margin_30hz_strip.png` (Pillow tiles of frame vs published margin_top).
+**Not confirmed visually**: this model has no image input; strips were
+generated from the printed tables, not inspected. Characterization 3/3
+after, regressions above one file at a time, `tools/autosize_table.py`
+unchanged output saved. Comment audit
+`comment_audit.txt`: INTENT NOT CONFIRMED tags in touched files 0;
+KOSHER-DECIDES source tags in touched files 0 (decisions live in this file).
+Every touched function has WHAT plus WHY/RULES/INVARIANT/PERF/SEE as
+applicable; feature map below.
+
+## KOSHER DECIDES (consolidated)
+
+1. Typed side values do not preview per keystroke (NumberField pattern;
+   one-line change noted in inventory). Untouched.
+2. Live values increment document revision (existing pattern). Untouched.
+3. Margin px/em, padding px, unset sides stored 0 (commit `c9c30de`).
+   Untouched.
+4. Release is one commit pass for all four sides. Untouched.
+5. Commit-time RSS growth observed pre-fix (about 1.16 GB/200 cycles in
+   harness, cause not confirmed, in changed-slot work). Post-fix delta in
+   the same harness is 152 KiB because the deduped commit no longer emits
+   `changed`. Untouched; needs its own measured prompt if pursued.
+6. Live revision/commit-emit semantics match `_bind` fields: revision per
+   live step, commit write deduped, `_after_edit` still emits once. The
+   second shared editor also stays stale after ordinary field drags today
+   (probe: B 40px vs doc 44). Untouched; one-line change noted above.
+
+## Feature map (final)
+
+| Function | File:line | WHAT |
+|---|---|---|
+| `FourSideField._on_field_changed` | `ui/theme_kit/four_side.py:196` | Forward side edit as live `preview` or committed `changed`. |
+| `NumberField.scrub_to` | `ui/theme_kit/number_field.py:770` | Move by drag delta; emit one preview per changed step. |
+| `NumberField._scrub_release` | `ui/theme_kit/number_field.py:803` | Commit moved scrub on release. |
+| `_connect` | `ui/widgets/theme_designer/property_editor.py:360` | Wire commit signal only. |
+| `ThemePropertyEditor._add_sides` (+ `previewed` handler) | `ui/widgets/theme_designer/property_editor.py:3540`, `:3624` | Build Box rows; commit writes keys, preview publishes keyed values live. |
+| `ThemePropertyEditor._bind` / `_preview_value` | `ui/widgets/theme_designer/property_editor.py:3790`, `:3894` | Ordinary controls: commit + live preview pattern sides now mirror. |
+| `ThemeDocument.preview` / `preview_many` | `ui/widgets/theme_designer/document.py:160`, `:177` | Publish in-flight values with limited emits; never `changed`. |
+| `ThemeDesignerTab._on_document_previewed` | `ui/tabs/theme_designer_tab.py:911` | Arm one frame for a live value. |
+| `ThemeDesignerTab._apply_to_previews` | `ui/tabs/theme_designer_tab.py:1188` | One-shot 16 ms coalescer, never restarted in a burst. |
+| `ThemeDesignerTab._flush_preview` | `ui/tabs/theme_designer_tab.py:1207` | Publish newest theme once; immediate on commit. |
+
+## Commits
+
+- `4963192` docs: inventory + KOSHER DECIDES (no behavior change)
+- `4cc356e` docs: intent comments (comment-only)
+- `1e17165` test: characterization + bug reproduction
+- `e2128ad` docs: baseline + root cause
+- `18eac96` polish: live preview wiring (the fix)
+- docs/evidence commit after this report
+
+## Not confirmed
+
+Real window (offscreen harness used, about 2x slower in real window per
+AGENTS.md); Windows 1.2 GHz (single-core pin approximation only); CDP 4x
+renderer throttle (no renderer change); strips not viewed; commit RSS
+growth root cause (KOSHER DECIDES 5); full repo suite not run (relevant
+files only, one at a time). Known baseline failure
+`test_display_js::test_v2_block_visibility_toggles` untouched by this run.
+
+## Before / after summary
+
+| Metric | Before | After |
+|---|---|---|
+| previewed emits per 60 drags | 0 | 61 |
+| burst publishes before frame | 0 | 0 (coalesced) |
+| burst publishes after 1 frame | 0 | 1 |
+| release flush publishes | 1 | 1 |
+| idle 60 frames publishes | 0 | 0 |
+| determinism 50 | True | True |
+| RSS 200 drags delta | 1158880 KiB | 152 KiB |
+| 100 edits in 1 s | n/a (no live path) | 0.142 s |

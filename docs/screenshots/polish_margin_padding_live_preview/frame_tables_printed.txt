@@ -1,0 +1,27 @@
+--- 60 Hz (frame 16 ms) --- frame stored published flush
+(0, 0, None, None)
+(1, 1, 1, False)
+(2, 2, 2, False)
+(3, 3, 3, False)
+(4, 4, 4, False)
+(5, 5, 5, False)
+(6, 6, 6, False)
+(7, 7, 7, False)
+(8, 8, 8, False)
+(9, 9, 9, False)
+(30, 9, 9, True)
+CHECKS 60Hz monotonic=True frame30_equals_frame9=True published_final=9 stored_final=9 flush_on_release_seen=True
+--- 30 Hz (frame 33 ms) --- frame stored published flush
+(0, 0, None, None)
+(1, 1, 1, False)
+(2, 2, 2, False)
+(3, 3, 3, False)
+(4, 4, 4, False)
+(5, 5, 5, False)
+(6, 6, 6, False)
+(7, 7, 7, False)
+(8, 8, 8, False)
+(9, 9, 9, False)
+(30, 9, 9, True)
+CHECKS 30Hz monotonic=True frame30_equals_frame9=True published_final=9 stored_final=9 flush_on_release_seen=True
+FRAME_PROTOCOL PASS
