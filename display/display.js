@@ -4501,6 +4501,9 @@ function convertOutlineScope(el, width, color) {
                         ts.setAttribute("font-family", m.style.family);
                         ts.setAttribute("font-weight", m.style.weight);
                         ts.setAttribute("font-style", m.style.fontStyle);
+                        // Per-run size: the verse number is 0.6em, and the
+                        // line-level default would shrink every other word.
+                        ts.setAttribute("font-size", String(m.style.size));
                         ts.textContent = k.text;
                         if (layer === 0) {
                             ts.setAttribute("fill", "none");

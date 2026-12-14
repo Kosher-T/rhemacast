@@ -70,7 +70,8 @@ def _theme(text_outline="3px #000000"):
                 "width": 700, "height": 500,
                 "blocks": {"text": {"text_align": "justify",
                                     "text_outline": text_outline,
-                                    "autosize": False, "size": "22px"},
+                                    "autosize": False, "size": "22px",
+                                    "verse_num": {"size": "0.6em"}},
                            "body": {}}}]}
 
 
@@ -118,3 +119,24 @@ def test_first_line_words_do_not_overlap():
     assert len(first) > 3, first
     for prev, nxt in zip(first, first[1:]):
         assert prev["x"] + prev["width"] <= nxt["x"] + 1, (prev, nxt)
+
+
+def test_first_line_words_keep_the_block_font_size():
+    """Inventory BUG: the 0.6em verse number must not shrink the whole line.
+
+    The SVG <text> took its font-size from the first run, which is the verse
+    number. Every tspan now carries its own run size.
+    """
+    data = _render("Mark 1:8")
+    first = data["words"][0]
+    others = [w for svg in data["words"][1:] for w in svg]
+    assert first and others, data["words"]
+    text_words = [w for w in first if w["w"] != "8"]
+    assert text_words, first
+    sizes = {round(float(w["fs"]), 1) for w in text_words}
+    other_sizes = {round(float(w["fs"]), 1) for w in others}
+    assert len(sizes) == 1, sizes
+    assert sizes == other_sizes, (sizes, other_sizes)
+    # The number keeps its smaller size.
+    num = next(w for w in first if w["w"] == "8")
+    assert float(num["fs"]) < min(sizes), (num, sizes)
