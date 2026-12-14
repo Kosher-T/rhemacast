@@ -364,8 +364,9 @@ commit; no test weakened. Regression one file at a time:
   it uses real Chrome with a 12 s budget and checks autosize dimensions,
   which the justify `text-align-last` change does not affect. Classified as a
   full-suite resource/timing flake, not a justify regression. A clean `-x`
-  full rerun was started and its final result is **not confirmed** at report
-  time. No `test_refine_box.py` source was edited by this run.
+  clean `-x` full rerun later passed **111 passed in 142.50 s**, confirming
+  the single `F` was a one-off flake. No `test_refine_box.py` source was
+  edited by this run.
 - `test_refine_decoration.py`, `test_s12b_one_pipeline.py`, `test_s7c`, `test_s4a`,
   `test_s6`, `test_s7a`, `test_s9`, `test_s10`: earlier relevant regressions
   on current `refine-text-box`; no justify-specific rerun all. Explicitly
