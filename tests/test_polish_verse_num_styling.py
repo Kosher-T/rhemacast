@@ -80,3 +80,45 @@ def test_section_hidden_for_non_verse_container(qapp):
     editor = _make(_container("c1", 0, kind="translation", verse_on=True))
     assert not _section(editor).isVisible()
     editor.close()
+
+
+def _bound(editor, leaf):
+    for widget, spec, path in editor._bound_widgets:
+        p = tuple(path)
+        if p[-1] == leaf and "verse_num" in p:
+            return widget, tuple(p)
+    raise AssertionError(leaf)
+
+
+def test_verse_num_styling_rows_are_bound_to_the_schema_paths(qapp):
+    """Inventory 1+4: every supported sub-style has one bound row."""
+    editor = _make(_container("c1", 0))
+    prefix = ("containers", 0, "blocks", "text", "verse_num")
+    for leaf in ("mode", "font_family", "size", "weight", "opacity", "color",
+                 "line_height", "vertical_align", "margin_right"):
+        _widget, path = _bound(editor, leaf)
+        assert path == prefix + (leaf,), path
+    editor.close()
+
+
+def test_line_height_edit_writes_verse_num_line_height(qapp):
+    """Inventory 4: the new Line height row writes the stored path."""
+    editor = _make(_container("c1", 0))
+    widget, path = _bound(editor, "line_height")
+    QTest.mouseDClick(widget._edit, Qt.MouseButton.LeftButton)
+    QTest.keyClick(widget._edit, Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
+    QTest.keyClicks(widget._edit, "1.5")
+    QTest.keyClick(widget._edit, Qt.Key.Key_Return)
+    qapp.processEvents()
+    assert editor._document.get(path) == 1.5
+    editor.close()
+
+
+def test_font_inherit_is_stored_verbatim(qapp):
+    """Inventory 4: Inherit is a real value, not an expanded font stack."""
+    editor = _make(_container("c1", 0))
+    widget, path = _bound(editor, "font_family")
+    widget.set_value("inherit", emit=True)
+    qapp.processEvents()
+    assert editor._document.get(path) == "inherit"
+    editor.close()

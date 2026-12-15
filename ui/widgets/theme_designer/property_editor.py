@@ -399,6 +399,8 @@ CANVAS_SPECS = [
 VERSE_NUM_SPECS = [
     {"path": ("verse_num", "mode"), "label": "Mode", "kind": "enum",
      "options": schema.VERSE_MODES},
+    {"path": ("verse_num", "font_family"), "label": "Font",
+     "kind": "font_family"},
     {"path": ("verse_num", "size"), "label": "Size", "kind": "length",
      "units": ["px", "em"]},
     {"path": ("verse_num", "weight"), "label": "Weight", "kind": "int",
@@ -406,6 +408,8 @@ VERSE_NUM_SPECS = [
     {"path": ("verse_num", "opacity"), "label": "Opacity",
      "kind": "opacity"},
     {"path": ("verse_num", "color"), "label": "Color", "kind": "color"},
+    {"path": ("verse_num", "line_height"), "label": "Line height",
+     "kind": "float", "step": 0.05},
     {"path": ("verse_num", "vertical_align"), "label": "V align",
      "kind": "enum", "options": schema.VERTICAL_ALIGNS},
     {"path": ("verse_num", "margin_right"), "label": "Margin right",
@@ -1652,13 +1656,20 @@ class ThemePropertyEditor(QWidget):
         return widget
 
     def _set_font_value(self, widget: QWidget, initial: str) -> None:
-        """Select first family; add '(not installed)' extra; never rewrite."""
+        """Select first family; add '(not installed)' extra; never rewrite.
+
+        INTENDED: `inherit` is a real stored value for sub-styles such as the
+        verse number, so it gets a plain Inherit choice instead of the
+        '(not installed)' label. Other families keep the existing behavior.
+        """
         first, tail = _font_stack_parts(initial)
         widget._font_tail = tail  # fallback tail preserved on pick
         widget._font_original = initial
         installed = _installed_families()
         options = []
-        if first and first not in installed:
+        if str(first or "").strip().lower() == "inherit":
+            options.append(ChoiceOption("inherit", "Inherit"))
+        elif first and first not in installed:
             options.append(ChoiceOption(first, first + " (not installed)"))
         options.extend(ChoiceOption(fam, fam) for fam in installed)
         widget.set_options(options, value=first or None, emit=False)
@@ -3986,7 +3997,12 @@ class ThemePropertyEditor(QWidget):
         if kind == "outline":
             return widget.value()
         if kind == "font_family":
-            return _build_font_stack(_widget_value(widget),
+            family = _widget_value(widget)
+            # INTENDED: `inherit` is stored verbatim for sub-styles such as
+            # the verse number; a stack would change its meaning.
+            if str(family or "").strip().lower() == "inherit":
+                return "inherit"
+            return _build_font_stack(family,
                                      getattr(widget, "_font_tail", ""))
         value = _widget_value(widget)
         if value is None or str(value).strip() == "":

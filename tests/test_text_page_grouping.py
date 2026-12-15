@@ -36,9 +36,11 @@ EXPECTED_ROWS = frozenset({
     ("text", "padding"), ("text", "padding_top"), ("text", "padding_right"),
     ("text", "padding_bottom"), ("text", "padding_left"),
     # VERSE NUMBERS (blocks.text.verse_num.*)
-    ("text", "verse_num.mode"), ("text", "verse_num.size"),
+    ("text", "verse_num.mode"), ("text", "verse_num.font_family"),
+    ("text", "verse_num.size"),
     ("text", "verse_num.weight"), ("text", "verse_num.opacity"),
-    ("text", "verse_num.color"), ("text", "verse_num.vertical_align"),
+    ("text", "verse_num.color"), ("text", "verse_num.line_height"),
+    ("text", "verse_num.vertical_align"),
     ("text", "verse_num.margin_right"),
     # LAYOUT (blocks.body.*)
     ("body", "valign"), ("body", "gap"),
