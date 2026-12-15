@@ -267,3 +267,10 @@ Prompt polish-justify-narrow-width, block outline conversion fidelity fix; one-t
 | 2026-12-14 | `convertOutlineScope` on a fresh clone of an outlined justified verse, 59 samples x 3 runs | before `81d175c`, after `777946d`; Chrome harness `taskset -c 0` | `performance.now` around the conversion; median / p95 per run | median 2.7 / 2.6 / 3.1; p95 4.5 / 5.0 / 5.3 | median 2.5 / 2.6 / 2.7; p95 3.6 / 4.1 / 3.6 | pending |
 
 Correctness context: before the fix the outlined SVG lines were 693.6 to 823.2 px wide against a 827.4 px content width; after, each line matches the HTML layout within 0.6 px for left, center, right and justify. No per-frame work added.
+
+Prompt fix-nominal-geometry (move commits write position only), offscreen pytest harness on a bare `ThemeDocument`; correctness fix, pending owner acceptance:
+
+| Date | Action | Build / commit | Method | Before (ms) | After (ms) | Accepted by owner |
+|---|---|---|---|---|---|---|
+| 2026-12-15 | `ThemeDocument.move_container` 200x, alternating +1/-1 px | `fix/nominal-geometry` `ea3ca06` + timing test | offscreen pytest, bare document (no UI listeners), `time.perf_counter`; `tests/test_nominal_geometry.py::test_the_move_commit_stays_under_a_generous_budget` | not measured (the old path was `set_container_rect`, same single `changed` emit; no optimization claim) | 43.36 total, 0.22 per commit; budget 1000 | pending |
+| 2026-12-15 | Idle 60 frames at 60 Hz, real Theme Designer + QtWebEngine, 6 scenarios | `fix/nominal-geometry` `ea3ca06` | `_rcPaintSerial` and `ContainerWorkspace._overlay_update_count` deltas over 60 frames | not measured | paint 0, overlay 0 in all 6 scenarios | pending |

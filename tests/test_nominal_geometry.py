@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import os
 import random
+import time
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -338,6 +339,24 @@ def test_the_grown_frame_still_renders_at_the_grown_size(qapp):
     box = _box(workspace, "a")
     assert (box.width, box.height) == (600.0, 400.0)
     workspace.close()
+
+
+def test_the_move_commit_stays_under_a_generous_budget(qapp):
+    """200 position-only commits on a bare document: no UI listeners.
+
+    Budget 1000 ms is generous (measured well under 100 ms); it only catches
+    a regression that makes one move commit expensive.
+    """
+    document = ThemeDocument(
+        _theme([_container("a", _pin(300, 300))]))
+    started = time.perf_counter()
+    for index in range(200):
+        document.move_container("a", 1 if index % 2 == 0 else -1, 0)
+    elapsed = (time.perf_counter() - started) * 1000
+    print(f"\nmove commit 200x: {elapsed:.2f} ms")
+    assert elapsed < 1000, elapsed
+    container = document.container("a")
+    assert (container["width"], container["height"]) == (400, 200)
 
 
 # ─── the document-level guard ──────────────────────────────────────────────

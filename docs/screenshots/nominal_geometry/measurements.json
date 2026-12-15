@@ -1,0 +1,898 @@
+{
+  "agent_viewed": false,
+  "checks": [
+    {
+      "name": "one_autosize_off",
+      "shape": "one",
+      "kind": "autosize_off",
+      "autosize": false,
+      "text_autosize": true,
+      "margin": 10,
+      "max_size": null,
+      "before": {
+        "stored": [
+          600.0,
+          300.0
+        ],
+        "painted": [
+          170.0,
+          150.0,
+          580.0,
+          280.0
+        ],
+        "frame": {
+          "box": [
+            580.0,
+            280.0
+          ],
+          "expected": [
+            32.32,
+            28.52,
+            142.58,
+            81.74
+          ],
+          "measured": [
+            32,
+            28,
+            111,
+            54
+          ],
+          "edge_delta": [
+            -0.32,
+            -0.52,
+            0.42,
+            0.26
+          ],
+          "nominal_edge_delta": [
+            -0.32,
+            -0.52,
+            -3.38,
+            -3.55
+          ],
+          "ok": true
+        },
+        "text": [
+          47,
+          53,
+          91,
+          7
+        ],
+        "fields": {
+          "width": "600",
+          "height": "300"
+        },
+        "serial": 0,
+        "overlay_updates": 1
+      },
+      "after": {
+        "stored": [
+          600.0,
+          300.0
+        ],
+        "painted": [
+          212.08,
+          244.68,
+          580.0,
+          280.0
+        ],
+        "frame": {
+          "box": [
+            580.0,
+            280.0
+          ],
+          "expected": [
+            40.32,
+            46.51,
+            150.58,
+            99.74
+          ],
+          "measured": [
+            40,
+            46,
+            111,
+            54
+          ],
+          "edge_delta": [
+            -0.32,
+            -0.51,
+            0.42,
+            0.26
+          ],
+          "nominal_edge_delta": [
+            -0.32,
+            -0.51,
+            -3.38,
+            -3.55
+          ],
+          "ok": true
+        },
+        "text": [
+          55,
+          71,
+          91,
+          7
+        ],
+        "fields": {
+          "width": "600",
+          "height": "300"
+        },
+        "serial": 10,
+        "overlay_updates": 11
+      },
+      "stored_unchanged": true,
+      "frame_size_unchanged": true,
+      "frame_ok_before": true,
+      "frame_ok_after": true,
+      "fields_unchanged": true,
+      "text_delta": [
+        8,
+        18
+      ],
+      "drag_sum": [
+        8,
+        18
+      ],
+      "text_moved_by_drag": true,
+      "panel_png": "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/nominal_geometry/one_autosize_off_panel.png",
+      "strips": [
+        "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/nominal_geometry/one_autosize_off_start_60hz_strip.png",
+        "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/nominal_geometry/one_autosize_off_end_60hz_strip.png",
+        "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/nominal_geometry/one_autosize_off_start_30hz_strip.png",
+        "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/nominal_geometry/one_autosize_off_end_30hz_strip.png"
+      ],
+      "strip_no_flicker": true,
+      "idle": {
+        "paint_delta": 0,
+        "overlay_delta": 0
+      },
+      "idle_clean": true,
+      "ok": true
+    },
+    {
+      "name": "one_autosize_on",
+      "shape": "one",
+      "kind": "autosize_on",
+      "autosize": true,
+      "text_autosize": false,
+      "margin": 0,
+      "max_size": [
+        1000,
+        700
+      ],
+      "before": {
+        "stored": [
+          600.0,
+          300.0
+        ],
+        "painted": [
+          160.0,
+          140.0,
+          662.0,
+          672.0
+        ],
+        "frame": {
+          "box": [
+            662.0,
+            672.0
+          ],
+          "expected": [
+            30.42,
+            26.61,
+            156.27,
+            154.36
+          ],
+          "measured": [
+            30,
+            26,
+            127,
+            129
+          ],
+          "edge_delta": [
+            -0.42,
+            -0.61,
+            0.73,
+            0.64
+          ],
+          "nominal_edge_delta": [
+            -0.42,
+            -0.61,
+            12.52,
+            71.35
+          ],
+          "ok": true
+        },
+        "text": [
+          33,
+          30,
+          123,
+          122
+        ],
+        "fields": {
+          "width": "600",
+          "height": "300"
+        },
+        "serial": 0,
+        "overlay_updates": 1
+      },
+      "after": {
+        "stored": [
+          600.0,
+          300.0
+        ],
+        "painted": [
+          202.08,
+          234.68,
+          662.0,
+          672.0
+        ],
+        "frame": {
+          "box": [
+            662.0,
+            672.0
+          ],
+          "expected": [
+            38.42,
+            44.61,
+            164.27,
+            172.36
+          ],
+          "measured": [
+            38,
+            44,
+            127,
+            129
+          ],
+          "edge_delta": [
+            -0.42,
+            -0.61,
+            0.73,
+            0.64
+          ],
+          "nominal_edge_delta": [
+            -0.42,
+            -0.61,
+            12.52,
+            71.36
+          ],
+          "ok": true
+        },
+        "text": [
+          41,
+          48,
+          123,
+          122
+        ],
+        "fields": {
+          "width": "600",
+          "height": "300"
+        },
+        "serial": 10,
+        "overlay_updates": 11
+      },
+      "stored_unchanged": true,
+      "frame_size_unchanged": true,
+      "frame_ok_before": true,
+      "frame_ok_after": true,
+      "fields_unchanged": true,
+      "text_delta": [
+        8,
+        18
+      ],
+      "drag_sum": [
+        8,
+        18
+      ],
+      "text_moved_by_drag": true,
+      "panel_png": "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/nominal_geometry/one_autosize_on_panel.png",
+      "strips": [
+        "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/nominal_geometry/one_autosize_on_start_60hz_strip.png",
+        "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/nominal_geometry/one_autosize_on_end_60hz_strip.png",
+        "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/nominal_geometry/one_autosize_on_start_30hz_strip.png",
+        "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/nominal_geometry/one_autosize_on_end_30hz_strip.png"
+      ],
+      "strip_no_flicker": true,
+      "idle": {
+        "paint_delta": 0,
+        "overlay_delta": 0
+      },
+      "idle_clean": true,
+      "ok": true
+    },
+    {
+      "name": "two_autosize_off",
+      "shape": "two",
+      "kind": "autosize_off",
+      "autosize": false,
+      "text_autosize": true,
+      "margin": 10,
+      "max_size": null,
+      "before": {
+        "stored": [
+          600.0,
+          300.0
+        ],
+        "painted": [
+          170.0,
+          150.0,
+          580.0,
+          280.0
+        ],
+        "frame": {
+          "box": [
+            580.0,
+            280.0
+          ],
+          "expected": [
+            32.32,
+            28.52,
+            142.58,
+            81.74
+          ],
+          "measured": [
+            32,
+            28,
+            111,
+            54
+          ],
+          "edge_delta": [
+            -0.32,
+            -0.52,
+            0.42,
+            0.26
+          ],
+          "nominal_edge_delta": [
+            -0.32,
+            -0.52,
+            -3.38,
+            -3.55
+          ],
+          "ok": true
+        },
+        "text": [
+          47,
+          53,
+          91,
+          7
+        ],
+        "fields": {
+          "width": "600",
+          "height": "300"
+        },
+        "serial": 0,
+        "overlay_updates": 1
+      },
+      "after": {
+        "stored": [
+          600.0,
+          300.0
+        ],
+        "painted": [
+          212.08,
+          244.68,
+          580.0,
+          280.0
+        ],
+        "frame": {
+          "box": [
+            580.0,
+            280.0
+          ],
+          "expected": [
+            40.32,
+            46.51,
+            150.58,
+            99.74
+          ],
+          "measured": [
+            40,
+            46,
+            111,
+            54
+          ],
+          "edge_delta": [
+            -0.32,
+            -0.51,
+            0.42,
+            0.26
+          ],
+          "nominal_edge_delta": [
+            -0.32,
+            -0.51,
+            -3.38,
+            -3.55
+          ],
+          "ok": true
+        },
+        "text": [
+          55,
+          71,
+          91,
+          7
+        ],
+        "fields": {
+          "width": "600",
+          "height": "300"
+        },
+        "serial": 10,
+        "overlay_updates": 11
+      },
+      "stored_unchanged": true,
+      "frame_size_unchanged": true,
+      "frame_ok_before": true,
+      "frame_ok_after": true,
+      "fields_unchanged": true,
+      "text_delta": [
+        8,
+        18
+      ],
+      "drag_sum": [
+        8,
+        18
+      ],
+      "text_moved_by_drag": true,
+      "panel_png": "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/nominal_geometry/two_autosize_off_panel.png",
+      "strips": [
+        "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/nominal_geometry/two_autosize_off_start_60hz_strip.png",
+        "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/nominal_geometry/two_autosize_off_end_60hz_strip.png",
+        "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/nominal_geometry/two_autosize_off_start_30hz_strip.png",
+        "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/nominal_geometry/two_autosize_off_end_30hz_strip.png"
+      ],
+      "strip_no_flicker": true,
+      "idle": {
+        "paint_delta": 0,
+        "overlay_delta": 0
+      },
+      "idle_clean": true,
+      "ok": true
+    },
+    {
+      "name": "two_autosize_on",
+      "shape": "two",
+      "kind": "autosize_on",
+      "autosize": true,
+      "text_autosize": false,
+      "margin": 0,
+      "max_size": [
+        1000,
+        700
+      ],
+      "before": {
+        "stored": [
+          600.0,
+          300.0
+        ],
+        "painted": [
+          160.0,
+          140.0,
+          662.0,
+          672.0
+        ],
+        "frame": {
+          "box": [
+            662.0,
+            672.0
+          ],
+          "expected": [
+            30.42,
+            26.61,
+            156.27,
+            154.36
+          ],
+          "measured": [
+            30,
+            26,
+            127,
+            129
+          ],
+          "edge_delta": [
+            -0.42,
+            -0.61,
+            0.73,
+            0.64
+          ],
+          "nominal_edge_delta": [
+            -0.42,
+            -0.61,
+            12.52,
+            71.35
+          ],
+          "ok": true
+        },
+        "text": [
+          33,
+          30,
+          123,
+          122
+        ],
+        "fields": {
+          "width": "600",
+          "height": "300"
+        },
+        "serial": 0,
+        "overlay_updates": 1
+      },
+      "after": {
+        "stored": [
+          600.0,
+          300.0
+        ],
+        "painted": [
+          202.08,
+          234.68,
+          662.0,
+          672.0
+        ],
+        "frame": {
+          "box": [
+            662.0,
+            672.0
+          ],
+          "expected": [
+            38.42,
+            44.61,
+            164.27,
+            172.36
+          ],
+          "measured": [
+            38,
+            44,
+            127,
+            129
+          ],
+          "edge_delta": [
+            -0.42,
+            -0.61,
+            0.73,
+            0.64
+          ],
+          "nominal_edge_delta": [
+            -0.42,
+            -0.61,
+            12.52,
+            71.36
+          ],
+          "ok": true
+        },
+        "text": [
+          41,
+          48,
+          123,
+          122
+        ],
+        "fields": {
+          "width": "600",
+          "height": "300"
+        },
+        "serial": 10,
+        "overlay_updates": 11
+      },
+      "stored_unchanged": true,
+      "frame_size_unchanged": true,
+      "frame_ok_before": true,
+      "frame_ok_after": true,
+      "fields_unchanged": true,
+      "text_delta": [
+        8,
+        18
+      ],
+      "drag_sum": [
+        8,
+        18
+      ],
+      "text_moved_by_drag": true,
+      "panel_png": "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/nominal_geometry/two_autosize_on_panel.png",
+      "strips": [
+        "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/nominal_geometry/two_autosize_on_start_60hz_strip.png",
+        "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/nominal_geometry/two_autosize_on_end_60hz_strip.png",
+        "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/nominal_geometry/two_autosize_on_start_30hz_strip.png",
+        "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/nominal_geometry/two_autosize_on_end_30hz_strip.png"
+      ],
+      "strip_no_flicker": true,
+      "idle": {
+        "paint_delta": 0,
+        "overlay_delta": 0
+      },
+      "idle_clean": true,
+      "ok": true
+    },
+    {
+      "name": "verse_reference_autosize_off",
+      "shape": "verse_reference",
+      "kind": "autosize_off",
+      "autosize": false,
+      "text_autosize": true,
+      "margin": 10,
+      "max_size": null,
+      "before": {
+        "stored": [
+          600.0,
+          300.0
+        ],
+        "painted": [
+          170.0,
+          150.0,
+          580.0,
+          280.0
+        ],
+        "frame": {
+          "box": [
+            580.0,
+            280.0
+          ],
+          "expected": [
+            32.32,
+            28.52,
+            142.58,
+            81.74
+          ],
+          "measured": [
+            32,
+            28,
+            111,
+            54
+          ],
+          "edge_delta": [
+            -0.32,
+            -0.52,
+            0.42,
+            0.26
+          ],
+          "nominal_edge_delta": [
+            -0.32,
+            -0.52,
+            -3.38,
+            -3.55
+          ],
+          "ok": true
+        },
+        "text": [
+          47,
+          53,
+          91,
+          7
+        ],
+        "fields": {
+          "width": "600",
+          "height": "300"
+        },
+        "serial": 0,
+        "overlay_updates": 1
+      },
+      "after": {
+        "stored": [
+          600.0,
+          300.0
+        ],
+        "painted": [
+          212.08,
+          244.68,
+          580.0,
+          280.0
+        ],
+        "frame": {
+          "box": [
+            580.0,
+            280.0
+          ],
+          "expected": [
+            40.32,
+            46.51,
+            150.58,
+            99.74
+          ],
+          "measured": [
+            40,
+            46,
+            111,
+            54
+          ],
+          "edge_delta": [
+            -0.32,
+            -0.51,
+            0.42,
+            0.26
+          ],
+          "nominal_edge_delta": [
+            -0.32,
+            -0.51,
+            -3.38,
+            -3.55
+          ],
+          "ok": true
+        },
+        "text": [
+          55,
+          71,
+          91,
+          7
+        ],
+        "fields": {
+          "width": "600",
+          "height": "300"
+        },
+        "serial": 10,
+        "overlay_updates": 11
+      },
+      "stored_unchanged": true,
+      "frame_size_unchanged": true,
+      "frame_ok_before": true,
+      "frame_ok_after": true,
+      "fields_unchanged": true,
+      "text_delta": [
+        8,
+        18
+      ],
+      "drag_sum": [
+        8,
+        18
+      ],
+      "text_moved_by_drag": true,
+      "panel_png": "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/nominal_geometry/verse_reference_autosize_off_panel.png",
+      "strips": [
+        "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/nominal_geometry/verse_reference_autosize_off_start_60hz_strip.png",
+        "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/nominal_geometry/verse_reference_autosize_off_end_60hz_strip.png",
+        "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/nominal_geometry/verse_reference_autosize_off_start_30hz_strip.png",
+        "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/nominal_geometry/verse_reference_autosize_off_end_30hz_strip.png"
+      ],
+      "strip_no_flicker": true,
+      "idle": {
+        "paint_delta": 0,
+        "overlay_delta": 0
+      },
+      "idle_clean": true,
+      "ok": true
+    },
+    {
+      "name": "verse_reference_autosize_on",
+      "shape": "verse_reference",
+      "kind": "autosize_on",
+      "autosize": true,
+      "text_autosize": false,
+      "margin": 0,
+      "max_size": [
+        1000,
+        700
+      ],
+      "before": {
+        "stored": [
+          600.0,
+          300.0
+        ],
+        "painted": [
+          160.0,
+          140.0,
+          662.0,
+          672.0
+        ],
+        "frame": {
+          "box": [
+            662.0,
+            672.0
+          ],
+          "expected": [
+            30.42,
+            26.61,
+            156.27,
+            154.36
+          ],
+          "measured": [
+            30,
+            26,
+            127,
+            129
+          ],
+          "edge_delta": [
+            -0.42,
+            -0.61,
+            0.73,
+            0.64
+          ],
+          "nominal_edge_delta": [
+            -0.42,
+            -0.61,
+            12.52,
+            71.35
+          ],
+          "ok": true
+        },
+        "text": [
+          33,
+          30,
+          123,
+          122
+        ],
+        "fields": {
+          "width": "600",
+          "height": "300"
+        },
+        "serial": 0,
+        "overlay_updates": 1
+      },
+      "after": {
+        "stored": [
+          600.0,
+          300.0
+        ],
+        "painted": [
+          202.08,
+          234.68,
+          662.0,
+          672.0
+        ],
+        "frame": {
+          "box": [
+            662.0,
+            672.0
+          ],
+          "expected": [
+            38.42,
+            44.61,
+            164.27,
+            172.36
+          ],
+          "measured": [
+            38,
+            44,
+            127,
+            129
+          ],
+          "edge_delta": [
+            -0.42,
+            -0.61,
+            0.73,
+            0.64
+          ],
+          "nominal_edge_delta": [
+            -0.42,
+            -0.61,
+            12.52,
+            71.36
+          ],
+          "ok": true
+        },
+        "text": [
+          41,
+          48,
+          123,
+          122
+        ],
+        "fields": {
+          "width": "600",
+          "height": "300"
+        },
+        "serial": 10,
+        "overlay_updates": 11
+      },
+      "stored_unchanged": true,
+      "frame_size_unchanged": true,
+      "frame_ok_before": true,
+      "frame_ok_after": true,
+      "fields_unchanged": true,
+      "text_delta": [
+        8,
+        18
+      ],
+      "drag_sum": [
+        8,
+        18
+      ],
+      "text_moved_by_drag": true,
+      "panel_png": "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/nominal_geometry/verse_reference_autosize_on_panel.png",
+      "strips": [
+        "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/nominal_geometry/verse_reference_autosize_on_start_60hz_strip.png",
+        "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/nominal_geometry/verse_reference_autosize_on_end_60hz_strip.png",
+        "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/nominal_geometry/verse_reference_autosize_on_start_30hz_strip.png",
+        "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/nominal_geometry/verse_reference_autosize_on_end_30hz_strip.png"
+      ],
+      "strip_no_flicker": true,
+      "idle": {
+        "paint_delta": 0,
+        "overlay_delta": 0
+      },
+      "idle_clean": true,
+      "ok": true
+    }
+  ],
+  "passed": 6,
+  "failed": 0
+}
