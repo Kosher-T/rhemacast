@@ -162,6 +162,21 @@ def test_group_box_is_drawn_for_a_group_with_its_own_tie(qapp):
     workspace.close()
 
 
+def test_container_tied_to_a_group_ends_on_the_padded_box(qapp):
+    """Inventory 2: the rope ends on the group box the Stage draws."""
+    theme = _theme(
+        [_container("d", _pin(900, 100)),
+         _container("e", _tie("d"), layer=1),
+         _container("b", _tie("d", kind="group"), layer=2)],
+        {"d": {"padding": 20}})
+    workspace, _document = _workspace(qapp, theme, "b")
+
+    rope = _ropes(workspace)[("b", "d")]
+    # Members end at 1540; the padded group box adds 20.
+    assert rope.end.x() == pytest.approx(1560.0)
+    workspace.close()
+
+
 # ─── the Group tab write path ───────────────────────────────────────────────
 
 def test_the_group_tab_tie_row_writes_the_group_position(qapp):

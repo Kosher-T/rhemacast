@@ -362,7 +362,9 @@ class StageSurface(QWidget):
             edge.get("targetPoint") or edge.get("anchor"))
         end_target = target
         if str(edge.get("targetKind") or "container") == "group":
-            box = self._group_box_for(target_id)
+            box = (self._groups.get(target_id) or {}).get("rect")
+            if box is None:
+                box = self._group_box_for(target_id)
             if box is not None:
                 end_target = box
         return _point(end_target, (tx, ty))
