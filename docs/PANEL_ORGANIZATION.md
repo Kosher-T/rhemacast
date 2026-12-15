@@ -635,7 +635,7 @@ key; sections are not rebuilt; open/closed state survives switching containers
 and tabs in the session. Then **SPLIT**, **LAYOUT** and **VERSE NUMBERS** are
 kept unchanged below these, in that order (SPLIT = collapsible `Split`, lazy
 `SplitEditor`, expanded iff a `split` is stored; LAYOUT = `blocks.body.*`;
-VERSE NUMBERS = `blocks.text.verse_num.*`, verse only; the three keep their
+VERSE NUMBERS = `blocks.text.verse_num.*`, verse with `show_verse_numbers` on; the three keep their
 current defaults + remembered state). Order within a group follows the table.
 
 | # | Section (header) | `state_key` | Default | Rows (label → stored path) |
@@ -649,7 +649,7 @@ current defaults + remembered state). Order within a group follows the table.
 | 7 | **Box** | `text.box` | collapsed | Margins → `blocks.text.margin_top`, `margin_right`, `margin_bottom`, `margin_left`; Padding → `blocks.text.padding{,_top,_right,_bottom,_left}`. Values clamp 0..200 px (margin em converts to px); Link toggles each group in one revision. |
 | 8 | **SPLIT** | `Split` | expanded iff `blocks.text.animation.split` set | (unchanged SplitEditor; `blocks.text.animation.split`) |
 | 9 | **LAYOUT** | `Layout` | expanded | Align → `blocks.body.valign`; Gap → `blocks.body.gap`. Padding is Box. |
-| 10 | **VERSE NUMBERS** | `Verse numbers` | expanded; shown only for `verse` | Mode → `blocks.text.verse_num.mode`; Size; Weight; Opacity; Color; V align → `blocks.text.verse_num.vertical_align`; Margin right → `blocks.text.verse_num.margin_right` (all `blocks.text.verse_num.*`) |
+| 10 | **VERSE NUMBERS** | `Verse numbers` | expanded; shown only for `verse` with `show_verse_numbers` on | Mode → `blocks.text.verse_num.mode`; Font → `blocks.text.verse_num.font_family` (Inherit is stored verbatim); Size; Weight; Opacity; Color; Line height → `blocks.text.verse_num.line_height`; V align → `blocks.text.verse_num.vertical_align`; Margin right → `blocks.text.verse_num.margin_right` (all `blocks.text.verse_num.*`) |
 
 `TEXT_SECTIONS` in `property_editor.py` is the source of truth for sections
 1–7; `_text_spec_key` matches each `block_specs("text")` row to exactly one
