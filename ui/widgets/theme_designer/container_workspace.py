@@ -286,6 +286,11 @@ class ContainerWorkspace(QWidget):
         S10 B4: the renderer's painted rects win over the stored geometry, so
         a member that grew (or shrank back) draws its group frame around what
         OBS shows. Stored values are never written.
+
+        ``tie`` is the group's own tie when the group drives its position
+        (``positionDriver: "group"``), otherwise None. The Stage draws it as a
+        rope, so a tie between a group and a container looks like any other
+        tie. A group placed by its trunk has no group tie to draw.
         """
         containers = self._containers()
         size = self._canvas()
@@ -312,12 +317,25 @@ class ContainerWorkspace(QWidget):
             position = geometry.resolved_group_position(
                 containers, size, styles, trunk, scene, layout)
             edge = geometry.tie_edge(position)
+            style = styles.get(trunk)
+            style = style if isinstance(style, dict) else {}
+            own_tie = None
+            if str(style.get("positionDriver") or "trunk") == "group":
+                stored = style.get("position")
+                # Any edge is a tie worth drawing, including a canvas target:
+                # ``tie_edge`` drops those because it means "targets a
+                # container", which a rope does not require.
+                if isinstance(stored, dict) \
+                        and str(stored.get("mode") or "canvas") == "edge" \
+                        and isinstance(stored.get("edge"), dict):
+                    own_tie = dict(stored["edge"])
             found[trunk] = {
                 "members": list(members),
                 "rect": rect,
                 "anchor": geometry._position_anchor(position),
                 "axis": str(edge.get("axis") or "x") if edge is not None
                 else "",
+                "tie": dict(own_tie) if own_tie is not None else None,
             }
         return found
 

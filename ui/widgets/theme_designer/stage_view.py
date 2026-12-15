@@ -79,7 +79,12 @@ _DRAG_THRESHOLD_PX = 3.0
 
 @dataclass
 class StageRope:
-    """One tie rope: the two points it joins and the hover label it shows."""
+    """One tie rope: the two points it joins and the hover label it shows.
+
+    ``group`` marks a rope owned by a group's own position tie (the tie is
+    stored on ``groups.<trunk>``, not on a container). Those ropes paint a
+    small knot at the sag so a group is recognisable among container ropes.
+    """
 
     owner: str
     target: str
@@ -123,6 +128,26 @@ def _distance_text(edge: dict) -> str:
         number = str(value if value is not None else 0)
     suffix = "%" if str(edge.get("unit") or "px") == "percent" else "px"
     return f"{number} {suffix}"
+
+
+def _tie_label(edge: dict) -> str:
+    """Hover text for a group-owned tie: stored distance, or stored X/Y.
+
+    Container and canvas ties keep their own label text. A tie edited through
+    the X/Y fields stores offsets and no ``d``, so ``d 0 px`` would be a lie;
+    those show the offsets instead.
+    """
+    if edge.get("d") is not None:
+        return f"{str(edge.get('axis') or 'x')} · d {_distance_text(edge)}"
+    unit = "%" if str(edge.get("unit") or "px") == "percent" else "px"
+
+    def number(key: str) -> str:
+        value = edge.get(key)
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return f"{float(value):g}"
+        return "0"
+
+    return f"x {number('x')} {unit} · y {number('y')} {unit}"
 
 
 class _StageBackdrop(QWidget):
@@ -317,6 +342,31 @@ class StageSurface(QWidget):
             return None
         return rect
 
+    def _tie_end(self, edge: dict, rects: dict[str, dict],
+                 start: QPointF) -> QPointF:
+        """The far end of one tie rope.
+
+        Container target: the target box's ``targetPoint``. Group target: the
+        same nine points on the target group's padded box (D3), taken from the
+        box the Stage draws so the rope ends on the visible boundary. Canvas
+        target: the chosen canvas point (Prompt Q2). A dangling target
+        collapses the rope to its start, as before.
+        """
+        target_id = str(edge.get("target") or schema.POSITION_TARGET_DEFAULT)
+        if target_id == schema.POSITION_TARGET_DEFAULT:
+            return canvas_end(edge, self._canvas_w, self._canvas_h)
+        target = rects.get(target_id)
+        if target is None:
+            return start
+        tx, ty = geometry.fractions(
+            edge.get("targetPoint") or edge.get("anchor"))
+        end_target = target
+        if str(edge.get("targetKind") or "container") == "group":
+            box = self._group_box_for(target_id)
+            if box is not None:
+                end_target = box
+        return _point(end_target, (tx, ty))
+
     def _build_ropes(self) -> list[StageRope]:
         rects = self._rects()
         ropes: list[StageRope] = []
@@ -330,28 +380,15 @@ class StageSurface(QWidget):
             tied = geometry.tie_edge(position)
             if tied is not None:
                 target_id = str(tied.get("target"))
-                target = rects.get(target_id)
                 ax, ay = geometry.fractions(tied.get("anchor"))
                 start = _point(rect, (ax, ay))
                 reason = self._errors.get(cid)
-                if target is None:
-                    end = start
-                else:
-                    tx, ty = geometry.fractions(
-                        tied.get("targetPoint") or tied.get("anchor"))
-                    end_target = target
-                    if str(tied.get("targetKind") or "container") == "group":
-                        # D3: rope to a group box ends at chosen box point,
-                        # follows the box, not the tied item.
-                        gb = self._group_box_for(target_id)
-                        if gb is not None:
-                            end_target = gb
-                    end = _point(end_target, (tx, ty))
                 axis = str(tied.get("axis") or "x")
                 label = (reason_label(reason) if reason else
                          f"{axis} · d {_distance_text(tied)}")
                 ropes.append(StageRope(
-                    owner=cid, target=target_id, start=start, end=end,
+                    owner=cid, target=target_id, start=start,
+                    end=self._tie_end(tied, rects, start),
                     label=label, applied=reason is None))
                 continue
             edge = position.get("edge") if isinstance(position.get("edge"),
@@ -372,6 +409,22 @@ class StageSurface(QWidget):
                 owner=cid, target=schema.POSITION_TARGET_DEFAULT,
                 start=start, end=end,
                 label=f"{pinned} · d {_distance_text(edge)}"))
+        # A group's own tie (groups.<trunk>.position while the group drives)
+        # is a tie like any other, so it gets a rope too: from the group box
+        # anchor to the target point. Without this a tie between a group and
+        # a container moved the group but drew nothing.
+        for trunk, entry in self._groups.items():
+            if not isinstance(entry, dict):
+                continue
+            tied = entry.get("tie")
+            box = entry.get("rect")
+            if not isinstance(tied, dict) or not isinstance(box, dict):
+                continue
+            start = _point(box, geometry.fractions(tied.get("anchor")))
+            ropes.append(StageRope(
+                owner=str(trunk), target=str(tied.get("target") or ""),
+                start=start, end=self._tie_end(tied, rects, start),
+                label=_tie_label(tied), group=True))
         return ropes
 
     def ropes(self) -> list[StageRope]:
@@ -574,7 +627,9 @@ class StageSurface(QWidget):
             if scope is not None and rope.owner not in scope \
                     and rope.target not in scope:
                 continue
-            selected = self._selected in (rope.owner, rope.target)
+            selected = (self._selected in (rope.owner, rope.target)
+                        or (rope.group
+                            and self._selected_group == rope.owner))
             colour = QColor(*(_ROPE_BRIGHT if selected else
                               _ROPE if rope.applied else _ROPE_FAINT))
             width = 1.6 if selected else 1.0
