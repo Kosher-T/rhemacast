@@ -426,6 +426,21 @@ def _moved(before: dict[str, Any], rect: dict[str, Any], key: str) -> bool:
     return abs(float(rect[key]) - float(before[key])) > _EPS
 
 
+def apply_position(container: dict, x: float, y: float,
+                   canvas_size: tuple[float, float],
+                   containers: Optional[list] = None) -> None:
+    """Move one container to ``(x, y)``; the size is never written.
+
+    The signature carries no width or height, so a move cannot pass one. The
+    rect is built from the container's own resolved size, which is what the
+    pin/tie arithmetic needs; only the position fields change.
+    """
+    rect = dict(container_rect(container, canvas_size, containers))
+    rect["x"] = float(x)
+    rect["y"] = float(y)
+    _apply_rect(container, rect, canvas_size, containers, write_size=False)
+
+
 def apply_rect(container: dict, rect: dict[str, Any],
                canvas_size: tuple[float, float],
                containers: Optional[list] = None) -> None:
@@ -444,6 +459,12 @@ def apply_rect(container: dict, rect: dict[str, Any],
     Unknown keys inside `position` and the container survive. `fill` ignores
     geometry, matching the validator.
     """
+    _apply_rect(container, rect, canvas_size, containers, write_size=True)
+
+
+def _apply_rect(container: dict, rect: dict[str, Any],
+                canvas_size: tuple[float, float],
+                containers: Optional[list], *, write_size: bool) -> None:
     anchor = _anchor(container)
     if position_model(container.get("position")) is not None:
         # A drag/resize on the canvas is a manual pin. Prompt O: the position
@@ -483,9 +504,9 @@ def apply_rect(container: dict, rect: dict[str, Any],
                     tied["y"] = _clean(shift_y)
                 tied.pop("d", None)
                 position["edge"] = tied
-                if width_changed:
+                if write_size and width_changed:
                     container["width"] = _clean(width)
-                if height_changed:
+                if write_size and height_changed:
                     container["height"] = _clean(height)
                 return
         if str(position.get("mode") or "canvas") == "edge":
@@ -520,9 +541,9 @@ def apply_rect(container: dict, rect: dict[str, Any],
                 canvas["x"] = _clean(pin_x)
                 canvas["y"] = _clean(pin_y)
             position["canvas"] = canvas
-        if width_changed:
+        if write_size and width_changed:
             container["width"] = _clean(width)
-        if height_changed:
+        if write_size and height_changed:
             container["height"] = _clean(height)
         return
     if anchor == "fill":
@@ -543,9 +564,9 @@ def apply_rect(container: dict, rect: dict[str, Any],
             height_changed and _y_follows_height(anchor, position)):
         position["y"] = _clean(y)
     container["position"] = position
-    if width_changed:
+    if write_size and width_changed:
         container["width"] = _clean(float(rect["width"]))
-    if height_changed:
+    if write_size and height_changed:
         container["height"] = _clean(float(rect["height"]))
 
 
@@ -1640,7 +1661,8 @@ def translate_trunk(scene: dict, trunk_id: str, dx: float, dy: float, *,
       Target point, target never change; cycle checks unchanged).
 
     Writes **no** group value, **not** ``positionDriver``, **no** branch.
-    Reuses :func:`apply_rect`. Returns whether anything changed.
+    Reuses :func:`apply_position`, so the trunk's size is never written.
+    Returns whether anything changed.
     """
     trunk = str(trunk_id or "")
     current = scene.get(trunk) if isinstance(scene, dict) else None
@@ -1651,12 +1673,10 @@ def translate_trunk(scene: dict, trunk_id: str, dx: float, dy: float, *,
                       and str(c.get("id", "")) == trunk), None)
     if container is None:
         return False
-    target = {"x": float(current["x"]) + float(dx),
-              "y": float(current["y"]) + float(dy),
-              "width": float(current["width"]),
-              "height": float(current["height"])}
+    target_x = float(current["x"]) + float(dx)
+    target_y = float(current["y"]) + float(dy)
     before = json.dumps(container, sort_keys=True, default=str)
-    apply_rect(container, target, canvas_size, source)
+    apply_position(container, target_x, target_y, canvas_size, source)
     return json.dumps(container, sort_keys=True, default=str) != before
 
 

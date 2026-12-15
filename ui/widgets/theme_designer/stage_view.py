@@ -170,6 +170,10 @@ class StageSurface(QWidget):
     selected = pyqtSignal(str)
     changed = pyqtSignal(str, object)
     preview = pyqtSignal(str, object)
+    #: Position-only drag channel: (container id, dx, dy) in design pixels.
+    #: A move can never carry a size because the payload is two floats.
+    move_preview = pyqtSignal(str, float, float)
+    moved = pyqtSignal(str, float, float)
     group_selected = pyqtSignal(str)
     group_changed = pyqtSignal(str, object)
     group_preview = pyqtSignal(str, object)
@@ -1106,7 +1110,7 @@ class StageSurface(QWidget):
             # Prompt Q5: no axis lock; groups move in X and Y together.
             rect = QRectF(origin)
             rect.translate(dx, dy)
-            rect = self._clamp_rect(rect)
+            rect = self._clamp_position(rect)
             drag["live"] = rect
             drag["changed"] = (
                 round(rect.x()) != round(origin.x())
@@ -1124,22 +1128,31 @@ class StageSurface(QWidget):
                 dx = 0.0
             rect = QRectF(origin)
             rect.translate(dx, dy)
-            rect = self._clamp_rect(rect)
-        else:
-            low_w, low_h, high_w, high_h = self._constraints(drag["id"])
-            pin_fx, pin_fy = self._pinned_fractions(drag["id"])
-            move_x = point.x() - start.x()
-            move_y = point.y() - start.y()
-            new_rect, _off_dx, _off_dy = geometry.resize_with_pin(
-                {"x": origin.x(), "y": origin.y(), "width": origin.width(),
-                 "height": origin.height()},
-                pin_fx, pin_fy, drag["handle"], move_x, move_y,
-                max_width=max(high_w, max(1.0, low_w)),
-                max_height=max(high_h, max(1.0, low_h)))
-            rect = QRectF(new_rect["x"], new_rect["y"], new_rect["width"],
-                          new_rect["height"])
-            # Prompt Q1: no `_clamp_rect` on resize; only min/max size is
-            # clamped inside `resize_with_pin`, so the pin cannot move.
+            rect = self._clamp_position(rect)
+            drag["live"] = rect
+            # The move channel carries deltas only: two floats, no rect, so a
+            # size cannot ride along into the document write.
+            drag["delta"] = (rect.x() - origin.x(), rect.y() - origin.y())
+            drag["changed"] = (
+                round(rect.x()) != round(origin.x())
+                or round(rect.y()) != round(origin.y()))
+            self.move_preview.emit(drag["id"], *drag["delta"])
+            self.update()
+            return
+        low_w, low_h, high_w, high_h = self._constraints(drag["id"])
+        pin_fx, pin_fy = self._pinned_fractions(drag["id"])
+        move_x = point.x() - start.x()
+        move_y = point.y() - start.y()
+        new_rect, _off_dx, _off_dy = geometry.resize_with_pin(
+            {"x": origin.x(), "y": origin.y(), "width": origin.width(),
+             "height": origin.height()},
+            pin_fx, pin_fy, drag["handle"], move_x, move_y,
+            max_width=max(high_w, max(1.0, low_w)),
+            max_height=max(high_h, max(1.0, low_h)))
+        rect = QRectF(new_rect["x"], new_rect["y"], new_rect["width"],
+                      new_rect["height"])
+        # Prompt Q1: no `_clamp_rect` on resize; only min/max size is
+        # clamped inside `resize_with_pin`, so the pin cannot move.
         drag["live"] = rect
         drag["changed"] = (
             round(rect.x()) != round(origin.x())
@@ -1167,11 +1180,17 @@ class StageSurface(QWidget):
                         "x": live.x(), "y": live.y(),
                         "width": live.width(), "height": live.height()})
             else:
-                self.preview.emit(drag["id"], {})
-                if drag.get("changed"):
-                    self.changed.emit(drag["id"], {
-                        "x": live.x(), "y": live.y(),
-                        "width": live.width(), "height": live.height()})
+                if drag.get("mode") == "move":
+                    self.move_preview.emit(drag["id"], 0.0, 0.0)
+                    if drag.get("changed"):
+                        dx, dy = drag.get("delta", (0.0, 0.0))
+                        self.moved.emit(drag["id"], dx, dy)
+                else:
+                    self.preview.emit(drag["id"], {})
+                    if drag.get("changed"):
+                        self.changed.emit(drag["id"], {
+                            "x": live.x(), "y": live.y(),
+                            "width": live.width(), "height": live.height()})
         self.update()
         event.accept()
 
@@ -1185,6 +1204,8 @@ class StageSurface(QWidget):
             # write and no undo step, but no stale in-flight paint either.
             if drag.get("kind") == "group":
                 self.group_preview.emit(drag["id"], {})
+            elif drag.get("mode") == "move":
+                self.move_preview.emit(drag["id"], 0.0, 0.0)
             else:
                 self.preview.emit(drag["id"], {})
             self.update()
@@ -1220,7 +1241,7 @@ class StageSurface(QWidget):
                     rect.translate(0, -step)
                 else:
                     rect.translate(0, step)
-                rect = self._clamp_rect(rect)
+                rect = self._clamp_position(rect)
                 self.group_changed.emit(self._selected_group, {
                     "x": rect.x(), "y": rect.y(),
                     "width": rect.width(), "height": rect.height()})
@@ -1241,10 +1262,8 @@ class StageSurface(QWidget):
                 rect.translate(0, -step)
             else:
                 rect.translate(0, step)
-            rect = self._clamp_rect(rect)
-            self.changed.emit(box.id, {
-                "x": rect.x(), "y": rect.y(),
-                "width": rect.width(), "height": rect.height()})
+            rect = self._clamp_position(rect)
+            self.moved.emit(box.id, rect.x() - box.x, rect.y() - box.y)
             event.accept()
             return
         super().keyPressEvent(event)
@@ -1277,12 +1296,15 @@ class StageSurface(QWidget):
                 bottom = top + minimum_h
         return QRectF(QPointF(left, top), QPointF(right, bottom))
 
-    def _clamp_rect(self, rect: QRectF) -> QRectF:
-        width = min(rect.width(), self._canvas_w)
-        height = min(rect.height(), self._canvas_h)
-        x = max(0.0, min(rect.x(), self._canvas_w - width))
-        y = max(0.0, min(rect.y(), self._canvas_h - height))
-        return QRectF(x, y, width, height)
+    def _clamp_position(self, rect: QRectF) -> QRectF:
+        """Keep a moved box on the canvas; only x and y may change.
+
+        The size is carried through untouched: a move at an edge slides the
+        box, it never shrinks it.
+        """
+        x = max(0.0, min(rect.x(), self._canvas_w - rect.width()))
+        y = max(0.0, min(rect.y(), self._canvas_h - rect.height()))
+        return QRectF(x, y, rect.width(), rect.height())
 
 
 def reason_label(reason: Optional[str]) -> str:
@@ -1300,6 +1322,10 @@ class StageView(QWidget):
     selected = pyqtSignal(str)
     changed = pyqtSignal(str, object)
     preview = pyqtSignal(str, object)
+    #: Position-only drag channel: (container id, dx, dy) in design pixels.
+    #: A move can never carry a size because the payload is two floats.
+    move_preview = pyqtSignal(str, float, float)
+    moved = pyqtSignal(str, float, float)
     group_selected = pyqtSignal(str)
     group_changed = pyqtSignal(str, object)
     container_double_clicked = pyqtSignal(str)
@@ -1334,6 +1360,8 @@ class StageView(QWidget):
         self.surface.selected.connect(self.selected)
         self.surface.changed.connect(self.changed)
         self.surface.preview.connect(self.preview)
+        self.surface.move_preview.connect(self.move_preview)
+        self.surface.moved.connect(self.moved)
         self.surface.group_selected.connect(self.group_selected)
         self.surface.container_double_clicked.connect(
             self.container_double_clicked)

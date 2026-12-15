@@ -497,6 +497,32 @@ class ThemeDocument(QObject):
         self.changed.emit((("containers", index),), source)
         return True
 
+    def move_container(self, container_id: str, dx: float, dy: float, *,
+                       source=None) -> bool:
+        """Move one container by ``(dx, dy)``; the size can never change.
+
+        The signature has no width or height, so a move commit cannot carry
+        one. The delta is applied to the container's own resolved rect, which
+        keeps the pin/tie arithmetic exact even when the Stage displays a
+        grown or margin-inset box. One revision, one undo step.
+        """
+        container = self.container(container_id)
+        if container is None:
+            return False
+        before = copy.deepcopy(container)
+        canvas = self._canvas_size()
+        containers = self.containers()
+        rect = geometry.container_rect(container, canvas, containers)
+        geometry.apply_position(container, float(rect["x"]) + float(dx),
+                                float(rect["y"]) + float(dy), canvas,
+                                containers)
+        if container == before:
+            return False
+        self._revision += 1
+        index = self.container_index(container_id)
+        self.changed.emit((("containers", index),), source)
+        return True
+
     def set_group_rect(self, trunk_id: str, rect: dict, *,
                        source=None) -> bool:
         """Move a group's box from the Stage.
@@ -523,15 +549,13 @@ class ThemeDocument(QObject):
             return False
         delta_x = float(rect.get("x", box["x"])) - float(box["x"])
         delta_y = float(rect.get("y", box["y"])) - float(box["y"])
-        target = {"x": float(current["x"]) + delta_x,
-                  "y": float(current["y"]) + delta_y,
-                  "width": float(current["width"]),
-                  "height": float(current["height"])}
         before = copy.deepcopy(container)
         style = styles.get(trunk)
         style = style if isinstance(style, dict) else {}
         legacy = str(style.get("positionDriver") or "trunk") == "group"
-        geometry.apply_rect(container, target, canvas, containers)
+        geometry.apply_position(container, float(current["x"]) + delta_x,
+                                float(current["y"]) + delta_y, canvas,
+                                containers)
         changed = container != before
         if not changed and not legacy:
             return False
@@ -573,10 +597,8 @@ class ThemeDocument(QObject):
         # Re-pin trunk's own box exactly where it renders; sever any tie so
         # clearing never re-applies a stale own-position (translate_trunk
         # logic: only the trunk's own box is rewritten, branches follow).
-        target = {"x": float(current["x"]), "y": float(current["y"]),
-                  "width": float(current["width"]),
-                  "height": float(current["height"])}
-        geometry.apply_rect(container, target, canvas, containers)
+        geometry.apply_position(container, float(current["x"]),
+                                float(current["y"]), canvas, containers)
         groups = self._groups_mutable()
         gstyle = groups.setdefault(trunk, {})
         gstyle["positionDriver"] = "trunk"

@@ -90,6 +90,8 @@ class ContainerWorkspace(QWidget):
         self.canvas.selected.connect(self._on_selected)
         self.canvas.changed.connect(self._on_canvas_changed)
         self.canvas.preview.connect(self._on_canvas_preview)
+        self.canvas.move_preview.connect(self._on_canvas_move_preview)
+        self.canvas.moved.connect(self._on_canvas_moved)
         self.canvas.group_selected.connect(self._on_group_selected)
         self.canvas.group_changed.connect(self._on_group_canvas_changed)
         self.canvas.group_preview.connect(self._on_group_canvas_preview)
@@ -455,6 +457,44 @@ class ContainerWorkspace(QWidget):
             self._sync_canvas()
         self._emit_preview()
 
+    def _apply_canvas_move(self, container_id: str, dx: float,
+                           dy: float) -> None:
+        """Move one container in the read model: position only, no size."""
+        containers = self._containers()
+        canvas = self._canvas()
+        for container in containers:
+            if str(container.get("id", "")) != container_id:
+                continue
+            rect = geometry.container_rect(container, canvas, containers)
+            geometry.apply_position(container, float(rect["x"]) + float(dx),
+                                    float(rect["y"]) + float(dy), canvas,
+                                    containers)
+            return
+
+    def _on_canvas_move_preview(self, container_id: str, dx: float,
+                                dy: float) -> None:
+        """A move frame: document snapshot plus the total drag delta.
+
+        Always starting from the snapshot (never the previous frame) makes a
+        zero delta at release restore the drag's start exactly.
+        """
+        if self._document is not None:
+            self._theme = self._document.snapshot()
+        self._apply_canvas_move(container_id, dx, dy)
+        self._sync_canvas()
+        self._emit_preview()
+
+    def _on_canvas_moved(self, container_id: str, dx: float,
+                         dy: float) -> None:
+        """The move commit: one position-only document write."""
+        if self._document is not None:
+            self._document.move_container(container_id, dx, dy, source=self)
+            self._theme = self._document.snapshot()
+        else:
+            self._apply_canvas_move(container_id, dx, dy)
+        self._sync_canvas()
+        self._emit()
+
     def _on_canvas_changed(self, container_id: str,
                            rect: dict[str, Any]) -> None:
         if self._document is not None:
@@ -533,12 +573,13 @@ class ContainerWorkspace(QWidget):
 
     def _on_group_canvas_preview(self, trunk_id: str,
                                  rect: dict[str, Any]) -> None:
+        if self._document is not None:
+            self._theme = self._document.snapshot()
         if rect:
             # Prompt Q5 step 4: `_apply_translate`, not `_apply_group_rect`.
             self._apply_translate(trunk_id, rect)
             self._sync_canvas()
         elif self._document is not None:
-            self._theme = self._document.snapshot()
             self._sync_canvas()
         self._emit_preview()
 
@@ -567,10 +608,9 @@ class ContainerWorkspace(QWidget):
                     self._drag_group_position(trunk_id, gstyle, dx, dy)
                 else:
                     # translate_trunk; no group value, no positionDriver.
-                    target = {"x": float(cur["x"]) + dx, "y": float(cur["y"]) + dy,
-                              "width": float(cur["width"]),
-                              "height": float(cur["height"])}
-                    self._document.set_container_rect(trunk_id, target, source=self)
+                    # Position only: a group drag is not a size edit.
+                    self._document.move_container(trunk_id, dx, dy,
+                                                  source=self)
             self._theme = self._document.snapshot()
         else:
             self._apply_group_rect(trunk_id, rect)
@@ -689,7 +729,10 @@ class ContainerWorkspace(QWidget):
         rect = dict(geometry.container_rect(container, canvas_size,
                                             self._containers()))
         rect[axis] = number
-        self._document.set_container_rect(self._selected_id, rect, source=self)
+        self._document.move_container(
+            self._selected_id,
+            number - float(rect["x"]) if axis == "x" else 0.0,
+            number - float(rect["y"]) if axis == "y" else 0.0, source=self)
 
     # ── structural operations ───────────────────────────────────────────────
     def add_container(self, name: Optional[str] = None) -> None:
