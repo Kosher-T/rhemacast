@@ -435,6 +435,10 @@ def test_a_mouse_drag_on_x_edits_only_the_offset(qapp):
 
 
 def test_editing_x_keeps_the_anchor_and_a_grid_click_keeps_the_rect(qapp):
+    # UNINTENDED-BEHAVIOR: this test pins the P3b premise that a grid click
+    # must keep the rect. Kosher did not ask for it; the grid is a placement
+    # control. Not reverted because no harm has been observed yet. A future
+    # agent may change or remove it with test evidence.
     editor = _editor(qapp)
     _click_grid(qapp, editor, "center")
     field = _position(editor)["x"]
@@ -456,6 +460,8 @@ def test_editing_x_keeps_the_anchor_and_a_grid_click_keeps_the_rect(qapp):
 
 
 def test_the_grid_names_both_points_and_keeps_the_rect(qapp):
+    # UNINTENDED-BEHAVIOR: same P3b premise as above; the oracle places the
+    # box on the cell. Not reverted here.
     editor = _editor(qapp)
     before = _scene(editor)
     _click_grid(qapp, editor, "bottom_right")

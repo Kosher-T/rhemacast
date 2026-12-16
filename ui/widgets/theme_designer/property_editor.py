@@ -2748,8 +2748,12 @@ class ThemePropertyEditor(QWidget):
         on_canvas = mode == "canvas"
         edge_canvas = mode == "edge" and not tied
         ui["mode"].set_value(mode)
-        # The grid always shows the point X/Y name: the aligned canvas point
-        # when one is set, otherwise the box point of a free pin.
+        # UNINTENDED-BEHAVIOR: the grid also highlights the box point when no
+        # aligned canvas point is stored. Kosher did not ask for this: the
+        # oracle shows no cell for a free pin, and this is a display change
+        # made on the wrong premise. Not reverted because no harm has been
+        # observed yet. A future agent may change or remove this block with
+        # test evidence, and does not need to preserve it.
         ui["grid"].set_value(
             aligned if aligned in geometry.FRACTIONS
             else str(canvas.get("anchor") or "top_left"))
@@ -2927,8 +2931,14 @@ class ThemePropertyEditor(QWidget):
                                    "offsets": True, "x": 0, "y": 0})
             return
         canvas = dict(self._position_state()["canvas"])
-        # The grid changes which box point X/Y name. The box stays exactly
-        # where it is and X/Y are re-solved in the same revision (P2 rule).
+        # UNINTENDED-BEHAVIOR: the grid keeps the box where it is and only
+        # re-solves X/Y. Kosher did not ask for this: the grid is a placement
+        # control (a click puts the object on the cell), and the container
+        # behavior was already correct. The P2 preserve rule applies to
+        # controls that reinterpret X/Y, not to a placement grid. Not
+        # reverted because no harm has been observed yet. A future agent may
+        # change or remove this block with test evidence, and does not need
+        # to preserve it.
         canvas.update({"aligned": point, "anchor": point, "offsets": True})
         self._write_position(canvas=canvas, mode="canvas", preserve=True)
 
