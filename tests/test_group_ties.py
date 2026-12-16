@@ -493,3 +493,93 @@ def test_container_after_group_restores_the_left_panel_content(qapp,
     labels = _content_visible_names(panel)
     assert "Type" in labels, labels
     tab.close()
+
+
+# ─── the app's saved data: a legacy group position on load ─────────────────
+
+def _legacy_theme(group_position):
+    return _theme([
+        _container("verse", _pin(100, 100), 600, 200),
+        _container("reference", _pin(100, 320)),
+        _container("translation", _tie("reference"), layer=1),
+    ], {"reference": {"positionDriver": "group",
+                      "position": group_position}})
+
+
+def test_a_stored_group_position_becomes_a_trunk_tie_on_load(qapp):
+    legacy = _legacy_theme(_tie("verse"))
+    raw = geometry.resolve_scene(legacy["containers"], CANVAS,
+                                 styles=legacy["groups"])
+    document = ThemeDocument(legacy)
+    assert document.get(
+        ("containers", 1, "position", "edge", "target")) == "verse"
+    assert "position" not in document.group_style("reference")
+    assert "positionDriver" not in document.group_style("reference")
+    assert _members(document, "verse") == ["verse", "reference", "translation"]
+    assert "verse" in document.group_ids()
+    migrated = geometry.resolve_scene(document.containers(), CANVAS,
+                                      styles=document.groups())
+    for cid in raw:
+        assert _rect_close(raw[cid], migrated[cid], 0.01), cid
+
+
+def test_a_canvas_group_position_becomes_a_trunk_pin_on_load(qapp):
+    legacy = _legacy_theme(_pin(500, 400))
+    raw = geometry.resolve_scene(legacy["containers"], CANVAS,
+                                 styles=legacy["groups"])
+    document = ThemeDocument(legacy)
+    assert "position" not in document.group_style("reference")
+    assert "positionDriver" not in document.group_style("reference")
+    migrated = geometry.resolve_scene(document.containers(), CANVAS,
+                                      styles=document.groups())
+    for cid in raw:
+        assert _rect_close(raw[cid], migrated[cid], 0.01), cid
+
+
+def test_two_group_positions_migrate_without_moving_anything(qapp):
+    legacy = _theme([
+        _container("verse", _pin(100, 100), 600, 200),
+        _container("reference", _pin(100, 320)),
+        _container("translation", _tie("reference"), layer=1),
+        _container("other", _pin(1200, 700)),
+    ], {"reference": {"positionDriver": "group", "position": _tie("verse")},
+        "other": {"positionDriver": "group", "position": _tie("reference",
+                                                              kind="group")}})
+    raw = geometry.resolve_scene(legacy["containers"], CANVAS,
+                                 styles=legacy["groups"])
+    document = ThemeDocument(legacy)
+    migrated = geometry.resolve_scene(document.containers(), CANVAS,
+                                      styles=document.groups())
+    for cid in raw:
+        assert _rect_close(raw[cid], migrated[cid], 0.01), cid
+    assert "verse" in document.group_ids()
+
+
+def test_the_migration_runs_on_replace(qapp):
+    document = ThemeDocument(_four())
+    document.replace(_legacy_theme(_tie("verse")), source=object())
+    assert "verse" in document.group_ids()
+    assert "positionDriver" not in document.group_style("reference")
+
+
+# ─── switching groups rebinds the Position section ─────────────────────────
+
+def test_switching_groups_rebinds_the_position_section(qapp, monkeypatch):
+    theme = _theme([
+        _container("a", _pin(100, 100)),
+        _container("b", _tie("a"), layer=1),
+        _container("reference", _pin(700, 320)),
+        _container("translation", _tie("reference"), layer=1),
+    ], {"a": {}, "reference": {}})
+    tab = _tab(qapp, monkeypatch, theme)
+    _open_group(qapp, tab, "a")
+    tab._properties_panel._on_group_selector_changed("reference")
+    qapp.processEvents()
+    assert tab._properties_panel._position_group_trunk == "reference"
+    before_a = tab._document.get(("containers", 0, "position"))
+    tab._properties_panel._position["x"].set_value(
+        tab._properties_panel._position["x"].numeric_value() + 9, emit=True)
+    qapp.processEvents()
+    assert tab._document.get(("containers", 0, "position")) == before_a
+    assert tab._document.get(("containers", 2, "position")) is not None
+    tab.close()

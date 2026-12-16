@@ -1250,6 +1250,11 @@ class ThemePropertyEditor(QWidget):
                 index = self._trunk_index()
                 if self._group_bg is not None and index is not None:
                     self._group_bg["prefix"][1] = int(index)
+                # The Position section edits the selected group's trunk; keep
+                # that pointer in step or an edit lands on the old trunk.
+                self._position_group_trunk = trunk
+                if self._position is not None:
+                    self._sync_position()
             finally:
                 self._loading = False
             self._sync_group_background()

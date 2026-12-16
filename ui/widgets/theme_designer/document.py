@@ -65,6 +65,7 @@ class ThemeDocument(QObject):
         super().__init__(parent)
         self._theme: dict = copy.deepcopy(theme) if isinstance(theme, dict) else {}
         self._revision = 0
+        self._migrate_group_positions()
 
     # ── reads ────────────────────────────────────────────────────────────────
     @property
@@ -225,6 +226,7 @@ class ThemeDocument(QObject):
     def replace(self, theme: dict, *, source=None) -> None:
         """Replace the whole document (load, import, JSON apply)."""
         self._theme = copy.deepcopy(theme) if isinstance(theme, dict) else {}
+        self._migrate_group_positions()
         self._revision += 1
         self.replaced.emit(source)
 
@@ -445,6 +447,85 @@ class ThemeDocument(QObject):
             # the operator returns to, but stop pointing at a deleted id.
             position["edge"] = {**position["edge"],
                                 "target": schema.POSITION_TARGET_DEFAULT}
+
+    def _migrate_group_positions(self) -> None:
+        """Fold a legacy group position into its trunk's own tie.
+
+        Old files (the operator's template among them) store a group tie on
+        ``groups.<trunk>.position`` with ``positionDriver: "group"``. The
+        renderers still read it, but the designer's one group tree does not,
+        so such a file showed no parent boundary and no list entry. On load
+        the payload moves to the trunk container (same target, same points,
+        X/Y solved so every rendered rect stays), and the group payload is
+        removed. Nothing is written to disk here; a save persists the new
+        shape.
+        """
+        groups = self._theme.get("groups")
+        if not isinstance(groups, dict) or not groups:
+            return
+        trunks = [str(trunk) for trunk, style in groups.items()
+                  if isinstance(style, dict)
+                  and str(style.get("positionDriver") or "trunk") == "group"]
+        if not trunks:
+            return
+        canvas = self._canvas_size()
+        containers = self.containers()
+        original = geometry.resolve_scene(containers, canvas, styles=groups)
+        for trunk in trunks:
+            style = groups.get(trunk)
+            if not isinstance(style, dict):
+                continue
+            stored = style.get("position")
+            stored = copy.deepcopy(stored) if isinstance(stored, dict) else {}
+            container = self.container(trunk)
+            if container is None:
+                style.pop("position", None)
+                style.pop("positionDriver", None)
+                continue
+            rect = original.get(trunk) or geometry.container_rect(
+                container, canvas, containers)
+            edge = geometry.tie_edge(stored)
+            target = str((edge or {}).get("target")
+                         or schema.POSITION_TARGET_DEFAULT)
+            target_rect = None
+            if edge is not None and target != schema.POSITION_TARGET_DEFAULT:
+                if str(edge.get("targetKind") or "container") == "group":
+                    layout = geometry.any_group_layout(containers, canvas,
+                                                       target, styles=groups)
+                    target_rect = geometry.group_rect_from_scene(
+                        original, layout, target, use_scene=True)
+                else:
+                    target_rect = original.get(target)
+                if target_rect is None:
+                    # A dangling target renders through the canvas fallback;
+                    # make that explicit so the solved X/Y are canvas offsets.
+                    stored["edge"] = {**stored["edge"], "target": "canvas"}
+            if geometry.position_model(stored) is not None:
+                container["position"] = geometry.position_from_rect(
+                    stored, rect, canvas, target_rect=target_rect)
+            else:
+                geometry.apply_position(container, float(rect["x"]),
+                                        float(rect["y"]), canvas, containers)
+            style.pop("position", None)
+            style.pop("positionDriver", None)
+            if not style:
+                groups.pop(trunk, None)
+        # Every container keeps its rect. A group-box target can change shape
+        # once another group has migrated, so correct any residual drift.
+        for _ in range(3):
+            scene = geometry.resolve_scene(containers, canvas, styles=groups)
+            moved = [cid for cid, rect in original.items()
+                     if cid in scene and any(
+                         abs(float(scene[cid][key]) - float(rect[key])) > 0.01
+                         for key in ("x", "y", "width", "height"))]
+            if not moved:
+                break
+            for cid in moved:
+                container = self.container(cid)
+                if container is not None:
+                    geometry.apply_position(
+                        container, float(original[cid]["x"]),
+                        float(original[cid]["y"]), canvas, containers)
 
     def reorder_containers(self, ids: Iterable[str], *, source=None) -> bool:
         order = [str(value) for value in ids]

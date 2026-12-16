@@ -358,15 +358,16 @@ def test_a_group_move_translates_the_trunk_and_leaves_group_style():
     assert document.group_style("a") == {"name": "Pair"}
     scene = _scene_of(document)
     assert (scene["a"]["x"], scene["a"]["y"]) == (0.0, 0.0)
-    # A stored legacy payload is still read by the resolver (renderers are
-    # frozen), but no document edit writes one.
+    # A stored legacy payload is migrated to the trunk on load and keeps its
+    # rect; no document edit writes a group position.
     legacy = ThemeDocument(_theme(*_pair(_pin(100, 100)), groups={
         "a": {"positionDriver": "group", "position": _pin(300, 200)}}))
     assert (_scene_of(legacy)["a"]["x"], _scene_of(legacy)["a"]["y"]) \
         == (300.0, 200.0)
+    assert "positionDriver" not in legacy.group_style("a")
     legacy.set_group_rect("a", {"x": 400.0, "y": 300.0,
                                 "width": 540.0, "height": 200.0})
-    assert legacy.group_style("a")["positionDriver"] == "group"
+    assert "positionDriver" not in legacy.group_style("a")
 
 
 # ─── schema ─────────────────────────────────────────────────────────────────
@@ -723,9 +724,11 @@ def test_rename_and_delete_keep_group_style(qapp):
     document = ThemeDocument(_theme(
         a, b, groups={"a": {"name": "Pair", "opacity": 0.5,
                             "positionDriver": "group"}}))
+    # The legacy driver is folded into the trunk on load; the style stays.
+    assert "positionDriver" not in document.group_style("a")
     assert document.rename_container("a", "z")
     assert document.group_style("z")["name"] == "Pair"
-    assert document.group_style("z")["positionDriver"] == "group"
+    assert document.group_style("z")["opacity"] == 0.5
     document.delete_container("z")
     assert "z" not in document.groups()
 
