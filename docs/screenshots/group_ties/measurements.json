@@ -1,0 +1,564 @@
+{
+  "agent_viewed": false,
+  "checks": [
+    {
+      "check": "container-container boundary",
+      "members": [
+        "reference",
+        "translation"
+      ],
+      "boundary": [
+        37.43421052631579,
+        103.25,
+        169.31578947368422,
+        30.5
+      ],
+      "member_union": [
+        37.21875,
+        103.71875,
+        169.5625,
+        29.5625
+      ],
+      "delta": [
+        0.22,
+        -0.47,
+        -0.25,
+        0.94
+      ],
+      "ok": true,
+      "padding_px": 2.28125
+    },
+    {
+      "check": "tie moves no container",
+      "delta": {
+        "verse": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "reference": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "translation": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "ok": true
+    },
+    {
+      "check": "group-container boundary",
+      "members": [
+        "verse",
+        "reference",
+        "translation"
+      ],
+      "boundary": [
+        22.25,
+        22.25,
+        184.5,
+        111.5
+      ],
+      "member_union": [
+        22.21875,
+        22.21875,
+        184.5625,
+        111.0625
+      ],
+      "delta": [
+        0.03,
+        0.03,
+        -0.06,
+        0.44
+      ],
+      "ok": true,
+      "padding_px": 2.28125
+    },
+    {
+      "check": "nested boundary",
+      "members": [
+        "reference",
+        "translation"
+      ],
+      "boundary": [
+        37.425,
+        103.25,
+        169.325,
+        30.5
+      ],
+      "member_union": [
+        37.21875,
+        103.71875,
+        169.5625,
+        29.5625
+      ],
+      "delta": [
+        0.21,
+        -0.47,
+        -0.24,
+        0.94
+      ],
+      "ok": true
+    },
+    {
+      "check": "container-container renderer",
+      "members": [
+        "reference",
+        "translation"
+      ],
+      "boundary": [
+        38.64815139770508,
+        103.00370788574219,
+        167.6629638671875,
+        29.322219848632812
+      ],
+      "member_union": [
+        38.62245559692383,
+        102.97801208496094,
+        167.71435165405273,
+        29.373611450195312
+      ],
+      "delta": [
+        0.03,
+        0.03,
+        -0.05,
+        -0.05
+      ],
+      "ok": true
+    },
+    {
+      "check": "group-container renderer",
+      "members": [
+        "verse",
+        "reference",
+        "translation"
+      ],
+      "boundary": [
+        23.61111068725586,
+        22.55555534362793,
+        182.6999969482422,
+        109.77037048339844
+      ],
+      "member_union": [
+        23.585416793823242,
+        22.529861450195312,
+        182.75139045715332,
+        109.82176208496094
+      ],
+      "delta": [
+        0.03,
+        0.03,
+        -0.05,
+        -0.05
+      ],
+      "ok": true
+    },
+    {
+      "check": "parent encloses the nested boundary",
+      "ok": true,
+      "parent": [
+        22.25,
+        22.25,
+        184.5,
+        111.5
+      ],
+      "nested": [
+        37.425,
+        103.25,
+        169.325,
+        30.5
+      ]
+    },
+    {
+      "check": "four containers: verse boundary",
+      "members": [
+        "verse",
+        "reference",
+        "translation",
+        "sub"
+      ],
+      "member_union": [
+        22.21875,
+        22.21875,
+        291.5625,
+        111.0625
+      ],
+      "edges_present": {
+        "top": 1.0,
+        "bottom": 1.0,
+        "left": 1.0,
+        "right": 1.0
+      },
+      "ok": true
+    },
+    {
+      "check": "four containers: reference boundary",
+      "members": [
+        "reference",
+        "translation",
+        "sub"
+      ],
+      "member_union": [
+        37.21875,
+        35.21875,
+        276.5625,
+        98.0625
+      ],
+      "edges_present": {
+        "top": 1.0,
+        "bottom": 1.0,
+        "left": 1.0,
+        "right": 1.0
+      },
+      "ok": true
+    },
+    {
+      "check": "four containers: translation boundary",
+      "members": [
+        "translation",
+        "sub"
+      ],
+      "member_union": [
+        144.0,
+        37.5,
+        167.5,
+        85.5
+      ],
+      "edges_present": {
+        "top": 1.0,
+        "bottom": 1.0,
+        "left": 1.0,
+        "right": 1.0
+      },
+      "ok": true
+    },
+    {
+      "check": "lasso endpoints",
+      "measured_bbox": [
+        38.5,
+        103.0,
+        24.77777777777778,
+        24.814814814814813
+      ],
+      "model": [
+        40.30208333333333,
+        108.73958333333333,
+        25.09375,
+        25.09375
+      ],
+      "expected": [
+        39.5,
+        108.5,
+        24.5,
+        24.5
+      ],
+      "delta": [
+        [
+          0.8,
+          0.24
+        ],
+        [
+          0.59,
+          0.59
+        ]
+      ],
+      "bbox_gaps": [
+        5.5,
+        0.31
+      ],
+      "ok": true
+    },
+    {
+      "check": "live trunk drag 60hz",
+      "strip": "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/group_ties/live_verse_60hz_strip.png",
+      "ok": true,
+      "worst": 0.0,
+      "worst_frame": 0,
+      "worst_row": {
+        "hz": 60,
+        "cid": "verse",
+        "frame": 0,
+        "boundary": [
+          22.81,
+          22.81,
+          291.24,
+          111.02
+        ],
+        "member_union": [
+          22.8125,
+          22.8125,
+          291.2395833333333,
+          111.02083333333333
+        ],
+        "pixel_frame": [
+          22.25,
+          22.25,
+          291.5,
+          111.5
+        ],
+        "delta": [
+          -0.0,
+          -0.0,
+          0.0,
+          -0.0
+        ],
+        "ok": true
+      }
+    },
+    {
+      "check": "live member drag 60hz",
+      "strip": "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/group_ties/live_translation_60hz_strip.png",
+      "ok": true,
+      "worst": 0.0,
+      "worst_frame": 0,
+      "worst_row": {
+        "hz": 60,
+        "cid": "translation",
+        "frame": 0,
+        "boundary": [
+          62.81,
+          42.81,
+          291.24,
+          111.02
+        ],
+        "member_union": [
+          62.81231770833333,
+          42.813359375,
+          291.2395833333333,
+          111.02083333333333
+        ],
+        "pixel_frame": [
+          77.25,
+          55.25,
+          276.5,
+          98.5
+        ],
+        "delta": [
+          -0.0,
+          -0.0,
+          0.0,
+          -0.0
+        ],
+        "ok": true
+      }
+    },
+    {
+      "check": "live growth 60hz",
+      "strip": "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/group_ties/growth_60hz_strip.png",
+      "ok": true,
+      "worst": 0.0,
+      "worst_frame": 0,
+      "worst_row": {
+        "hz": 60,
+        "cid": "translation",
+        "frame": 0,
+        "boundary": [
+          62.81,
+          42.81,
+          302.19,
+          121.02
+        ],
+        "member_union": [
+          62.81231770833333,
+          42.813359375,
+          302.1876822916667,
+          121.0203125
+        ],
+        "pixel_frame": [
+          195.25,
+          67.25,
+          169.5,
+          96.5
+        ],
+        "delta": [
+          -0.0,
+          -0.0,
+          0.0,
+          -0.0
+        ],
+        "ok": true
+      }
+    },
+    {
+      "check": "live trunk drag 30hz",
+      "strip": "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/group_ties/live_verse_30hz_strip.png",
+      "ok": true,
+      "worst": 0.0,
+      "worst_frame": 0,
+      "worst_row": {
+        "hz": 30,
+        "cid": "verse",
+        "frame": 0,
+        "boundary": [
+          62.81,
+          42.81,
+          302.19,
+          121.02
+        ],
+        "member_union": [
+          62.81231770833333,
+          42.813359375,
+          302.1876822916667,
+          121.0203125
+        ],
+        "pixel_frame": [
+          62.25,
+          42.25,
+          302.5,
+          121.5
+        ],
+        "delta": [
+          -0.0,
+          -0.0,
+          0.0,
+          -0.0
+        ],
+        "ok": true
+      }
+    },
+    {
+      "check": "live member drag 30hz",
+      "strip": "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/group_ties/live_translation_30hz_strip.png",
+      "ok": true,
+      "worst": 0.0,
+      "worst_frame": 0,
+      "worst_row": {
+        "hz": 30,
+        "cid": "translation",
+        "frame": 0,
+        "boundary": [
+          62.81,
+          62.81,
+          302.19,
+          121.02
+        ],
+        "member_union": [
+          62.81231770833333,
+          62.81421875,
+          302.1876822916667,
+          121.02031249999997
+        ],
+        "pixel_frame": [
+          88.25,
+          85.25,
+          276.5,
+          98.5
+        ],
+        "delta": [
+          -0.0,
+          -0.0,
+          0.0,
+          -0.0
+        ],
+        "ok": true
+      }
+    },
+    {
+      "check": "live growth 30hz",
+      "strip": "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/group_ties/growth_30hz_strip.png",
+      "ok": true,
+      "worst": 0.0,
+      "worst_frame": 0,
+      "worst_row": {
+        "hz": 30,
+        "cid": "translation",
+        "frame": 0,
+        "boundary": [
+          62.81,
+          62.81,
+          302.19,
+          131.02
+        ],
+        "member_union": [
+          62.81231770833333,
+          62.81421875,
+          302.1876822916667,
+          131.01979166666666
+        ],
+        "pixel_frame": [
+          195.25,
+          97.25,
+          169.5,
+          96.5
+        ],
+        "delta": [
+          -0.0,
+          -0.0,
+          0.0,
+          0.0
+        ],
+        "ok": true
+      }
+    },
+    {
+      "check": "content widgets with a group selected",
+      "widgets": [],
+      "ok": true,
+      "screenshot": "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/group_ties/panel_group_selected.png"
+    },
+    {
+      "check": "content widgets with a container selected",
+      "widgets": [
+        "Font",
+        "Size",
+        "Autosize",
+        "Min size",
+        "px",
+        "Resize order",
+        "Font shrinks first.",
+        "Weight",
+        "Style",
+        "Color",
+        "Line height",
+        "Letter space",
+        "Word space",
+        "Max lines",
+        "Transform",
+        "Align",
+        "Decoration",
+        "Direction",
+        "Shadow",
+        "Outline",
+        "Margins",
+        "T",
+        "R",
+        "B",
+        "L",
+        "Padding",
+        "T",
+        "px",
+        "R",
+        "px",
+        "B",
+        "px",
+        "L",
+        "px"
+      ],
+      "ok": true,
+      "screenshot": "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/group_ties/panel_container_selected.png"
+    },
+    {
+      "check": "groups list screenshot",
+      "ok": true,
+      "screenshot": "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/group_ties/groups_list.png",
+      "popup": "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/group_ties/groups_list_open.png"
+    },
+    {
+      "check": "idle",
+      "idle": {
+        "paint_delta": 0,
+        "revision_delta": 0,
+        "overlay_delta": 0
+      },
+      "ok": true
+    }
+  ],
+  "passed": 21,
+  "failed": 0
+}
