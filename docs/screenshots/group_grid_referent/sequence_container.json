@@ -1,0 +1,10 @@
+{
+  "strip": "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/group_grid_referent/sequence_container.png",
+  "title": "container sequence",
+  "agent_viewed": false,
+  "frames": [
+    "container clicked top_left -> drawn top_left",
+    "container clicked top -> drawn top",
+    "container clicked right -> drawn right"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "strip": "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/group_grid_referent/sequence_group.png",
+  "title": "group sequence",
+  "agent_viewed": false,
+  "frames": [
+    "group clicked top_left -> drawn top_left",
+    "group clicked top -> drawn top",
+    "group clicked right -> drawn right"
+  ]
+}
