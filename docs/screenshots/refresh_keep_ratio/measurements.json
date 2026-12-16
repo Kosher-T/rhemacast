@@ -1,0 +1,677 @@
+{
+  "agent_viewed": false,
+  "checks": [
+    {
+      "check": "autosize on",
+      "before": [
+        41,
+        39,
+        55,
+        18
+      ],
+      "first_changed_frame": 0,
+      "paint_serial": [
+        0,
+        1
+      ],
+      "ok": true
+    },
+    {
+      "check": "autosize off",
+      "before": [
+        44,
+        40,
+        49,
+        13
+      ],
+      "first_changed_frame": 0,
+      "paint_serial": [
+        1,
+        2
+      ],
+      "ok": true
+    },
+    {
+      "check": "parameter font_family",
+      "before_hash": -6020668244422981486,
+      "after_hash": 1055892727949647715,
+      "first_changed_frame": 0,
+      "stored": "Andika, sans-serif",
+      "paint_serial": [
+        2,
+        3
+      ],
+      "ok": true
+    },
+    {
+      "check": "parameter size",
+      "before_hash": 1055892727949647715,
+      "after_hash": 2158087546637419964,
+      "first_changed_frame": 0,
+      "stored": 63,
+      "paint_serial": [
+        3,
+        4
+      ],
+      "ok": true
+    },
+    {
+      "check": "parameter weight",
+      "before_hash": 2158087546637419964,
+      "after_hash": 8486064836958002387,
+      "first_changed_frame": 0,
+      "stored": 500,
+      "paint_serial": [
+        4,
+        5
+      ],
+      "ok": true
+    },
+    {
+      "check": "parameter line_height",
+      "before_hash": 8486064836958002387,
+      "after_hash": -9060947447643645523,
+      "first_changed_frame": 0,
+      "stored": 3.0,
+      "paint_serial": [
+        5,
+        6
+      ],
+      "ok": true
+    },
+    {
+      "check": "parameter color",
+      "before_hash": -9060947447643645523,
+      "after_hash": -5014738406698589208,
+      "first_changed_frame": 0,
+      "stored": "#00ff00",
+      "paint_serial": [
+        6,
+        7
+      ],
+      "ok": true
+    },
+    {
+      "check": "parameter style_chips",
+      "before_hash": -5014738406698589208,
+      "after_hash": -427425226656668584,
+      "first_changed_frame": 0,
+      "stored": null,
+      "paint_serial": [
+        7,
+        8
+      ],
+      "ok": true
+    },
+    {
+      "check": "parameter text_align",
+      "before_hash": -427425226656668584,
+      "after_hash": 6980057978173383383,
+      "first_changed_frame": 0,
+      "stored": "right",
+      "paint_serial": [
+        8,
+        9
+      ],
+      "ok": true
+    },
+    {
+      "check": "parameter transform_chips",
+      "before_hash": 6980057978173383383,
+      "after_hash": -4836947307948952802,
+      "first_changed_frame": 0,
+      "stored": null,
+      "paint_serial": [
+        9,
+        10
+      ],
+      "ok": true
+    },
+    {
+      "check": "parameter direction",
+      "before_hash": -4836947307948952802,
+      "after_hash": 5226839502030325071,
+      "first_changed_frame": 0,
+      "stored": "rtl",
+      "paint_serial": [
+        10,
+        11
+      ],
+      "ok": true
+    },
+    {
+      "check": "parameter max_lines",
+      "before_hash": 5226839502030325071,
+      "after_hash": -231877504326094458,
+      "first_changed_frame": 0,
+      "stored": "2",
+      "paint_serial": [
+        11,
+        12
+      ],
+      "ok": true
+    },
+    {
+      "check": "parameter width",
+      "before_hash": -231877504326094458,
+      "after_hash": 3449446285251023142,
+      "first_changed_frame": 0,
+      "stored": null,
+      "paint_serial": [
+        12,
+        13
+      ],
+      "ok": true
+    },
+    {
+      "check": "parameter height",
+      "before_hash": 3449446285251023142,
+      "after_hash": 3730970916194810117,
+      "first_changed_frame": 0,
+      "stored": null,
+      "paint_serial": [
+        13,
+        14
+      ],
+      "ok": true
+    },
+    {
+      "check": "parameter opacity",
+      "before_hash": 3730970916194810117,
+      "after_hash": 5814226564627821465,
+      "first_changed_frame": 0,
+      "stored": null,
+      "paint_serial": [
+        14,
+        15
+      ],
+      "ok": true
+    },
+    {
+      "check": "parameter visible",
+      "before_hash": 5814226564627821465,
+      "after_hash": null,
+      "first_changed_frame": 0,
+      "stored": null,
+      "paint_serial": [
+        15,
+        16
+      ],
+      "ok": true
+    },
+    {
+      "check": "parameter x",
+      "mounted": false,
+      "ok": true
+    },
+    {
+      "check": "parameter y",
+      "mounted": false,
+      "ok": true
+    },
+    {
+      "check": "ratio_3_1: 1 lines",
+      "dom": [
+        200.0,
+        200.0,
+        600.0,
+        200.0
+      ],
+      "overlay": [
+        200.0,
+        200.0,
+        600.0,
+        200.0
+      ],
+      "ratio": 3.0,
+      "overlay_ok": true,
+      "ok": true
+    },
+    {
+      "check": "ratio_3_1: 2 lines",
+      "dom": [
+        200.0,
+        200.0,
+        600.0,
+        200.0
+      ],
+      "overlay": [
+        200.0,
+        200.0,
+        600.0,
+        200.0
+      ],
+      "ratio": 3.0,
+      "overlay_ok": true,
+      "ok": true
+    },
+    {
+      "check": "ratio_3_1: 3 lines",
+      "dom": [
+        200.0,
+        200.0,
+        600.0,
+        200.0
+      ],
+      "overlay": [
+        200.0,
+        200.0,
+        600.0,
+        200.0
+      ],
+      "ratio": 3.0,
+      "overlay_ok": true,
+      "ok": true
+    },
+    {
+      "check": "ratio_3_1: 4 lines",
+      "dom": [
+        200.0,
+        200.0,
+        600.0,
+        200.0
+      ],
+      "overlay": [
+        200.0,
+        200.0,
+        600.0,
+        200.0
+      ],
+      "ratio": 3.0,
+      "overlay_ok": true,
+      "ok": true
+    },
+    {
+      "check": "ratio_3_1: 5 lines",
+      "dom": [
+        200.0,
+        200.0,
+        600.0,
+        200.0
+      ],
+      "overlay": [
+        200.0,
+        200.0,
+        600.0,
+        200.0
+      ],
+      "ratio": 3.0,
+      "overlay_ok": true,
+      "ok": true
+    },
+    {
+      "check": "ratio_3_1: 6 lines",
+      "dom": [
+        200.0,
+        200.0,
+        600.0,
+        200.0
+      ],
+      "overlay": [
+        200.0,
+        200.0,
+        600.0,
+        200.0
+      ],
+      "ratio": 3.0,
+      "overlay_ok": true,
+      "ok": true
+    },
+    {
+      "check": "ratio_3_1: 7 lines",
+      "dom": [
+        200.0,
+        200.0,
+        600.0,
+        200.0
+      ],
+      "overlay": [
+        200.0,
+        200.0,
+        600.0,
+        200.0
+      ],
+      "ratio": 3.0,
+      "overlay_ok": true,
+      "ok": true
+    },
+    {
+      "check": "ratio_3_1: 8 lines",
+      "dom": [
+        200.0,
+        200.0,
+        600.0,
+        200.0
+      ],
+      "overlay": [
+        200.0,
+        200.0,
+        600.0,
+        200.0
+      ],
+      "ratio": 3.0,
+      "overlay_ok": true,
+      "ok": true
+    },
+    {
+      "check": "ratio_3_1: stops in both dimensions",
+      "limit_step": 1,
+      "stopped": true,
+      "strip": "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/refresh_keep_ratio/ratio_3_1_growth_strip.png",
+      "ok": true
+    },
+    {
+      "check": "ratio_1_1: 1 lines",
+      "dom": [
+        200.0,
+        200.0,
+        351.0,
+        351.0
+      ],
+      "overlay": [
+        200.0,
+        200.0,
+        351.0,
+        351.0
+      ],
+      "ratio": 1.0,
+      "overlay_ok": true,
+      "ok": true
+    },
+    {
+      "check": "ratio_1_1: 2 lines",
+      "dom": [
+        200.0,
+        200.0,
+        432.0,
+        432.0
+      ],
+      "overlay": [
+        200.0,
+        200.0,
+        432.0,
+        432.0
+      ],
+      "ratio": 1.0,
+      "overlay_ok": true,
+      "ok": true
+    },
+    {
+      "check": "ratio_1_1: 3 lines",
+      "dom": [
+        200.0,
+        200.0,
+        500.0,
+        500.0
+      ],
+      "overlay": [
+        200.0,
+        200.0,
+        500.0,
+        500.0
+      ],
+      "ratio": 1.0,
+      "overlay_ok": true,
+      "ok": true
+    },
+    {
+      "check": "ratio_1_1: 4 lines",
+      "dom": [
+        200.0,
+        200.0,
+        500.0,
+        500.0
+      ],
+      "overlay": [
+        200.0,
+        200.0,
+        500.0,
+        500.0
+      ],
+      "ratio": 1.0,
+      "overlay_ok": true,
+      "ok": true
+    },
+    {
+      "check": "ratio_1_1: 5 lines",
+      "dom": [
+        200.0,
+        200.0,
+        500.0,
+        500.0
+      ],
+      "overlay": [
+        200.0,
+        200.0,
+        500.0,
+        500.0
+      ],
+      "ratio": 1.0,
+      "overlay_ok": true,
+      "ok": true
+    },
+    {
+      "check": "ratio_1_1: 6 lines",
+      "dom": [
+        200.0,
+        200.0,
+        500.0,
+        500.0
+      ],
+      "overlay": [
+        200.0,
+        200.0,
+        500.0,
+        500.0
+      ],
+      "ratio": 1.0,
+      "overlay_ok": true,
+      "ok": true
+    },
+    {
+      "check": "ratio_1_1: 7 lines",
+      "dom": [
+        200.0,
+        200.0,
+        500.0,
+        500.0
+      ],
+      "overlay": [
+        200.0,
+        200.0,
+        500.0,
+        500.0
+      ],
+      "ratio": 1.0,
+      "overlay_ok": true,
+      "ok": true
+    },
+    {
+      "check": "ratio_1_1: 8 lines",
+      "dom": [
+        200.0,
+        200.0,
+        500.0,
+        500.0
+      ],
+      "overlay": [
+        200.0,
+        200.0,
+        500.0,
+        500.0
+      ],
+      "ratio": 1.0,
+      "overlay_ok": true,
+      "ok": true
+    },
+    {
+      "check": "ratio_1_1: stops in both dimensions",
+      "limit_step": 3,
+      "stopped": true,
+      "strip": "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/refresh_keep_ratio/ratio_1_1_growth_strip.png",
+      "ok": true
+    },
+    {
+      "check": "max_width_equals_width: 1 lines",
+      "dom": [
+        200.0,
+        200.0,
+        300.0,
+        100.0
+      ],
+      "overlay": [
+        200.0,
+        200.0,
+        300.0,
+        100.0
+      ],
+      "ratio": 3.0,
+      "overlay_ok": true,
+      "ok": true
+    },
+    {
+      "check": "max_width_equals_width: 2 lines",
+      "dom": [
+        200.0,
+        200.0,
+        300.0,
+        100.0
+      ],
+      "overlay": [
+        200.0,
+        200.0,
+        300.0,
+        100.0
+      ],
+      "ratio": 3.0,
+      "overlay_ok": true,
+      "ok": true
+    },
+    {
+      "check": "max_width_equals_width: 3 lines",
+      "dom": [
+        200.0,
+        200.0,
+        300.0,
+        100.0
+      ],
+      "overlay": [
+        200.0,
+        200.0,
+        300.0,
+        100.0
+      ],
+      "ratio": 3.0,
+      "overlay_ok": true,
+      "ok": true
+    },
+    {
+      "check": "max_width_equals_width: 4 lines",
+      "dom": [
+        200.0,
+        200.0,
+        300.0,
+        100.0
+      ],
+      "overlay": [
+        200.0,
+        200.0,
+        300.0,
+        100.0
+      ],
+      "ratio": 3.0,
+      "overlay_ok": true,
+      "ok": true
+    },
+    {
+      "check": "max_width_equals_width: 5 lines",
+      "dom": [
+        200.0,
+        200.0,
+        300.0,
+        100.0
+      ],
+      "overlay": [
+        200.0,
+        200.0,
+        300.0,
+        100.0
+      ],
+      "ratio": 3.0,
+      "overlay_ok": true,
+      "ok": true
+    },
+    {
+      "check": "max_width_equals_width: 6 lines",
+      "dom": [
+        200.0,
+        200.0,
+        300.0,
+        100.0
+      ],
+      "overlay": [
+        200.0,
+        200.0,
+        300.0,
+        100.0
+      ],
+      "ratio": 3.0,
+      "overlay_ok": true,
+      "ok": true
+    },
+    {
+      "check": "max_width_equals_width: 7 lines",
+      "dom": [
+        200.0,
+        200.0,
+        300.0,
+        100.0
+      ],
+      "overlay": [
+        200.0,
+        200.0,
+        300.0,
+        100.0
+      ],
+      "ratio": 3.0,
+      "overlay_ok": true,
+      "ok": true
+    },
+    {
+      "check": "max_width_equals_width: 8 lines",
+      "dom": [
+        200.0,
+        200.0,
+        300.0,
+        100.0
+      ],
+      "overlay": [
+        200.0,
+        200.0,
+        300.0,
+        100.0
+      ],
+      "ratio": 3.0,
+      "overlay_ok": true,
+      "ok": true
+    },
+    {
+      "check": "max_width_equals_width: stops in both dimensions",
+      "limit_step": 1,
+      "stopped": true,
+      "strip": "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/refresh_keep_ratio/max_width_equals_width_growth_strip.png",
+      "ok": true
+    },
+    {
+      "check": "idle",
+      "idle": {
+        "paint_delta": 0,
+        "revision_delta": 0,
+        "overlay_delta": 0
+      },
+      "ok": true
+    }
+  ],
+  "passed": 46,
+  "failed": 0
+}
