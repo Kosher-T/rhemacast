@@ -1040,6 +1040,9 @@ class ThemePropertyEditor(QWidget):
                 self._sync_position()
             finally:
                 self._loading = False
+            # A tie can create or remove a group entry, so the list follows in
+            # the same revision.
+            self._sync_group_selector()
             return
         if self._page() == "group" and self._loaded:
             # Keyed rebind: a group edit changes one style row, so only that
@@ -1054,7 +1057,7 @@ class ThemePropertyEditor(QWidget):
                         self._set_widget_value(widget, spec, self._get(path))
             finally:
                 self._loading = False
-            self._sync_group_position()
+            self._sync_group_selector()
             return
         if self._loaded and (_paths or ()) and all(
                 self._is_keyed_rebind_leaf(path) for path in _paths):
@@ -1231,7 +1234,6 @@ class ThemePropertyEditor(QWidget):
             finally:
                 self._loading = False
             self._sync_group_background()
-            self._sync_group_position()
             self._sync_group_selector()
 
     def document_group_ids(self) -> list[str]:
@@ -1434,7 +1436,6 @@ class ThemePropertyEditor(QWidget):
         self._type_pills = None
         self._type_controls = {}
         self._group_bg: Optional[dict] = None
-        self._group_position: Optional[dict] = None
         self._group_selector: Optional[Any] = None
         #: Text page only: mutable bindings rebound on selection (Prompt J).
         self._bound_paths: list[list] = []
@@ -2416,13 +2417,6 @@ class ThemePropertyEditor(QWidget):
         add("Y", y_field, key="y")
         add("Target point", target_point, full=True, key="target_point")
 
-        # C3: Clear, shown only when a group has its own position.
-        self._clear_row = None
-        if subject == "group":
-            clear = QPushButton("Clear")
-            clear.clicked.connect(self._on_clear_group_position)
-            self._clear_row = add("", clear, key="clear")
-
         self._position_subject = subject
         self._position_group_trunk = trunk
         self._position = {"mode": mode, "grid": grid, "point": point,
@@ -2446,20 +2440,37 @@ class ThemePropertyEditor(QWidget):
         return (schema.canvas_axis(self._doc, "width"),
                 schema.canvas_axis(self._doc, "height"))
 
-    def _pos_prefix(self) -> tuple:
-        """Q7c-1: `_set` prefix for `position`; group -> groups[trunk].position."""
+    def _position_container_id(self) -> str:
+        """The container the Position section edits.
+
+        A group is edited through its lead container (its trunk): the one tie
+        tree places the group, so there is no second payload to keep in sync.
+        """
         if getattr(self, "_position_subject", "container") == "group":
-            trunk = getattr(self, "_position_group_trunk", None) or self.container_id()
-            return ("groups", str(trunk), "position")
-        return self._prefix() + ("position",)
+            return str(self._position_group_trunk or self._selected_group
+                       or self.container_id())
+        return self.container_id()
+
+    def _index_of(self, container_id: str) -> int:
+        for index, container in enumerate(self._containers()):
+            if isinstance(container, dict) and \
+                    str(container.get("id", "")) == str(container_id):
+                return index
+        return -1
+
+    def _position_container(self) -> dict:
+        index = self._index_of(self._position_container_id())
+        if index < 0:
+            return {}
+        container = self._get(("containers", index))
+        return container if isinstance(container, dict) else {}
+
+    def _pos_prefix(self) -> tuple:
+        return ("containers", self._index_of(self._position_container_id()),
+                "position")
 
     def _position_payload(self) -> dict:
-        prefix = self._pos_prefix()
-        source = self._get(prefix[:-1]) if prefix else None
-        position = (source.get("position") if isinstance(source, dict) else None)
-        if getattr(self, "_position_subject", "container") == "group":
-            source = self._get(("groups", prefix[1])) if len(prefix) >= 2 else None
-            position = (source.get("position") if isinstance(source, dict) else None)
+        position = self._position_container().get("position")
         return dict(position) if isinstance(position, dict) else {}
 
     def _styles(self) -> dict:
@@ -2473,64 +2484,15 @@ class ThemePropertyEditor(QWidget):
         style = self._styles().get(str(trunk or ""))
         return style if isinstance(style, dict) else {}
 
-    def _active_group(self) -> str:
-        if self._page() == "group":
-            return self._selected_group
-        return self.container_id()
-
-    def _is_group_trunk(self, container_id: str = "") -> bool:
-        cid = container_id or self._active_group()
-        _by_id, _ties, _reasons, roots, groups = geometry.group_tree(
-            self._containers())
-        return roots.get(cid) == cid and len(groups.get(cid) or []) > 1
-
-    def _group_position_state(self) -> dict:
-        """Q7c-1: group-subject `_position_state`; reads groups[trunk].position."""
-        trunk = getattr(self, "_position_group_trunk", None) or self.container_id()
-        canvas_size = self._canvas_extents()
-        containers = [c for c in self._containers() if isinstance(c, dict)]
-        styles = self._styles()
-        scene = (geometry.resolve_scene(containers, canvas_size, styles=styles)
-                 if containers else {})
-        layout = geometry.any_group_layout(containers, canvas_size, trunk, styles=styles)
-        rect = geometry.group_rect_from_scene(scene, layout, trunk) or \
-            {"x": 0.0, "y": 0.0, "width": 1.0, "height": 1.0}
-        position = self._position_payload()
-        model = geometry.position_model(position)
-        unset = (model is None and
-                 str((self._group_style(trunk)).get("positionDriver") or "trunk") != "group")
-        if model is not None:
-            canvas = dict(model.get("canvas") or {}); edge = dict(model.get("edge") or {})
-            mode = str(model.get("mode") or "canvas")
-        else:
-            canvas = {"aligned": None, "anchor": "top_left",
-                      "x": _clean_number(rect["x"]), "y": _clean_number(rect["y"])}
-            edge = {"anchor": "top_left", "edge": "left", "d": 0, "unit": "px",
-                    "target": schema.POSITION_TARGET_DEFAULT}; mode = "canvas"
-        canvas.setdefault("aligned", None); canvas.setdefault("anchor", "top_left")
-        canvas.setdefault("x", 0); canvas.setdefault("y", 0)
-        edge.setdefault("anchor", "top_left"); edge.setdefault("target", schema.POSITION_TARGET_DEFAULT)
-        target = str(edge.get("target") or schema.POSITION_TARGET_DEFAULT)
-        return {"mode": mode, "canvas": canvas, "edge": edge, "rect": rect,
-                "width": float(rect["width"]), "height": float(rect["height"]),
-                "id": trunk, "containers": containers, "scene": scene, "count": len(containers),
-                "target": target, "tied": mode == "edge" and target != schema.POSITION_TARGET_DEFAULT,
-                "targetPoint": edge.get("targetPoint") or edge.get("anchor") or "top_left",
-                "axis": "x", "tie_error": "", "unset": unset}
-
     def _position_state(self) -> dict:
         """Active mode, both payloads, the live rectangle, for the controls.
 
         Legacy positions have no payload: they are presented as a top-left pin
         at the rectangle they render today. Nothing is stored until an edit.
-        A group trunk whose group drives shows the pin its resolved rect
-        implies, so the two panels can never show two competing truths.
+        A group subject reads its trunk container, the only payload a group
+        has.
         """
-        if getattr(self, "_position_subject", "container") == "group":
-            return self._group_position_state()
-        container = self._get(self._prefix())
-        if not isinstance(container, dict):
-            container = {}
+        container = self._position_container()
         canvas_size = self._canvas_extents()
         containers = [c for c in self._containers() if isinstance(c, dict)]
         container_id = str(container.get("id", ""))
@@ -2541,8 +2503,7 @@ class ThemePropertyEditor(QWidget):
                  if containers else {})
         rect = (scene.get(container_id)
                 or geometry.container_rect(container, canvas_size))
-        position = geometry.resolved_container_position(
-            containers, canvas_size, styles, container_id, scene)
+        position = container.get("position")
         model = geometry.position_model(position)
         if model is not None:
             canvas = dict(model.get("canvas") or {})
@@ -2577,64 +2538,19 @@ class ThemePropertyEditor(QWidget):
                 "axis": str(edge.get("axis") or "x"),
                 "tie_error": errors.get(container_id, "")}
 
-    def _on_clear_group_position(self) -> None:
-        """C3: clear group own position; keep resolved layout (one revision)."""
-        if self._loading:
-            return
-        trunk = getattr(self, "_position_group_trunk", None) or self.container_id()
-        trunk = str(trunk or self._selected_group or "")
-        if self._document is not None:
-            self._document.clear_group_position(trunk, source=self)
-            self._doc = self._document.snapshot()
-        self._after_edit("position")
-
     def _apply_position_locks(self, ui: dict, state: dict) -> None:
-        """C1/C2/C3/C4/C5 captions + locked states (keyed, no rebuild)."""
+        """Quiet caption for a group subject; nothing is locked any more.
+
+        A group is positioned through its lead container, so the rows are the
+        container's rows and stay enabled.
+        """
         subject = getattr(self, "_position_subject", "container")
-        containers = [c for c in self._containers() if isinstance(c, dict)]
-        styles = self._styles()
-        trunk = getattr(self, "_position_group_trunk", None) or self.container_id()
-        trunk = str(trunk or self._selected_group or "")
-        driver_group = str(self._group_style(trunk).get("positionDriver")
-                           or "trunk") == "group"
-        caption = ""
-        locked = False
-        if subject == "group":
-            # C1 caption only if it fits.
-            metrics = ui["marker"].fontMetrics()
-            if metrics.horizontalAdvance("Pins the group box.") <=                     max(120, ui["marker"].width() or 120):
-                caption = "Pins the group box."
-            if not driver_group:
-                # C2 unset: show current resolved box, quiet, caption.
-                caption = "Positioned by its lead container."
-            # C5 nested lock.
-            if geometry.nested_position_locked(containers, styles, trunk):
-                locked = True
-                caption = "A group inside or around this one is already positioned."
-        else:
-            # C4 locked trunk panel: trunk's own Position disabled.
-            if self._is_group_trunk(trunk) and driver_group:
-                locked = True
-                caption = "Positioned by its group."
-            # C5 nested lock for containers on a nested group trunk.
-            if self._is_group_trunk(trunk) and \
-                    geometry.nested_position_locked(containers, styles, trunk):
-                locked = True
-                caption = "A group inside or around this one is already positioned."
-        for key in ("mode", "align", "point", "canvas_point", "tie",
-                    "target_point", "x", "y"):
-            widget = ui.get(key) if isinstance(ui, dict) else None
-            if widget is not None:
-                widget.setEnabled(not locked)
-        # C3 Clear shown only when a group has own position.
-        clear_row = self._clear_row
-        if clear_row is not None:
-            clear_row.setVisible(subject == "group" and driver_group)
-            clear_row.setEnabled(driver_group)
-        # caption (not a popup/tooltip); keep tie-error marker priority.
-        if ui["marker"].text() == "" or not ui["marker"].isVisible():
+        caption = ("Positions the group through its lead container."
+                   if subject == "group" else "")
+        if caption and (ui["marker"].text() == ""
+                        or not ui["marker"].isVisible()):
             ui["marker"].setText(caption)
-            ui["marker"].setVisible(bool(caption))
+            ui["marker"].setVisible(True)
 
     def _tie_target_rect(self, state: dict,
                          target: str) -> Optional[dict]:
@@ -2673,14 +2589,12 @@ class ThemePropertyEditor(QWidget):
                         preserve: bool = False) -> None:
         """Write the whole position object: one path, one change.
 
-        Editing the trunk's position while its group drives hands the group
-        back to the trunk: the driver flips in the same revision, seeded from
-        the computed pin the panel is showing, so nothing jumps.
-
         ``preserve`` is for a control that changes what X/Y mean (my point,
         tie to, target, mode, canvas point): the container's current resolved
         rect is kept and X/Y are recalculated through
         :func:`geometry.position_from_rect`, the inverse of the one resolver.
+        The tie target is re-pinned in the same revision when the tie changed
+        its placement, so no container moves.
         """
         state = self._position_state()
         position = self._position_payload()
@@ -2696,37 +2610,56 @@ class ThemePropertyEditor(QWidget):
             position = geometry.position_from_rect(
                 position, self._preserved_rect(state), self._canvas_extents(),
                 target_rect=target_rect)
-        trunk = self.container_id()
-        style = self._group_style(trunk)
-        flip = (self._is_group_trunk(trunk)
-                and str(style.get("positionDriver") or "trunk") == "group")
         pos_prefix = self._pos_prefix()
-        if getattr(self, "_position_subject", "container") == "group":
-            # Q7c-1: write groups[trunk].position; first edit no jump +
-            # driver "group" (one revision); don't flip it off.
-            gtrunk = pos_prefix[1]
-            edits = [(pos_prefix, position),
-                     (("groups", gtrunk, "positionDriver"), "group")]
-            flip = False
-        else:
-            edits = [(pos_prefix, position)]
-        if flip:
-            edits.append((("groups", trunk, "positionDriver"), "trunk"))
+        edits = [(pos_prefix, position)]
+        if preserve:
+            edits.extend(self._target_repin(state, position))
         if self._document is not None:
             self._document.set_many(edits, source=self)
             self._doc = self._document.snapshot()
         else:
-            self._write(pos_prefix, position)
-            if getattr(self, "_position_subject", "container") == "group":
-                self._write(("groups", pos_prefix[1], "positionDriver"), "group")
-            if flip:
-                self._write(("groups", trunk, "positionDriver"), "trunk")
+            for path, value in edits:
+                self._write(path, value)
         self._after_edit("position")
+
+    def _target_repin(self, state: dict, position: dict) -> list[tuple]:
+        """Keep the tie target where it renders when the tie changes it.
+
+        A lone container with group padding is placed by its padded mat; the
+        moment a tie gives it a branch it is a trunk placed by its own box, so
+        it would move by the padding. The target is re-pinned in the same
+        revision, so creating or removing a tie moves no container.
+        """
+        edge = position.get("edge")
+        target_id = str((edge or {}).get("target") or "")
+        if not target_id or target_id == schema.POSITION_TARGET_DEFAULT:
+            return []
+        source_index = self._index_of(str(state["id"]))
+        target_index = self._index_of(target_id)
+        if target_index < 0 or target_index == source_index:
+            return []
+        old = state["scene"].get(target_id)
+        if old is None:
+            return []
+        simulated = copy.deepcopy(self._containers())
+        simulated[source_index]["position"] = copy.deepcopy(position)
+        canvas = self._canvas_extents()
+        new_scene = geometry.resolve_scene(simulated, canvas,
+                                           styles=self._styles())
+        now = new_scene.get(target_id)
+        if now is None or all(
+                abs(float(now[key]) - float(old[key])) <= 0.01
+                for key in ("x", "y", "width", "height")):
+            return []
+        container = simulated[target_index]
+        geometry.apply_position(container, float(old["x"]), float(old["y"]),
+                                canvas, simulated)
+        return [(("containers", target_index, "position"),
+                 copy.deepcopy(container.get("position")))]
 
     def _sync_position(self) -> None:
         ui = self._position
         if ui is None:
-            self._sync_group_position()
             return
         state = self._position_state()
         canvas, edge = state["canvas"], state["edge"]
@@ -2813,7 +2746,6 @@ class ThemePropertyEditor(QWidget):
         rows["target_point"].setVisible(tied)
         # Prompt P: no Direction toggle; X/Y cover both axes.
         self._apply_position_locks(ui, state)
-        self._sync_group_position()
 
     def _position_pin(self, state: dict, anchor: str = "") -> tuple[float, float]:
         """The pin this container's position rule moves.
@@ -3034,180 +2966,6 @@ class ThemePropertyEditor(QWidget):
         edge["edge"] = str(edge_name or "left")
         self._write_position(edge=edge, mode="edge", preserve=True)
 
-    # ── Group position (Prompt O) ──────────────────────────────────────────
-    # A group is the trunk plus its whole subtree, and its box is **derived**.
-    # The page shows a nine-point grid and two offsets; the grid cell pins the
-    # matching virtual group point to the same canvas point, and an offset edit
-    # translates the trunk. Nothing is written to `groups.<trunk>.position`.
-
-    def _legacy_group_position_state(self) -> dict:
-        containers = [c for c in self._containers() if isinstance(c, dict)]
-        canvas_size = self._canvas_extents()
-        trunk = self._active_group()
-        styles = self._styles()
-        if trunk not in self.document_group_ids():
-            return {}
-        scene = geometry.resolve_scene(containers, canvas_size, styles=styles)
-        layout = geometry.any_group_layout(containers, canvas_size, trunk,
-                                            styles=styles)
-        rect = geometry.group_rect_from_scene(scene, layout, trunk)
-        if rect is None:
-            return {}
-        position = geometry.resolved_group_position(
-            containers, canvas_size, styles, trunk, scene, layout)
-        model = geometry.position_model(position) or {}
-        canvas = dict(model.get("canvas") or {})
-        canvas.setdefault("aligned", None)
-        canvas.setdefault("anchor", "top_left")
-        canvas.setdefault("x", 0)
-        canvas.setdefault("y", 0)
-        return {"canvas": canvas, "rect": rect, "trunk": trunk,
-                "containers": containers, "scene": scene,
-                "width": float(rect["width"]),
-                "height": float(rect["height"])}
-
-    def _add_group_position_rows(self, section: PropertySection) -> None:
-        """Nine-point grid plus offsets; no mode, point or edge control.
-
-        The grid pins the matching virtual group point (``anchor == aligned``);
-        the fields are offsets from that point (Prompt O).
-        """
-        grid = AnchorPicker("top_left", allow_fill=False, dormant=True,
-                            accessible_name="Group position")
-        low, high = schema.POSITION_LIMITS
-        x_field = NumberField(0, minimum=low, maximum=high, step=1,
-                              label="Group offset x")
-        y_field = NumberField(0, minimum=low, maximum=high, step=1,
-                              label="Group offset y")
-        note = self._note_label("")
-
-        rows: dict[str, PropertyRow] = {}
-
-        def add(label: str, control: QWidget, *, full: bool = False,
-                key: str) -> None:
-            row = PropertyRow(label, control, label_width=76,
-                              full_width=full)
-            row.set_disclosure(False, reserve=True)
-            section.add_row(row)
-            if not full:
-                self._page_rows.append(row)
-            rows[key] = row
-
-        section.add_widget(note)
-        add("Align", grid, key="align")
-        add("Offset X", x_field, key="x")
-        add("Offset Y", y_field, key="y")
-
-        self._group_position = {
-            "grid": grid, "x": x_field, "y": y_field, "note": note,
-            "rows": rows, "section": section,
-        }
-        grid.activated.connect(self._on_group_align)
-        x_field.changed.connect(lambda value: self._on_group_xy("x", value))
-        y_field.changed.connect(lambda value: self._on_group_xy("y", value))
-        for field in (x_field, y_field):
-            field.preview.connect(self._preview_group_position)
-        self._sync_group_position()
-
-    def _write_group_position(self, *, canvas: Optional[dict] = None) -> None:
-        """Translate the trunk so the group box lands on the requested rect.
-
-        The group's own stored position is never written (Prompt O); the box is
-        derived from the trunk, so moving the trunk moves the box by the same
-        delta and the members follow their ties.
-        """
-        state = self._group_position_state()
-        if not state:
-            return
-        canvas = dict(state["canvas"] if canvas is None else canvas)
-        width = float(state["width"])
-        height = float(state["height"])
-        origin_x, origin_y = geometry.resolve_origin(
-            {"mode": "canvas", "canvas": canvas}, width, height,
-            self._canvas_extents())
-        rect = {"x": origin_x, "y": origin_y,
-                "width": width, "height": height}
-        trunk = state["trunk"]
-        if self._document is not None:
-            self._document.set_group_rect(trunk, rect, source=self)
-            self._doc = self._document.snapshot()
-        else:
-            index = self._trunk_index()
-            if index is None:
-                return
-            path = ("containers", int(index))
-            container = self._get(path)
-            container = dict(container) if isinstance(container, dict) else {}
-            container["position"] = geometry.position_from_rect(
-                container.get("position"), rect, self._canvas_extents())
-            self._write(path, container)
-        self._after_edit("position")
-
-    def _sync_group_position(self) -> None:
-        ui = self._group_position
-        if ui is None:
-            return
-        if not self._is_group_trunk():
-            ui["section"].setVisible(False)
-            return
-        ui["section"].setVisible(True)
-        state = self._group_position_state()
-        if not state:
-            return
-        canvas = state["canvas"]
-        aligned = canvas.get("aligned")
-        ui["grid"].set_value(aligned if aligned in geometry.FRACTIONS else "")
-        ui["x"].set_value(_clean_number(canvas.get("x")))
-        ui["y"].set_value(_clean_number(canvas.get("y")))
-        ui["note"].setText("")
-
-    def _on_group_align(self, point: str) -> None:
-        """Pin the matching virtual group point to the same canvas point."""
-        if self._loading:
-            return
-        canvas = dict(self._group_position_state()["canvas"])
-        canvas.update({"aligned": point, "anchor": point, "offsets": True,
-                       "x": 0, "y": 0})
-        self._write_group_position(canvas=canvas)
-
-    def _on_group_xy(self, axis: str, value: Any) -> None:
-        """An offset edit translates the group box; the grid cell stays."""
-        if self._loading:
-            return
-        canvas = dict(self._group_position_state()["canvas"])
-        if canvas.get("aligned") in geometry.FRACTIONS \
-                and not canvas.get("offsets"):
-            canvas.update({"offsets": True, "x": 0, "y": 0})
-        canvas[axis] = _clean_number(value)
-        self._write_group_position(canvas=canvas)
-
-    def _preview_group_position(self, *_args) -> None:
-        ui = self._group_position
-        if ui is None or self._loading or self._document is None:
-            return
-        state = self._group_position_state()
-        if not state:
-            return
-        canvas = dict(state["canvas"])
-        canvas["x"] = _clean_number(ui["x"].numeric_value())
-        canvas["y"] = _clean_number(ui["y"].numeric_value())
-        width = float(state["width"])
-        height = float(state["height"])
-        origin_x, origin_y = geometry.resolve_origin(
-            {"mode": "canvas", "canvas": canvas}, width, height,
-            self._canvas_extents())
-        rect = {"x": origin_x, "y": origin_y, "width": width, "height": height}
-        index = self._trunk_index()
-        if index is None:
-            return
-        container = self._get(("containers", int(index)))
-        container = container if isinstance(container, dict) else {}
-        self._document.preview(
-            ("containers", int(index), "position"),
-            geometry.position_from_rect(container.get("position"), rect,
-                                        self._canvas_extents()),
-            source=self)
-
     def _preview_position(self, *_args) -> None:
         """Follow a drag without committing it (document preview only)."""
         ui = self._position
@@ -3363,9 +3121,12 @@ class ThemePropertyEditor(QWidget):
                 prefix + (key,) for key in _BUILDER_LEAVES
                 if key not in ("position", "mode", "canvas", "edge"))
         elif self._page() == "group":
-            paths.extend(prefix + ("position", key)
-                         for key in ("mode", "canvas", "edge"))
-            paths.append(prefix + ("positionDriver",))
+            # The Group page's Position section edits the trunk container, so
+            # its paths are the container's, not the group style's.
+            index = self._trunk_index()
+            if index is not None:
+                paths.extend(("containers", index, "position", key)
+                             for key in ("mode", "canvas", "edge"))
         for spec in specs:
             if spec["kind"] == "note" or "path" not in spec:
                 continue
@@ -4139,6 +3900,9 @@ class ThemePropertyEditor(QWidget):
         self._refresh_container_shadow_state()
         self._refresh_size_markers()
         self._sync_position()
+        if self._page() == "group":
+            # A tie from this page can create or remove a group entry.
+            self._sync_group_selector()
         self.theme_changed.emit(self.get_theme())
 
 

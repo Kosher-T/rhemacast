@@ -338,7 +338,7 @@ def test_container_tab_has_no_group_controls(qapp):
     labels = {str(row.label()).lower() for row in editor._page_rows}
     assert "share background" not in labels
     # No group-only section on the container page.
-    assert editor._group_position is None
+    assert editor._group_selector is None
     editor.close()
 
 
@@ -351,12 +351,9 @@ def test_group_tab_has_a_group_dropdown_and_share_background(qapp):
     assert editor._group_selector is not None
     labels = {str(row.label()).lower() for row in editor._page_rows}
     assert "share background" in labels  # stored on the trunk
-    # Group position has only the grid + offsets, no mode/point/edge.
-    assert "mode" not in labels
-    assert "point" not in labels
-    assert "edge" not in labels
-    assert editor._group_position is not None
-    assert "mode" not in editor._group_position
-    assert "point" not in editor._group_position
-    assert "edge" not in editor._group_position
+    # One Position builder: the group page edits the trunk container, so
+    # the same mode/point/tie rows exist there.
+    assert editor._position is not None
+    for key in ("mode", "point", "tie", "x", "y"):
+        assert key in editor._position
     editor.close()

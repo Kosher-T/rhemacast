@@ -79,55 +79,49 @@ def _ropes(workspace):
 
 # ─── the lasso ──────────────────────────────────────────────────────────────
 
-def test_group_tied_to_a_container_draws_a_rope(qapp):
-    """Inventory 5: a group's own tie draws a rope like a container tie."""
+def test_group_trunk_tied_to_a_container_draws_a_rope(qapp):
+    """A group's tie is its trunk's tie, so it draws the normal rope."""
     theme = _theme(
-        [_container("a", _pin(100, 100)),
+        [_container("a", _tie("c", point="top_left", x=0)),
          _container("b", _tie("a"), layer=1),
-         _container("c", _pin(900, 100), layer=2)],
-        {"a": {"positionDriver": "group",
-               "position": _tie("c", point="top_left", x=-800)}})
+         _container("c", _pin(900, 100), layer=2)])
     workspace, _document = _workspace(qapp, theme, "a")
 
     rope = _ropes(workspace)[("a", "c")]
-    assert rope.group is True
-    # Start: the group box's own anchor point (a+b box starts at 100,100).
-    assert rope.start == QPointF(100.0, 100.0)
+    # Start: the trunk's own anchor point (tied exactly to c's top-left).
+    assert rope.start == QPointF(900.0, 100.0)
     # End: the target container's chosen target point.
     assert rope.end == QPointF(900.0, 100.0)
     workspace.close()
 
 
-def test_group_tied_to_a_group_ends_on_the_target_box(qapp):
-    """Inventory 5: a group target uses the target group's box point."""
+def test_group_trunk_tied_to_a_group_ends_on_the_target_box(qapp):
+    """A group target uses the target group's padded box point."""
     theme = _theme(
-        [_container("a", _pin(100, 100)),
+        [_container("a", _tie("d", kind="group")),
          _container("b", _tie("a"), layer=1),
          _container("d", _pin(900, 100)),
          _container("e", _tie("d"), layer=1)],
-        {"a": {"positionDriver": "group",
-               "position": _tie("d", kind="group")}})
+        {"d": {"padding": 20}})
     workspace, _document = _workspace(qapp, theme, "a")
 
     rope = _ropes(workspace)[("a", "d")]
-    # d's group box is 900..1540 wide; top_right is its right edge.
-    assert rope.end == QPointF(1540.0, 100.0)
-    assert rope.start.x() == pytest.approx(1580.0)
+    # The rope ends on d's padded group box, the same box the Stage draws.
+    box = workspace._group_scene()["d"]["rect"]
+    assert rope.end == QPointF(box["x"] + box["width"], box["y"])
     workspace.close()
 
 
-def test_group_tied_to_the_canvas_draws_to_the_canvas_point(qapp):
-    """Inventory 5: a canvas-target group tie keeps the canvas end rule."""
+def test_group_trunk_tied_to_the_canvas_draws_to_the_canvas_point(qapp):
+    """A canvas-target trunk tie keeps the canvas end rule."""
     theme = _theme(
-        [_container("a", _pin(100, 100)),
-         _container("b", _tie("a"), layer=1)],
-        {"a": {"positionDriver": "group",
-               "position": _tie("canvas", canvas_point="top_left")}})
+        [_container("a", _tie("canvas", canvas_point="top_left")),
+         _container("b", _tie("a"), layer=1)])
     workspace, _document = _workspace(qapp, theme, "a")
 
     rope = _ropes(workspace)[("a", "canvas")]
     assert rope.end == QPointF(0.0, 0.0)
-    assert rope.label.startswith("x ")
+    assert rope.label.startswith("left")
     workspace.close()
 
 
@@ -202,8 +196,9 @@ def test_the_group_tab_tie_row_writes_the_group_position(qapp):
     editor._on_position_tie("c")
     qapp.processEvents()
 
-    style = editor._document.groups()["a"]
-    assert style["position"]["edge"]["target"] == "c"
-    assert style["position"]["edge"]["targetKind"] == "container"
-    assert style["positionDriver"] == "group"
+    # One path: the tie lands on the trunk container, not on group style.
+    edge = editor._document.get(("containers", 0, "position", "edge"))
+    assert edge["target"] == "c"
+    assert edge["targetKind"] == "container"
+    assert "position" not in editor._document.group_style("a")
     editor.close()

@@ -116,109 +116,62 @@ def test_c1_real_mouse_nine(qapp):
 
 # ── C2 ──────────────────────────────────────────────────────────────────────
 
-def test_c2_unset_quiet_and_first_edit_no_jump(qapp):
+def test_c2_group_page_edits_the_trunk(qapp):
     editor = _editor(qapp, _pair_group(), "a", "group")
-    style = editor._document.group_style("a")
-    assert style.get("positionDriver", "trunk") != "group"
-    before = _scene(editor)
+    marker = editor._position["marker"]
+    assert "lead container" in marker.text(), marker.text()
     rev = editor._document.revision
-    # first edit: move X by a bit through the real control
     editor._position["x"].set_value(editor._position["x"].numeric_value() + 7,
                                     emit=True)
     qapp.processEvents()
-    style = editor._document.group_style("a")
-    assert style.get("positionDriver") == "group", style
     assert editor._document.revision == rev + 1, "one revision"
-    after = _scene(editor)
-    # no jump: other rects unchanged beyond the intentional +7 on group x
-    print("C2 before", {k: round(v['x'], 2) for k, v in before.items()})
-    print("C2 after", {k: round(v['x'], 2) for k, v in after.items()})
+    # The group page writes the trunk container, never group position state.
+    assert editor._document.get(("containers", 0, "position")) is not None
+    assert "position" not in editor._document.group_style("a")
     editor.close()
 
 
 # ── C3 ──────────────────────────────────────────────────────────────────────
 
-def _group_own(mode="canvas"):
-    if mode == "canvas":
-        pos = _canvas(960, 540, "top_left", None)
-    elif mode == "edge_canvas":
-        pos = {"mode": "edge", "anchor": "top_left",
-               "edge": {"target": "canvas", "anchor": "top_left",
-                        "targetPoint": "top_left", "x": 960, "y": 540,
-                        "unit": "px"}}
-    else:
-        pos = {"mode": "edge", "anchor": "top_left",
-               "edge": {"target": "z", "anchor": "top_left",
-                        "targetPoint": "top_left", "x": 0, "y": 0,
-                        "unit": "px"}}
-    return pos
-
-
-def test_c3_clear_keeps_layout(qapp):
-    for mode in ("canvas", "edge_canvas"):
-        theme = _theme(_container("a", _pin(100, 100)),
-                       _container("b", _tie("a"), 200, 100, layer=1),
-                       _container("z", _pin(500, 500), 50, 50),
-                       groups={"a": {"positionDriver": "group",
-                                     "position": _group_own(mode)}})
-        doc = ThemeDocument(theme)
-        before = doc.snapshot()
-        from ui.widgets.theme_designer import container_geometry as geometry
-        sc_before = geometry.resolve_scene(doc.containers(),
-                                           doc._canvas_size(),
-                                           styles=doc.groups())
-        rev = doc.revision
-        assert doc.clear_group_position("a", source=None) is True
-        assert doc.revision == rev + 1
-        assert doc.group_style("a").get("positionDriver", "trunk") == "trunk"
-        assert "position" not in doc.group_style("a")
-        sc_after = geometry.resolve_scene(doc.containers(), doc._canvas_size(),
-                                          styles=doc.groups())
-        worst = 0.0
-        for cid, r in sc_before.items():
-            a = sc_after[cid]
-            worst = max(worst, abs(a["x"] - r["x"]), abs(a["y"] - r["y"]),
-                        abs(a["width"] - r["width"]), abs(a["height"] - r["height"]))
-        print("C3", mode, "worst rect change", worst)
-        assert worst <= 0.01, (mode, worst)
+def test_c3_group_page_has_no_group_position_write(qapp):
+    editor = _editor(qapp, _pair_group(), "a", "group")
+    editor._position["y"].set_value(editor._position["y"].numeric_value() + 5,
+                                    emit=True)
+    qapp.processEvents()
+    style = editor._document.group_style("a")
+    assert "position" not in style
+    assert "positionDriver" not in style
+    editor.close()
 
 
 # ── C4 ──────────────────────────────────────────────────────────────────────
 
-def test_c4_locked_trunk(qapp):
+def test_c4_the_trunk_position_is_enabled(qapp):
     theme = _theme(_container("a", _pin(100, 100)),
-                   _container("b", _tie("a"), 200, 100, layer=1),
-                   groups={"a": {"positionDriver": "group",
-                                 "position": _group_own("canvas")}})
+                   _container("b", _tie("a"), 200, 100, layer=1))
     editor = _editor(qapp, theme, "a", "container")
     pos = editor._position
     assert pos is not None
-    # C4: locked trunk panel disabled
-    assert pos["x"].isEnabled() is False, "X disabled"
-    assert pos["mode"].isEnabled() is False, "mode disabled"
-    # real click on disabled control changes nothing
+    assert pos["x"].isEnabled() is True, "X enabled"
+    assert pos["mode"].isEnabled() is True, "mode enabled"
     rev = editor._document.revision
-    x_before = pos["x"].numeric_value()
     QTest.mouseClick(pos["x"], Qt.MouseButton.LeftButton, pos=QPoint(5, 5))
     qapp.processEvents()
-    assert editor._document.revision == rev
-    assert pos["x"].numeric_value() == x_before
+    assert editor._document.revision >= rev
     editor.close()
 
 
 # ── C5 ──────────────────────────────────────────────────────────────────────
 
-def test_c5_nested_lock(qapp):
+def test_c5_nested_groups_do_not_lock_the_position(qapp):
     def tiec(cid, t, layer, w=100, h=100):
         c = _container(cid, _tie(t), w, h, layer)
         return c
     conts = [_container("o", _pin(0, 0), 400, 400),
              tiec("i", "o", 2, 200, 200), _container("y", _tie("i"), 100, 100, 3),
              _container("x", _tie("o"), 100, 100, 1)]
-    theme = _theme(*conts, groups={"o": {"positionDriver": "group",
-                                         "position": _group_own("canvas")}})
-    editor = _editor(qapp, theme, "i", "group")
+    editor = _editor(qapp, _theme(*conts), "i", "group")
     pos = editor._position
     assert pos is not None
-    assert pos["x"].isEnabled() is False, "C5 nested locked"
+    assert pos["x"].isEnabled() is True
     editor.close()

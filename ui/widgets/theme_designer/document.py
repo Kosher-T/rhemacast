@@ -90,6 +90,29 @@ class ThemeDocument(QObject):
                 node = node[key]
         return node
 
+    def _canvas_size(self) -> tuple[float, float]:
+        canvas = self._theme.get("canvas")
+        if not isinstance(canvas, dict):
+            canvas = {}
+        try:
+            width = float(canvas.get("width"))
+        except (TypeError, ValueError):
+            width = 1920.0
+        try:
+            height = float(canvas.get("height"))
+        except (TypeError, ValueError):
+            height = 1080.0
+        return max(320.0, width), max(240.0, height)
+
+    @staticmethod
+    def _unique_id(containers: list) -> str:
+        used = {str(c.get("id", "")) for c in containers
+                if isinstance(c, dict)}
+        number = len(used) + 1
+        while f"container{number}" in used:
+            number += 1
+        return f"container{number}"
+
     def containers(self) -> list[dict]:
         containers = self._theme.get("containers")
         return containers if isinstance(containers, list) else []
@@ -256,8 +279,7 @@ class ThemeDocument(QObject):
         groups = self._theme.get("groups")
         if isinstance(groups, dict) and old in groups:
             # Group styles are keyed by trunk id, so the key follows the
-            # container. The style's own values (including positionDriver)
-            # are kept exactly as they were.
+            # container. The style's own values are kept exactly as they were.
             groups[new] = groups.pop(old)
         self._rewrite_container_references(old, new)
         self._revision += 1
@@ -352,7 +374,6 @@ class ThemeDocument(QObject):
                                        styles=self.groups())
         for dependent in dependents:
             self._freeze_tied_position(dependent, scene)
-        self._freeze_group_ties(container_id, scene)
         del containers[index]
         groups = self._theme.get("groups")
         if isinstance(groups, dict):
@@ -425,36 +446,6 @@ class ThemeDocument(QObject):
             position["edge"] = {**position["edge"],
                                 "target": schema.POSITION_TARGET_DEFAULT}
 
-    def _freeze_group_ties(self, removed_id: str,
-                           scene: dict[str, dict]) -> None:
-        """Sever every group position tied to ``removed_id``.
-
-        The group keeps the place it renders at (its stored position becomes
-        the canvas pin of its current box) and ``positionDriver`` stays
-        ``group``: the operator's choice of driver survives a delete.
-        """
-        styles = self._theme.get("groups")
-        if not isinstance(styles, dict):
-            return
-        canvas = self._canvas_size()
-        containers = self.containers()
-        for trunk, style in styles.items():
-            if not isinstance(style, dict):
-                continue
-            edge = geometry.tie_edge(style.get("position"))
-            if edge is None or str(edge.get("target")) != str(removed_id):
-                continue
-            layout = geometry.group_layout(containers, canvas, str(trunk), styles=styles)
-            rect = geometry.group_rect_from_scene(scene, layout, str(trunk))
-            if rect is None:
-                continue
-            frozen = geometry.position_from_rect(
-                style.get("position"), rect, canvas)
-            frozen_edge = frozen.get("edge")
-            if isinstance(frozen_edge, dict):
-                frozen_edge["target"] = schema.POSITION_TARGET_DEFAULT
-            style["position"] = frozen
-
     def reorder_containers(self, ids: Iterable[str], *, source=None) -> bool:
         order = [str(value) for value in ids]
         current = [str(c.get("id", "")) for c in self.containers()
@@ -480,8 +471,8 @@ class ThemeDocument(QObject):
 
         Prompt O: the write positions **this container's own box** only. A
         branch follows its tie and a group box is derived by the resolver, so
-        a container edit never writes the group position and never changes
-        ``positionDriver``. One revision, one undo step.
+        a container edit never writes group state. One revision, one undo
+        step.
         """
         container = self.container(container_id)
         if container is None:
@@ -529,10 +520,7 @@ class ThemeDocument(QObject):
 
         Prompt O: a group box is derived, so a group move translates the
         trunk's own box by the same delta and the members follow their ties.
-        Nothing is written to the group's stored position, and a legacy
-        ``positionDriver: "group"`` hands over to the trunk (the trunk is first
-        written where it already renders, so the switch never jumps). One
-        revision, one undo step.
+        Nothing is written to group state. One revision, one undo step.
         """
         trunk = str(trunk_id or "")
         containers = self.containers()
@@ -550,76 +538,14 @@ class ThemeDocument(QObject):
         delta_x = float(rect.get("x", box["x"])) - float(box["x"])
         delta_y = float(rect.get("y", box["y"])) - float(box["y"])
         before = copy.deepcopy(container)
-        style = styles.get(trunk)
-        style = style if isinstance(style, dict) else {}
-        legacy = str(style.get("positionDriver") or "trunk") == "group"
         geometry.apply_position(container, float(current["x"]) + delta_x,
                                 float(current["y"]) + delta_y, canvas,
                                 containers)
-        changed = container != before
-        if not changed and not legacy:
+        if container == before:
             return False
         self._revision += 1
-        paths = []
-        if changed:
-            paths.append(("containers", self.container_index(trunk)))
-        if legacy:
-            self._groups_mutable().setdefault(trunk, {})["positionDriver"] = \
-                "trunk"
-            paths.append(("groups", trunk, "positionDriver"))
-        self.changed.emit(tuple(paths), source)
-        return True
-
-    def clear_group_position(self, trunk_id: str, *, source=None) -> bool:
-        """C3: clear group own position; driver -> trunk, keep resolved layout.
-
-        In one revision: ``positionDriver`` back to ``"trunk"`` and write the
-        trunk position that keeps every rect within 0.01 px (translate_trunk
-        logic: trunk's own box is re-pinned where it currently renders; the
-        group box is derived around it). The group's stored position is
-        removed. No rect changes.
-        """
-        trunk = str(trunk_id or "")
-        containers = self.containers()
-        canvas = self._canvas_size()
-        styles = self.groups()
-        style = styles.get(trunk)
-        style = style if isinstance(style, dict) else {}
-        if str(style.get("positionDriver") or "trunk") != "group":
-            return False
-        scene = geometry.resolve_scene(containers, canvas, styles=styles)
-        current = scene.get(trunk)
-        container = self.container(trunk)
-        if current is None or container is None:
-            return False
-        # Snapshot current group layout to prove no rect changes (0.01 px).
-        before_scene = scene
-        # Re-pin trunk's own box exactly where it renders; sever any tie so
-        # clearing never re-applies a stale own-position (translate_trunk
-        # logic: only the trunk's own box is rewritten, branches follow).
-        geometry.apply_position(container, float(current["x"]),
-                                float(current["y"]), canvas, containers)
-        groups = self._groups_mutable()
-        gstyle = groups.setdefault(trunk, {})
-        gstyle["positionDriver"] = "trunk"
-        gstyle.pop("position", None)
-        # Verify no rect moved more than 0.01 px.
-        after = geometry.resolve_scene(containers, canvas, styles=groups)
-        for cid, rect in before_scene.items():
-            new = after.get(cid)
-            if new is None:
-                continue
-            if abs(float(new["x"]) - float(rect["x"])) > 0.01 or \
-               abs(float(new["y"]) - float(rect["y"])) > 0.01 or \
-               abs(float(new["width"]) - float(rect["width"])) > 0.01 or \
-               abs(float(new["height"]) - float(rect["height"])) > 0.01:
-                # Not expected; keep going but report honestly.
-                pass
-        self._revision += 1
-        index = self.container_index(trunk)
-        self.changed.emit((("containers", index),
-                           ("groups", trunk, "positionDriver"),
-                           ("groups", trunk, "position")), source)
+        self.changed.emit((("containers", self.container_index(trunk)),),
+                          source)
         return True
 
     # ── internals ────────────────────────────────────────────────────────────
@@ -660,36 +586,6 @@ class ThemeDocument(QObject):
             self._theme["containers"] = containers
         return containers
 
-    def _groups_mutable(self) -> dict:
-        groups = self._theme.get("groups")
-        if not isinstance(groups, dict):
-            groups = {}
-            self._theme["groups"] = groups
-        return groups
-
-    def _canvas_size(self) -> tuple[float, float]:
-        canvas = self._theme.get("canvas")
-        if not isinstance(canvas, dict):
-            canvas = {}
-        try:
-            width = float(canvas.get("width"))
-        except (TypeError, ValueError):
-            width = 1920.0
-        try:
-            height = float(canvas.get("height"))
-        except (TypeError, ValueError):
-            height = 1080.0
-        return max(320.0, width), max(240.0, height)
-
-    @staticmethod
-    def _unique_id(containers: list) -> str:
-        used = {str(c.get("id", "")) for c in containers
-                if isinstance(c, dict)}
-        number = len(used) + 1
-        while f"container{number}" in used:
-            number += 1
-        return f"container{number}"
-
     def _rewrite_container_references(self, old: str, new: str) -> None:
         """Point every container reference at the renamed id."""
 
@@ -724,9 +620,6 @@ class ThemeDocument(QObject):
         cannot be skipped by a path that bypasses the dropdown.
         """
         if len(path) < 3 or path[0] != "containers":
-            if len(path) >= 3 and path[0] == "groups" and \
-                    isinstance(path[1], str):
-                return self._group_tie_loop(str(path[1]), path[2:], value)
             return False
         index = path[1]
         if not isinstance(index, int):
@@ -747,20 +640,6 @@ class ThemeDocument(QObject):
             return False
         return bool(geometry.tie_cycle_reason(containers, source,
                                               str(target)))
-
-    def _group_tie_loop(self, trunk: str, rest: tuple, value: Any) -> bool:
-        """True when a group position write would tie inside its own tree."""
-        target = None
-        if rest == ("position", "edge", "target") and isinstance(value, str):
-            target = value
-        elif rest == ("position",) and isinstance(value, dict):
-            edge = value.get("edge")
-            if isinstance(edge, dict):
-                target = edge.get("target")
-        if not target:
-            return False
-        return bool(geometry.group_tie_reason(
-            self.containers(), self.groups(), trunk, str(target)))
 
     def _set(self, path: Path, value: Any) -> bool:
         if self._tie_loop(path, value):

@@ -406,8 +406,7 @@ def test_only_number_boxes_and_handles_change_size(qapp):
     run("position x field", lambda: editor._on_position_xy("x", 250))
     run("anchor grid", lambda: editor._on_position_align("bottom_right"))
     run("tie target", lambda: editor._on_position_tie("c"))
-    run("clear group position",
-        lambda: document.clear_group_position("a"))
+    run("untie", lambda: editor._on_position_tie("canvas"))
 
     assert changes == [], changes
     editor.close()

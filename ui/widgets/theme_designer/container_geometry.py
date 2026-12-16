@@ -1076,160 +1076,6 @@ def position_from_rect(payload: Any, rect: dict[str, Any],
     return position
 
 
-def resolved_group_position(containers: list,
-                            canvas_size: tuple[float, float],
-                            styles: Optional[dict], trunk: str,
-                            scene: dict[str, dict],
-                            layout: Optional[dict] = None) -> dict[str, Any]:
-    """The group position in force, in the Group tab's terms.
-
-    Prompt O: the group tab shows only a nine-point canvas grid and offsets, so
-    the state is always derived from the resolved group box. The stored group
-    payload seeds the grid cell and point (so old files show what they had and
-    do not jump), but the rect comes from the resolver. The grid cell is the
-    matching virtual group point: ``anchor == aligned`` whenever a cell is
-    selected.
-    """
-    styles = styles if isinstance(styles, dict) else {}
-    style = styles.get(str(trunk or ""))
-    style = style if isinstance(style, dict) else {}
-    stored = style.get("position")
-    stored = stored if isinstance(stored, dict) else {}
-    if layout is None:
-        layout = group_layout(containers, canvas_size, trunk, styles=styles)
-    if layout is None:
-        return dict(stored)
-    rect = group_rect_from_scene(scene, layout, trunk)
-    if rect is None:
-        return dict(stored)
-    canvas = dict(stored.get("canvas") or {})
-    aligned = canvas.get("aligned")
-    if aligned in FRACTIONS:
-        canvas["anchor"] = aligned
-        canvas["offsets"] = True
-    else:
-        canvas["anchor"] = canvas.get("anchor") or "top_left"
-        canvas.pop("offsets", None)
-    return position_from_rect({"mode": "canvas", "canvas": canvas}, rect,
-                              canvas_size)
-
-
-def resolved_container_position(containers: list,
-                                canvas_size: tuple[float, float],
-                                styles: Optional[dict], container_id: str,
-                                scene: dict[str, dict]) -> dict[str, Any]:
-    """The container position currently in force, in its panel's terms.
-
-    Only a group trunk changes: when the group drives, the trunk's stored
-    payload is ignored and its panel shows the pin the resolved rect implies.
-    A member's own tie is always authoritative, so it shows what is stored.
-    """
-    styles = styles if isinstance(styles, dict) else {}
-    by_id, ties, reasons, roots, groups = group_tree(containers)
-    cid = str(container_id or "")
-    container = by_id.get(cid) or {}
-    stored = container.get("position")
-    stored = stored if isinstance(stored, dict) else {}
-    root = roots.get(cid)
-    if root != cid or len(groups.get(cid) or []) <= 1:
-        return dict(stored)
-    style = styles.get(cid)
-    style = style if isinstance(style, dict) else {}
-    if str(style.get("positionDriver") or "trunk") != "group":
-        return dict(stored)
-    rect = scene.get(cid)
-    if rect is None:
-        return dict(stored)
-    return position_from_rect(stored, rect, canvas_size)
-
-
-def group_tie_reason(containers: list, styles: Optional[dict], trunk: str,
-                     target: str) -> str:
-    """Why the group's position cannot tie to ``target`` ("" when it can).
-
-    A group ties only to a container outside its own tree. The reason is shown
-    on hover in the target picker and enforced on every write, so the UI and
-    the document cannot disagree.
-    """
-    target = str(target or "")
-    if not target or target == schema.POSITION_TARGET_DEFAULT:
-        return ""
-    by_id, ties, reasons, roots, groups = group_tree(containers)
-    trunk = str(trunk or "")
-    if trunk not in by_id:
-        return TIE_MISSING
-    if target not in by_id:
-        return TIE_MISSING
-    if target in (groups.get(trunk) or [trunk]):
-        return "Target is in this group"
-    styles = styles if isinstance(styles, dict) else {}
-    seen: set[str] = set()
-    node = roots.get(target)
-    while node and node not in seen:
-        if node == trunk:
-            return TIE_LOOP
-        seen.add(node)
-        style = styles.get(node)
-        style = style if isinstance(style, dict) else {}
-        if str(style.get("positionDriver") or "trunk") != "group":
-            break
-        edge = tie_edge(style.get("position"))
-        if edge is None:
-            break
-        nxt = str(edge.get("target") or schema.POSITION_TARGET_DEFAULT)
-        if nxt == schema.POSITION_TARGET_DEFAULT or nxt not in by_id:
-            break
-        node = roots.get(nxt)
-    return ""
-
-
-def _own_position(styles: Optional[dict], trunk: str) -> bool:
-    style = (styles or {}).get(str(trunk))
-    style = style if isinstance(style, dict) else {}
-    return str(style.get("positionDriver") or "trunk") == "group" and \
-        isinstance(style.get("position"), dict)
-
-
-def nested_position_conflict(containers: list, styles: Optional[dict],
-                             trunk: str) -> bool:
-    """A5/C5: own position on a group valid only if no ancestor/descendant
-    group has one. True when another nested group already has own position."""
-    trunk = str(trunk or "")
-    styles = styles if isinstance(styles, dict) else {}
-    if not _own_position(styles, trunk):
-        return False
-    nested = nested_groups(containers)
-    members = {k: set(v or []) for k, v in nested.items()}
-    # ancestors: groups whose subtree contains trunk
-    ancestors = {k for k, mem in members.items()
-                 if k != trunk and trunk in mem}
-    # descendants: groups rooted at a member of trunk's group
-    own = set(members.get(trunk) or set())
-    descendants = {k for k in members if k != trunk and k in own}
-    for other in (ancestors | descendants):
-        if _own_position(styles, other):
-            return True
-    return False
-
-
-def nested_position_locked(containers: list, styles: Optional[dict],
-                           trunk: str) -> bool:
-    """C5: lock if an ANCESTOR or DESCENDANT group has own position
-    (regardless of whether this group itself has one)."""
-    trunk = str(trunk or "")
-    styles = styles if isinstance(styles, dict) else {}
-    nested = nested_groups(containers)
-    members = {k: set(v or []) for k, v in nested.items()}
-    ancestors = {k for k, mem in members.items()
-                 if k != trunk and trunk in mem}
-    own = set(members.get(trunk) or set())
-    descendants = {k for k in members if k != trunk and k in own}
-    for other in (ancestors | descendants):
-        if _own_position(styles, other):
-            return True
-    return False
-
-
 def resolve_scene(containers: list, canvas_size: tuple[float, float],
                   *, styles: Optional[dict] = None,
                   errors: Optional[dict] = None) -> dict[str, dict]:
@@ -1237,14 +1083,13 @@ def resolve_scene(containers: list, canvas_size: tuple[float, float],
 
     Each group is placed once (memoised). Its members are laid out locally
     around the trunk; the group box is the union of the visible members plus
-    the trunk's padding. Where the box goes:
+    the trunk's padding. The trunk's **own box** is placed by the trunk's
+    position and the group box is derived around it, so a container edit moves
+    only that container and never the group.
 
-    * ``trunk`` (the default) — the trunk's **own box** is placed by the
-      trunk's position; the group box is derived around it. A container edit
-      therefore moves only that container and never the group (Prompt O);
-    * ``group`` — a legacy stored group position still places the whole box,
-      so old files render identically. New group edits translate the trunk and
-      write the trunk driver instead (Group tab).
+    A stored ``groups.<trunk>.position`` with ``positionDriver: "group"`` is
+    still read (the renderers are frozen and honor it), but the designer no
+    longer writes one: a group tie is a container tie on its trunk.
 
     A member whose tie cannot be applied — a missing target, or a loop in the
     data — falls back to its own canvas arithmetic and leaves the group. The
@@ -1314,12 +1159,12 @@ def resolve_scene(containers: list, canvas_size: tuple[float, float],
 
     def group_origin(root: str, box_width: float, box_height: float
                      ) -> Optional[tuple[float, float]]:
-        """Where a group that stores its own position puts its box.
+        """Where a legacy group position puts the box (read-only).
 
-        Returns ``None`` when the group is placed by its trunk: Prompt O makes
-        the trunk's position place the trunk's own box, and the group box is
-        derived around it (``place`` does that). A stored ``positionDriver`` of
-        ``"group"`` still wins for old files, so they do not jump on load.
+        The designer no longer writes ``groups.<trunk>.position``: a group's
+        tie lives on its trunk container. Both renderers still honor a stored
+        group position, so the resolver keeps reading it for parity (the
+        renderer files are frozen). Nothing in the UI edits it any more.
         """
         style = styles.get(root)
         style = style if isinstance(style, dict) else {}
@@ -1386,10 +1231,10 @@ def resolve_scene(containers: list, canvas_size: tuple[float, float],
 
         origin = group_origin(root, box_width, box_height)
         if origin is None:
-            # Prompt O: the trunk's own position places its own box; the group
-            # box is the union derived around that box. `min_x - pad` is the
-            # group box's local offset from the trunk, so the trunk lands
-            # exactly on its own resolved origin and the branches follow.
+            # The trunk's own position places its own box; the group box is
+            # the union derived around that box. `min_x - pad` is the group
+            # box's local offset from the trunk, so the trunk lands exactly on
+            # its own resolved origin and the branches follow.
             trunk_width, trunk_height = sizes[root]
             trunk = by_id[root]
             trunk_position = trunk.get("position")
@@ -1478,16 +1323,6 @@ def tie_cycle_reason(containers: list, source: str, target: str,
                 for m in groups.get(tr, []):
                     out.add(m)
                     out |= deps(m, seen=seen)
-                gedge = raw_edge(tr)
-                if gedge is not None:
-                    gt = str(gedge.get("target") or schema.POSITION_TARGET_DEFAULT)
-                    if gt != schema.POSITION_TARGET_DEFAULT and gt in ids:
-                        out.add(gt)
-                        out |= deps(gt, seen=seen)
-                        if kind_of(gedge) == "group":
-                            gtr = group_trunk(gt)
-                            for m in groups.get(gtr, []):
-                                out.add(m); out |= deps(m, seen=seen)
                 # group members' ties
                 for m in groups.get(tr, []):
                     out |= deps(m, seen=seen)

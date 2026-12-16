@@ -289,10 +289,8 @@ class ContainerWorkspace(QWidget):
         a member that grew (or shrank back) draws its group frame around what
         OBS shows. Stored values are never written.
 
-        ``tie`` is the group's own tie when the group drives its position
-        (``positionDriver: "group"``), otherwise None. The Stage draws it as a
-        rope, so a tie between a group and a container looks like any other
-        tie. A group placed by its trunk has no group tie to draw.
+        Every group is a subtree of the one tie tree, so a nested group keeps
+        its own frame and the parent's frame is the recursive union.
         """
         containers = self._containers()
         size = self._canvas()
@@ -305,6 +303,8 @@ class ContainerWorkspace(QWidget):
                 scene[cid] = {"x": shape[0], "y": shape[1],
                               "width": shape[2], "height": shape[3]}
         groups = geometry.nested_groups(containers)
+        by_id = {str(c.get("id", "")): c for c in containers
+                 if isinstance(c, dict)}
         found: dict = {}
         for trunk, members in groups.items():
             if len(members) <= 1:
@@ -316,28 +316,14 @@ class ContainerWorkspace(QWidget):
                 exclude=self._renderer_empty if painted else None)
             if rect is None:
                 continue
-            position = geometry.resolved_group_position(
-                containers, size, styles, trunk, scene, layout)
+            position = (by_id.get(trunk) or {}).get("position")
             edge = geometry.tie_edge(position)
-            style = styles.get(trunk)
-            style = style if isinstance(style, dict) else {}
-            own_tie = None
-            if str(style.get("positionDriver") or "trunk") == "group":
-                stored = style.get("position")
-                # Any edge is a tie worth drawing, including a canvas target:
-                # ``tie_edge`` drops those because it means "targets a
-                # container", which a rope does not require.
-                if isinstance(stored, dict) \
-                        and str(stored.get("mode") or "canvas") == "edge" \
-                        and isinstance(stored.get("edge"), dict):
-                    own_tie = dict(stored["edge"])
             found[trunk] = {
                 "members": list(members),
                 "rect": rect,
-                "anchor": geometry._position_anchor(position),
+                "anchor": geometry._position_anchor(position or {}),
                 "axis": str(edge.get("axis") or "x") if edge is not None
                 else "",
-                "tie": dict(own_tie) if own_tie is not None else None,
             }
         return found
 
@@ -386,13 +372,24 @@ class ContainerWorkspace(QWidget):
             self.canvas.set_selected_group("")
         self._select(container_id, emit=True, allow_empty=True)
 
+    def select_group(self, trunk_id: str) -> None:
+        """Select a group without emitting; its content parameters hide.
+
+        The Group page is the only page a group has, so the Stage's text
+        panel (content parameters) hides by visibility, keeping its rows.
+        """
+        trunk = str(trunk_id or "")
+        if not trunk:
+            return
+        self._select(trunk, emit=False)
+        self.canvas.set_selected_group(trunk)
+
     def _on_group_selected(self, trunk_id: str) -> None:
         trunk = str(trunk_id or "")
         if not trunk:
             self.group_selected.emit("")
             return
-        self._select(trunk, emit=False)
-        self.canvas.set_selected_group(trunk)
+        self.select_group(trunk)
         self.group_selected.emit(trunk)
 
     def _apply_canvas(self, container_id: str,
@@ -506,53 +503,6 @@ class ContainerWorkspace(QWidget):
         self._sync_canvas()
         self._emit()
 
-    def _drag_group_position(self, trunk_id: str, gstyle: dict,
-                             dx: float, dy: float) -> None:
-        """D2: move a group-owned position's X/Y only (one revision)."""
-        import copy
-        position = copy.deepcopy(gstyle.get("position") or {})
-        mode = str(position.get("mode") or "canvas")
-        if mode == "edge" and isinstance(position.get("edge"), dict):
-            edge = position["edge"]
-            edge["x"] = float(edge.get("x") or 0.0) + dx
-            edge["y"] = float(edge.get("y") or 0.0) + dy
-            edge.pop("d", None)
-        else:
-            canvas = position.setdefault("canvas", {})
-            canvas["x"] = float(canvas.get("x") or 0.0) + dx
-            canvas["y"] = float(canvas.get("y") or 0.0) + dy
-        if self._document is not None:
-            self._document.set_many(
-                [(("groups", str(trunk_id), "position"), position)], source=self)
-
-    def _apply_group_rect(self, trunk_id: str, rect: dict[str, Any]) -> None:
-        """Move a group in the read model (drag preview, no document write)."""
-        containers = self._containers()
-        size = self._canvas()
-        styles = self._groups()
-        layout = geometry.any_group_layout(containers, size, trunk_id,
-                                            styles=styles)
-        if layout is None:
-            return
-        scene = geometry.resolve_scene(containers, size, styles=styles)
-        current = geometry.resolved_group_position(
-            containers, size, styles, trunk_id, scene, layout)
-        edge = geometry.tie_edge(current)
-        target_rect = scene.get(str(edge.get("target"))) \
-            if edge is not None else None
-        position = geometry.position_from_rect(
-            current, rect, size, target_rect=target_rect)
-        groups = self._theme.setdefault("groups", {})
-        if not isinstance(groups, dict):
-            groups = {}
-            self._theme["groups"] = groups
-        style = groups.setdefault(trunk_id, {})
-        if not isinstance(style, dict):
-            style = {}
-            groups[trunk_id] = style
-        style["position"] = position
-        style["positionDriver"] = "group"
-
     def _apply_translate(self, trunk_id: str, rect: dict[str, Any]) -> None:
         """Prompt Q5: preview translate_trunk; no group value written."""
         containers = self._containers()
@@ -600,20 +550,11 @@ class ContainerWorkspace(QWidget):
                 gy = group["y"] if group else cur["y"]
                 dx = float(rect.get("x", gx)) - float(gx)
                 dy = float(rect.get("y", gy)) - float(gy)
-                gstyle = styles.get(str(trunk_id)) or {}
-                driver = str(gstyle.get("positionDriver") or "trunk")
-                if driver == "group" and isinstance(gstyle.get("position"), dict):
-                    # D2: group has own position -> edit stored position's
-                    # X and Y only (offsets or tie X/Y), never pin choices.
-                    self._drag_group_position(trunk_id, gstyle, dx, dy)
-                else:
-                    # translate_trunk; no group value, no positionDriver.
-                    # Position only: a group drag is not a size edit.
-                    self._document.move_container(trunk_id, dx, dy,
-                                                  source=self)
+                # Position only: a group drag is not a size edit.
+                self._document.move_container(trunk_id, dx, dy, source=self)
             self._theme = self._document.snapshot()
         else:
-            self._apply_group_rect(trunk_id, rect)
+            self._apply_translate(trunk_id, rect)
         self._sync_canvas()
         self._emit()
 

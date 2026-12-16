@@ -79,12 +79,7 @@ _DRAG_THRESHOLD_PX = 3.0
 
 @dataclass
 class StageRope:
-    """One tie rope: the two points it joins and the hover label it shows.
-
-    ``group`` marks a rope owned by a group's own position tie (the tie is
-    stored on ``groups.<trunk>``, not on a container). Those ropes paint a
-    small knot at the sag so a group is recognisable among container ropes.
-    """
+    """One tie rope: the two points it joins and the hover label it shows."""
 
     owner: str
     target: str
@@ -92,7 +87,6 @@ class StageRope:
     end: QPointF
     label: str
     applied: bool = True
-    group: bool = False
 
 
 def _point(rect: dict, fractions: tuple[float, float]) -> QPointF:
@@ -128,26 +122,6 @@ def _distance_text(edge: dict) -> str:
         number = str(value if value is not None else 0)
     suffix = "%" if str(edge.get("unit") or "px") == "percent" else "px"
     return f"{number} {suffix}"
-
-
-def _tie_label(edge: dict) -> str:
-    """Hover text for a group-owned tie: stored distance, or stored X/Y.
-
-    Container and canvas ties keep their own label text. A tie edited through
-    the X/Y fields stores offsets and no ``d``, so ``d 0 px`` would be a lie;
-    those show the offsets instead.
-    """
-    if edge.get("d") is not None:
-        return f"{str(edge.get('axis') or 'x')} · d {_distance_text(edge)}"
-    unit = "%" if str(edge.get("unit") or "px") == "percent" else "px"
-
-    def number(key: str) -> str:
-        value = edge.get(key)
-        if isinstance(value, (int, float)) and not isinstance(value, bool):
-            return f"{float(value):g}"
-        return "0"
-
-    return f"x {number('x')} {unit} · y {number('y')} {unit}"
 
 
 class _StageBackdrop(QWidget):
@@ -415,22 +389,6 @@ class StageSurface(QWidget):
                 owner=cid, target=schema.POSITION_TARGET_DEFAULT,
                 start=start, end=end,
                 label=f"{pinned} · d {_distance_text(edge)}"))
-        # A group's own tie (groups.<trunk>.position while the group drives)
-        # is a tie like any other, so it gets a rope too: from the group box
-        # anchor to the target point. Without this a tie between a group and
-        # a container moved the group but drew nothing.
-        for trunk, entry in self._groups.items():
-            if not isinstance(entry, dict):
-                continue
-            tied = entry.get("tie")
-            box = entry.get("rect")
-            if not isinstance(tied, dict) or not isinstance(box, dict):
-                continue
-            start = _point(box, geometry.fractions(tied.get("anchor")))
-            ropes.append(StageRope(
-                owner=str(trunk), target=str(tied.get("target") or ""),
-                start=start, end=self._tie_end(tied, rects, start),
-                label=_tie_label(tied), group=True))
         return ropes
 
     def ropes(self) -> list[StageRope]:
@@ -633,9 +591,7 @@ class StageSurface(QWidget):
             if scope is not None and rope.owner not in scope \
                     and rope.target not in scope:
                 continue
-            selected = (self._selected in (rope.owner, rope.target)
-                        or (rope.group
-                            and self._selected_group == rope.owner))
+            selected = self._selected in (rope.owner, rope.target)
             colour = QColor(*(_ROPE_BRIGHT if selected else
                               _ROPE if rope.applied else _ROPE_FAINT))
             width = 1.6 if selected else 1.0
@@ -658,11 +614,6 @@ class StageSurface(QWidget):
             points = self._sample(start, control, end)
             for first, second in zip(points, points[1:]):
                 painter.drawLine(first, second)
-            # A group tie carries a small knot so a group is recognisable.
-            if rope.group:
-                painter.setPen(Qt.PenStyle.NoPen)
-                painter.setBrush(colour)
-                painter.drawEllipse(control, 2.6, 2.6)
             painter.setPen(QPen(colour, 1.0))
             painter.setBrush(colour)
             painter.drawEllipse(start, 2.4, 2.4)

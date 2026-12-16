@@ -216,17 +216,15 @@ def test_a_hidden_member_does_not_grow_the_box():
     assert rects["b"]["x"] == pytest.approx(1150.0)
 
 
-def test_a_group_tie_inside_its_own_tree_is_rejected():
+def test_a_tie_inside_its_own_tree_is_rejected():
     a, b = _pair(_canvas("center", "center", 960, 540))
     outside = _container("z", _canvas("top_left", "top_left", 0, 0), 100, 100)
     containers = [a, b, outside]
 
-    assert geometry.group_tie_reason(containers, {}, "a", "b") \
-        == "Target is in this group"
-    assert geometry.group_tie_reason(containers, {}, "a", "a") \
-        == "Target is in this group"
-    assert geometry.group_tie_reason(containers, {}, "a", "z") == ""
-    assert geometry.group_tie_reason(containers, {}, "a", "ghost") \
+    assert geometry.tie_cycle_reason(containers, "a", "b") \
+        == "would create a loop"
+    assert geometry.tie_cycle_reason(containers, "a", "z") == ""
+    assert geometry.tie_cycle_reason(containers, "a", "ghost") \
         == geometry.TIE_MISSING
 
 
@@ -287,12 +285,13 @@ def test_a_group_edit_moves_the_trunk_and_a_trunk_edit_leaves_the_driver():
     scene = _scene_of(document)
     assert (scene["a"]["x"], scene["a"]["y"]) == (100.0, 50.0)
     assert (scene["b"]["x"], scene["b"]["y"]) == (440.0, 50.0)
-    # The group panel now shows the pin its box resolves to.
-    shown = geometry.resolved_group_position(
-        document.containers(), CANVAS, document.groups(), "a", scene)
-    assert shown["mode"] == "canvas"
-    assert shown["canvas"]["x"] == pytest.approx(100.0)
-    assert shown["canvas"]["y"] == pytest.approx(50.0)
+    # The trunk is the only stored position; the box follows it.
+    stored = document.get(("containers", 0, "position"))
+    resolved = geometry.container_rect(
+        {"id": "a", "width": 300.0, "height": 200.0, "position": stored},
+        CANVAS)
+    assert (resolved["x"], resolved["y"]) == pytest.approx((100.0, 50.0))
+    assert "position" not in document.group_style("a")
 
 
 def test_a_trunk_edit_positions_only_the_trunk_and_the_group_follows():
@@ -310,9 +309,7 @@ def test_a_trunk_edit_positions_only_the_trunk_and_the_group_follows():
     scene = _scene_of(document)
     assert (scene["a"]["x"], scene["a"]["y"]) == (200.0, 120.0)
     assert (scene["b"]["x"], scene["b"]["y"]) == (540.0, 120.0)
-    shown = geometry.resolved_container_position(
-        document.containers(), CANVAS, document.groups(), "a", scene)
-    assert shown["mode"] == "canvas"
+    shown = document.get(("containers", 0, "position"))
     resolved = geometry.container_rect(
         {"id": "a", "width": 300.0, "height": 200.0, "position": shown},
         CANVAS)
@@ -353,31 +350,23 @@ def test_a_group_drag_is_one_revision():
     assert all(path[0] != "groups" for path in emissions[0])
 
 
-def test_a_group_edit_hands_a_legacy_group_driver_to_the_trunk():
+def test_a_group_move_translates_the_trunk_and_leaves_group_style():
     a, b = _pair(_pin(100, 100))
-    document = ThemeDocument(_theme(a, b, groups={"a": _group(_pin(300, 200))}))
+    document = ThemeDocument(_theme(a, b, groups={"a": {"name": "Pair"}}))
+    box = {"x": 0.0, "y": 0.0, "width": 540.0, "height": 200.0}
+    assert document.set_group_rect("a", box)
+    assert document.group_style("a") == {"name": "Pair"}
     scene = _scene_of(document)
-    # A stored legacy group driver still wins on load (identical render).
-    assert (scene["a"]["x"], scene["a"]["y"]) == (300.0, 200.0)
-    layout = geometry.group_layout(document.containers(), CANVAS, "a")
-    box = geometry.group_rect_from_scene(scene, layout, "a")
-    assert document.set_group_rect("a", box) is True  # driver handover
-    assert document.group_style("a")["positionDriver"] == "trunk"
-    assert _scene_of(document) == scene
-    assert document.rename_container("a", "z")
-    assert document.group_style("z")["positionDriver"] == "trunk"
-    assert "a" not in document.groups()
-
-    # A legacy group tied outside its tree keeps its stored payload when that
-    # target is deleted: the tie is frozen to the canvas, the choice survives.
-    c, d = _pair(_canvas("center", "center", 960, 540))
-    outside = _container("z", _canvas("top_left", "top_left", 0, 0), 100, 100)
-    other = ThemeDocument(_theme(c, d, outside,
-                                 groups={"a": _group(_tie("z"))}))
-    other.delete_container("z")
-    style = other.group_style("a")
-    assert style["positionDriver"] == "group"
-    assert style["position"]["edge"]["target"] == "canvas"
+    assert (scene["a"]["x"], scene["a"]["y"]) == (0.0, 0.0)
+    # A stored legacy payload is still read by the resolver (renderers are
+    # frozen), but no document edit writes one.
+    legacy = ThemeDocument(_theme(*_pair(_pin(100, 100)), groups={
+        "a": {"positionDriver": "group", "position": _pin(300, 200)}}))
+    assert (_scene_of(legacy)["a"]["x"], _scene_of(legacy)["a"]["y"]) \
+        == (300.0, 200.0)
+    legacy.set_group_rect("a", {"x": 400.0, "y": 300.0,
+                                "width": 540.0, "height": 200.0})
+    assert legacy.group_style("a")["positionDriver"] == "group"
 
 
 # ─── schema ─────────────────────────────────────────────────────────────────
@@ -446,16 +435,16 @@ def _group_page(qapp, theme, selected="a"):
     return editor
 
 
-def test_the_group_panel_shows_the_derived_box_when_the_trunk_drives(qapp):
+def test_the_group_panel_shows_the_trunks_position(qapp):
     theme = _theme(*_pair(_canvas("center", "center", 960, 540)))
     editor = _group_page(qapp, theme, "a")
-    state = editor._group_position_state()
+    state = editor._position_state()
 
-    # Prompt O: no driver/mode in the state; the box is derived.
-    assert "driver" not in state
-    assert state["canvas"]["aligned"] is None
-    assert state["canvas"]["x"] == pytest.approx(810.0)
-    assert state["canvas"]["y"] == pytest.approx(440.0)
+    # One payload: the group page edits the trunk container.
+    assert state["id"] == "a"
+    assert state["canvas"]["aligned"] == "center"
+    assert state["canvas"]["x"] == pytest.approx(960.0)
+    assert state["canvas"]["y"] == pytest.approx(540.0)
     assert editor._position["section"].isVisibleTo(editor)
     editor.close()
 
@@ -480,10 +469,10 @@ def test_editing_the_group_panel_translates_the_trunk_in_one_revision(qapp):
     qapp.processEvents()
 
     assert editor._document.revision == revision + 1
-    style = editor._document.group_style("a")
-    # C1/C2: first edit writes group own position, driver "group".
-    assert style.get("positionDriver", "trunk") == "group"
-    assert style.get("position", {}).get("canvas", {}).get("x") == pytest.approx(120.0)
+    # The edit lands on the trunk container, never on group style.
+    assert editor._document.get(("containers", 0, "position", "canvas",
+                                 "x")) == pytest.approx(120.0)
+    assert "position" not in editor._document.group_style("a")
     editor.close()
 
 
@@ -671,8 +660,8 @@ def test_a_group_edit_is_fast(qapp):
     qapp.processEvents()
     editing = (time.perf_counter() - started) * 1000.0
 
-    assert editor._document.group_style("a").get("positionDriver",
-                                                 "trunk") == "group"
+    assert editor._document.get(("containers", 0, "position", "canvas",
+                                 "x")) == pytest.approx(120.0)
     assert editing < 500.0, editing
     editor.close()
 

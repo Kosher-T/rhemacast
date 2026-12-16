@@ -961,10 +961,9 @@ class ThemeDesignerTab(QWidget):
         panel = self._properties_panel
         if panel._page() == "group":
             panel._pages.set_value("container")
-            # The container page is built once; switching back only rebinds
-            # its rows unless it was never mounted in this session.
-            if panel._position is None:
-                panel._on_page("container")
+            # set_value does not emit, so rebuild the page here: the Group
+            # page's rows must not stay mounted under the Container label.
+            panel._on_page("container")
         panel.set_selected_container(container_id)
         self._workspace.set_selected(container_id)
         self._animations_panel.set_container(container_id)
@@ -992,14 +991,18 @@ class ThemeDesignerTab(QWidget):
         if trunk_id not in self._container_ids():
             return
         self._selected_container_id = trunk_id
+        # The same selection from the list and from the canvas: the Stage
+        # marks the group and hides the content parameters.
+        self._workspace.select_group(trunk_id)
         panel = self._properties_panel
+        was_group = panel._page() == "group"
         panel.set_selected_container(trunk_id)
         panel.set_selected_group(trunk_id)
-        panel._pages.set_value("group")
-        # Selecting another group must not rebuild the page: set_selected_group
-        # already repointed the bound rows. Build only on first entry.
-        if panel._group_position is None:
+        if not was_group:
+            panel._pages.set_value("group")
             panel._on_page("group")
+        # Selecting another group must not rebuild the page: set_selected_group
+        # already repointed the bound rows.
         self._animations_panel.set_container(trunk_id)
 
     def _on_block_selected(self, block: str) -> None:
