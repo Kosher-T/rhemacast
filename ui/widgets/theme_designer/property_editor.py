@@ -2748,7 +2748,11 @@ class ThemePropertyEditor(QWidget):
         on_canvas = mode == "canvas"
         edge_canvas = mode == "edge" and not tied
         ui["mode"].set_value(mode)
-        ui["grid"].set_value(aligned if aligned in geometry.FRACTIONS else "")
+        # The grid always shows the point X/Y name: the aligned canvas point
+        # when one is set, otherwise the box point of a free pin.
+        ui["grid"].set_value(
+            aligned if aligned in geometry.FRACTIONS
+            else str(canvas.get("anchor") or "top_left"))
         # Canvas mode hides the Point control (Prompt O): the grid names both
         # points. Edge mode still reads `edge.anchor`.
         ui["point"].set_value(str(
@@ -2923,9 +2927,10 @@ class ThemePropertyEditor(QWidget):
                                    "offsets": True, "x": 0, "y": 0})
             return
         canvas = dict(self._position_state()["canvas"])
-        canvas.update({"aligned": point, "anchor": point, "offsets": True,
-                       "x": 0, "y": 0})
-        self._write_position(canvas=canvas, mode="canvas")
+        # The grid changes which box point X/Y name. The box stays exactly
+        # where it is and X/Y are re-solved in the same revision (P2 rule).
+        canvas.update({"aligned": point, "anchor": point, "offsets": True})
+        self._write_position(canvas=canvas, mode="canvas", preserve=True)
 
     def _on_position_point(self, point: str) -> None:
         """Choosing the pin sets the container point (Edge) or the box point."""

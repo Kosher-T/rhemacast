@@ -375,6 +375,12 @@ def _stored(editor):
     return editor.get_theme()["containers"][0]["position"]
 
 
+def _scene(editor):
+    theme = editor.get_theme()
+    return geometry.resolve_scene(theme["containers"], CANVAS,
+                                  styles=theme.get("groups"))["main"]
+
+
 def test_the_position_heading_shows_the_canvas_controls(qapp):
     editor = _editor(qapp)
     ui = _position(editor)
@@ -428,7 +434,7 @@ def test_a_mouse_drag_on_x_edits_only_the_offset(qapp):
     editor.close()
 
 
-def test_editing_x_keeps_the_anchor_and_a_grid_click_zeroes_offsets(qapp):
+def test_editing_x_keeps_the_anchor_and_a_grid_click_keeps_the_rect(qapp):
     editor = _editor(qapp)
     _click_grid(qapp, editor, "center")
     field = _position(editor)["x"]
@@ -438,28 +444,29 @@ def test_editing_x_keeps_the_anchor_and_a_grid_click_zeroes_offsets(qapp):
     assert canvas["aligned"] == "center"
     assert canvas["x"] == 200
 
+    before = _scene(editor)
     _click_grid(qapp, editor, "center")
     canvas = _stored(editor)["canvas"]
     assert canvas["aligned"] == "center"
-    assert (canvas["x"], canvas["y"]) == (0, 0)
+    # P3b: the grid changes which point X/Y name; it never moves the box.
+    after = _scene(editor)
+    assert all(abs(after[key] - before[key]) <= 0.01
+               for key in ("x", "y", "width", "height"))
     editor.close()
 
 
-def test_choosing_the_point_keeps_the_canvas_anchor(qapp):
+def test_the_grid_names_both_points_and_keeps_the_rect(qapp):
     editor = _editor(qapp)
+    before = _scene(editor)
     _click_grid(qapp, editor, "bottom_right")
-    point = _position(editor)["point"]
-    point.set_value("top", emit=True)
-    qapp.processEvents()
     canvas = _stored(editor)["canvas"]
-    # Point names the box's own point; the canvas anchor is untouched.
+    # Canvas mode has no Point row (Prompt O): the grid names both points.
     assert canvas["aligned"] == "bottom_right"
-    assert canvas["anchor"] == "top"
+    assert canvas["anchor"] == "bottom_right"
     assert canvas.get("offsets") is True
-    assert (canvas["x"], canvas["y"]) == (0, 0)
-    # A top anchor pins the box's top centre to the stored point.
-    rect = _rect({"mode": "canvas", "canvas": canvas})
-    assert (rect["x"], rect["y"]) == pytest.approx((1620.0, 1080.0))
+    after = _scene(editor)
+    assert all(abs(after[key] - before[key]) <= 0.01
+               for key in ("x", "y", "width", "height"))
     editor.close()
 
 
