@@ -379,6 +379,9 @@ class ThemeDesignerTab(QWidget):
         self._workspace = ContainerWorkspace(renderer=self._preview)
         if hasattr(self._preview, "grown_rects"):
             self._preview.grown_rects.connect(self._workspace._on_grown_rects)
+            # After the workspace has normalised them: the panel solves its
+            # preserving edits against the same painted rects the Stage uses.
+            self._preview.grown_rects.connect(self._on_renderer_rects)
         self._workspace.preview_changed.connect(self._on_workspace_preview)
         self._workspace.container_selected.connect(self._on_container_selected)
         self._workspace.group_selected.connect(self._on_group_selected)
@@ -927,6 +930,13 @@ class ThemeDesignerTab(QWidget):
         self._preview_pending = None
         self._flush_preview(flush=True)
 
+    def _on_renderer_rects(self, _rects) -> None:
+        """Forward the Stage's normalised painted rects to the panel."""
+        panel = getattr(self, "_properties_panel", None)
+        workspace = getattr(self, "_workspace", None)
+        if panel is not None and workspace is not None:
+            panel.set_painted_rects(workspace._painted_rects)
+
     def _on_workspace_preview(self, theme_dict: dict):
         """Canvas drag preview only; the document changes on release."""
         if not isinstance(theme_dict, dict):
@@ -935,6 +945,7 @@ class ThemeDesignerTab(QWidget):
         self._preview_paths = ()
         self._preview_reload = False
         self._apply_to_previews()
+        self._properties_panel.preview_snapshot(theme_dict)
 
     def _on_container_selected(self, container_id: str):
         if not container_id:

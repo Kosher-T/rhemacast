@@ -494,14 +494,12 @@ def _apply_rect(container: dict, rect: dict[str, Any],
                 # `d`, never `axis`, never My point / Target point.
                 shift_x = pin_x - point_x
                 shift_y = pin_y - point_y
-                if str(tied.get("unit") or "px") == "percent":
-                    tied["x"] = _clean(shift_x / target["width"] * 100.0
-                                       if target["width"] else 0.0)
-                    tied["y"] = _clean(shift_y / target["height"] * 100.0
-                                       if target["height"] else 0.0)
-                else:
-                    tied["x"] = _clean(shift_x)
-                    tied["y"] = _clean(shift_y)
+                # X/Y are pixels: _tie_len reads a number as px whatever
+                # `unit` says (all three mirrors agree); only a legacy `d`
+                # honours percent. Writing percent numbers here stored values
+                # the resolver then misread.
+                tied["x"] = _clean(shift_x)
+                tied["y"] = _clean(shift_y)
                 tied.pop("d", None)
                 position["edge"] = tied
                 if write_size and width_changed:
@@ -1038,7 +1036,6 @@ def position_from_rect(payload: Any, rect: dict[str, Any],
         pin_x = left + ax * width
         pin_y = top + ay * height
         target = str(edge.get("target") or schema.POSITION_TARGET_DEFAULT)
-        percent = str(edge.get("unit") or "px") == "percent"
         if target != schema.POSITION_TARGET_DEFAULT \
                 and target_rect is not None:
             tx, ty = fractions(edge.get("targetPoint") or anchor)
@@ -1046,14 +1043,9 @@ def position_from_rect(payload: Any, rect: dict[str, Any],
                 target_rect["width"])
             point_y = float(target_rect["y"]) + ty * float(
                 target_rect["height"])
-            shift_x = pin_x - point_x
-            shift_y = pin_y - point_y
-            if percent and target_rect.get("width"):
-                shift_x = shift_x / float(target_rect["width"]) * 100.0
-            if percent and target_rect.get("height"):
-                shift_y = shift_y / float(target_rect["height"]) * 100.0
-            edge["x"] = _clean(shift_x)
-            edge["y"] = _clean(shift_y)
+            # X/Y are pixels, as _tie_len reads them in every mirror.
+            edge["x"] = _clean(pin_x - point_x)
+            edge["y"] = _clean(pin_y - point_y)
             edge.pop("d", None)
         else:
             # Canvas target: the shared nine-point pin arithmetic (Prompt O).

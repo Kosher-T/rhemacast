@@ -858,6 +858,10 @@ class ThemePropertyEditor(QWidget):
         self._empty = False
         self._document: Optional[ThemeDocument] = None
         self._doc: dict = {}
+        #: The renderer's painted rects (design px), overlay-only. Never
+        #: written to the document; preservation uses them so a point change
+        #: keeps the box exactly where it is painted (grown state included).
+        self._painted_rects: dict[str, tuple] = {}
         self._container_index = 0
         self._selected_group = ""
         self._block = "text"
@@ -941,6 +945,40 @@ class ThemePropertyEditor(QWidget):
             self._document.replace(
                 theme if isinstance(theme, dict) else {}, source=self)
             self._load_snapshot(self._document.snapshot(), selected_id)
+        finally:
+            self._loading = False
+
+    def set_painted_rects(self, rects: Optional[dict]) -> None:
+        """The renderer's painted rects, as the Stage already stores them.
+
+        Overlay-only: they never enter the document. A point change solves
+        against them so the box stays where it is painted, grown state
+        included, instead of only where the nominal layout puts it.
+        """
+        clean: dict[str, tuple] = {}
+        for cid, shape in (rects or {}).items():
+            if isinstance(shape, (tuple, list)) and len(shape) == 4:
+                try:
+                    clean[str(cid)] = tuple(float(v) for v in shape)
+                except (TypeError, ValueError):
+                    continue
+        self._painted_rects = clean
+
+    def preview_snapshot(self, theme: dict) -> None:
+        """A live drag frame: update Position fields in place, no writes.
+
+        The Stage previews geometry without a document write, so the X/Y
+        boxes would otherwise wait for the release. Only bound values are
+        set (``emit=False``); no row is created or destroyed.
+        """
+        if self._loading or not self._loaded or self._position is None:
+            return
+        if not isinstance(theme, dict):
+            return
+        self._doc = copy.deepcopy(theme)
+        self._loading = True
+        try:
+            self._sync_position()
         finally:
             self._loading = False
 
@@ -1093,6 +1131,7 @@ class ThemePropertyEditor(QWidget):
     def _on_document_replaced(self, source) -> None:
         if self._loading:
             return
+        self._painted_rects = {}
         self._load_snapshot(self._document.snapshot())
 
     def get_theme(self) -> dict:
@@ -2597,20 +2636,66 @@ class ThemePropertyEditor(QWidget):
             ui["marker"].setText(caption)
             ui["marker"].setVisible(bool(caption))
 
+    def _tie_target_rect(self, state: dict,
+                         target: str) -> Optional[dict]:
+        """The rect the resolver uses for a tie target.
+
+        A container target is its scene rect; a group target is the padded
+        group box, built from the same scene and the same group layout the
+        Stage uses. The renderer's painted rects win when present, so the
+        inverse solves against the box that is actually painted.
+        """
+        target = str(target or "")
+        scene = dict(state["scene"])
+        for cid, shape in self._painted_rects.items():
+            scene[cid] = {"x": shape[0], "y": shape[1],
+                          "width": shape[2], "height": shape[3]}
+        if str(state["edge"].get("targetKind") or "container") == "group":
+            containers = state["containers"]
+            canvas = self._canvas_extents()
+            layout = geometry.any_group_layout(containers, canvas, target,
+                                               styles=self._styles())
+            return geometry.group_rect_from_scene(
+                scene, layout, target, use_scene=True)
+        return scene.get(target)
+
+    def _preserved_rect(self, state: dict) -> dict:
+        """The rect a preserving edit must keep: painted when known."""
+        shape = self._painted_rects.get(str(state["id"]))
+        if shape is None:
+            return state["rect"]
+        return {"x": shape[0], "y": shape[1],
+                "width": shape[2], "height": shape[3]}
+
     def _write_position(self, *, canvas: Optional[dict] = None,
                         edge: Optional[dict] = None,
-                        mode: Optional[str] = None) -> None:
+                        mode: Optional[str] = None,
+                        preserve: bool = False) -> None:
         """Write the whole position object: one path, one change.
 
         Editing the trunk's position while its group drives hands the group
         back to the trunk: the driver flips in the same revision, seeded from
         the computed pin the panel is showing, so nothing jumps.
+
+        ``preserve`` is for a control that changes what X/Y mean (my point,
+        tie to, target, mode, canvas point): the container's current resolved
+        rect is kept and X/Y are recalculated through
+        :func:`geometry.position_from_rect`, the inverse of the one resolver.
         """
         state = self._position_state()
         position = self._position_payload()
         position["mode"] = mode or str(position.get("mode") or "canvas")
         position["canvas"] = dict(state["canvas"] if canvas is None else canvas)
         position["edge"] = dict(state["edge"] if edge is None else edge)
+        if preserve:
+            target = str(position["edge"].get("target")
+                         or schema.POSITION_TARGET_DEFAULT)
+            target_rect = None
+            if target != schema.POSITION_TARGET_DEFAULT:
+                target_rect = self._tie_target_rect(state, target)
+            position = geometry.position_from_rect(
+                position, self._preserved_rect(state), self._canvas_extents(),
+                target_rect=target_rect)
         trunk = self.container_id()
         style = self._group_style(trunk)
         flip = (self._is_group_trunk(trunk)
@@ -2766,7 +2851,7 @@ class ThemePropertyEditor(QWidget):
                     != schema.POSITION_TARGET_DEFAULT:
                 # A stored tie still owns the placement; switching back to
                 # Edge restores it instead of reseeding from the canvas pin.
-                self._write_position(edge=edge, mode="edge")
+                self._write_position(edge=edge, mode="edge", preserve=True)
                 return
             # Prompt O: seed the shared nine-point shape so the box does not
             # move — the top-left canvas point plus the pin's own coordinates.
@@ -2793,7 +2878,8 @@ class ThemePropertyEditor(QWidget):
             else:
                 canvas["x"] = _clean_number(pin_x)
                 canvas["y"] = _clean_number(pin_y)
-        self._write_position(canvas=canvas, edge=edge, mode=mode)
+        self._write_position(canvas=canvas, edge=edge, mode=mode,
+                             preserve=True)
 
     def _on_position_align(self, point: str) -> None:
         """The 3×3 grid names the canvas point **and** the matching box point.
@@ -2808,7 +2894,7 @@ class ThemePropertyEditor(QWidget):
         canvas = dict(self._position_state()["canvas"])
         canvas.update({"aligned": point, "anchor": point, "offsets": True,
                        "x": 0, "y": 0})
-        self._write_position(canvas=canvas, mode="canvas")
+        self._write_position(canvas=canvas, mode="canvas", preserve=True)
 
     def _on_position_point(self, point: str) -> None:
         """Choosing the pin sets the container point (Edge) or the box point."""
@@ -2818,7 +2904,7 @@ class ThemePropertyEditor(QWidget):
         if state["mode"] == "edge":
             edge = dict(state["edge"])
             edge["anchor"] = point
-            self._write_position(edge=edge, mode="edge")
+            self._write_position(edge=edge, mode="edge", preserve=True)
             return
         canvas = dict(state["canvas"])
         canvas["anchor"] = point
@@ -2849,7 +2935,7 @@ class ThemePropertyEditor(QWidget):
         edge.update({"canvasPoint": str(point or "top_left"),
                      "x": _clean_number(offset_x),
                      "y": _clean_number(offset_y)})
-        self._write_position(edge=edge, mode="edge")
+        self._write_position(edge=edge, mode="edge", preserve=True)
 
     def _on_position_xy(self, axis: str, value: Any) -> None:
         """Editing a coordinate edits an offset; the target point stays."""
@@ -2905,7 +2991,7 @@ class ThemePropertyEditor(QWidget):
         edge = dict(state["edge"])
         if target == schema.POSITION_TARGET_DEFAULT:
             edge["target"] = schema.POSITION_TARGET_DEFAULT
-            self._write_position(edge=edge, mode="edge")
+            self._write_position(edge=edge, mode="edge", preserve=True)
             return
         # Q7c-3: group-box target (`targetKind=="group"`); `legal_targets`.
         kind = "group"
@@ -2932,21 +3018,21 @@ class ThemePropertyEditor(QWidget):
                      "anchor": anchor, "unit": "px",
                      "x": _clean_number(pin_x - point_x),
                      "y": _clean_number(pin_y - point_y)})
-        self._write_position(edge=edge, mode="edge")
+        self._write_position(edge=edge, mode="edge", preserve=True)
 
     def _on_position_target_point(self, point: str) -> None:
         if self._loading or self._position is None:
             return
         edge = dict(self._position_state()["edge"])
         edge["targetPoint"] = str(point or "top_left")
-        self._write_position(edge=edge, mode="edge")
+        self._write_position(edge=edge, mode="edge", preserve=True)
 
     def _on_position_edge(self, edge_name: str) -> None:
         if self._loading:
             return
         edge = dict(self._position_state()["edge"])
         edge["edge"] = str(edge_name or "left")
-        self._write_position(edge=edge, mode="edge")
+        self._write_position(edge=edge, mode="edge", preserve=True)
 
     # ── Group position (Prompt O) ──────────────────────────────────────────
     # A group is the trunk plus its whole subtree, and its box is **derived**.
