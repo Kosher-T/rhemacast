@@ -2363,7 +2363,21 @@ function _growBox(order, W, H, maxW, maxH, needAt) {
                 s = hi;
             }
         }
-        return {width: W * s, height: H * s};
+        if (s <= 1) return {width: W, height: H};
+        // Derive s once, then round one side and derive the other from the
+        // exact ratio: independent rounding drifts past 1 px on extreme
+        // ratios. The limiting side is floored so a max is never exceeded.
+        let w = Math.round(W * s);
+        let h = w * H / W;
+        if (h > maxH) {
+            h = Math.floor(H * s);
+            w = h * W / H;
+        }
+        if (w > maxW) {
+            w = Math.floor(W * s);
+            h = w * H / W;
+        }
+        return {width: w, height: h};
     }
     let h = clampH(needAt(W));
     let w = W;
