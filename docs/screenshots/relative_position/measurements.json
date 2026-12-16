@@ -1,0 +1,3618 @@
+{
+  "agent_viewed": false,
+  "checks": [
+    {
+      "my": "top_left",
+      "tie_to": "top_left",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        310.0,
+        -15.0
+      ],
+      "derived_xy": [
+        310.35616438356163,
+        -13.15068493150685
+      ],
+      "offset_canvas": [
+        0.3561643835616337,
+        1.8493150684931496
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "top_left",
+      "tie_to": "top",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        100.0,
+        -15.0
+      ],
+      "derived_xy": [
+        101.26027397260275,
+        -13.15068493150685
+      ],
+      "offset_canvas": [
+        1.2602739726027465,
+        1.8493150684931496
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "top_left",
+      "tie_to": "top_right",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        -110.0,
+        -15.0
+      ],
+      "derived_xy": [
+        -107.83561643835617,
+        -13.15068493150685
+      ],
+      "offset_canvas": [
+        2.164383561643831,
+        1.8493150684931496
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "top_left",
+      "tie_to": "left",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        310.0,
+        -75.0
+      ],
+      "derived_xy": [
+        310.35616438356163,
+        -73.64383561643837
+      ],
+      "offset_canvas": [
+        0.3561643835616337,
+        1.3561643835616337
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "top_left",
+      "tie_to": "center",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        100.0,
+        -75.0
+      ],
+      "derived_xy": [
+        101.26027397260275,
+        -73.64383561643837
+      ],
+      "offset_canvas": [
+        1.2602739726027465,
+        1.3561643835616337
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "top_left",
+      "tie_to": "right",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        -110.0,
+        -75.0
+      ],
+      "derived_xy": [
+        -107.83561643835617,
+        -73.64383561643837
+      ],
+      "offset_canvas": [
+        2.164383561643831,
+        1.3561643835616337
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "top_left",
+      "tie_to": "bottom_left",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        310.0,
+        -135.0
+      ],
+      "derived_xy": [
+        310.35616438356163,
+        -134.13698630136986
+      ],
+      "offset_canvas": [
+        0.3561643835616337,
+        0.8630136986301409
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "top_left",
+      "tie_to": "bottom",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        100.0,
+        -135.0
+      ],
+      "derived_xy": [
+        101.26027397260275,
+        -134.13698630136986
+      ],
+      "offset_canvas": [
+        1.2602739726027465,
+        0.8630136986301409
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "top_left",
+      "tie_to": "bottom_right",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        -110.0,
+        -135.0
+      ],
+      "derived_xy": [
+        -107.83561643835617,
+        -134.13698630136986
+      ],
+      "offset_canvas": [
+        2.164383561643831,
+        0.8630136986301409
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "top",
+      "tie_to": "top_left",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        470.0,
+        -15.0
+      ],
+      "derived_xy": [
+        469.47945205479454,
+        -13.15068493150685
+      ],
+      "offset_canvas": [
+        -0.5205479452054647,
+        1.8493150684931496
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "top",
+      "tie_to": "top",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        260.0,
+        -15.0
+      ],
+      "derived_xy": [
+        260.3835616438356,
+        -13.15068493150685
+      ],
+      "offset_canvas": [
+        0.38356164383560554,
+        1.8493150684931496
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "top",
+      "tie_to": "top_right",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        50.0,
+        -15.0
+      ],
+      "derived_xy": [
+        51.28767123287672,
+        -13.15068493150685
+      ],
+      "offset_canvas": [
+        1.2876712328767184,
+        1.8493150684931496
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "top",
+      "tie_to": "left",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        470.0,
+        -75.0
+      ],
+      "derived_xy": [
+        469.47945205479454,
+        -73.64383561643837
+      ],
+      "offset_canvas": [
+        -0.5205479452054647,
+        1.3561643835616337
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "top",
+      "tie_to": "center",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        260.0,
+        -75.0
+      ],
+      "derived_xy": [
+        260.3835616438356,
+        -73.64383561643837
+      ],
+      "offset_canvas": [
+        0.38356164383560554,
+        1.3561643835616337
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "top",
+      "tie_to": "right",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        50.0,
+        -75.0
+      ],
+      "derived_xy": [
+        51.28767123287672,
+        -73.64383561643837
+      ],
+      "offset_canvas": [
+        1.2876712328767184,
+        1.3561643835616337
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "top",
+      "tie_to": "bottom_left",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        470.0,
+        -135.0
+      ],
+      "derived_xy": [
+        469.47945205479454,
+        -134.13698630136986
+      ],
+      "offset_canvas": [
+        -0.5205479452054647,
+        0.8630136986301409
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "top",
+      "tie_to": "bottom",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        260.0,
+        -135.0
+      ],
+      "derived_xy": [
+        260.3835616438356,
+        -134.13698630136986
+      ],
+      "offset_canvas": [
+        0.38356164383560554,
+        0.8630136986301409
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "top",
+      "tie_to": "bottom_right",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        50.0,
+        -135.0
+      ],
+      "derived_xy": [
+        51.28767123287672,
+        -134.13698630136986
+      ],
+      "offset_canvas": [
+        1.2876712328767184,
+        0.8630136986301409
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "top_right",
+      "tie_to": "top_left",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        630.0,
+        -15.0
+      ],
+      "derived_xy": [
+        628.6027397260274,
+        -13.15068493150685
+      ],
+      "offset_canvas": [
+        -1.3972602739726199,
+        1.8493150684931496
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "top_right",
+      "tie_to": "top",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        420.0,
+        -15.0
+      ],
+      "derived_xy": [
+        419.5068493150685,
+        -13.15068493150685
+      ],
+      "offset_canvas": [
+        -0.49315068493149283,
+        1.8493150684931496
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "top_right",
+      "tie_to": "top_right",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        210.0,
+        -15.0
+      ],
+      "derived_xy": [
+        210.4109589041096,
+        -13.15068493150685
+      ],
+      "offset_canvas": [
+        0.4109589041096058,
+        1.8493150684931496
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "top_right",
+      "tie_to": "left",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        630.0,
+        -75.0
+      ],
+      "derived_xy": [
+        628.6027397260274,
+        -73.64383561643837
+      ],
+      "offset_canvas": [
+        -1.3972602739726199,
+        1.3561643835616337
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "top_right",
+      "tie_to": "center",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        420.0,
+        -75.0
+      ],
+      "derived_xy": [
+        419.5068493150685,
+        -73.64383561643837
+      ],
+      "offset_canvas": [
+        -0.49315068493149283,
+        1.3561643835616337
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "top_right",
+      "tie_to": "right",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        210.0,
+        -75.0
+      ],
+      "derived_xy": [
+        210.4109589041096,
+        -73.64383561643837
+      ],
+      "offset_canvas": [
+        0.4109589041096058,
+        1.3561643835616337
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "top_right",
+      "tie_to": "bottom_left",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        630.0,
+        -135.0
+      ],
+      "derived_xy": [
+        628.6027397260274,
+        -134.13698630136986
+      ],
+      "offset_canvas": [
+        -1.3972602739726199,
+        0.8630136986301409
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "top_right",
+      "tie_to": "bottom",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        420.0,
+        -135.0
+      ],
+      "derived_xy": [
+        419.5068493150685,
+        -134.13698630136986
+      ],
+      "offset_canvas": [
+        -0.49315068493149283,
+        0.8630136986301409
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "top_right",
+      "tie_to": "bottom_right",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        210.0,
+        -135.0
+      ],
+      "derived_xy": [
+        210.4109589041096,
+        -134.13698630136986
+      ],
+      "offset_canvas": [
+        0.4109589041096058,
+        0.8630136986301409
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "left",
+      "tie_to": "top_left",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        310.0,
+        30.0
+      ],
+      "derived_xy": [
+        310.35616438356163,
+        31.56164383561644
+      ],
+      "offset_canvas": [
+        0.3561643835616337,
+        1.5616438356164402
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "left",
+      "tie_to": "top",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        100.0,
+        30.0
+      ],
+      "derived_xy": [
+        101.26027397260275,
+        31.56164383561644
+      ],
+      "offset_canvas": [
+        1.2602739726027465,
+        1.5616438356164402
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "left",
+      "tie_to": "top_right",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        -110.0,
+        30.0
+      ],
+      "derived_xy": [
+        -107.83561643835617,
+        31.56164383561644
+      ],
+      "offset_canvas": [
+        2.164383561643831,
+        1.5616438356164402
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "left",
+      "tie_to": "left",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        310.0,
+        -30.0
+      ],
+      "derived_xy": [
+        310.35616438356163,
+        -28.93150684931507
+      ],
+      "offset_canvas": [
+        0.3561643835616337,
+        1.0684931506849296
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "left",
+      "tie_to": "center",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        100.0,
+        -30.0
+      ],
+      "derived_xy": [
+        101.26027397260275,
+        -28.93150684931507
+      ],
+      "offset_canvas": [
+        1.2602739726027465,
+        1.0684931506849296
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "left",
+      "tie_to": "right",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        -110.0,
+        -30.0
+      ],
+      "derived_xy": [
+        -107.83561643835617,
+        -28.93150684931507
+      ],
+      "offset_canvas": [
+        2.164383561643831,
+        1.0684931506849296
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "left",
+      "tie_to": "bottom_left",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        310.0,
+        -90.0
+      ],
+      "derived_xy": [
+        310.35616438356163,
+        -89.42465753424658
+      ],
+      "offset_canvas": [
+        0.3561643835616337,
+        0.5753424657534225
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "left",
+      "tie_to": "bottom",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        100.0,
+        -90.0
+      ],
+      "derived_xy": [
+        101.26027397260275,
+        -89.42465753424658
+      ],
+      "offset_canvas": [
+        1.2602739726027465,
+        0.5753424657534225
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "left",
+      "tie_to": "bottom_right",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        -110.0,
+        -90.0
+      ],
+      "derived_xy": [
+        -107.83561643835617,
+        -89.42465753424658
+      ],
+      "offset_canvas": [
+        2.164383561643831,
+        0.5753424657534225
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "center",
+      "tie_to": "top_left",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        470.0,
+        30.0
+      ],
+      "derived_xy": [
+        469.47945205479454,
+        31.56164383561644
+      ],
+      "offset_canvas": [
+        -0.5205479452054647,
+        1.5616438356164402
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "center",
+      "tie_to": "top",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        260.0,
+        30.0
+      ],
+      "derived_xy": [
+        260.3835616438356,
+        31.56164383561644
+      ],
+      "offset_canvas": [
+        0.38356164383560554,
+        1.5616438356164402
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "center",
+      "tie_to": "top_right",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        50.0,
+        30.0
+      ],
+      "derived_xy": [
+        51.28767123287672,
+        31.56164383561644
+      ],
+      "offset_canvas": [
+        1.2876712328767184,
+        1.5616438356164402
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "center",
+      "tie_to": "left",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        470.0,
+        -30.0
+      ],
+      "derived_xy": [
+        469.47945205479454,
+        -28.93150684931507
+      ],
+      "offset_canvas": [
+        -0.5205479452054647,
+        1.0684931506849296
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "center",
+      "tie_to": "center",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        260.0,
+        -30.0
+      ],
+      "derived_xy": [
+        260.3835616438356,
+        -28.93150684931507
+      ],
+      "offset_canvas": [
+        0.38356164383560554,
+        1.0684931506849296
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "center",
+      "tie_to": "right",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        50.0,
+        -30.0
+      ],
+      "derived_xy": [
+        51.28767123287672,
+        -28.93150684931507
+      ],
+      "offset_canvas": [
+        1.2876712328767184,
+        1.0684931506849296
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "center",
+      "tie_to": "bottom_left",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        470.0,
+        -90.0
+      ],
+      "derived_xy": [
+        469.47945205479454,
+        -89.42465753424658
+      ],
+      "offset_canvas": [
+        -0.5205479452054647,
+        0.5753424657534225
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "center",
+      "tie_to": "bottom",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        260.0,
+        -90.0
+      ],
+      "derived_xy": [
+        260.3835616438356,
+        -89.42465753424658
+      ],
+      "offset_canvas": [
+        0.38356164383560554,
+        0.5753424657534225
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "center",
+      "tie_to": "bottom_right",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        50.0,
+        -90.0
+      ],
+      "derived_xy": [
+        51.28767123287672,
+        -89.42465753424658
+      ],
+      "offset_canvas": [
+        1.2876712328767184,
+        0.5753424657534225
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "right",
+      "tie_to": "top_left",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        630.0,
+        30.0
+      ],
+      "derived_xy": [
+        628.6027397260274,
+        31.56164383561644
+      ],
+      "offset_canvas": [
+        -1.3972602739726199,
+        1.5616438356164402
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "right",
+      "tie_to": "top",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        420.0,
+        30.0
+      ],
+      "derived_xy": [
+        419.5068493150685,
+        31.56164383561644
+      ],
+      "offset_canvas": [
+        -0.49315068493149283,
+        1.5616438356164402
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "right",
+      "tie_to": "top_right",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        210.0,
+        30.0
+      ],
+      "derived_xy": [
+        210.4109589041096,
+        31.56164383561644
+      ],
+      "offset_canvas": [
+        0.4109589041096058,
+        1.5616438356164402
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "right",
+      "tie_to": "left",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        630.0,
+        -30.0
+      ],
+      "derived_xy": [
+        628.6027397260274,
+        -28.93150684931507
+      ],
+      "offset_canvas": [
+        -1.3972602739726199,
+        1.0684931506849296
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "right",
+      "tie_to": "center",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        420.0,
+        -30.0
+      ],
+      "derived_xy": [
+        419.5068493150685,
+        -28.93150684931507
+      ],
+      "offset_canvas": [
+        -0.49315068493149283,
+        1.0684931506849296
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "right",
+      "tie_to": "right",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        210.0,
+        -30.0
+      ],
+      "derived_xy": [
+        210.4109589041096,
+        -28.93150684931507
+      ],
+      "offset_canvas": [
+        0.4109589041096058,
+        1.0684931506849296
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "right",
+      "tie_to": "bottom_left",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        630.0,
+        -90.0
+      ],
+      "derived_xy": [
+        628.6027397260274,
+        -89.42465753424658
+      ],
+      "offset_canvas": [
+        -1.3972602739726199,
+        0.5753424657534225
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "right",
+      "tie_to": "bottom",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        420.0,
+        -90.0
+      ],
+      "derived_xy": [
+        419.5068493150685,
+        -89.42465753424658
+      ],
+      "offset_canvas": [
+        -0.49315068493149283,
+        0.5753424657534225
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "right",
+      "tie_to": "bottom_right",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        210.0,
+        -90.0
+      ],
+      "derived_xy": [
+        210.4109589041096,
+        -89.42465753424658
+      ],
+      "offset_canvas": [
+        0.4109589041096058,
+        0.5753424657534225
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "bottom_left",
+      "tie_to": "top_left",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        310.0,
+        75.0
+      ],
+      "derived_xy": [
+        310.35616438356163,
+        76.27397260273973
+      ],
+      "offset_canvas": [
+        0.3561643835616337,
+        1.2739726027397325
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "bottom_left",
+      "tie_to": "top",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        100.0,
+        75.0
+      ],
+      "derived_xy": [
+        101.26027397260275,
+        76.27397260273973
+      ],
+      "offset_canvas": [
+        1.2602739726027465,
+        1.2739726027397325
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "bottom_left",
+      "tie_to": "top_right",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        -110.0,
+        75.0
+      ],
+      "derived_xy": [
+        -107.83561643835617,
+        76.27397260273973
+      ],
+      "offset_canvas": [
+        2.164383561643831,
+        1.2739726027397325
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "bottom_left",
+      "tie_to": "left",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        310.0,
+        15.0
+      ],
+      "derived_xy": [
+        310.35616438356163,
+        15.78082191780822
+      ],
+      "offset_canvas": [
+        0.3561643835616337,
+        0.7808219178082201
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "bottom_left",
+      "tie_to": "center",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        100.0,
+        15.0
+      ],
+      "derived_xy": [
+        101.26027397260275,
+        15.78082191780822
+      ],
+      "offset_canvas": [
+        1.2602739726027465,
+        0.7808219178082201
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "bottom_left",
+      "tie_to": "right",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        -110.0,
+        15.0
+      ],
+      "derived_xy": [
+        -107.83561643835617,
+        15.78082191780822
+      ],
+      "offset_canvas": [
+        2.164383561643831,
+        0.7808219178082201
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "bottom_left",
+      "tie_to": "bottom_left",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        310.0,
+        -45.0
+      ],
+      "derived_xy": [
+        310.35616438356163,
+        -44.71232876712329
+      ],
+      "offset_canvas": [
+        0.3561643835616337,
+        0.28767123287671126
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "bottom_left",
+      "tie_to": "bottom",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        100.0,
+        -45.0
+      ],
+      "derived_xy": [
+        101.26027397260275,
+        -44.71232876712329
+      ],
+      "offset_canvas": [
+        1.2602739726027465,
+        0.28767123287671126
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "bottom_left",
+      "tie_to": "bottom_right",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        -110.0,
+        -45.0
+      ],
+      "derived_xy": [
+        -107.83561643835617,
+        -44.71232876712329
+      ],
+      "offset_canvas": [
+        2.164383561643831,
+        0.28767123287671126
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "bottom",
+      "tie_to": "top_left",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        470.0,
+        75.0
+      ],
+      "derived_xy": [
+        469.47945205479454,
+        76.27397260273973
+      ],
+      "offset_canvas": [
+        -0.5205479452054647,
+        1.2739726027397325
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "bottom",
+      "tie_to": "top",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        260.0,
+        75.0
+      ],
+      "derived_xy": [
+        260.3835616438356,
+        76.27397260273973
+      ],
+      "offset_canvas": [
+        0.38356164383560554,
+        1.2739726027397325
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "bottom",
+      "tie_to": "top_right",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        50.0,
+        75.0
+      ],
+      "derived_xy": [
+        51.28767123287672,
+        76.27397260273973
+      ],
+      "offset_canvas": [
+        1.2876712328767184,
+        1.2739726027397325
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "bottom",
+      "tie_to": "left",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        470.0,
+        15.0
+      ],
+      "derived_xy": [
+        469.47945205479454,
+        15.78082191780822
+      ],
+      "offset_canvas": [
+        -0.5205479452054647,
+        0.7808219178082201
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "bottom",
+      "tie_to": "center",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        260.0,
+        15.0
+      ],
+      "derived_xy": [
+        260.3835616438356,
+        15.78082191780822
+      ],
+      "offset_canvas": [
+        0.38356164383560554,
+        0.7808219178082201
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "bottom",
+      "tie_to": "right",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        50.0,
+        15.0
+      ],
+      "derived_xy": [
+        51.28767123287672,
+        15.78082191780822
+      ],
+      "offset_canvas": [
+        1.2876712328767184,
+        0.7808219178082201
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "bottom",
+      "tie_to": "bottom_left",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        470.0,
+        -45.0
+      ],
+      "derived_xy": [
+        469.47945205479454,
+        -44.71232876712329
+      ],
+      "offset_canvas": [
+        -0.5205479452054647,
+        0.28767123287671126
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "bottom",
+      "tie_to": "bottom",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        260.0,
+        -45.0
+      ],
+      "derived_xy": [
+        260.3835616438356,
+        -44.71232876712329
+      ],
+      "offset_canvas": [
+        0.38356164383560554,
+        0.28767123287671126
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "bottom",
+      "tie_to": "bottom_right",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        50.0,
+        -45.0
+      ],
+      "derived_xy": [
+        51.28767123287672,
+        -44.71232876712329
+      ],
+      "offset_canvas": [
+        1.2876712328767184,
+        0.28767123287671126
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "bottom_right",
+      "tie_to": "top_left",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        630.0,
+        75.0
+      ],
+      "derived_xy": [
+        628.6027397260274,
+        76.27397260273973
+      ],
+      "offset_canvas": [
+        -1.3972602739726199,
+        1.2739726027397325
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "bottom_right",
+      "tie_to": "top",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        420.0,
+        75.0
+      ],
+      "derived_xy": [
+        419.5068493150685,
+        76.27397260273973
+      ],
+      "offset_canvas": [
+        -0.49315068493149283,
+        1.2739726027397325
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "bottom_right",
+      "tie_to": "top_right",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        210.0,
+        75.0
+      ],
+      "derived_xy": [
+        210.4109589041096,
+        76.27397260273973
+      ],
+      "offset_canvas": [
+        0.4109589041096058,
+        1.2739726027397325
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "bottom_right",
+      "tie_to": "left",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        630.0,
+        15.0
+      ],
+      "derived_xy": [
+        628.6027397260274,
+        15.78082191780822
+      ],
+      "offset_canvas": [
+        -1.3972602739726199,
+        0.7808219178082201
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "bottom_right",
+      "tie_to": "center",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        420.0,
+        15.0
+      ],
+      "derived_xy": [
+        419.5068493150685,
+        15.78082191780822
+      ],
+      "offset_canvas": [
+        -0.49315068493149283,
+        0.7808219178082201
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "bottom_right",
+      "tie_to": "right",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        210.0,
+        15.0
+      ],
+      "derived_xy": [
+        210.4109589041096,
+        15.78082191780822
+      ],
+      "offset_canvas": [
+        0.4109589041096058,
+        0.7808219178082201
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "bottom_right",
+      "tie_to": "bottom_left",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        630.0,
+        -45.0
+      ],
+      "derived_xy": [
+        628.6027397260274,
+        -44.71232876712329
+      ],
+      "offset_canvas": [
+        -1.3972602739726199,
+        0.28767123287671126
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "bottom_right",
+      "tie_to": "bottom",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        420.0,
+        -45.0
+      ],
+      "derived_xy": [
+        419.5068493150685,
+        -44.71232876712329
+      ],
+      "offset_canvas": [
+        -0.49315068493149283,
+        0.28767123287671126
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "my": "bottom_right",
+      "tie_to": "bottom_right",
+      "frame_before": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_after": [
+        100.5,
+        88.0,
+        60.5,
+        17.0
+      ],
+      "frame_same": true,
+      "text_before": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_after": [
+        126,
+        95,
+        11,
+        7
+      ],
+      "text_same": true,
+      "widget_xy": [
+        210.0,
+        -45.0
+      ],
+      "derived_xy": [
+        210.4109589041096,
+        -44.71232876712329
+      ],
+      "offset_canvas": [
+        0.4109589041096058,
+        0.28767123287671126
+      ],
+      "offset_ok": true,
+      "ok": true
+    },
+    {
+      "check": "panel_before",
+      "path": "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/relative_position/panel_center_before.png",
+      "ok": true
+    },
+    {
+      "check": "panel_after",
+      "path": "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/relative_position/panel_top_left_after.png",
+      "ok": true
+    },
+    {
+      "check": "idle",
+      "ok": true,
+      "idle": {
+        "paint_delta": 0,
+        "revision_delta": 0,
+        "overlay_delta": 0
+      }
+    },
+    {
+      "check": "live translation@60",
+      "lag_ring": 1,
+      "lag_text": 1,
+      "strip": "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/relative_position/live_translation_60hz_strip.png",
+      "ok": true
+    },
+    {
+      "check": "live reference@60",
+      "lag_ring": 1,
+      "lag_text": 1,
+      "strip": "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/relative_position/live_reference_60hz_strip.png",
+      "ok": true
+    },
+    {
+      "check": "live translation@30",
+      "lag_ring": 1,
+      "lag_text": 1,
+      "strip": "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/relative_position/live_translation_30hz_strip.png",
+      "ok": true
+    },
+    {
+      "check": "live reference@30",
+      "lag_ring": 1,
+      "lag_text": 1,
+      "strip": "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/relative_position/live_reference_30hz_strip.png",
+      "ok": true
+    }
+  ],
+  "passed": 88,
+  "failed": 0
+}
