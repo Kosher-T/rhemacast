@@ -271,3 +271,22 @@ def test_container_grid_still_places_the_box(qapp):
                                                    abs=0.01)
         assert editor._position["grid"].value() == point
     editor.close()
+
+
+def test_the_grid_applies_to_a_tied_group(qapp):
+    """A group tied to a trunk keeps its tie; the grid moves the trunk."""
+    editor, document = _editor(qapp)
+    editor._on_position_tie("verse")
+    qapp.processEvents()
+    edge = document.get(("containers", 1, "position", "edge"))
+    assert edge["target"] == "verse"
+    _click(qapp, editor, "center")
+    after = document.get(("containers", 1, "position", "edge"))
+    assert after["target"] == "verse"
+    box = _group_box(document)
+    assert _point(box, "center") == pytest.approx(_cell_point("center"),
+                                                abs=1.0)
+    # Current behavior for a tied group: the Position section is in Edge mode,
+    # so the grid is hidden and X/Y are the tie offsets.
+    assert editor._position["grid"].isVisibleTo(editor) is False
+    editor.close()

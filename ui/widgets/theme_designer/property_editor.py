@@ -2485,37 +2485,73 @@ class ThemePropertyEditor(QWidget):
                                               use_scene=True)
         if rect is None:
             return None
-        payload = {"aligned": None, "anchor": "top_left",
-                   "x": _clean_number(rect["x"]),
-                   "y": _clean_number(rect["y"])}
-        for point in geometry.FRACTIONS:
-            fx, fy = geometry.fractions(point)
-            px = float(rect["x"]) + fx * float(rect["width"])
-            py = float(rect["y"]) + fy * float(rect["height"])
-            if abs(px - fx * canvas_size[0]) <= 0.5 \
-                    and abs(py - fy * canvas_size[1]) <= 0.5:
-                payload.update({"aligned": point, "anchor": point,
-                                "offsets": True, "x": 0, "y": 0})
-                break
+        payload = None
+        stored = self._group_style(trunk).get("canvas")
+        if isinstance(stored, dict) and stored:
+            origin = geometry.resolve_origin(
+                {"mode": "canvas", "canvas": stored}, float(rect["width"]),
+                float(rect["height"]), canvas_size)
+            # The stored referent is the truth only while the box is where it
+            # says: a drag of the group (not the grid) makes it stale, and the
+            # derived state below takes over.
+            if abs(origin[0] - float(rect["x"])) <= 1.0 \
+                    and abs(origin[1] - float(rect["y"])) <= 1.0:
+                payload = dict(stored)
+        if payload is None:
+            payload = {"aligned": None, "anchor": "top_left",
+                       "x": _clean_number(rect["x"]),
+                       "y": _clean_number(rect["y"])}
+            for point in geometry.FRACTIONS:
+                fx, fy = geometry.fractions(point)
+                px = float(rect["x"]) + fx * float(rect["width"])
+                py = float(rect["y"]) + fy * float(rect["height"])
+                if abs(px - fx * canvas_size[0]) <= 0.5 \
+                        and abs(py - fy * canvas_size[1]) <= 0.5:
+                    payload.update({"aligned": point, "anchor": point,
+                                    "offsets": True, "x": 0, "y": 0})
+                    break
         return {"rect": rect, "width": float(rect["width"]),
                 "height": float(rect["height"]), "canvas": payload}
 
     def _write_group_box(self, canvas: dict) -> None:
-        """Move the group by translating its trunk so the box lands there."""
+        """Store the group referent and put the group box on it, one revision.
+
+        The referent (``groups.<trunk>.canvas``) is the group's equivalent of
+        a container's ``position.canvas``: the grid and X/Y read it back. The
+        box is placed by translating the trunk, so members keep their geometry.
+        """
         state = self._group_box_state()
         if state is None or self._document is None:
             return
+        trunk = self._position_container_id()
+        index = self._index_of(trunk)
+        canvas_size = self._canvas_extents()
         origin_x, origin_y = geometry.resolve_origin(
             {"mode": "canvas", "canvas": canvas}, state["width"],
-            state["height"], self._canvas_extents())
+            state["height"], canvas_size)
+        edits = [(("groups", trunk, "canvas"), dict(canvas))]
         delta_x = origin_x - float(state["rect"]["x"])
         delta_y = origin_y - float(state["rect"]["y"])
-        if abs(delta_x) < 0.01 and abs(delta_y) < 0.01:
-            return
-        # Position only: the trunk moves, every member follows its tie.
-        self._document.move_container(self._position_container_id(),
-                                      delta_x, delta_y, source=self)
+        if index >= 0 and (abs(delta_x) >= 0.01 or abs(delta_y) >= 0.01):
+            # Position only: the trunk moves, every member follows its tie.
+            container = copy.deepcopy(self._position_container())
+            geometry.apply_position(
+                container, float(state["rect"]["x"]) + delta_x,
+                float(state["rect"]["y"]) + delta_y, canvas_size,
+                self._containers())
+            edits.append((("containers", index, "position"),
+                          container.get("position")))
+        self._document.set_many(edits, source=self)
         self._doc = self._document.snapshot()
+        if self._painted_rects and (delta_x or delta_y):
+            # The renderer's rects are one paint old. A move shifts every member
+            # by the same delta, so the local copy is shifted too: the stored
+            # referent then validates against the box we just placed, instead
+            # of showing the previous cell for one click.
+            self._painted_rects = {
+                cid: (shape[0] + delta_x, shape[1] + delta_y,
+                      shape[2], shape[3])
+                for cid, shape in self._painted_rects.items()}
         self._after_edit("position")
 
     def _position_container_id(self) -> str:
@@ -2748,15 +2784,9 @@ class ThemePropertyEditor(QWidget):
         on_canvas = mode == "canvas"
         edge_canvas = mode == "edge" and not tied
         ui["mode"].set_value(mode)
-        # UNINTENDED-BEHAVIOR: the grid also highlights the box point when no
-        # aligned canvas point is stored. Kosher did not ask for this: the
-        # oracle shows no cell for a free pin, and this is a display change
-        # made on the wrong premise. Not reverted because no harm has been
-        # observed yet. A future agent may change or remove this block with
-        # test evidence, and does not need to preserve it.
-        ui["grid"].set_value(
-            aligned if aligned in geometry.FRACTIONS
-            else str(canvas.get("anchor") or "top_left"))
+        # The highlight is the stored referent, exactly like a container: no
+        # cell for a free pin, the clicked cell after a placement.
+        ui["grid"].set_value(aligned if aligned in geometry.FRACTIONS else "")
         # Canvas mode hides the Point control (Prompt O): the grid names both
         # points. Edge mode still reads `edge.anchor`.
         ui["point"].set_value(str(
@@ -2926,21 +2956,23 @@ class ThemePropertyEditor(QWidget):
         """
         if self._loading:
             return
+        # One path for both subjects: build the same referent payload, then
+        # place it. A container is placed by the payload itself; a group also
+        # moves its trunk so the group box lands on the cell.
         if getattr(self, "_position_subject", "container") == "group":
-            self._write_group_box({"aligned": point, "anchor": point,
-                                   "offsets": True, "x": 0, "y": 0})
-            return
-        canvas = dict(self._position_state()["canvas"])
-        # UNINTENDED-BEHAVIOR: the grid keeps the box where it is and only
-        # re-solves X/Y. Kosher did not ask for this: the grid is a placement
-        # control (a click puts the object on the cell), and the container
-        # behavior was already correct. The P2 preserve rule applies to
-        # controls that reinterpret X/Y, not to a placement grid. Not
-        # reverted because no harm has been observed yet. A future agent may
-        # change or remove this block with test evidence, and does not need
-        # to preserve it.
-        canvas.update({"aligned": point, "anchor": point, "offsets": True})
-        self._write_position(canvas=canvas, mode="canvas", preserve=True)
+            state = self._group_box_state()
+            if state is None:
+                return
+            canvas = dict(state["canvas"])
+        else:
+            canvas = dict(self._position_state()["canvas"])
+        canvas.update({"aligned": point, "anchor": point, "offsets": True,
+                       "x": 0, "y": 0})
+        if getattr(self, "_position_subject", "container") == "group":
+            self._write_group_box(canvas)
+        else:
+            # The click places the box point on the cell, exactly.
+            self._write_position(canvas=canvas, mode="canvas")
 
     def _on_position_point(self, point: str) -> None:
         """Choosing the pin sets the container point (Edge) or the box point."""

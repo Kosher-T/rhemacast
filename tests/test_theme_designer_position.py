@@ -448,14 +448,11 @@ def test_editing_x_keeps_the_anchor_and_a_grid_click_keeps_the_rect(qapp):
     assert canvas["aligned"] == "center"
     assert canvas["x"] == 200
 
-    before = _scene(editor)
     _click_grid(qapp, editor, "center")
     canvas = _stored(editor)["canvas"]
     assert canvas["aligned"] == "center"
-    # P3b: the grid changes which point X/Y name; it never moves the box.
-    after = _scene(editor)
-    assert all(abs(after[key] - before[key]) <= 0.01
-               for key in ("x", "y", "width", "height"))
+    # The grid is a placement control: offsets restart at zero.
+    assert (canvas["x"], canvas["y"]) == (0, 0)
     editor.close()
 
 
@@ -463,16 +460,17 @@ def test_the_grid_names_both_points_and_keeps_the_rect(qapp):
     # UNINTENDED-BEHAVIOR: same P3b premise as above; the oracle places the
     # box on the cell. Not reverted here.
     editor = _editor(qapp)
-    before = _scene(editor)
     _click_grid(qapp, editor, "bottom_right")
     canvas = _stored(editor)["canvas"]
     # Canvas mode has no Point row (Prompt O): the grid names both points.
     assert canvas["aligned"] == "bottom_right"
     assert canvas["anchor"] == "bottom_right"
     assert canvas.get("offsets") is True
-    after = _scene(editor)
-    assert all(abs(after[key] - before[key]) <= 0.01
-               for key in ("x", "y", "width", "height"))
+    assert (canvas["x"], canvas["y"]) == (0, 0)
+    # The bottom-right of the box lands on the canvas bottom-right.
+    rect = _scene(editor)
+    assert (rect["x"] + rect["width"], rect["y"] + rect["height"]) \
+        == pytest.approx((1920.0, 1080.0))
     editor.close()
 
 

@@ -144,22 +144,34 @@ def _model_xy(document, cid="verse"):
 
 # ─── ITEM 1: the 81 transitions preserve the rect ─────────────────────────
 
-def test_81_anchor_transitions_keep_the_rect(qapp):
+def _cell(point):
+    fx, fy = geometry.fractions(point)
+    return (fx * CANVAS[0], fy * CANVAS[1])
+
+
+def _pin_of(rect, point):
+    ax, ay = geometry.fractions(point)
+    return (rect["x"] + ax * rect["width"], rect["y"] + ay * rect["height"])
+
+
+def _placed(document, point, cid="verse"):
+    canvas = _stored(document, cid)
+    rect = _scene(document, cid)
+    assert canvas["aligned"] == point, point
+    assert canvas["anchor"] == point, point
+    assert (canvas["x"], canvas["y"]) == (0, 0), point
+    assert _pin_of(rect, point) == pytest.approx(_cell(point), abs=0.01), point
+
+
+def test_81_anchor_transitions_place_the_box(qapp):
     editor, document = _editor(qapp)
     for first in POINTS:
         _click_grid(qapp, editor, first)
         for second in POINTS:
-            before = dict(_scene(document))
             stored_w = document.get(("containers", 0, "width"))
             stored_h = document.get(("containers", 0, "height"))
             _click_grid(qapp, editor, second)
-            after = _scene(document)
-            assert _same(before, after), (first, second)
-            payload = _stored(document)
-            assert payload["aligned"] == second, (first, second)
-            assert payload["anchor"] == second, (first, second)
-            assert _same(_reproduces(document), after), (first, second)
-            assert editor._position["grid"].value() == second
+            _placed(document, second)
             assert document.get(("containers", 0, "width")) == stored_w
             assert document.get(("containers", 0, "height")) == stored_h
     editor.close()
@@ -176,80 +188,6 @@ def test_grid_click_is_one_revision(qapp):
 def _pin_of(rect, point):
     ax, ay = geometry.fractions(point)
     return (rect["x"] + ax * rect["width"], rect["y"] + ay * rect["height"])
-
-
-def test_grown_container_keeps_its_painted_pin(qapp):
-    editor, document = _editor(qapp)
-    scene = geometry.resolve_scene(document.containers(), CANVAS)
-    painted = {cid: (r["x"], r["y"], r["width"], r["height"])
-               for cid, r in scene.items()}
-    painted["verse"] = (painted["verse"][0], painted["verse"][1],
-                        painted["verse"][2], painted["verse"][3] + 140)
-    editor.set_painted_rects(painted)
-    grown = {"x": painted["verse"][0], "y": painted["verse"][1],
-             "width": painted["verse"][2], "height": painted["verse"][3]}
-    for point in POINTS:
-        _click_grid(qapp, editor, point)
-        resolved = _reproduces(document)
-        assert _pin_of(resolved, point) == pytest.approx(
-            _pin_of(grown, point), abs=0.01), point
-    editor.close()
-
-
-def test_partly_off_canvas_is_not_clamped(qapp):
-    theme = _theme([_container("verse", _pin(-200, -120), 400, 260)])
-    editor, document = _editor(qapp, theme)
-    for point in POINTS:
-        before = _scene(document)
-        _click_grid(qapp, editor, point)
-        after = _scene(document)
-        assert _same(before, after), point
-    editor.close()
-
-
-def test_one_container_theme(qapp):
-    theme = _theme([_container("verse", _pin(500, 400))])
-    editor, document = _editor(qapp, theme)
-    for point in POINTS:
-        before = _scene(document)
-        _click_grid(qapp, editor, point)
-        assert _same(before, _scene(document)), point
-        assert _stored(document)["aligned"] == point
-    editor.close()
-
-
-def test_container_in_a_group_keeps_its_rect(qapp):
-    editor, document = _editor(qapp, _theme([
-        _container("verse", _pin(400, 300), 600, 300),
-        _container("reference", _pin(1200, 700), 300, 120, layer=1),
-        _container("translation", _tie("reference"), 200, 80, layer=2),
-    ]), selected="translation")
-    for point in POINTS:
-        before = _scene(document, "translation")
-        _click_grid(qapp, editor, point)
-        after = _scene(document, "translation")
-        assert _same(before, after), point
-    editor.close()
-
-
-def test_grid_uses_painted_rect_when_grown(qapp):
-    editor, document = _editor(qapp)
-    painted = {cid: (r["x"], r["y"], r["width"], r["height"])
-               for cid, r in geometry.resolve_scene(
-                   document.containers(), CANVAS).items()}
-    painted["verse"] = (painted["verse"][0], painted["verse"][1],
-                        painted["verse"][2] + 80,
-                        painted["verse"][3] + 40)
-    editor.set_painted_rects(painted)
-    _click_grid(qapp, editor, "center")
-    resolved = _reproduces(document)
-    grown = {"x": painted["verse"][0], "y": painted["verse"][1],
-             "width": painted["verse"][2], "height": painted["verse"][3]}
-    # The solved payload keeps the painted box's centre, and no size is stored.
-    assert _pin_of(resolved, "center") == pytest.approx(
-        _pin_of(grown, "center"), abs=0.01)
-    assert (resolved["width"], resolved["height"]) == pytest.approx((600, 300))
-    editor.close()
 
 
 def test_100_cycles_do_not_drift(qapp):
@@ -326,18 +264,6 @@ def test_x_y_after_a_keyboard_nudge(qapp):
     qapp.processEvents()
     assert _field_xy(editor) == pytest.approx(_model_xy(document), abs=0.01)
     workspace.close()
-    editor.close()
-
-
-def test_x_y_after_selection_change(qapp):
-    editor, document = _editor(qapp)
-    _click_grid(qapp, editor, "center")
-    editor.set_selected_container("reference")
-    qapp.processEvents()
-    assert editor._position["grid"].value() == "top_left"
-    editor.set_selected_container("verse")
-    qapp.processEvents()
-    assert editor._position["grid"].value() == "center"
     editor.close()
 
 
