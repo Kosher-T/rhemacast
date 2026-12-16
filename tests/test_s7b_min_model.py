@@ -58,7 +58,7 @@ def test_autosize_off_ignores_min_size(qapp):
     w.close()
 
 
-def test_switch_on_sets_min_to_size_in_one_revision(qapp):
+def test_switch_on_writes_only_autosize_in_one_revision(qapp):
     app, w = _setup()
     _bound(w, "size").set_value(8, emit=True)
     app.processEvents()
@@ -69,7 +69,8 @@ def test_switch_on_sets_min_to_size_in_one_revision(qapp):
     app.processEvents()
     assert w._document.revision - rev == 1
     assert _value(w, "autosize") is True
-    assert _value(w, "min_size") == 8
+    # The floor is not captured from Size: that made the toggle a no-op.
+    assert _value(w, "min_size") == 40
     w.close()
 
 
@@ -80,7 +81,7 @@ def test_on_clamps_only_while_on(qapp):
     app.processEvents()
     _bound(w, "size").set_value(30, emit=True)
     app.processEvents()
-    assert _value(w, "size") == 40  # clamped to the min captured on switch-on
+    assert _value(w, "size") == 40  # clamped to the existing Min size
     assert _value(w, "min_size") == 40
     _bound(w, "min_size").set_value(50, emit=True)
     app.processEvents()

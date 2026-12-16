@@ -1953,7 +1953,8 @@ function _grownMatches(c, w, h) {
 // WHAT: grow a container and shrink its font under the text order, using a cache.
 // WHY: long text must fit without rewriting the stored box or losing an edit.
 // RULES: keyed on text, painted nominal box, both limits, nominal font, min
-//        font, both orders, textAutosize, transform, container id, resolved
+//        font, both orders, textAutosize, transform, every computed text
+//        style the fit measures with, max_lines, container id, resolved
 //        padding and Box margins; cleared on theme change.
 // INVARIANT: a cache hit re-applies the cached font and rect; no file change.
 // PERF: one keyed lookup; bounded 12-probe searches only on a miss; zero idle work.
@@ -1988,7 +1989,11 @@ function _fitPanelTextGrow(el, c, t, h1, measure, canvasW, canvasH, minPx,
     const csFit = getComputedStyle(el);
     const key = [h1.textContent, nominalW, nominalH, limits.maxW, limits.maxH,
                  nominal, minFont, order, _containerGrowOrder(c),
-                 textAutosize, t.text_transform,
+                 textAutosize, t.text_transform, t.max_lines,
+                 csFit.fontFamily, csFit.fontWeight, csFit.fontStyle,
+                 csFit.lineHeight, csFit.letterSpacing, csFit.wordSpacing,
+                 csFit.direction, csFit.textAlign, csFit.whiteSpace,
+                 csFit.wordBreak,
                  String(c.id || ""),
                  csFit.paddingTop, csFit.paddingRight, csFit.paddingBottom,
                  csFit.paddingLeft, insets.top, insets.right, insets.bottom,

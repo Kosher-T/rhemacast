@@ -258,8 +258,8 @@ def test_char_panel_autosize_off_ignores_min_size(qapp):
     w.close()
 
 
-def test_char_panel_switch_on_captures_size_in_one_revision(qapp):
-    """Pins inventory 5: switch-on writes autosize and min_size in one revision."""
+def test_char_panel_switch_on_writes_only_autosize(qapp):
+    """Switch-on is one revision and keeps Min size (P4 part A)."""
     w = _panel(qapp, False)
     _bound(w, "size").set_value(8, emit=True)
     qapp.processEvents()
@@ -270,7 +270,7 @@ def test_char_panel_switch_on_captures_size_in_one_revision(qapp):
     qapp.processEvents()
     assert w._document.revision - rev == 1
     assert _value(w, "autosize") is True
-    assert _value(w, "min_size") == 8
+    assert _value(w, "min_size") == 40
     w.close()
 
 

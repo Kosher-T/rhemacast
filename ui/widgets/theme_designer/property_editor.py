@@ -3879,17 +3879,11 @@ class ThemePropertyEditor(QWidget):
                     if clamped != _length_px(value):
                         value = clamped
                         widget.set_value(clamped)
-            if (self._page() == "text" and leaf == "autosize"
-                    and value is True and self._document is not None
-                    and len(path) >= 3):
-                size_value = self._get(tuple(path[:-1]) + ("size",))
-                self._document.set_many([
-                    (tuple(path), value),
-                    (tuple(path[:-1]) + ("min_size",), size_value),
-                ], source=self)
-                self._doc = self._document.snapshot()
-            else:
-                self._write(path, value)
+            # Switching text Autosize on writes only the switch: capturing
+            # Size as Min size made the floor equal the current font, so the
+            # toggle could not change what is rendered until Min size was
+            # edited. The switch is now visible on the next painted frame.
+            self._write(path, value)
             self._after_edit(leaf)
 
         _connect(widget, changed)
