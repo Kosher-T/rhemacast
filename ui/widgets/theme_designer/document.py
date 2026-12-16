@@ -60,11 +60,26 @@ class ThemeDocument(QObject):
     replaced = pyqtSignal(object)
     #: A one-line message the Designer should surface (notice bar).
     noticed = pyqtSignal(str)
+    #: The undo/redo availability or names changed (menus follow it).
+    history_changed = pyqtSignal()
+
+    #: Entries kept. Each entry is a patch list, not a theme snapshot.
+    UNDO_LIMIT = 200
+    #: A burst of the same control inside this window is one entry.
+    UNDO_MERGE_MS = 600
 
     def __init__(self, theme: Optional[dict] = None, parent=None):
         super().__init__(parent)
         self._theme: dict = copy.deepcopy(theme) if isinstance(theme, dict) else {}
         self._revision = 0
+        # Undo/redo: one entry per user action, each a list of
+        # (path, old, new) patches captured at the commit point.
+        self._undo: list[dict] = []
+        self._redo: list[dict] = []
+        self._history_applying = False
+        # Baseline of a structural operation, set by _begin_structure.
+        self._history_base: Optional[tuple] = None
+        self._saved_index = 0
         self._migrate_group_positions()
 
     # ── reads ────────────────────────────────────────────────────────────────
@@ -170,14 +185,24 @@ class ThemeDocument(QObject):
                  source=None) -> tuple[tuple, ...]:
         """Apply several path edits and emit once."""
         changed: list[tuple] = []
+        patches: list[tuple] = []
         for path, value in edits:
             path = tuple(path)
             if not path:
                 continue
+            old = self.get(path, _MISSING)
+            if old is not _MISSING:
+                old = copy.deepcopy(old)
             if self._set(path, value):
                 changed.append(path)
+                patches.append((path, old,
+                                copy.deepcopy(self.get(path, _MISSING))))
         if changed:
             self._revision += 1
+            # INTENDED: the inverse patch is captured here, at the one commit
+            # point, before anything can observe the new value.
+            self._record("edit", patches,
+                         merge=self._merge_key(patches, source))
             self.changed.emit(tuple(changed), source)
         return tuple(changed)
 
@@ -224,11 +249,141 @@ class ThemeDocument(QObject):
         return tuple(changed)
 
     def replace(self, theme: dict, *, source=None) -> None:
-        """Replace the whole document (load, import, JSON apply)."""
+        """Replace the whole document (load, import, JSON apply).
+
+        KOSHER-DECIDES: a theme load or switch clears both history stacks.
+        Save does not (mark_saved only moves the clean marker).
+        """
         self._theme = copy.deepcopy(theme) if isinstance(theme, dict) else {}
         self._migrate_group_positions()
+        self.clear_history()
         self._revision += 1
         self.replaced.emit(source)
+
+    # ── undo / redo ──────────────────────────────────────────────────────────
+    # INTENDED: one entry per user action, each the list of (path, old, new)
+    # patches of that action. Applying an entry is one atomic revision.
+    # INVARIANT: undo and redo are not entries themselves; a new edit clears
+    # the redo stack; a preview is never an entry.
+    # PERF: one patch list per edit, no theme snapshot, bounded by UNDO_LIMIT.
+
+    def can_undo(self) -> bool:
+        return bool(self._undo)
+
+    def can_redo(self) -> bool:
+        return bool(self._redo)
+
+    def undo_name(self) -> str:
+        return self._undo[-1]["name"] if self._undo else ""
+
+    def redo_name(self) -> str:
+        return self._redo[-1]["name"] if self._redo else ""
+
+    def clear_history(self) -> None:
+        had = bool(self._undo or self._redo)
+        self._undo.clear()
+        self._redo.clear()
+        self._saved_index = 0
+        if had:
+            self.history_changed.emit()
+
+    def mark_saved(self) -> None:
+        """The current position is the saved one (the dirty flag reads it)."""
+        self._saved_index = len(self._undo)
+
+    def is_modified(self) -> bool:
+        """Cheap dirty flag: differs from the saved position.
+
+        KOSHER-DECIDES: an undo followed by a different edit can return the
+        same stack length with different content and read clean. A full check
+        would need per-entry identity walking; the flag is a hint, not a gate.
+        """
+        return len(self._undo) != self._saved_index
+
+    def _merge_key(self, patches: list, source) -> str:
+        if not patches:
+            return ""
+        return f"{id(source)}:" + ",".join(
+            ".".join(str(part) for part in path) for path, _o, _n in patches)
+
+    def _record(self, name: str, patches: list, merge: str = "") -> None:
+        if self._history_applying or not patches:
+            return
+        import time as _time
+        entry = {"name": name,
+                 "patches": [(path, old, new) for path, old, new in patches],
+                 "time": _time.monotonic(), "merge": merge}
+        last = self._undo[-1] if self._undo else None
+        if merge and last is not None and last.get("merge") == merge \
+                and entry["time"] - last["time"] <= self.UNDO_MERGE_MS / 1000:
+            # A stepper hold, wheel burst or scrub: one entry.
+            last["patches"].extend(entry["patches"])
+            last["time"] = entry["time"]
+        else:
+            self._undo.append(entry)
+            if len(self._undo) > self.UNDO_LIMIT:
+                self._undo.pop(0)
+        self._redo.clear()
+        self.history_changed.emit()
+
+    def _begin_structure(self) -> None:
+        """Baseline containers+groups before an in-place structural edit."""
+        if self._history_base is None and not self._history_applying:
+            self._history_base = (
+                copy.deepcopy(self._theme.get("containers")),
+                copy.deepcopy(self._theme.get("groups")))
+
+    def _capture_structure(self) -> None:
+        base = self._history_base
+        self._history_base = None
+        if base is None or self._history_applying:
+            return
+        patches = []
+        for key, old in zip(("containers", "groups"), base):
+            new = self._theme.get(key)
+            if old != new:
+                patches.append(((key,), old, copy.deepcopy(new)))
+        # A structural entry is coarse on purpose: the mutators edit the
+        # subtrees in place, and only a rare create/delete/rename gets here.
+        self._record("structure", patches)
+
+    def _apply_patches(self, patches: list, forward: bool) -> None:
+        pairs = patches if forward else list(reversed(patches))
+        for path, old, new in pairs:
+            value = new if forward else old
+            self._set(path, None if value is _MISSING else copy.deepcopy(value))
+
+    def undo(self) -> bool:
+        if not self._undo or self._history_applying:
+            return False
+        entry = self._undo.pop()
+        self._history_applying = True
+        try:
+            self._apply_patches(entry["patches"], forward=False)
+        finally:
+            self._history_applying = False
+        self._redo.append(entry)
+        self._revision += 1
+        self.changed.emit(tuple(path for path, _o, _n in entry["patches"]),
+                          None)
+        self.history_changed.emit()
+        return True
+
+    def redo(self) -> bool:
+        if not self._redo or self._history_applying:
+            return False
+        entry = self._redo.pop()
+        self._history_applying = True
+        try:
+            self._apply_patches(entry["patches"], forward=True)
+        finally:
+            self._history_applying = False
+        self._undo.append(entry)
+        self._revision += 1
+        self.changed.emit(tuple(path for path, _o, _n in entry["patches"]),
+                          None)
+        self.history_changed.emit()
+        return True
 
     # ── structural operations ────────────────────────────────────────────────
     def validate_container_id(self, value: str, *,
@@ -255,6 +410,7 @@ class ThemeDocument(QObject):
 
     def rename_container(self, container_id: str, new_id: str, *,
                          source=None) -> Optional[str]:
+        self._begin_structure()
         """Rename one container id and every reference to it.
 
         One revision and one emission: the id, the label that mirrored the old
@@ -332,6 +488,7 @@ class ThemeDocument(QObject):
 
     def duplicate_container(self, container_id: str, *, source=None
                             ) -> Optional[str]:
+        self._begin_structure()
         containers = self._containers_mutable()
         if len(containers) >= schema.MAX_CONTAINERS:
             return None
@@ -357,6 +514,7 @@ class ThemeDocument(QObject):
 
     def delete_container(self, container_id: str, *, source=None
                          ) -> Optional[str]:
+        self._begin_structure()
         """Remove one container, freezing anyone tied to it where it stands.
 
         A tie is not a parent, so deleting the target cannot delete the boxes
@@ -528,6 +686,7 @@ class ThemeDocument(QObject):
                         float(original[cid]["y"]), canvas, containers)
 
     def reorder_containers(self, ids: Iterable[str], *, source=None) -> bool:
+        self._begin_structure()
         order = [str(value) for value in ids]
         current = [str(c.get("id", "")) for c in self.containers()
                    if isinstance(c, dict)]
@@ -566,6 +725,8 @@ class ThemeDocument(QObject):
         if container == before:
             return False
         self._revision += 1
+        self._record("resize", [(("containers", index), before,
+                                 copy.deepcopy(container))])
         self.changed.emit((("containers", index),), source)
         return True
 
@@ -592,6 +753,8 @@ class ThemeDocument(QObject):
             return False
         self._revision += 1
         index = self.container_index(container_id)
+        self._record("move", [(("containers", index), before,
+                               copy.deepcopy(container))])
         self.changed.emit((("containers", index),), source)
         return True
 
@@ -689,6 +852,7 @@ class ThemeDocument(QObject):
         walk(self._theme)
 
     def _emit_containers(self, source) -> None:
+        self._capture_structure()
         self._revision += 1
         self.changed.emit((("containers",),), source)
 
