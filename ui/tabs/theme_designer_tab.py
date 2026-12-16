@@ -24,7 +24,7 @@ from PyQt6.QtWidgets import (
     QLineEdit,
 )
 from PyQt6.QtCore import QTimer, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QFont, QPalette
+from PyQt6.QtGui import QColor, QFont, QKeySequence, QPalette, QShortcut
 
 from core.constants import (
     DESIGNER_HANDLE_WIDTH,
@@ -291,6 +291,17 @@ class ThemeDesignerTab(QWidget):
         self._document.changed.connect(self._on_document_changed)
         self._document.previewed.connect(self._on_document_previewed)
         self._document.replaced.connect(self._on_document_replaced)
+        # Window-level: whichever widget has focus, including the preview.
+        self._undo_shortcut = QShortcut(QKeySequence.StandardKey.Undo, self)
+        self._undo_shortcut.setContext(Qt.ShortcutContext.WindowShortcut)
+        self._undo_shortcut.activated.connect(self._undo)
+        self._redo_shortcuts = []
+        for key in (QKeySequence.StandardKey.Redo,
+                    QKeySequence("Ctrl+Y")):
+            shortcut = QShortcut(key, self)
+            shortcut.setContext(Qt.ShortcutContext.WindowShortcut)
+            shortcut.activated.connect(self._redo)
+            self._redo_shortcuts.append(shortcut)
         self._preview_pending: dict | None = None
         self._preview_paths: tuple = ()
         self._preview_reload = False
@@ -881,6 +892,32 @@ class ThemeDesignerTab(QWidget):
             self.set_theme(name)
 
     # ─── Signal handlers ──────────────────────────────────────────────────────
+
+    def _undo(self) -> None:
+        """Ctrl+Z: native text undo while typing, document undo after.
+
+        KOSHER-DECIDES: a focused text field with uncommitted typing keeps its
+        own undo. Once the text is committed (not modified) the document owns
+        Ctrl+Z.
+        """
+        from PyQt6.QtWidgets import QLineEdit
+        focus = QApplication.focusWidget()
+        if isinstance(focus, QLineEdit) and focus.isModified() \
+                and focus.isUndoAvailable():
+            focus.undo()
+            return
+        if self._document.can_undo():
+            self._document.undo()
+
+    def _redo(self) -> None:
+        from PyQt6.QtWidgets import QLineEdit
+        focus = QApplication.focusWidget()
+        if isinstance(focus, QLineEdit) and focus.isModified() \
+                and focus.isRedoAvailable():
+            focus.redo()
+            return
+        if self._document.can_redo():
+            self._document.redo()
 
     def _on_document_changed(self, paths, _source):
         """The tab owns the document; panels already refreshed themselves."""
