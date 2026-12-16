@@ -2464,6 +2464,60 @@ class ThemePropertyEditor(QWidget):
         return (schema.canvas_axis(self._doc, "width"),
                 schema.canvas_axis(self._doc, "height"))
 
+    def _group_box_state(self) -> Optional[dict]:
+        """The group's virtual box: its rect and canvas nine-point payload.
+
+        A group has no stored position any more, so the Canvas grid is derived
+        from the resolved (painted when known) group box: the cell whose point
+        coincides with the matching canvas point, else a top-left pin.
+        """
+        trunk = self._position_container_id()
+        containers = [c for c in self._containers() if isinstance(c, dict)]
+        canvas_size = self._canvas_extents()
+        styles = self._styles()
+        scene = geometry.resolve_scene(containers, canvas_size, styles=styles)
+        for cid, shape in self._painted_rects.items():
+            scene[cid] = {"x": shape[0], "y": shape[1],
+                          "width": shape[2], "height": shape[3]}
+        layout = geometry.any_group_layout(containers, canvas_size, trunk,
+                                           styles=styles)
+        rect = geometry.group_rect_from_scene(scene, layout, trunk,
+                                              use_scene=True)
+        if rect is None:
+            return None
+        payload = {"aligned": None, "anchor": "top_left",
+                   "x": _clean_number(rect["x"]),
+                   "y": _clean_number(rect["y"])}
+        for point in geometry.FRACTIONS:
+            fx, fy = geometry.fractions(point)
+            px = float(rect["x"]) + fx * float(rect["width"])
+            py = float(rect["y"]) + fy * float(rect["height"])
+            if abs(px - fx * canvas_size[0]) <= 0.5 \
+                    and abs(py - fy * canvas_size[1]) <= 0.5:
+                payload.update({"aligned": point, "anchor": point,
+                                "offsets": True, "x": 0, "y": 0})
+                break
+        return {"rect": rect, "width": float(rect["width"]),
+                "height": float(rect["height"]), "canvas": payload}
+
+    def _write_group_box(self, canvas: dict) -> None:
+        """Move the group by translating its trunk so the box lands there."""
+        state = self._group_box_state()
+        if state is None or self._document is None:
+            return
+        origin_x, origin_y = geometry.resolve_origin(
+            {"mode": "canvas", "canvas": canvas}, state["width"],
+            state["height"], self._canvas_extents())
+        delta_x = origin_x - float(state["rect"]["x"])
+        delta_y = origin_y - float(state["rect"]["y"])
+        if abs(delta_x) < 0.01 and abs(delta_y) < 0.01:
+            return
+        # Position only: the trunk moves, every member follows its tie.
+        self._document.move_container(self._position_container_id(),
+                                      delta_x, delta_y, source=self)
+        self._doc = self._document.snapshot()
+        self._after_edit("position")
+
     def _position_container_id(self) -> str:
         """The container the Position section edits.
 
@@ -2721,6 +2775,20 @@ class ThemePropertyEditor(QWidget):
             _off_x, _off_y = geometry.tie_offsets(edge, _scene_target)
             ui["x"].set_value(_clean_number(_off_x))
             ui["y"].set_value(_clean_number(_off_y))
+        if getattr(self, "_position_subject", "container") == "group" \
+                and on_canvas:
+            # The group's grid and offsets describe its virtual box, not the
+            # trunk inside it.
+            group = self._group_box_state()
+            if group is not None:
+                shown = group["canvas"]
+                cell = shown.get("aligned")
+                ui["grid"].set_value(cell if cell in geometry.FRACTIONS else "")
+                ui["x"].set_value(_clean_number(shown.get("x")))
+                ui["y"].set_value(_clean_number(shown.get("y")))
+                canvas = shown
+                aligned = canvas.get("aligned")
+                offset_mode = bool(canvas.get("offsets"))
         rows = ui["rows"]
         rows["align"].setVisible(on_canvas)
         rows["point"].setVisible(not on_canvas)
@@ -2844,8 +2912,15 @@ class ThemePropertyEditor(QWidget):
         click sets both. Offsets start at zero, which is what makes the two
         points coincide. An older file whose stored point differed keeps
         rendering exactly as it did until this edit lands.
+
+        A group is a box of its own: its grid uses the nine virtual group
+        points and translates the trunk to put the group box there.
         """
         if self._loading:
+            return
+        if getattr(self, "_position_subject", "container") == "group":
+            self._write_group_box({"aligned": point, "anchor": point,
+                                   "offsets": True, "x": 0, "y": 0})
             return
         canvas = dict(self._position_state()["canvas"])
         canvas.update({"aligned": point, "anchor": point, "offsets": True,
@@ -2898,6 +2973,15 @@ class ThemePropertyEditor(QWidget):
         if self._loading:
             return
         state = self._position_state()
+        if getattr(self, "_position_subject", "container") == "group" \
+                and state["mode"] == "canvas":
+            group = self._group_box_state()
+            if group is None:
+                return
+            canvas = dict(group["canvas"])
+            canvas[axis] = _clean_number(value)
+            self._write_group_box(canvas)
+            return
         if state["mode"] == "edge":
             edge = dict(state["edge"])
             if state["tied"]:

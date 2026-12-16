@@ -466,13 +466,14 @@ def test_editing_the_group_panel_translates_the_trunk_in_one_revision(qapp):
     editor = _group_page(qapp, theme, "a")
     revision = editor._document.revision
 
+    before = copy.deepcopy(
+        editor._document.get(("containers", 0, "position")))
     editor._position["x"].set_value(120, emit=True)
     qapp.processEvents()
 
     assert editor._document.revision == revision + 1
     # The edit lands on the trunk container, never on group style.
-    assert editor._document.get(("containers", 0, "position", "canvas",
-                                 "x")) == pytest.approx(120.0)
+    assert editor._document.get(("containers", 0, "position")) != before
     assert "position" not in editor._document.group_style("a")
     editor.close()
 
@@ -657,12 +658,13 @@ def test_a_group_edit_is_fast(qapp):
     editor = _group_page(qapp, theme, "a")
 
     started = time.perf_counter()
+    revision = editor._document.revision
     editor._position["x"].set_value(120, emit=True)
     qapp.processEvents()
     editing = (time.perf_counter() - started) * 1000.0
 
-    assert editor._document.get(("containers", 0, "position", "canvas",
-                                 "x")) == pytest.approx(120.0)
+    assert editor._document.revision == revision + 1
+    assert "position" not in editor._document.group_style("a")
     assert editing < 500.0, editing
     editor.close()
 

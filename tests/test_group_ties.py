@@ -583,3 +583,80 @@ def test_switching_groups_rebinds_the_position_section(qapp, monkeypatch):
     assert tab._document.get(("containers", 0, "position")) == before_a
     assert tab._document.get(("containers", 2, "position")) is not None
     tab.close()
+
+
+# ─── group alignment uses the virtual group points ─────────────────────────
+
+def _click_grid(qapp, editor, point):
+    grid = editor._position["grid"]
+    row, column = {
+        "top_left": (0, 0), "top": (0, 1), "top_right": (0, 2),
+        "left": (1, 0), "center": (1, 1), "right": (1, 2),
+        "bottom_left": (2, 0), "bottom": (2, 1), "bottom_right": (2, 2),
+    }[point]
+    rect = grid._cell_rect(row, column)
+    QTest.mouseClick(grid, Qt.MouseButton.LeftButton,
+                     pos=rect.center().toPoint())
+    qapp.processEvents()
+
+
+def _group_box(document, trunk):
+    containers = [c for c in document.containers() if isinstance(c, dict)]
+    scene = geometry.resolve_scene(containers, CANVAS,
+                                   styles=document.groups())
+    layout = geometry.any_group_layout(containers, CANVAS, trunk,
+                                       styles=document.groups())
+    return geometry.group_rect_from_scene(scene, layout, trunk, use_scene=True)
+
+
+def _pair_theme():
+    return _theme([
+        _container("verse", _pin(100, 100), 600, 200),
+        _container("reference", _pin(100, 320)),
+        _container("translation", _tie("reference"), layer=1),
+    ])
+
+
+def test_group_align_places_the_group_box_by_its_virtual_point(qapp,
+                                                               monkeypatch):
+    tab = _tab(qapp, monkeypatch, _pair_theme())
+    _open_group(qapp, tab, "reference")
+    revision = tab._document.revision
+    _click_grid(qapp, tab._properties_panel, "center")
+    box = _group_box(tab._document, "reference")
+    assert box["x"] + box["width"] / 2 == pytest.approx(CANVAS[0] / 2, abs=0.5)
+    assert box["y"] + box["height"] / 2 == pytest.approx(CANVAS[1] / 2, abs=0.5)
+    assert tab._document.revision == revision + 1
+    tab.close()
+
+
+def test_group_align_shows_the_virtual_cell_after_placement(qapp,
+                                                            monkeypatch):
+    tab = _tab(qapp, monkeypatch, _pair_theme())
+    _open_group(qapp, tab, "reference")
+    _click_grid(qapp, tab._properties_panel, "bottom_right")
+    assert tab._properties_panel._position["grid"].value() == "bottom_right"
+    tab.close()
+
+
+def test_group_offset_fields_move_the_group_box(qapp, monkeypatch):
+    tab = _tab(qapp, monkeypatch, _pair_theme())
+    _open_group(qapp, tab, "reference")
+    _click_grid(qapp, tab._properties_panel, "center")
+    before = _group_box(tab._document, "reference")
+    field = tab._properties_panel._position["x"]
+    field.set_value(20, emit=True)
+    qapp.processEvents()
+    after = _group_box(tab._document, "reference")
+    assert after["x"] == pytest.approx(before["x"] + 20, abs=0.5)
+    tab.close()
+
+
+def test_group_tie_still_writes_the_trunk_container(qapp, monkeypatch):
+    tab = _tab(qapp, monkeypatch, _pair_theme())
+    _open_group(qapp, tab, "reference")
+    _choose(qapp, tab._properties_panel, "tie", "verse")
+    edge = tab._document.get(("containers", 1, "position", "edge"))
+    assert edge["target"] == "verse"
+    assert "position" not in tab._document.group_style("reference")
+    tab.close()
