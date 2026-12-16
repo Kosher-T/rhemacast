@@ -370,6 +370,7 @@ class ContainerWorkspace(QWidget):
     def _on_selected(self, container_id: str) -> None:
         if self.canvas.selected_group():
             self.canvas.set_selected_group("")
+        self.text_panel.set_content_hidden(False)
         self._select(container_id, emit=True, allow_empty=True)
 
     def select_group(self, trunk_id: str) -> None:
@@ -383,6 +384,7 @@ class ContainerWorkspace(QWidget):
             return
         self._select(trunk, emit=False)
         self.canvas.set_selected_group(trunk)
+        self.text_panel.set_content_hidden(True)
 
     def _on_group_selected(self, trunk_id: str) -> None:
         trunk = str(trunk_id or "")

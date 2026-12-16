@@ -966,6 +966,7 @@ class ThemeDesignerTab(QWidget):
             panel._on_page("container")
         panel.set_selected_container(container_id)
         self._workspace.set_selected(container_id)
+        self._workspace.text_panel.set_content_hidden(False)
         self._animations_panel.set_container(container_id)
 
     def _on_container_double_clicked(self, container_id: str):

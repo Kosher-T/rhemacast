@@ -856,6 +856,9 @@ class ThemePropertyEditor(QWidget):
         # same row builders, so the two panels cannot drift.
         self._text_only = bool(text_only)
         self._empty = False
+        #: A group is selected: the content page is hidden, not rebuilt, so
+        #: going back to a container restores every row exactly as it was.
+        self._content_hidden = False
         self._document: Optional[ThemeDocument] = None
         self._doc: dict = {}
         #: The renderer's painted rects (design px), overlay-only. Never
@@ -1157,6 +1160,22 @@ class ThemePropertyEditor(QWidget):
         """Show that the Stage has no selection (empty-canvas click)."""
         self._empty = True
         self._rebuild()
+
+    def content_hidden(self) -> bool:
+        return bool(self._content_hidden)
+
+    def set_content_hidden(self, hidden: bool) -> None:
+        """Hide every content parameter for a group selection, no rebuild.
+
+        The page keeps its built rows and values; only the scroll content's
+        visibility changes, so selecting a container again restores the exact
+        same rows (Prompt P3 item 3).
+        """
+        hidden = bool(hidden)
+        if hidden == self._content_hidden:
+            return
+        self._content_hidden = hidden
+        self._scroll.setVisible(not hidden)
 
     def container_id(self) -> str:
         if self._empty:
