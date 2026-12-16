@@ -277,6 +277,55 @@ The four-container repetition records each nested level's frame against its
 own member union (verse, reference, translation groups): all four edges present
 on every level.
 
+## Follow-up: why the app showed fewer boundaries than the harness
+
+Operator report after the items above: "Reference group is tied to verse
+container, however I still don't see the boundary around the verse group",
+while the harness showed a boundary for every group.
+
+**Investigation.** `themes/template.json` (the operator's own saved theme)
+still stored the tie the old way:
+
+```json
+"groups": {"reference": {"positionDriver": "group",
+                         "position": {"mode": "edge", "edge": {
+                             "target": "verse", "targetPoint": "bottom"}}}}
+```
+
+The harness builds a fresh tie through the new panel, so it writes
+`containers[reference].position.edge.target = verse` and the one tree derives
+both groups. The app loaded the stored group payload: `resolve_scene` still
+reads it (renderer parity), but `nested_groups` does not, so only the reference
+group existed and only its boundary painted. Same code, different data shape.
+
+**Measured on `themes/template.json`, before -> after the fix:**
+
+| Reading | Before | After |
+|---|---|---|
+| `nested_groups` | `{reference: [reference, translation]}` | `{verse: [verse, reference, translation], reference: [reference, translation]}` |
+| `group_ids` (the list) | `[reference]` | `[verse, reference]` |
+| reference tie target | none | `verse` |
+| group style keys | `[position, positionDriver]` | `[]` |
+| scene verse | `(506.2, 317.2, 920.8, 379.5)` | identical |
+| scene reference | `(809.6, 726.8, 180.0, 65.0)` | identical |
+| scene translation | `(1020.6, 734.6, 103.1, 53.3)` | identical |
+
+The file on disk was not modified (the operator's working copy stays as it is
+until they save).
+
+**What changed.** `ThemeDocument._migrate_group_positions` runs on
+construction and on `replace`: a stored `positionDriver: "group"` payload moves
+to its trunk container (same target and points, X/Y solved through
+`position_from_rect` so every rendered rect stays), and the group payload and
+driver are removed. A final correction pass re-pins any residual drift. A
+second fix: selecting another group in the Group dropdown now repoints
+`_position_group_trunk`, so the Position section cannot edit the previous
+trunk.
+
+**Tests:** `test_group_ties.py` adds four migration tests (tie, canvas pin, two
+group positions, replace) and the group-switch rebind test; all five failed at
+HEAD and pass now.
+
 ## KOSHER DECIDES
 
 1. **A stored `groups.<trunk>.position` is still read by the resolver but no
