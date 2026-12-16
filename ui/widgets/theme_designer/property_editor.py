@@ -2894,7 +2894,7 @@ class ThemePropertyEditor(QWidget):
         canvas = dict(self._position_state()["canvas"])
         canvas.update({"aligned": point, "anchor": point, "offsets": True,
                        "x": 0, "y": 0})
-        self._write_position(canvas=canvas, mode="canvas", preserve=True)
+        self._write_position(canvas=canvas, mode="canvas")
 
     def _on_position_point(self, point: str) -> None:
         """Choosing the pin sets the container point (Edge) or the box point."""
