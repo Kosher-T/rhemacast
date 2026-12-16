@@ -281,3 +281,11 @@ Prompt P3 (group ties), offscreen harness; the main user action is the Group pag
 |---|---|---|---|---|---|---|
 | 2026-12-16 | Group Align grid click (40 clicks, offscreen) | `fix/group-ties` group align commit | offscreen pytest harness, shown `ThemePropertyEditor`, `time.perf_counter` from QTest click to events processed | not measured (same one `changed` emit; placement only) | first 16.23, median 4.14, p95 8.20 | pending |
 | 2026-12-16 | Idle 60 frames at 60 Hz, real Theme Designer + QtWebEngine, group ties visual check | `fix/group-ties` | `_rcPaintSerial`, `_overlay_update_count` and document revision deltas | not measured | paint 0, overlay 0, revision 0 | pending |
+
+Prompt P4 (refresh and keep-ratio), offscreen harness:
+
+| Date | Action | Build / commit | Method | Before (ms) | After (ms) | Accepted by owner |
+|---|---|---|---|---|---|---|
+| 2026-12-16 | Text Autosize switch on, real Theme Designer + QtWebEngine | `fix/refresh-and-keep-ratio` `f4cfaff` | one real click, paint serial and rendered font/height per frame | paint 1, font 60px, height 216.5 unchanged | paint 1, font 16px, height 14.4 on frame 0 | pending |
+| 2026-12-16 | Idle 60 frames at 60 Hz after the keep-ratio growth run | `fix/refresh-and-keep-ratio` `f8679ab` | paint serial, document revision and overlay update count deltas | not measured | paint 0, revision 0, overlay 0 | pending |
+| 2026-12-16 | autosize table, unchanged tool | `fix/refresh-and-keep-ratio` | `tools/autosize_table.py` | not measured | font-first first 7.9, p95 2.6; container-first first 14.9, p95 6.7 | pending |
