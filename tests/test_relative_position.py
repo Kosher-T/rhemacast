@@ -339,6 +339,26 @@ def test_save_and_load_roundtrip_keeps_the_rect(qapp):
     assert _same(start, scene["translation"])
 
 
+def test_each_reinterpretation_is_one_revision(qapp):
+    """The change and the recalculated X/Y land together, no extra step."""
+    editor, document = _editor(qapp)
+    actions = (
+        ("untie", lambda: _choose(qapp, editor, "tie", "canvas")),
+        ("canvas point", lambda: _choose(qapp, editor, "canvas_point",
+                                         "center")),
+        ("my point", lambda: _choose(qapp, editor, "point", "bottom_right")),
+        ("mode canvas", lambda: _click_mode(qapp, editor, "canvas")),
+        ("mode edge", lambda: _click_mode(qapp, editor, "edge")),
+        ("retie", lambda: _choose(qapp, editor, "tie", "reference")),
+        ("tie to", lambda: _choose(qapp, editor, "target_point", "top_left")),
+    )
+    for name, action in actions:
+        before = document.revision
+        action()
+        assert document.revision == before + 1, name
+    editor.close()
+
+
 # ─── ITEM 2: live reflection of position ─────────────────────────────────
 
 class _PreviewStub(QWidget):
