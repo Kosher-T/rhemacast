@@ -326,6 +326,37 @@ trunk.
 group positions, replace) and the group-switch rebind test; all five failed at
 HEAD and pass now.
 
+## Follow-up: group alignment on canvas uses the virtual group points
+
+Operator report: "Group alignment on canvas should use the eight or nine
+virtual group equivalents of a container's nine points to position on canvas."
+
+**Root cause.** After the one-path change the Group page's Align grid edited
+the trunk container's nine points. The trunk is only one member: a group box
+extends past it, so clicking `center` centred the trunk and left the group box
+off centre (and `bottom_right` could leave most of the group off canvas).
+
+**What changed.** For a group subject in Canvas mode the grid and the X/Y
+fields now describe the **group's virtual box**, derived from the resolved
+(and painted, when known) group rect: the cell whose point coincides with the
+matching canvas point, else a top-left pin. A grid click or an offset edit
+computes the target box origin and translates the trunk by the delta
+(`ThemeDocument.move_container`, position only, one revision); every member
+follows its tie. Tie controls (Tie to, My point, Target point) still write the
+trunk container, unchanged.
+
+**Measured.** Group Align grid click, 40 clicks offscreen: first 16.23 ms,
+median 4.14 ms, p95 8.20 ms (under the 150 ms floor, no optimization). The
+group ties visual check still passes 21 of 21 with idle 0/0/0.
+
+**Tests.** Four new tests in `test_group_ties.py`: a grid click puts the group
+box's virtual point on the canvas point (this one failed at HEAD), the cell is
+shown after placement, the offset field moves the group box, and the tie row
+still writes the trunk. `test_group_ties.py` 30 passed.
+
+**Commit:** the `fix(group-ties): align a group on canvas` commit, with the
+perf row in `docs/PERF_LOG.md`.
+
 ## KOSHER DECIDES
 
 1. **A stored `groups.<trunk>.position` is still read by the resolver but no
