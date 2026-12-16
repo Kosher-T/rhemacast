@@ -274,3 +274,10 @@ Prompt fix-nominal-geometry (move commits write position only), offscreen pytest
 |---|---|---|---|---|---|---|
 | 2026-12-15 | `ThemeDocument.move_container` 200x, alternating +1/-1 px | `fix/nominal-geometry` `ea3ca06` + timing test | offscreen pytest, bare document (no UI listeners), `time.perf_counter`; `tests/test_nominal_geometry.py::test_the_move_commit_stays_under_a_generous_budget` | not measured (the old path was `set_container_rect`, same single `changed` emit; no optimization claim) | 43.36 total, 0.22 per commit; budget 1000 | pending |
 | 2026-12-15 | Idle 60 frames at 60 Hz, real Theme Designer + QtWebEngine, 6 scenarios | `fix/nominal-geometry` `ea3ca06` | `_rcPaintSerial` and `ContainerWorkspace._overlay_update_count` deltas over 60 frames | not measured | paint 0, overlay 0 in all 6 scenarios | pending |
+
+Prompt P3 (group ties), offscreen harness; the main user action is the Group page Align grid click:
+
+| Date | Action | Build / commit | Method | Before (ms) | After (ms) | Accepted by owner |
+|---|---|---|---|---|---|---|
+| 2026-12-16 | Group Align grid click (40 clicks, offscreen) | `fix/group-ties` group align commit | offscreen pytest harness, shown `ThemePropertyEditor`, `time.perf_counter` from QTest click to events processed | not measured (same one `changed` emit; placement only) | first 16.23, median 4.14, p95 8.20 | pending |
+| 2026-12-16 | Idle 60 frames at 60 Hz, real Theme Designer + QtWebEngine, group ties visual check | `fix/group-ties` | `_rcPaintSerial`, `_overlay_update_count` and document revision deltas | not measured | paint 0, overlay 0, revision 0 | pending |
