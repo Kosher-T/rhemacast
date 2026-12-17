@@ -34,12 +34,20 @@ nominal `(900, 600, 300, 200)`: an 8 px pointer move (57.96 design px) wrote
 edge x `47.96` and y `67.96` instead of `57.96` and `57.96`, a 10 px jump left
 and down. That is exactly the reported direction and mechanism.
 
-## Decision
+## Second report: the group jumps while dragging
 
-The drag reference must be the same box the Stage draws and the press
-captured: the group rect from `_group_scene()` (painted rects, renderer-empty
-members excluded). Both the preview and the commit use it. Container drags
-are untouched.
+After the first fix the group no longer teleported once, but it jittered by up
+to a member's growth while the pointer moved. Cause: the reference was
+recomputed every frame from `_group_scene()`, and the painted rects are
+updated by the renderer from the very preview the drag is painting. Each frame
+measured against the previous frame's painted position, so the delta chased
+itself instead of accumulating.
+
+Final design: the drag owns the delta. `StageSurface` emits `dx/dy` measured
+from the press-time group rect (`drag["rect"]`), already clamped. The
+workspace translates the trunk by that delta and commits the same delta. No
+origin is re-derived during the drag, so painted rect updates cannot feed
+back. Container drags are untouched.
 
 ## KOSHER DECIDES
 
@@ -63,9 +71,9 @@ are untouched.
 
 | Function | File:line | WHAT |
 |---|---|---|
-| `_drawn_group_rect` | `container_workspace.py:508` | one reference: the group box the Stage draws |
-| `_apply_translate` | `container_workspace.py:526` | a group drag frame translates the trunk by the pointer delta from the drawn box |
-| `_on_group_canvas_changed` | `container_workspace.py:568` | the group drag commit moves the trunk by the same delta |
+| `_apply_translate` | `container_workspace.py:507` | a group drag frame translates the trunk by the pointer delta |
+| `_on_group_canvas_changed` | `container_workspace.py:542` | the group drag commit moves the trunk by the same delta |
+| `_update_drag` (group branch) | `stage_view.py:1074` | emits the clamped pointer delta from the press-time rect |
 
 ## Frame table (60 Hz, 2 px per frame, painted box 10 px up-left)
 
@@ -93,11 +101,11 @@ clamps it (existing behavior, not this bug).
 | 2 Characterization | DONE (2 red, 2 controls green; now 4 passed) |
 | 3 Baseline | DONE for this bug: measured jump of 10 px for an 8 px move |
 | 4 Root cause | DONE (`_apply_translate` and `_on_group_canvas_changed` used the nominal box) |
-| 5 Optimize | DONE (one commit, 33 insertions, 8 deletions) |
+| 5 Optimize | DONE (two fixes: the drawn-box reference, then the delta payload; `_drawn_group_rect` was removed as it became dead code) |
 | 6 Stress | PARTIAL: pointer moves clamped at the canvas edge behave as before; no rapid-input or reopen run for this narrow fix |
 | 7 Verify | DONE numerically; strips NOT DONE because I cannot view images |
 
-Tests after the fix, one file at a time: `test_group_branch_drag.py` 4 passed;
+Tests after the fixes, one file at a time: `test_group_branch_drag.py` 5 passed;
 `test_group_ties.py` 30 passed; `test_s10_group_growth.py` 10 passed;
 `test_polish_group_tie_lasso.py` 7 passed; `test_nominal_geometry.py` 14
 passed; `test_undo_gestures.py` 15 passed; `test_theme_designer_group_align.py`
