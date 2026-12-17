@@ -365,7 +365,17 @@ class StageSurface(QWidget):
             if tied is not None:
                 target_id = str(tied.get("target"))
                 ax, ay = geometry.fractions(tied.get("anchor"))
-                start = _point(rect, (ax, ay))
+                # INTENDED: a group tie starts on the group boundary, the box
+                # the operator sees and positions. The trunk rect is only the
+                # stored handle; the panel converts its offsets (see
+                # PropertyEditor._group_pin_delta). No handles are drawn on
+                # the boundary, so it never suggests the group can resize.
+                start_rect = rect
+                group = self._groups.get(cid)
+                if isinstance(group, dict) \
+                        and isinstance(group.get("rect"), dict):
+                    start_rect = group["rect"]
+                start = _point(start_rect, (ax, ay))
                 reason = self._errors.get(cid)
                 axis = str(tied.get("axis") or "x")
                 label = (reason_label(reason) if reason else

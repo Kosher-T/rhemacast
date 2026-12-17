@@ -2773,8 +2773,10 @@ class ThemePropertyEditor(QWidget):
         if tied:
             _scene_target = state["scene"].get(state["target"]) or {}
             _off_x, _off_y = geometry.tie_offsets(edge, _scene_target)
-            ui["x"].set_value(_clean_number(_off_x))
-            ui["y"].set_value(_clean_number(_off_y))
+            _delta = self._group_pin_delta(
+                state, str(edge.get("anchor") or "top_left"))
+            ui["x"].set_value(_clean_number(_off_x + _delta[0]))
+            ui["y"].set_value(_clean_number(_off_y + _delta[1]))
         if getattr(self, "_position_subject", "container") == "group" \
                 and on_canvas:
             # The group's grid and offsets describe its virtual box, not the
@@ -2839,12 +2841,41 @@ class ThemePropertyEditor(QWidget):
         # Prompt P: no Direction toggle; X/Y cover both axes.
         self._apply_position_locks(ui, state)
 
+    def _group_pin_delta(self, state: dict,
+                         anchor: str) -> tuple[float, float]:
+        """WHAT: the group point minus the trunk point for one anchor.
+
+        WHY: a group tie is stored on the trunk, but the operator positions
+        the group frame. The stored offset is trunk based; the X/Y boxes and
+        the rope speak group based. This delta converts between them.
+        RULES: zero for a container subject or when no group box resolves.
+        Uses the same painted-when-known rects as the Stage.
+        INVARIANT: the stored payload never changes because of this; it is a
+        display and input conversion only.
+        PERF: one group box resolve per call, on the edit path only.
+        SEE: tests/test_group_tie_anchors.py.
+        """
+        if getattr(self, "_position_subject", "container") != "group":
+            return (0.0, 0.0)
+        group = self._group_box_state()
+        if group is None:
+            return (0.0, 0.0)
+        fx, fy = geometry.fractions(anchor)
+        rect = group["rect"]
+        gx = float(rect["x"]) + fx * float(rect["width"])
+        gy = float(rect["y"]) + fy * float(rect["height"])
+        trunk = self._preserved_rect(state)
+        cx = float(trunk["x"]) + fx * float(trunk["width"])
+        cy = float(trunk["y"]) + fy * float(trunk["height"])
+        return (gx - cx, gy - cy)
+
     def _position_pin(self, state: dict, anchor: str = "") -> tuple[float, float]:
         """The pin this container's position rule moves.
 
         Prompt O: a container's position places **its own box**, so the pin is
         always a point of this container's rectangle. The group box is derived
-        by the resolver and is never positioned from here.
+        by the resolver and is never positioned from here. The Group page
+        shows the group-equivalent offsets through `_group_pin_delta`.
         """
         ax, ay = geometry.fractions(
             anchor or (state["edge"] if state["mode"] == "edge"
@@ -2990,10 +3021,13 @@ class ThemePropertyEditor(QWidget):
                 # converted to a canvas target, and no point ever moves.
                 off_x, off_y = geometry.tie_offsets(edge, state["scene"].get(
                     state["target"]) or {})
+                delta = self._group_pin_delta(
+                    state, str(edge.get("anchor") or "top_left"))
                 edge.pop("d", None)
                 edge["x"] = _clean_number(off_x)
                 edge["y"] = _clean_number(off_y)
-                edge[axis] = _clean_number(value)
+                edge[axis] = _clean_number(
+                    float(value) - (delta[0] if axis == "x" else delta[1]))
                 self._write_position(edge=edge, mode="edge")
                 return
             point, offset_x, offset_y = geometry.edge_canvas_values(
@@ -3088,11 +3122,15 @@ class ThemePropertyEditor(QWidget):
                 # are not written.
                 off_x, off_y = geometry.tie_offsets(edge, state["scene"].get(
                     state["target"]) or {})
+                delta = self._group_pin_delta(
+                    state, str(edge.get("anchor") or "top_left"))
                 edge.pop("d", None)
                 edge["x"] = _clean_number(off_x)
                 edge["y"] = _clean_number(off_y)
-                edge["x"] = _clean_number(ui["x"].numeric_value())
-                edge["y"] = _clean_number(ui["y"].numeric_value())
+                edge["x"] = _clean_number(
+                    float(ui["x"].numeric_value()) - delta[0])
+                edge["y"] = _clean_number(
+                    float(ui["y"].numeric_value()) - delta[1])
             else:
                 point_name, _x, _y = geometry.edge_canvas_values(
                     edge, self._canvas_extents())
