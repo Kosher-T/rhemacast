@@ -505,19 +505,45 @@ class ContainerWorkspace(QWidget):
         self._sync_canvas()
         self._emit()
 
+    def _drawn_group_rect(self, trunk_id: str) -> Optional[dict]:
+        """WHAT: the group box the Stage draws for ``trunk_id``, or None.
+
+        WHY: the drag press captures this box (StageSurface._group_design_rect
+        reads the same `_group_scene` output), so a drag delta must be
+        measured from it. The nominal layout box differs whenever the
+        renderer's painted rects do (S10 B4).
+        INVARIANT: same resolution as `_group_scene`: painted rects win,
+        renderer-empty members are excluded.
+        PERF: one resolve per call, bounded by the container count, on a
+        frame-coalesced drag path.
+        SEE: tests/test_group_branch_drag.py.
+        """
+        group = self._group_scene().get(str(trunk_id))
+        return group.get("rect") if isinstance(group, dict) else None
+
     def _apply_translate(self, trunk_id: str, rect: dict[str, Any]) -> None:
-        """Prompt Q5: preview translate_trunk; no group value written."""
+        """WHAT: one group drag frame, translating the trunk only.
+
+        WHY: Prompt Q5 previews `translate_trunk`; no group value is written.
+        RULES: the delta is the requested rect minus the box the Stage draws
+        for the group, so the first frame moves by the pointer delta exactly,
+        even when a painted member differs from its nominal rect.
+        INVARIANT: only the trunk's own position kind changes; branches
+        follow their ties; size never changes.
+        PERF: one resolve and one translate per frame, coalesced to one per
+        display refresh.
+        SEE: tests/test_group_branch_drag.py.
+        """
         containers = self._containers()
         size = self._canvas()
         styles = self._groups()
         scene = geometry.resolve_scene(containers, size, styles=styles)
         box = scene.get(str(trunk_id))
-        layout = geometry.any_group_layout(containers, size, trunk_id,
-                                            styles=styles)
-        if box is None or layout is None:
+        if box is None:
             return
-        group = geometry.group_rect_from_scene(scene, layout, trunk_id)
-        gx = group["x"] if group else box["x"]; gy = group["y"] if group else box["y"]
+        group = self._drawn_group_rect(trunk_id)
+        gx = group["x"] if group else box["x"]
+        gy = group["y"] if group else box["y"]
         dx = float(rect.get("x", gx)) - float(gx)
         dy = float(rect.get("y", gy)) - float(gy)
         geometry.translate_trunk(scene, trunk_id, dx, dy,
@@ -545,8 +571,7 @@ class ContainerWorkspace(QWidget):
             layout = geometry.any_group_layout(containers, size, trunk_id,
                                                 styles=styles)
             cur = scene.get(str(trunk_id))
-            group = geometry.group_rect_from_scene(scene, layout, trunk_id) \
-                if layout is not None else None
+            group = self._drawn_group_rect(trunk_id)
             if cur is not None:
                 gx = group["x"] if group else cur["x"]
                 gy = group["y"] if group else cur["y"]
