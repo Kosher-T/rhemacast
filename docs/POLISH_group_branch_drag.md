@@ -54,19 +54,63 @@ are untouched.
 
 - [x] Branch created
 - [x] Inventory
-- [ ] Characterization test (red)
-- [ ] Fix
-- [ ] Regression run
-- [ ] Report
+- [x] Characterization test (red: 2 failed, 2 passed)
+- [x] Fix
+- [x] Regression run
+- [x] Report
 
 ## Feature map
 
 | Function | File:line | WHAT |
 |---|---|---|
-| `_drawn_group_rect` | `container_workspace.py` | one reference: the group box the Stage draws |
-| `_apply_translate` | `container_workspace.py` | a group drag frame translates the trunk by the pointer delta from the drawn box |
-| `_on_group_canvas_changed` | `container_workspace.py` | the group drag commit moves the trunk by the same delta |
+| `_drawn_group_rect` | `container_workspace.py:508` | one reference: the group box the Stage draws |
+| `_apply_translate` | `container_workspace.py:526` | a group drag frame translates the trunk by the pointer delta from the drawn box |
+| `_on_group_canvas_changed` | `container_workspace.py:568` | the group drag commit moves the trunk by the same delta |
+
+## Frame table (60 Hz, 2 px per frame, painted box 10 px up-left)
+
+| frame | stored edge x | stored edge y | expected | live x | live y |
+|---|---|---|---|---|---|
+| 1 | 0.00 | 0.00 | 14.49 | 890.00 | 610.00 |
+| 2 | 28.98 | 28.98 | 28.98 | 918.98 | 638.98 |
+| 4 | 57.96 | 57.96 | 57.96 | 947.96 | 667.96 |
+| 6 | 86.94 | 80.00 | 86.94 | 976.94 | 690.00 |
+| 8 | 115.92 | 80.00 | 115.92 | 1005.92 | 690.00 |
+| 10 | 144.91 | 80.00 | 144.91 | 1034.91 | 690.00 |
+
+Frame 1 is under the drag threshold. Odd frames are skipped because the frame
+timer coalesces to the latest pointer position. Stored x equals the expected
+pointer delta at every applied frame: no constant offset. Y stops at 80
+because the group's bottom reaches the canvas edge and `_clamp_position`
+clamps it (existing behavior, not this bug).
 
 ## Report
 
-NOT DONE yet.
+| Phase | Result |
+|---|---|
+| 0 Setup | DONE (branch, progress file) |
+| 1 Inventory | DONE (4 behaviors: 3 FEATURE, 1 BUG) |
+| 2 Characterization | DONE (2 red, 2 controls green; now 4 passed) |
+| 3 Baseline | DONE for this bug: measured jump of 10 px for an 8 px move |
+| 4 Root cause | DONE (`_apply_translate` and `_on_group_canvas_changed` used the nominal box) |
+| 5 Optimize | DONE (one commit, 33 insertions, 8 deletions) |
+| 6 Stress | PARTIAL: pointer moves clamped at the canvas edge behave as before; no rapid-input or reopen run for this narrow fix |
+| 7 Verify | DONE numerically; strips NOT DONE because I cannot view images |
+
+Tests after the fix, one file at a time: `test_group_branch_drag.py` 4 passed;
+`test_group_ties.py` 30 passed; `test_s10_group_growth.py` 10 passed;
+`test_polish_group_tie_lasso.py` 7 passed; `test_nominal_geometry.py` 14
+passed; `test_undo_gestures.py` 15 passed; `test_theme_designer_group_align.py`
+38 passed and 1 pre-existing failure (`test_editing_one_group_style_field_is_one_revision`),
+untouched.
+
+Not confirmed: a real Wayland window (the harness is offscreen Qt), and the
+visual contact sheet (cannot view images). Renderers not edited:
+`git diff --stat` for `display/display.js` and `ui/widgets/display_view.py` is
+empty.
+
+## KOSHER DECIDES (unchanged from above)
+
+1. The painted group box is the drag reference. One-line change to alter it:
+   use the nominal box for the press as well (`_group_design_rect` would read
+   the nominal rect).
