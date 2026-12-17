@@ -79,7 +79,11 @@ class ThemeDocument(QObject):
         self._history_applying = False
         # Baseline of a structural operation, set by _begin_structure.
         self._history_base: Optional[tuple] = None
-        self._saved_index = 0
+        # The entry the saved theme sits at (None: the base state). Identity,
+        # not a stack length: undo followed by a different edit must stay
+        # dirty, and a burst must not merge into the saved step.
+        self._saved_entry: Optional[dict] = None
+        self._saved_evicted = False
         self._migrate_group_positions()
 
     # ── reads ────────────────────────────────────────────────────────────────
@@ -283,22 +287,29 @@ class ThemeDocument(QObject):
         had = bool(self._undo or self._redo)
         self._undo.clear()
         self._redo.clear()
-        self._saved_index = 0
+        self._saved_entry = None
+        self._saved_evicted = False
         if had:
             self.history_changed.emit()
 
     def mark_saved(self) -> None:
-        """The current position is the saved one (the dirty flag reads it)."""
-        self._saved_index = len(self._undo)
+        """The current state is the saved one (identity, not a position)."""
+        self._saved_entry = self._undo[-1] if self._undo else None
+        self._saved_evicted = False
 
     def is_modified(self) -> bool:
-        """Cheap dirty flag: differs from the saved position.
+        """True when the current state is not the saved one.
 
-        KOSHER-DECIDES: an undo followed by a different edit can return the
-        same stack length with different content and read clean. A full check
-        would need per-entry identity walking; the flag is a hint, not a gate.
+        The saved state is the entry object on top of the stack when save ran
+        (None for the base state). Undo and redo move entries between the two
+        stacks without changing their identity, so returning to the saved
+        entry reads clean again. Once the saved entry is dropped by the cap
+        it can never be reached, so the document stays modified.
         """
-        return len(self._undo) != self._saved_index
+        if self._saved_evicted:
+            return True
+        current = self._undo[-1] if self._undo else None
+        return current is not self._saved_entry
 
     def _merge_key(self, patches: list, source) -> str:
         if not patches:
@@ -314,7 +325,10 @@ class ThemeDocument(QObject):
                  "patches": [(path, old, new) for path, old, new in patches],
                  "time": _time.monotonic(), "merge": merge}
         last = self._undo[-1] if self._undo else None
-        if merge and last is not None and last.get("merge") == merge \
+        # Never merge into the saved step: extending its patches would change
+        # the state it stands for and make the dirty flag lie.
+        if merge and last is not None and last is not self._saved_entry \
+                and last.get("merge") == merge \
                 and entry["time"] - last["time"] <= self.UNDO_MERGE_MS / 1000:
             # A stepper hold, wheel burst or scrub: one entry.
             last["patches"].extend(entry["patches"])
@@ -322,7 +336,9 @@ class ThemeDocument(QObject):
         else:
             self._undo.append(entry)
             if len(self._undo) > self.UNDO_LIMIT:
-                self._undo.pop(0)
+                dropped = self._undo.pop(0)
+                if dropped is self._saved_entry:
+                    self._saved_evicted = True
         self._redo.clear()
         self.history_changed.emit()
 

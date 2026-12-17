@@ -292,3 +292,49 @@ def test_document_writes_are_confined_to_commit_functions():
 
     Visitor().visit(tree)
     assert offenders == [], offenders
+
+
+def test_new_edit_after_undo_still_reads_modified(qapp):
+    """Save, undo, then a different edit: the stack length matches again."""
+    document = _document()
+    document.set(("containers", 0, "blocks", "text", "size"), 30)
+    document.mark_saved()
+    document.undo()
+    document.set(("containers", 0, "blocks", "text", "size"), 44)
+    assert document.is_modified()
+
+
+def test_an_edit_right_after_save_does_not_merge_into_saved(qapp):
+    source = object()
+    document = _document()
+    document.set(("containers", 0, "blocks", "text", "size"), 30,
+                 source=source)
+    document.mark_saved()
+    document.set(("containers", 0, "blocks", "text", "size"), 31,
+                 source=source)
+    assert len(document._undo) == 2, "the burst merged into the saved step"
+    document.undo()
+    assert not document.is_modified()
+
+
+def test_evicting_the_saved_entry_keeps_modified_true(qapp):
+    document = _document()
+    document.set(("containers", 0, "blocks", "text", "size"), 30)
+    document.mark_saved()
+    for index in range(ThemeDocument.UNDO_LIMIT + 5):
+        document.set(("containers", 0, "blocks",
+                      "size" if index % 2 else "min_size"), 10 + index)
+    assert document.is_modified()
+    while document.can_undo():
+        document.undo()
+    assert document.is_modified(), "the saved state is unreachable now"
+
+
+def test_undo_back_to_saved_reads_clean(qapp):
+    document = _document()
+    document.set(("containers", 0, "blocks", "text", "size"), 30)
+    document.mark_saved()
+    document.set(("containers", 0, "blocks", "text", "size"), 31)
+    assert document.is_modified()
+    document.undo()
+    assert not document.is_modified()
