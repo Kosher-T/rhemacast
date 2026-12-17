@@ -733,7 +733,9 @@ class _ShadowPopover(PopupSurface):
             self.cancelled.emit()
         else:
             value = self.editor.value()
-            if value != self._field._value:
+            # Against the value at open, not the current one: a preview has
+            # already moved _value, and the commit must still be recorded.
+            if value != self._field._open_value:
                 self.committed.emit(value)
         super().closeEvent(event)
 
@@ -836,11 +838,17 @@ class ShadowField(QWidget):
         self.preview.emit(self.value())
 
     def _on_committed(self, value: Any) -> None:
-        if value == self._value:
+        if value == self._open_value:
+            self._value = value
+            self.update()
             return
+        moved = value != self._value
         self._value = value
         self.update()
-        self.changed.emit(self.value())
+        # A preview already set _value, so equality alone would drop the
+        # commit; the open value is what decides whether anything happened.
+        if moved or value != self._open_value:
+            self.changed.emit(self.value())
 
     def _on_cancelled(self) -> None:
         self._value = self._open_value

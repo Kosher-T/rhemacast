@@ -84,6 +84,9 @@ class ThemeDocument(QObject):
         # dirty, and a burst must not merge into the saved step.
         self._saved_entry: Optional[dict] = None
         self._saved_evicted = False
+        # First pre-preview value per path: a preview writes into the theme,
+        # so the later commit must patch from here, not from the preview.
+        self._preview_origin: dict[tuple, Any] = {}
         self._migrate_group_positions()
 
     # ── reads ────────────────────────────────────────────────────────────────
@@ -197,17 +200,27 @@ class ThemeDocument(QObject):
             old = self.get(path, _MISSING)
             if old is not _MISSING:
                 old = copy.deepcopy(old)
-            if self._set(path, value):
+            # A preview already wrote this path; its pre-preview value is the
+            # real "old" for undo, and the commit still counts as one action
+            # even when the preview wrote the committed value already.
+            had_origin = path in self._preview_origin
+            origin = self._preview_origin.pop(path, _MISSING)
+            did_set = self._set(path, value)
+            new = copy.deepcopy(self.get(path, _MISSING))
+            if did_set:
                 changed.append(path)
-                patches.append((path, old,
-                                copy.deepcopy(self.get(path, _MISSING))))
-        if changed:
+            if did_set or (had_origin and origin != new):
+                patch_old = origin if had_origin else old
+                if patch_old != new or (patch_old is _MISSING) != (new is _MISSING):
+                    patches.append((path, patch_old, new))
+        if changed or patches:
             self._revision += 1
             # INTENDED: the inverse patch is captured here, at the one commit
             # point, before anything can observe the new value.
             self._record("edit", patches,
                          merge=self._merge_key(patches, source))
-            self.changed.emit(tuple(changed), source)
+            if changed:
+                self.changed.emit(tuple(changed), source)
         return tuple(changed)
 
     def preview(self, path: Path, value: Any, *, source=None) -> bool:
@@ -245,6 +258,10 @@ class ThemeDocument(QObject):
             path = tuple(path)
             if not path:
                 continue
+            if path not in self._preview_origin:
+                origin = self.get(path, _MISSING)
+                self._preview_origin[path] = (
+                    _MISSING if origin is _MISSING else copy.deepcopy(origin))
             if self._set(path, value):
                 changed.append(path)
         if changed:
@@ -287,6 +304,7 @@ class ThemeDocument(QObject):
         had = bool(self._undo or self._redo)
         self._undo.clear()
         self._redo.clear()
+        self._preview_origin.clear()
         self._saved_entry = None
         self._saved_evicted = False
         if had:
@@ -373,6 +391,7 @@ class ThemeDocument(QObject):
         if not self._undo or self._history_applying:
             return False
         entry = self._undo.pop()
+        self._preview_origin.clear()
         self._history_applying = True
         try:
             self._apply_patches(entry["patches"], forward=False)
@@ -389,6 +408,7 @@ class ThemeDocument(QObject):
         if not self._redo or self._history_applying:
             return False
         entry = self._redo.pop()
+        self._preview_origin.clear()
         self._history_applying = True
         try:
             self._apply_patches(entry["patches"], forward=True)
@@ -909,6 +929,7 @@ class ThemeDocument(QObject):
             # Deleting an absent leaf is a no-op; do not create empty parents.
             return False
         node: Any = self._theme
+        parents: list[tuple] = []
         for key in path[:-1]:
             if isinstance(key, int):
                 if not isinstance(node, list):
@@ -919,6 +940,7 @@ class ThemeDocument(QObject):
                 if not isinstance(child, (dict, list)):
                     child = {}
                     node[key] = child
+                parents.append((node, key))
                 node = child
             else:
                 if not isinstance(node, dict):
@@ -927,6 +949,7 @@ class ThemeDocument(QObject):
                 if not isinstance(child, (dict, list)):
                     child = {}
                     node[key] = child
+                parents.append((node, key))
                 node = child
         leaf = path[-1]
         if isinstance(node, dict):
@@ -934,6 +957,16 @@ class ThemeDocument(QObject):
                 if leaf not in node:
                     return False
                 node.pop(leaf)
+                # Restoring a value that did not exist must not leave the
+                # empty parents the write created: prune empty dicts upward,
+                # never list items.
+                for parent, key in reversed(parents):
+                    if not isinstance(parent, dict):
+                        break
+                    child = parent.get(key)
+                    if not isinstance(child, dict) or child:
+                        break
+                    parent.pop(key)
                 return True
             if leaf in node and node[leaf] == value:
                 return False
