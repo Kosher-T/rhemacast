@@ -191,6 +191,8 @@ def step_size(r):
     edit = field._edit
     QTest.mouseDClick(edit, Qt.MouseButton.LeftButton)
     QTest.keyClick(edit, Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
+    r._size_before = r.tab._document.get(
+        ("containers", idx, "blocks", "text", "size"))
     QTest.keyClicks(edit, "40")
     QTest.keyClick(edit, Qt.Key.Key_Return)
     pump(300)
@@ -233,15 +235,38 @@ def step_drag(r):
 
 def step_undo(r):
     idx = _index(r)
-    before = r.tab._document.get(("containers", idx, "blocks", "text", "size"))
+    size_path = ("containers", idx, "blocks", "text", "size")
+    position_path = ("containers", idx, "position")
+    before_position = copy.deepcopy(r.tab._document.get(position_path))
+    before_size = r.tab._document.get(size_path)
     surf = r.tab._workspace.canvas.surface
     surf.setFocus()
     QTest.keyClick(surf, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
     pump(300)
-    after = r.tab._document.get(("containers", idx, "blocks", "text", "size"))
-    # There is no ThemeDocument undo stack; only NumberField's unit undo.
-    return ("Ctrl+Z after growth", before != after,
-            f"size before {before} after {after} (no document undo exists)")
+    after_position = copy.deepcopy(r.tab._document.get(position_path))
+    after_size = r.tab._document.get(size_path)
+    after_first = r.tab._document.snapshot()
+    QTest.keyClick(surf, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
+    pump(300)
+    final_position = copy.deepcopy(r.tab._document.get(position_path))
+    final_size = r.tab._document.get(size_path)
+    after_second = r.tab._document.snapshot()
+    # The last action is the drag, so the first undo restores the position and
+    # leaves the size alone. The second undo reaches the Size step (or, when
+    # 40 was already stored, the step before it) and never moves the position.
+    size_before_step = getattr(r, "_size_before", before_size)
+    # before_position is the post-drag value: the first undo must leave it.
+    first_ok = after_position != before_position and after_size == 40
+    second_ok = (final_position == after_position
+                 and final_size == size_before_step
+                 and after_second != after_first)
+    ok = first_ok and second_ok
+    return ("Ctrl+Z after drag (position, then size)", ok,
+            f"position {before_position.get('canvas', {}).get('x')} -> "
+            f"{after_position.get('canvas', {}).get('x')} -> "
+            f"{final_position.get('canvas', {}).get('x')}, "
+            f"size {before_size} -> {after_size} -> {final_size} "
+            f"(pre-step {size_before_step})")
 
 
 if __name__ == "__main__":
