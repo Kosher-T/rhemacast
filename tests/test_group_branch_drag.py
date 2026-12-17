@@ -55,42 +55,55 @@ def _container(cid, position, width, height, layer):
             "blocks": {"text": {"size": 40, "color": "#ffffff"}}}
 
 
-def _theme():
+def _theme(target=(900, 600)):
     # c is the trunk; a is tied to c; b is tied to a. The group trunk is a.
     return {"schema_version": 2, "kind": "scripture",
             "canvas": {"width": 1920, "height": 1080}, "groups": {},
             "containers": [
-                _container("c", _pin(900, 600), 200, 100, 0),
+                _container("c", _pin(*target), 200, 100, 0),
                 _container("a", _tie("c"), 300, 200, 1),
                 _container("b", _tie("a", 400, 300), 200, 100, 2),
                 _container("d", _pin(1500, 200), 150, 80, 3),
             ]}
 
 
-def _ride(qapp, painted=True):
+def _ride(qapp, painted=True, target=(900, 600)):
     tabmod.ThemePreview = _PreviewStub
     tab = tabmod.ThemeDesignerTab()
     tab.resize(1400, 900)
     tab.show()
     tab.activateWindow()
     qapp.processEvents()
-    tab._document.replace(_theme(), source=object())
+    tab._document.replace(_theme(target), source=object())
     qapp.processEvents()
     workspace = tab._workspace
     if painted:
         # The renderer reported a painted box 10 px up and 10 px left of the
         # nominal one: the group frame follows the painted rects.
-        workspace._painted_rects = {"a": (890.0, 610.0, 280.0, 180.0)}
+        workspace._painted_rects = {
+            "a": (target[0] - 10.0, target[1] + 10.0, 280.0, 180.0)}
     workspace._sync_canvas()
     qapp.processEvents()
     return tab, workspace, workspace.canvas.surface
+
+
+def _wait_frames(surface, count=1, timeout=500):
+    """Condition wait: `count` frame flushes, not a fixed sleep."""
+    flushes = 0
+    waited = 0
+    while flushes < count and waited < timeout:
+        QTest.qWait(10)
+        waited += 10
+        if surface._pending_pos is None:
+            flushes += 1
+    assert flushes >= count, (flushes, waited)
 
 
 def _press_drag(surface, start, delta):
     QTest.mousePress(surface, Qt.MouseButton.LeftButton,
                      pos=start.toPoint())
     QTest.mouseMove(surface, (start + QPointF(delta, delta)).toPoint())
-    QTest.qWait(40)  # one frame timer
+    _wait_frames(surface, 1)
     QTest.mouseRelease(surface, Qt.MouseButton.LeftButton,
                        pos=(start + QPointF(delta, delta)).toPoint())
     QApplication.instance().processEvents()
@@ -111,7 +124,7 @@ def test_group_branch_preview_moves_by_the_pointer_delta(qapp):
         QTest.mousePress(surface, Qt.MouseButton.LeftButton,
                          pos=start.toPoint())
         QTest.mouseMove(surface, (start + QPointF(MOVE, MOVE)).toPoint())
-        QTest.qWait(40)
+        _wait_frames(surface, 1)
         edge = next(c for c in workspace._theme["containers"]
                     if c["id"] == "a")["position"]["edge"]
         assert edge["x"] == pytest.approx(design, abs=0.5), edge
@@ -163,5 +176,42 @@ def test_container_drag_stays_exact_with_painted_rects(qapp):
         canvas = tab._document.get(("containers", 3, "position", "canvas"))
         assert canvas["x"] == pytest.approx(1500 + design, abs=0.5), canvas
         assert canvas["y"] == pytest.approx(200 + design, abs=0.5), canvas
+    finally:
+        tab.close()
+
+
+def test_group_stays_under_the_pointer_while_painted_rects_update(qapp):
+    """The renderer repaints the moved members after every frame."""
+    from ui.widgets.theme_designer import container_geometry as geometry
+    tab, workspace, surface = _ride(qapp, target=(900, 300))
+    try:
+        workspace._on_group_selected("a")
+        qapp.processEvents()
+        start = surface._group_rect("a").center()
+        zoom = surface._zoom
+        QTest.mousePress(surface, Qt.MouseButton.LeftButton,
+                         pos=start.toPoint())
+        for frame in range(1, 6):
+            QTest.mouseMove(surface, (start + QPointF(4 * frame,
+                                                     4 * frame)).toPoint())
+            _wait_frames(surface, 1)
+            expected = 4 * frame / zoom
+            edge = next(c for c in workspace._theme["containers"]
+                        if c["id"] == "a")["position"]["edge"]
+            assert edge["x"] == pytest.approx(expected, abs=0.5), (frame,
+                                                                  edge)
+            assert edge["y"] == pytest.approx(expected, abs=0.5), (frame,
+                                                                  edge)
+            # What the renderer reports after painting this frame.
+            containers = workspace._theme["containers"]
+            size = (workspace._theme["canvas"]["width"],
+                    workspace._theme["canvas"]["height"])
+            scene = geometry.resolve_scene(containers, size)
+            workspace._painted_rects = {
+                cid: (box["x"], box["y"], box["width"], box["height"])
+                for cid, box in scene.items()}
+            workspace._sync_canvas()
+        QTest.mouseRelease(surface, Qt.MouseButton.LeftButton,
+                           pos=(start + QPointF(20, 20)).toPoint())
     finally:
         tab.close()
