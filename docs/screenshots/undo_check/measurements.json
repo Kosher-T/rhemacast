@@ -1,0 +1,601 @@
+{
+  "agent_viewed": false,
+  "checks": [
+    {
+      "ok": true,
+      "measured": [
+        9.0,
+        9.0,
+        141.0,
+        87.0
+      ],
+      "expected": [
+        9.0,
+        9.0,
+        141.0,
+        87.0
+      ],
+      "delta": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tolerance": 1.0,
+      "check": "drag: stage before vs undone"
+    },
+    {
+      "ok": true,
+      "measured": [
+        49.0,
+        29.0,
+        101.0,
+        67.0
+      ],
+      "expected": [
+        49.0,
+        29.0,
+        101.0,
+        67.0
+      ],
+      "delta": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tolerance": 1.0,
+      "check": "drag: stage after vs redone"
+    },
+    {
+      "ok": true,
+      "measured": [
+        8.0,
+        8.0,
+        389.0,
+        835.0
+      ],
+      "expected": [
+        8.0,
+        8.0,
+        389.0,
+        835.0
+      ],
+      "delta": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tolerance": 1.0,
+      "check": "drag: panel before vs undone"
+    },
+    {
+      "ok": true,
+      "measured": [
+        8.0,
+        8.0,
+        389.0,
+        835.0
+      ],
+      "expected": [
+        8.0,
+        8.0,
+        389.0,
+        835.0
+      ],
+      "delta": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tolerance": 1.0,
+      "check": "drag: panel after vs redone"
+    },
+    {
+      "check": "drag: preview updated on the next frame",
+      "ok": true,
+      "measured": true,
+      "expected": true,
+      "delta": null
+    },
+    {
+      "ok": true,
+      "measured": [
+        9.0,
+        9.0,
+        141.0,
+        87.0
+      ],
+      "expected": [
+        9.0,
+        9.0,
+        141.0,
+        87.0
+      ],
+      "delta": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tolerance": 1.0,
+      "check": "resize: stage before vs undone"
+    },
+    {
+      "ok": true,
+      "measured": [
+        9.0,
+        9.0,
+        141.0,
+        87.0
+      ],
+      "expected": [
+        9.0,
+        9.0,
+        141.0,
+        87.0
+      ],
+      "delta": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tolerance": 1.0,
+      "check": "resize: stage after vs redone"
+    },
+    {
+      "ok": true,
+      "measured": [
+        8.0,
+        8.0,
+        389.0,
+        835.0
+      ],
+      "expected": [
+        8.0,
+        8.0,
+        389.0,
+        835.0
+      ],
+      "delta": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tolerance": 1.0,
+      "check": "resize: panel before vs undone"
+    },
+    {
+      "ok": true,
+      "measured": [
+        8.0,
+        8.0,
+        389.0,
+        835.0
+      ],
+      "expected": [
+        8.0,
+        8.0,
+        389.0,
+        835.0
+      ],
+      "delta": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tolerance": 1.0,
+      "check": "resize: panel after vs redone"
+    },
+    {
+      "check": "resize: preview updated on the next frame",
+      "ok": true,
+      "measured": true,
+      "expected": true,
+      "delta": null
+    },
+    {
+      "ok": true,
+      "measured": [
+        9.0,
+        9.0,
+        141.0,
+        87.0
+      ],
+      "expected": [
+        9.0,
+        9.0,
+        141.0,
+        87.0
+      ],
+      "delta": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tolerance": 1.0,
+      "check": "size: stage before vs undone"
+    },
+    {
+      "ok": true,
+      "measured": [
+        9.0,
+        9.0,
+        141.0,
+        87.0
+      ],
+      "expected": [
+        9.0,
+        9.0,
+        141.0,
+        87.0
+      ],
+      "delta": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tolerance": 1.0,
+      "check": "size: stage after vs redone"
+    },
+    {
+      "ok": true,
+      "measured": [
+        8.0,
+        8.0,
+        389.0,
+        835.0
+      ],
+      "expected": [
+        8.0,
+        8.0,
+        389.0,
+        835.0
+      ],
+      "delta": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tolerance": 1.0,
+      "check": "size: panel before vs undone"
+    },
+    {
+      "ok": true,
+      "measured": [
+        8.0,
+        8.0,
+        389.0,
+        835.0
+      ],
+      "expected": [
+        8.0,
+        8.0,
+        389.0,
+        835.0
+      ],
+      "delta": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tolerance": 1.0,
+      "check": "size: panel after vs redone"
+    },
+    {
+      "check": "size: preview updated on the next frame",
+      "ok": true,
+      "measured": true,
+      "expected": true,
+      "delta": null
+    },
+    {
+      "ok": true,
+      "measured": [
+        9.0,
+        9.0,
+        141.0,
+        87.0
+      ],
+      "expected": [
+        9.0,
+        9.0,
+        141.0,
+        87.0
+      ],
+      "delta": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tolerance": 1.0,
+      "check": "grid: stage before vs undone"
+    },
+    {
+      "ok": true,
+      "measured": [
+        0.0,
+        0.0,
+        150.0,
+        96.0
+      ],
+      "expected": [
+        0.0,
+        0.0,
+        150.0,
+        96.0
+      ],
+      "delta": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tolerance": 1.0,
+      "check": "grid: stage after vs redone"
+    },
+    {
+      "ok": true,
+      "measured": [
+        8.0,
+        8.0,
+        389.0,
+        835.0
+      ],
+      "expected": [
+        8.0,
+        8.0,
+        389.0,
+        835.0
+      ],
+      "delta": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tolerance": 1.0,
+      "check": "grid: panel before vs undone"
+    },
+    {
+      "ok": true,
+      "measured": [
+        8.0,
+        8.0,
+        389.0,
+        835.0
+      ],
+      "expected": [
+        8.0,
+        8.0,
+        389.0,
+        835.0
+      ],
+      "delta": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tolerance": 1.0,
+      "check": "grid: panel after vs redone"
+    },
+    {
+      "check": "grid: preview updated on the next frame",
+      "ok": true,
+      "measured": true,
+      "expected": true,
+      "delta": null
+    },
+    {
+      "ok": true,
+      "measured": [
+        13.0,
+        13.0,
+        137.0,
+        83.0
+      ],
+      "expected": [
+        13.0,
+        13.0,
+        137.0,
+        83.0
+      ],
+      "delta": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tolerance": 1.0,
+      "check": "tie: stage before vs undone"
+    },
+    {
+      "ok": true,
+      "measured": [
+        10.0,
+        10.0,
+        140.0,
+        86.0
+      ],
+      "expected": [
+        10.0,
+        10.0,
+        140.0,
+        86.0
+      ],
+      "delta": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tolerance": 1.0,
+      "check": "tie: stage after vs redone"
+    },
+    {
+      "ok": true,
+      "measured": [
+        8.0,
+        8.0,
+        389.0,
+        835.0
+      ],
+      "expected": [
+        8.0,
+        8.0,
+        389.0,
+        835.0
+      ],
+      "delta": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tolerance": 1.0,
+      "check": "tie: panel before vs undone"
+    },
+    {
+      "ok": true,
+      "measured": [
+        8.0,
+        8.0,
+        389.0,
+        835.0
+      ],
+      "expected": [
+        8.0,
+        8.0,
+        389.0,
+        835.0
+      ],
+      "delta": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tolerance": 1.0,
+      "check": "tie: panel after vs redone"
+    },
+    {
+      "check": "tie: preview updated on the next frame",
+      "ok": true,
+      "measured": true,
+      "expected": true,
+      "delta": null
+    },
+    {
+      "ok": true,
+      "measured": [
+        10.0,
+        10.0,
+        144.0,
+        90.0
+      ],
+      "expected": [
+        10.0,
+        10.0,
+        144.0,
+        90.0
+      ],
+      "delta": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tolerance": 1.0,
+      "check": "group: stage before vs undone"
+    },
+    {
+      "ok": true,
+      "measured": [
+        10.0,
+        10.0,
+        144.0,
+        90.0
+      ],
+      "expected": [
+        10.0,
+        10.0,
+        144.0,
+        90.0
+      ],
+      "delta": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tolerance": 1.0,
+      "check": "group: stage after vs redone"
+    },
+    {
+      "ok": true,
+      "measured": [
+        8.0,
+        8.0,
+        389.0,
+        835.0
+      ],
+      "expected": [
+        8.0,
+        8.0,
+        389.0,
+        835.0
+      ],
+      "delta": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tolerance": 1.0,
+      "check": "group: panel before vs undone"
+    },
+    {
+      "ok": true,
+      "measured": [
+        8.0,
+        8.0,
+        389.0,
+        835.0
+      ],
+      "expected": [
+        8.0,
+        8.0,
+        389.0,
+        835.0
+      ],
+      "delta": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tolerance": 1.0,
+      "check": "group: panel after vs redone"
+    },
+    {
+      "check": "group: preview updated on the next frame",
+      "ok": true,
+      "measured": true,
+      "expected": true,
+      "delta": null
+    }
+  ],
+  "passed": 30,
+  "failed": 0
+}

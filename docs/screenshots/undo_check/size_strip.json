@@ -1,0 +1,15 @@
+{
+  "strip": "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/undo_check/size_strip.png",
+  "title": "undo size",
+  "agent_viewed": false,
+  "frames": [
+    "before stage",
+    "after stage",
+    "undone stage",
+    "redone stage",
+    "before panel",
+    "after panel",
+    "undone panel",
+    "redone panel"
+  ]
+}
