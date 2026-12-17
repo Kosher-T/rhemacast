@@ -97,9 +97,10 @@ The delta uses the painted-when-known rects, the same inputs as
 
 ## Tests
 
-- `tests/test_group_tie_anchors.py` 3 passed: rope starts on the group
+- `tests/test_group_tie_anchors.py` 4 passed: rope starts on the group
   boundary; X/Y boxes show group offsets; an X edit puts the group point at
-  target + 50 (stored trunk offset -25) and undo/redo are exact.
+  target + 50 (stored trunk offset -25) and undo/redo are exact; tying the
+  group moves neither the group box nor the displayed offset meaning.
 - Regressions, one file at a time: `test_group_ties.py` 30 passed;
   `test_relative_position.py` 15 passed; `test_group_branch_drag.py` 5 passed;
   `test_s10_group_growth.py` 10 passed; `test_theme_designer_position.py` 62

@@ -168,3 +168,30 @@ def test_xy_edit_moves_the_group_point(qapp):
         assert ride.tab._document.snapshot() == before
     finally:
         ride.close()
+
+
+def test_tying_the_group_does_not_move_it(qapp):
+    """The tie action preserves the group box, as it preserved the trunk."""
+    from tests.test_group_ties import _choose
+    ride = _ride(qapp)
+    try:
+        _choose(qapp, ride.panel, "tie", "canvas")
+        qapp.processEvents()
+        before = ride.group_rect()
+        _choose(qapp, ride.panel, "tie", "verse")
+        qapp.processEvents()
+        after = ride.group_rect()
+        for key in ("x", "y", "width", "height"):
+            assert after[key] == pytest.approx(before[key], abs=0.5), (
+                key, before, after)
+        stored = ride.tab._document.get(
+            ("containers", 1, "position", "edge"))
+        group = ride.group_point("center")
+        trunk = ride.trunk_rect()
+        fx, fy = geometry.fractions("center")
+        trunk_point = (trunk["x"] + fx * trunk["width"],
+                       trunk["y"] + fy * trunk["height"])
+        assert ride.panel._position["x"].value() == pytest.approx(
+            float(stored["x"]) + group[0] - trunk_point[0], abs=0.5)
+    finally:
+        ride.close()
