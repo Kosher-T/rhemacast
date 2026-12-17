@@ -338,3 +338,26 @@ def test_undo_back_to_saved_reads_clean(qapp):
     assert document.is_modified()
     document.undo()
     assert not document.is_modified()
+
+
+def test_switching_to_another_theme_cannot_pull_old_content(qapp):
+    document = _document()
+    document.set(("containers", 0, "blocks", "text", "size"), 30)
+    other = _theme()
+    other["containers"][0]["blocks"]["text"]["size"] = 12
+    document.replace(other, source=object())
+    assert not document.can_undo() and not document.can_redo()
+    assert not document.undo()
+    assert document.snapshot() == other
+
+
+def test_a_no_op_edit_adds_no_step(qapp):
+    document = _document()
+    current = document.get(("containers", 0, "blocks", "text", "size"))
+    assert not document.set(("containers", 0, "blocks", "text", "size"),
+                            current)
+    assert not document.set_many(
+        [(("containers", 0, "blocks", "text", "size"), current)])
+    assert not document.preview(("containers", 0, "blocks", "text", "size"),
+                                current)
+    assert document._undo == [] and document._redo == []

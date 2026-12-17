@@ -207,3 +207,20 @@ def test_five_undos_and_redos_from_the_webengine_preview(qapp, monkeypatch):
         assert redone == original
     finally:
         tab.close()
+
+
+def test_theme_switch_clears_history(qapp, monkeypatch):
+    import core.theme_loader
+    tab = _open_tab(qapp, monkeypatch)
+    try:
+        tab._document.set(SIZE, 41)
+        assert tab._document.can_undo()
+        refs = core.theme_loader.get_theme_refs()
+        name = next(iter(refs.values())).name
+        tab.set_theme(name)
+        _pump(30)
+        assert not tab._document.can_undo()
+        assert not tab._document.can_redo()
+        assert not tab._document.undo()
+    finally:
+        tab.close()
