@@ -505,29 +505,14 @@ class ContainerWorkspace(QWidget):
         self._sync_canvas()
         self._emit()
 
-    def _drawn_group_rect(self, trunk_id: str) -> Optional[dict]:
-        """WHAT: the group box the Stage draws for ``trunk_id``, or None.
-
-        WHY: the drag press captures this box (StageSurface._group_design_rect
-        reads the same `_group_scene` output), so a drag delta must be
-        measured from it. The nominal layout box differs whenever the
-        renderer's painted rects do (S10 B4).
-        INVARIANT: same resolution as `_group_scene`: painted rects win,
-        renderer-empty members are excluded.
-        PERF: one resolve per call, bounded by the container count, on a
-        frame-coalesced drag path.
-        SEE: tests/test_group_branch_drag.py.
-        """
-        group = self._group_scene().get(str(trunk_id))
-        return group.get("rect") if isinstance(group, dict) else None
-
     def _apply_translate(self, trunk_id: str, rect: dict[str, Any]) -> None:
         """WHAT: one group drag frame, translating the trunk only.
 
         WHY: Prompt Q5 previews `translate_trunk`; no group value is written.
-        RULES: the delta is the requested rect minus the box the Stage draws
-        for the group, so the first frame moves by the pointer delta exactly,
-        even when a painted member differs from its nominal rect.
+        RULES: the payload is the pointer delta from the press (`dx`, `dy`),
+        already clamped by the Stage. It is applied to the trunk's resolved
+        box; the group origin is never re-derived here, because painted rects
+        move while the drag paints and would make the delta oscillate.
         INVARIANT: only the trunk's own position kind changes; branches
         follow their ties; size never changes.
         PERF: one resolve and one translate per frame, coalesced to one per
@@ -536,16 +521,12 @@ class ContainerWorkspace(QWidget):
         """
         containers = self._containers()
         size = self._canvas()
-        styles = self._groups()
-        scene = geometry.resolve_scene(containers, size, styles=styles)
+        scene = geometry.resolve_scene(containers, size, styles=self._groups())
         box = scene.get(str(trunk_id))
         if box is None:
             return
-        group = self._drawn_group_rect(trunk_id)
-        gx = group["x"] if group else box["x"]
-        gy = group["y"] if group else box["y"]
-        dx = float(rect.get("x", gx)) - float(gx)
-        dy = float(rect.get("y", gy)) - float(gy)
+        dx = float(rect.get("dx", 0.0))
+        dy = float(rect.get("dy", 0.0))
         geometry.translate_trunk(scene, trunk_id, dx, dy,
                                  containers=containers, canvas_size=size)
 
@@ -563,21 +544,18 @@ class ContainerWorkspace(QWidget):
 
     def _on_group_canvas_changed(self, trunk_id: str,
                                  rect: dict[str, Any]) -> None:
+        """WHAT: commit one finished group drag.
+
+        WHY: the Stage hands the same pointer delta the previews used.
+        RULES: position only, one document write; a group drag is not a size
+        edit.
+        INVARIANT: the trunk moves by exactly the released delta.
+        SEE: tests/test_group_branch_drag.py.
+        """
         if self._document is not None:
-            containers = self._document.containers()
-            size = self._document._canvas_size()
-            styles = self._document.groups()
-            scene = geometry.resolve_scene(containers, size, styles=styles)
-            layout = geometry.any_group_layout(containers, size, trunk_id,
-                                                styles=styles)
-            cur = scene.get(str(trunk_id))
-            group = self._drawn_group_rect(trunk_id)
-            if cur is not None:
-                gx = group["x"] if group else cur["x"]
-                gy = group["y"] if group else cur["y"]
-                dx = float(rect.get("x", gx)) - float(gx)
-                dy = float(rect.get("y", gy)) - float(gy)
-                # Position only: a group drag is not a size edit.
+            dx = float(rect.get("dx", 0.0))
+            dy = float(rect.get("dy", 0.0))
+            if dx or dy:
                 self._document.move_container(trunk_id, dx, dy, source=self)
             self._theme = self._document.snapshot()
         else:

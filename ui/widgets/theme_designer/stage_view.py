@@ -1074,9 +1074,11 @@ class StageSurface(QWidget):
             drag["changed"] = (
                 round(rect.x()) != round(origin.x())
                 or round(rect.y()) != round(origin.y()))
+            # The delta from the press, not the absolute rect: the workspace
+            # translates the trunk and must not re-derive the origin from
+            # painted rects that move while the drag paints.
             self.group_preview.emit(drag["id"], {
-                "x": rect.x(), "y": rect.y(),
-                "width": rect.width(), "height": rect.height()})
+                "dx": rect.x() - origin.x(), "dy": rect.y() - origin.y()})
             self.update()
             return
         if drag["mode"] == "move":
@@ -1135,9 +1137,10 @@ class StageSurface(QWidget):
             if drag.get("kind") == "group":
                 self.group_preview.emit(drag["id"], {})
                 if drag.get("changed"):
+                    origin = drag["rect"]
                     self.group_changed.emit(drag["id"], {
-                        "x": live.x(), "y": live.y(),
-                        "width": live.width(), "height": live.height()})
+                        "dx": live.x() - origin.x(),
+                        "dy": live.y() - origin.y()})
             else:
                 if drag.get("mode") == "move":
                     self.move_preview.emit(drag["id"], 0.0, 0.0)
