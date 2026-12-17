@@ -1094,6 +1094,10 @@ class ContainerStrip(QWidget):
     def _rebuild(self) -> None:
         for row in self.body.rows:
             self.body._layout.removeWidget(row)
+            # Hide first: setParent(None) turns a visible row into a top-level
+            # window that can take activation from the tab (and with it the
+            # window-level undo shortcut) until deleteLater runs.
+            row.hide()
             row.setParent(None)
             row.deleteLater()
         self.body.rows = []
