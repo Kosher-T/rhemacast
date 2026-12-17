@@ -678,6 +678,10 @@ class ContainerWorkspace(QWidget):
             number - float(rect["y"]) if axis == "y" else 0.0, source=self)
 
     # ── structural operations ───────────────────────────────────────────────
+    def is_gesture_active(self) -> bool:
+        """A drag, resize or group move is in flight; do not undo under it."""
+        return bool(self.canvas.is_gesture_active())
+
     def add_container(self, name: Optional[str] = None) -> None:
         """Append a container. Programmatic: no prompt, no dialog."""
         if self._document is None:

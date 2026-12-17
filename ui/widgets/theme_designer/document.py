@@ -398,6 +398,7 @@ class ThemeDocument(QObject):
         finally:
             self._history_applying = False
         self._redo.append(entry)
+        self._break_merge()
         self._revision += 1
         self.changed.emit(tuple(path for path, _o, _n in entry["patches"]),
                           None)
@@ -415,11 +416,21 @@ class ThemeDocument(QObject):
         finally:
             self._history_applying = False
         self._undo.append(entry)
+        self._break_merge()
         self._revision += 1
         self.changed.emit(tuple(path for path, _o, _n in entry["patches"]),
                           None)
         self.history_changed.emit()
         return True
+
+    def _break_merge(self) -> None:
+        """The next edit starts a new entry, never joins the restored one.
+
+        A burst merge after an undo or redo would fold two user actions into
+        one entry, so one Ctrl+Z would reverse both.
+        """
+        if self._undo:
+            self._undo[-1]["merge"] = ""
 
     # ── structural operations ────────────────────────────────────────────────
     def validate_container_id(self, value: str, *,
@@ -487,6 +498,7 @@ class ThemeDocument(QObject):
         Without a name the old programmatic behaviour stands: a generated
         ``containerN`` id and a "Container N" label.
         """
+        self._begin_structure()
         containers = self._containers_mutable()
         if len(containers) >= schema.MAX_CONTAINERS:
             return None

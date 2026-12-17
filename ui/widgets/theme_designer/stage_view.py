@@ -190,6 +190,10 @@ class StageSurface(QWidget):
         self.setMouseTracking(True)
 
     # ── controlled data ─────────────────────────────────────────────────────
+    def is_gesture_active(self) -> bool:
+        """True while the surface owns a drag or resize."""
+        return self.surface.is_gesture_active()
+
     def set_canvas_size(self, width: float, height: float) -> None:
         self._canvas_w = max(1.0, float(width))
         self._canvas_h = max(1.0, float(height))
@@ -735,6 +739,10 @@ class StageSurface(QWidget):
         if container is not None:
             return ("container", container.id)
         return None
+
+    def is_gesture_active(self) -> bool:
+        """True while a drag or resize owns the pointer."""
+        return self._drag is not None
 
     def press_target(self, position: QPointF) -> Optional[str]:
         """Prompt Q5: single decision for what a press will start.
@@ -1377,6 +1385,10 @@ class StageView(QWidget):
             old.deleteLater()
         self.surface.raise_()
         self._apply()
+
+    def is_gesture_active(self) -> bool:
+        """True while the surface owns a drag or resize."""
+        return self.surface.is_gesture_active()
 
     def set_canvas_size(self, width: float, height: float) -> None:
         self._canvas_w = max(1.0, float(width))

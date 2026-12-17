@@ -901,6 +901,12 @@ class ThemeDesignerTab(QWidget):
         Ctrl+Z.
         """
         from PyQt6.QtWidgets import QLineEdit
+        # KOSHER-DECIDES: Ctrl+Z during a drag does nothing. The gesture is not
+        # finished, and undoing under it would commit the drag against a
+        # different document state.
+        workspace = getattr(self, "_workspace", None)
+        if workspace is not None and workspace.is_gesture_active():
+            return
         focus = QApplication.focusWidget()
         if isinstance(focus, QLineEdit) and focus.isModified() \
                 and focus.isUndoAvailable():
@@ -911,6 +917,9 @@ class ThemeDesignerTab(QWidget):
 
     def _redo(self) -> None:
         from PyQt6.QtWidgets import QLineEdit
+        workspace = getattr(self, "_workspace", None)
+        if workspace is not None and workspace.is_gesture_active():
+            return
         focus = QApplication.focusWidget()
         if isinstance(focus, QLineEdit) and focus.isModified() \
                 and focus.isRedoAvailable():
