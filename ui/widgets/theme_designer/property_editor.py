@@ -2758,7 +2758,12 @@ class ThemePropertyEditor(QWidget):
             edge, self._canvas_extents())
         ui["canvas_point"].set_value(str(point_name))
         if edge_canvas:
-            shown_x, shown_y = edge_x, edge_y
+            # INTENDED: a group subject speaks group offsets here too, so
+            # switching the tie target to Canvas does not change what X/Y
+            # mean on the same page. The stored payload stays trunk based.
+            _delta = self._group_pin_delta(
+                state, str(edge.get("anchor") or "top_left"))
+            shown_x, shown_y = edge_x + _delta[0], edge_y + _delta[1]
         elif aligned in geometry.FRACTIONS and not offset_mode:
             # A pre-Prompt-N aligned pin is derived from the canvas, so the
             # fields show where it sits now and follow a canvas resize
@@ -3032,12 +3037,15 @@ class ThemePropertyEditor(QWidget):
                 return
             point, offset_x, offset_y = geometry.edge_canvas_values(
                 edge, self._canvas_extents())
+            delta = self._group_pin_delta(
+                state, str(edge.get("anchor") or "top_left"))
             edge.pop("edge", None)
             edge.pop("d", None)
             edge["canvasPoint"] = point
             edge["x"] = _clean_number(offset_x)
             edge["y"] = _clean_number(offset_y)
-            edge[axis] = _clean_number(value)
+            edge[axis] = _clean_number(
+                float(value) - (delta[0] if axis == "x" else delta[1]))
             self._write_position(edge=edge, mode="edge")
             return
         canvas = dict(state["canvas"])
@@ -3134,9 +3142,13 @@ class ThemePropertyEditor(QWidget):
             else:
                 point_name, _x, _y = geometry.edge_canvas_values(
                     edge, self._canvas_extents())
+                delta = self._group_pin_delta(
+                    state, str(edge.get("anchor") or "top_left"))
                 edge["canvasPoint"] = point_name
-                edge["x"] = _clean_number(ui["x"].numeric_value())
-                edge["y"] = _clean_number(ui["y"].numeric_value())
+                edge["x"] = _clean_number(
+                    float(ui["x"].numeric_value()) - delta[0])
+                edge["y"] = _clean_number(
+                    float(ui["y"].numeric_value()) - delta[1])
         else:
             canvas["x"] = _clean_number(ui["x"].numeric_value())
             canvas["y"] = _clean_number(ui["y"].numeric_value())

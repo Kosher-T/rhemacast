@@ -195,3 +195,43 @@ def test_tying_the_group_does_not_move_it(qapp):
             float(stored["x"]) + group[0] - trunk_point[0], abs=0.5)
     finally:
         ride.close()
+
+
+def test_canvas_edge_xy_boxes_show_group_offsets(qapp):
+    """The Canvas edge target speaks the group point too, not the trunk."""
+    from tests.test_group_ties import _choose
+    ride = _ride(qapp)
+    try:
+        _choose(qapp, ride.panel, "tie", "canvas")
+        qapp.processEvents()
+        group = ride.group_point("center")
+        trunk = ride.trunk_rect()
+        fx, fy = geometry.fractions("center")
+        trunk_point = (trunk["x"] + fx * trunk["width"],
+                       trunk["y"] + fy * trunk["height"])
+        delta = (group[0] - trunk_point[0], group[1] - trunk_point[1])
+        stored = ride.tab._document.get(
+            ("containers", 1, "position", "edge"))
+        assert ride.panel._position["x"].value() == pytest.approx(
+            float(stored["x"]) + delta[0], abs=0.01)
+        assert ride.panel._position["y"].value() == pytest.approx(
+            float(stored["y"]) + delta[1], abs=0.01)
+        point_name, _ox, _oy = geometry.edge_canvas_values(stored, (1920, 1080))
+        fx, fy = geometry.fractions(point_name)
+        canvas_point = (fx * 1920, fy * 1080)
+        anchor_y = ride.group_point("center")[1]
+        edit = ride.panel._position["x"]._edit
+        QTest.mouseDClick(edit, Qt.MouseButton.LeftButton)
+        QTest.keyClick(edit, Qt.Key.Key_A,
+                       Qt.KeyboardModifier.ControlModifier)
+        QTest.keyClicks(edit, "50")
+        QTest.keyClick(edit, Qt.Key.Key_Return)
+        qapp.processEvents()
+        group_now = ride.group_point("center")
+        assert group_now[0] == pytest.approx(canvas_point[0] + 50, abs=1.0), (
+            group_now, canvas_point)
+        assert group_now[1] == pytest.approx(anchor_y, abs=1.0), group_now
+    finally:
+        ride.close()
+
+
