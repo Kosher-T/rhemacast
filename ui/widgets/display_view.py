@@ -240,20 +240,6 @@ body, html {
     margin-left: var(--rc-translation-margin-left, 8px);
 }
 
-.rc-cursor {
-    display: inline-block;
-    vertical-align: baseline;
-    font-family: inherit;
-    font-size: inherit;
-    line-height: 1;
-    margin-left: 0.05em;
-    animation: rc-blink 1s step-start infinite;
-}
-
-@keyframes rc-blink {
-    50% { opacity: 0; }
-}
-
 </style>
 </head>
 <body>
