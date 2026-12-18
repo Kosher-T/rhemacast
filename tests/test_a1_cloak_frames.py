@@ -98,3 +98,44 @@ def test_cloak_during_entry_blanks_at_once(tmp_path):
         blank = page.shot()
         assert _all_equal(blank, _frames(page, 5)) == [0] * 5, (
             "the entry kept painting behind the cloak")
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome/Chromium available")
+def test_a_push_after_decloak_to_blank_shows_content(tmp_path):
+    """Cloak, Out behind it, decloak to blank, then override with a push.
+
+    The button flips to In in the tab, so the screen must show the payload:
+    the blank is a state, not a one-way trip.
+    """
+    with Session(_page_html(ANIM_THEME), tmp_path) as page:
+        page.eval('__payload({text: "Jesus wept.", reference: "John 11:35",'
+                  ' translation: "KJV"})')
+        page.wait(0.6)
+        page.eval('handlePayload({action: "cloak"})')
+        page.wait(0.05)
+        blank = page.shot()
+        # Out behind the cloak: the tab accepts it and sends nothing.
+        page.eval('handlePayload({action: "uncloak", reveal: false})')
+        page.wait(0.05)
+        page.eval('__payload({text: "The Lord is my shepherd.",'
+                  ' reference: "Psalm 23:1", translation: "KJV"})')
+        page.wait(0.6)
+        after = page.shot()
+        assert _diff(blank, after) > 0, "the push after decloak stayed blank"
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome/Chromium available")
+def test_in_after_decloak_to_blank_replays_entry(tmp_path):
+    with Session(_page_html(ANIM_THEME), tmp_path) as page:
+        page.eval('__payload({text: "Jesus wept.", reference: "John 11:35",'
+                  ' translation: "KJV"})')
+        page.wait(0.6)
+        page.eval('handlePayload({action: "cloak"})')
+        page.wait(0.05)
+        page.eval('handlePayload({action: "uncloak", reveal: false})')
+        page.wait(0.05)
+        blank = page.shot()
+        page.eval('handlePayload({action: "in"})')
+        page.wait(0.6)
+        back = page.shot()
+        assert _diff(blank, back) > 0, "In after decloak to blank did nothing"

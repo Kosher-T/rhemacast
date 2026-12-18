@@ -821,6 +821,10 @@ class SlidesTab(QWidget):
     def _on_live_slide_clicked(self, index: int):
         deck = self.live_grid.deck
         if deck:
+            # KOSHER-DECIDES: a single click on the LIVE strip pushes live.
+            # That is today's behavior and it sits outside the A1 privilege
+            # levels (it neither decloaks nor touches the In/Out button), so
+            # it was kept as it is. It may change later.
             self._show_slide(deck, index, live=True)
 
     def _on_live_slide_double_clicked(self, index: int):

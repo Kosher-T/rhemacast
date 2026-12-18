@@ -225,3 +225,23 @@ Real Chrome frames over CDP (changed pixels against the reference frame).
   output in the harness); the frame proof runs on the shipped renderer page
   in headless Chrome, which is the same code and CSS the output serves.
 - A real Wayland window.
+
+## Follow-up: cloak, Out, decloak, then override
+
+Reported: cloak, Out, decloak (blank), then double click preview, live or
+schedule. The In/Out button flips to OUT at once, so the override is accepted,
+but the screen stays blank as if still cloaked.
+
+Root cause (renderer): decloaking to blank (`uncloak reveal:false`) set
+`#stage.visibility = hidden` and left the motion state `empty`, because the Out
+command given behind the cloak never reached the renderer. The next display
+payload therefore had no show command, and In was ignored (`in` only plays
+from `out`). The tab's model and button were right; the page was still blank.
+
+Fix: `reveal:false` means the screen is Out (blank is a state, not a one-way
+trip), a display payload lifts the page-level blank, and In lifts it too. Both
+renderer copies edited identically; `node --check` passes.
+
+Proven: `test_a1_cloak_frames.py` (a push and an In after decloak to blank both
+change real frames) and `test_a1_decks_privileges.py` (the reported sequence
+ends with the button OUT and the motion shown).

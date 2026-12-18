@@ -5329,7 +5329,11 @@ function handlePayload(data, silent) {
             _setPageHidden(false);
             _scheduleSustain(0);
         } else {
-            _motionState = _motionCovered === "out" ? "out" : "empty";
+            // The operator commanded blank, possibly Out behind the cloak
+            // (which never reached us). The screen is Out, so In can replay
+            // the entry: blank is a state, not a one-way trip.
+            _motionState = "out";
+            _motionCovered = "out";
             _setContainersHidden(true);
             _setPageHidden(true);
         }
@@ -5372,6 +5376,7 @@ function handlePayload(data, silent) {
         if (_motionState !== "out") return;
         _cancelAllAnimations();
         _setContainersHidden(false);
+        _setPageHidden(false);
         _motionState = "entering";
         const total = _runAnimation("entry", _motionAllChanged());
         _motionState = "shown";
@@ -5439,6 +5444,10 @@ function handlePayload(data, silent) {
     }
 
     const previous = _prevPayload;
+    // A display payload is a show command: it lifts the page-level blank that
+    // a decloak to blank left behind. The cloaked branch above returns first,
+    // so nothing is lifted while the cloak covers the screen.
+    _setPageHidden(false);
     const changed = _changedSources(previous, data);
     const kind = _currentKind;
     const oldKind = previous ? (previous.kind || previousKind || "other")

@@ -251,3 +251,23 @@ def test_the_decloak_policy_is_per_tab():
     assert SlidesTab.DECLOAK_GESTURES == frozenset({"live_item"})
     assert "preview_item" in PresentationTab.DECLOAK_GESTURES
     assert "live_item" in PresentationTab.DECLOAK_GESTURES
+
+
+def test_out_behind_the_cloak_then_decloak_then_override(tab, qapp):
+    """The reported sequence: cloak, Out, decloak, then double click preview.
+
+    The button flips to OUT the moment the override is accepted, so the
+    screen must not stay in the cloak's blank state (the renderer half is
+    proven in test_a1_cloak_frames.py).
+    """
+    _show_live(tab, qapp, 0)
+    _cloak(tab, qapp)
+    _click(qapp, tab.live_preview.btn_motion)      # Out behind the cloak
+    assert tab._display.motion.covered_name == "out"
+    _click(qapp, tab.live_preview.btn_clear)       # decloak: stays blank
+    assert tab._cloak is False
+    assert tab._display.motion.is_out
+    _preview(tab, qapp, 1)                         # the override
+    assert tab._display.motion.state.value == "shown"
+    assert tab.live_preview.btn_motion.text() == "OUT"
+    assert tab._current_display["slide_index"] == 1
