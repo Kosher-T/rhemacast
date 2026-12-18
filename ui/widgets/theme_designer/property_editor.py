@@ -2637,7 +2637,7 @@ class ThemePropertyEditor(QWidget):
         container's rows and stay enabled.
         """
         subject = getattr(self, "_position_subject", "container")
-        caption = ("Positions the group through its lead container."
+        caption = ("Positions the group frame; X and Y describe the frame."
                    if subject == "group" else "")
         if caption and (ui["marker"].text() == ""
                         or not ui["marker"].isVisible()):

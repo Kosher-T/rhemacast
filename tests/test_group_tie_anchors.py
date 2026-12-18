@@ -268,3 +268,11 @@ def test_group_box_excludes_renderer_empty_members(qapp):
         ride.close()
 
 
+def test_group_position_caption_describes_the_group_frame(qapp):
+    ride = _ride(qapp)
+    try:
+        caption = ride.panel._position["marker"].text().lower()
+        assert "group frame" in caption, caption
+        assert "lead container" not in caption, caption
+    finally:
+        ride.close()
