@@ -318,12 +318,17 @@ class ContainerWorkspace(QWidget):
                 continue
             position = (by_id.get(trunk) or {}).get("position")
             edge = geometry.tie_edge(position)
+            style = styles.get(trunk) if isinstance(styles, dict) else None
+            style = style if isinstance(style, dict) else {}
             found[trunk] = {
                 "members": list(members),
                 "rect": rect,
                 "anchor": geometry._position_anchor(position or {}),
                 "axis": str(edge.get("axis") or "x") if edge is not None
                 else "",
+                # Snap never pulls to a group the operator cannot see.
+                "visible": bool((by_id.get(trunk) or {}).get("visible", True))
+                and bool(style.get("visible", True)),
             }
         return found
 

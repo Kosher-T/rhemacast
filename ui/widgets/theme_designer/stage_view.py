@@ -188,6 +188,10 @@ class StageSurface(QWidget):
         self._frame_timer.timeout.connect(self._flush_drag)
         self._pending_pos: Optional[QPointF] = None
         self._cycle: tuple[tuple[str, ...], QPointF, int] | None = None
+        #: Alt is the temporary off switch for snapping, read from key events
+        #: and mouse modifiers; guides and previews follow it at once.
+        self._alt_held = False
+        self._last_drag_pos: Optional[QPointF] = None
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground, True)
@@ -794,6 +798,8 @@ class StageSurface(QWidget):
         if event.button() != Qt.MouseButton.LeftButton:
             return
         self.setFocus(Qt.FocusReason.MouseFocusReason)
+        self._alt_held = bool(
+            event.modifiers() & Qt.KeyboardModifier.AltModifier)
         position = event.position()
         # A selected group owns the pointer anywhere inside its box: no resize
         # handles, only the move grip (and dragging the box itself).
@@ -924,6 +930,9 @@ class StageSurface(QWidget):
         rect = self._group_design_rect(trunk)
         if rect is None:
             return
+        group = self._groups.get(trunk) or {}
+        members = {str(member) for member in group.get("members") or ()}
+        members.add(str(trunk))
         self._drag = {
             "kind": "group",
             "id": str(trunk),
@@ -934,6 +943,10 @@ class StageSurface(QWidget):
             "rect": QRectF(rect),
             "live": QRectF(rect),
             "changed": False,
+            # PERF: candidates once per drag, never per mouse move. The
+            # dragged members and the group's own boundary cannot be targets.
+            "snap_lines": self._snap_lines(
+                exclude_containers=members, exclude_groups=(str(trunk),)),
         }
         self.update()
 
@@ -961,6 +974,9 @@ class StageSurface(QWidget):
             "rect": QRectF(box.x, box.y, box.width, box.height),
             "live": QRectF(box.x, box.y, box.width, box.height),
             "changed": False,
+            # PERF: candidates once per drag, never per mouse move. The
+            # dragged box itself is never a target.
+            "snap_lines": self._snap_lines(exclude_containers=(box.id,)),
         }
         self.update()
 
@@ -1003,6 +1019,8 @@ class StageSurface(QWidget):
                     cursor = Qt.CursorShape.SizeAllCursor
             self.setCursor(cursor)
             return
+        self._alt_held = bool(
+            event.modifiers() & Qt.KeyboardModifier.AltModifier)
         self._pending_pos = QPointF(position)
         self._schedule_frame()
         event.accept()
@@ -1066,10 +1084,134 @@ class StageSurface(QWidget):
                 return geometry.pinned_fractions(container)
         return (0.0, 0.0)
 
+    # ── snapping ────────────────────────────────────────────────────────────
+    def _snap_active(self) -> bool:
+        """The master switch, with Alt as the temporary off switch."""
+        return bool(self.snap.enabled) and not self._alt_held
+
+    def _snap_threshold(self) -> float:
+        """Design px for the screen-px threshold: the same feel at any zoom."""
+        return max(0.0, float(self.snap.threshold)
+                   / max(float(self._zoom), 0.01))
+
+    def _snap_lines(self, *, exclude_containers=(), exclude_groups=()) -> list:
+        """Candidate target lines, collected once at the start of a drag.
+
+        Excludes the dragged object, invisible containers, and (for a group
+        drag) the group's own members and boundary. A container may snap to
+        the boundary of the group it belongs to: that is a normal alignment.
+        A full-canvas fill box is skipped: its lines are the canvas lines.
+        """
+        lines = snapping.lines_for_rect(
+            {"x": 0.0, "y": 0.0, "width": self._canvas_w,
+             "height": self._canvas_h}, "canvas")
+        excluded = set(exclude_containers or ())
+        for box in self._boxes:
+            if box.id in excluded or not box.visible or box.fill:
+                continue
+            lines.extend(snapping.lines_for_rect(
+                {"x": box.x, "y": box.y, "width": box.width,
+                 "height": box.height}, "containers"))
+        for trunk, group in self._groups.items():
+            if trunk in set(exclude_groups or ()):
+                continue
+            rect = group.get("rect") if isinstance(group, dict) else None
+            if not isinstance(rect, dict) or not group.get("visible", True):
+                continue
+            lines.extend(snapping.lines_for_rect(rect, "groups"))
+        return lines
+
+    def _apply_snap(self, rect: QRectF, drag: dict
+                    ) -> tuple[QRectF, tuple]:
+        """The magnet: adjust the origin, never the size, per axis."""
+        if not self._snap_active():
+            return QRectF(rect), ()
+        result = snapping.snap_rect(
+            {"x": rect.x(), "y": rect.y(), "width": rect.width(),
+             "height": rect.height()}, self.snap.options,
+            self._snap_threshold(), drag.get("snap_lines") or ())
+        return (QRectF(result.x, result.y, rect.width(), rect.height()),
+                result.matches)
+
+    @staticmethod
+    def _matches_still_true(rect: QRectF, matches: tuple) -> tuple:
+        """Drop a guide the canvas clamp or the size clamp has invalidated."""
+        kept = []
+        for match in matches:
+            if match.axis == "x":
+                fraction = {"left": 0.0, "horizontal_center": 0.5,
+                            "right": 1.0}.get(match.dragged, 0.0)
+                pos = rect.x() + fraction * rect.width()
+            else:
+                fraction = {"top": 0.0, "vertical_center": 0.5,
+                            "bottom": 1.0}.get(match.dragged, 0.0)
+                pos = rect.y() + fraction * rect.height()
+            if abs(pos - float(match.value)) <= 0.01:
+                kept.append(match)
+        return tuple(kept)
+
+    def _snap_edge_move(self, origin: QRectF, axis: str, handle: str,
+                        move: float, lines) -> tuple[float, Optional[object]]:
+        """Snap the edge a boundary handle moves, as a pointer-delta fix.
+
+        The edge position is linear in the pointer delta, so the magnet is
+        applied to `move` before `resize_with_pin`: the pin rules (and the
+        min/max clamp) still decide the final rect. The opposite edge is
+        whatever the pin rules make it.
+        """
+        sign = 0.0
+        edge = 0.0
+        if axis == "x":
+            if "w" in handle:
+                sign, edge = -1.0, origin.left() - move
+            elif "e" in handle:
+                sign, edge = 1.0, origin.right() + move
+        else:
+            if "n" in handle:
+                sign, edge = -1.0, origin.top() - move
+            elif "s" in handle:
+                sign, edge = 1.0, origin.bottom() + move
+        if sign == 0.0:
+            return move, None
+        threshold = self._snap_threshold()
+        best = None
+        for line in lines:
+            if line.axis != axis:
+                continue
+            if line.line not in self.snap.options.get(line.target, ()):
+                continue
+            delta = float(line.value) - edge
+            if abs(delta) > threshold:
+                continue
+            key = (abs(delta),
+                   snapping.SNAP_TARGETS.index(line.target)
+                   if line.target in snapping.SNAP_TARGETS else 99,
+                   snapping.SNAP_LINES.index(line.line)
+                   if line.line in snapping.SNAP_LINES else 99)
+            if best is None or key < best[0]:
+                best = (key, delta, line)
+        if best is None:
+            return move, None
+        _key, delta, line = best
+        dragged = ("right" if sign > 0 else "left") if axis == "x" else (
+            "bottom" if sign > 0 else "top")
+        match = snapping.SnapMatch(
+            axis=axis, dragged=dragged, target=line.target, line=line.line,
+            value=float(line.value), delta=delta, rect=line.rect)
+        return move + sign * delta, match
+
+    def _refresh_drag_snap(self) -> None:
+        """Alt changed mid-drag: re-solve the last position at once."""
+        if self._drag is None or self._last_drag_pos is None:
+            self.update()
+            return
+        self._update_drag(self._last_drag_pos)
+
     def _update_drag(self, position: QPointF) -> None:
         drag = self._drag
         if drag is None:
             return
+        self._last_drag_pos = QPointF(position)
         origin_screen = drag.get("start_screen")
         if origin_screen is not None \
                 and (QPointF(position) - origin_screen).manhattanLength() \
@@ -1084,7 +1226,11 @@ class StageSurface(QWidget):
             # Prompt Q5: no axis lock; groups move in X and Y together.
             rect = QRectF(origin)
             rect.translate(dx, dy)
+            # INTENDED: the magnet adjusts the group origin before the clamp,
+            # so the group preview and the commit both carry the snapped delta.
+            rect, matches = self._apply_snap(rect, drag)
             rect = self._clamp_position(rect)
+            drag["snap_matches"] = self._matches_still_true(rect, matches)
             drag["live"] = rect
             drag["changed"] = (
                 round(rect.x()) != round(origin.x())
@@ -1104,7 +1250,9 @@ class StageSurface(QWidget):
                 dx = 0.0
             rect = QRectF(origin)
             rect.translate(dx, dy)
+            rect, matches = self._apply_snap(rect, drag)
             rect = self._clamp_position(rect)
+            drag["snap_matches"] = self._matches_still_true(rect, matches)
             drag["live"] = rect
             # The move channel carries deltas only: two floats, no rect, so a
             # size cannot ride along into the document write.
@@ -1119,6 +1267,14 @@ class StageSurface(QWidget):
         pin_fx, pin_fy = self._pinned_fractions(drag["id"])
         move_x = point.x() - start.x()
         move_y = point.y() - start.y()
+        matches = []
+        if self._snap_active():
+            lines = drag.get("snap_lines") or ()
+            move_x, match_x = self._snap_edge_move(
+                origin, "x", drag["handle"], move_x, lines)
+            move_y, match_y = self._snap_edge_move(
+                origin, "y", drag["handle"], move_y, lines)
+            matches = [m for m in (match_x, match_y) if m is not None]
         new_rect, _off_dx, _off_dy = geometry.resize_with_pin(
             {"x": origin.x(), "y": origin.y(), "width": origin.width(),
              "height": origin.height()},
@@ -1129,6 +1285,7 @@ class StageSurface(QWidget):
                       new_rect["height"])
         # Prompt Q1: no `_clamp_rect` on resize; only min/max size is
         # clamped inside `resize_with_pin`, so the pin cannot move.
+        drag["snap_matches"] = self._matches_still_true(rect, tuple(matches))
         drag["live"] = rect
         drag["changed"] = (
             round(rect.x()) != round(origin.x())
@@ -1172,6 +1329,13 @@ class StageSurface(QWidget):
         event.accept()
 
     def keyPressEvent(self, event) -> None:
+        if event.key() == Qt.Key.Key_Alt and self._drag is not None:
+            # INTENDED: Alt is the temporary off switch; pressing it mid-drag
+            # releases the magnet at once, without waiting for a mouse move.
+            self._alt_held = True
+            self._refresh_drag_snap()
+            event.accept()
+            return
         if event.key() == Qt.Key.Key_Escape and self._drag is not None:
             self._frame_timer.stop()
             self._pending_pos = None
@@ -1244,6 +1408,14 @@ class StageSurface(QWidget):
             event.accept()
             return
         super().keyPressEvent(event)
+
+    def keyReleaseEvent(self, event) -> None:
+        if event.key() == Qt.Key.Key_Alt and self._drag is not None:
+            self._alt_held = False
+            self._refresh_drag_snap()
+            event.accept()
+            return
+        super().keyReleaseEvent(event)
 
     @staticmethod
     def _resize_rect(origin: QRectF, handle: str, point: QPointF,
