@@ -347,3 +347,66 @@ def test_a_guide_is_painted_only_while_the_snap_holds(qapp):
         assert _guide_pixels(ride.surface) == 0
     finally:
         ride.close()
+
+
+def _select(surface, box):
+    QTest.mouseClick(surface, Qt.MouseButton.LeftButton,
+                     pos=surface._box_rect(box).center().toPoint())
+    QApplication.instance().processEvents()
+
+
+def test_a_boundary_handle_snaps_only_its_moving_edge(qapp):
+    ride = _ride(qapp)
+    try:
+        ride.only("containers", "left")
+        d = ride.box("d")
+        c = ride.box("c")
+        _select(ride.surface, d)
+        handle = ride.surface._handle_rects(d)["w"].center()
+        zoom = ride.surface._zoom
+        delta = QPointF(-round(((d.x - c.x) - 10) * zoom), 0)
+        _press(ride.surface, handle)
+        _move(ride.surface, handle + delta)
+        _release(ride.surface, handle + delta)
+        canvas = ride.tab._document.get(
+            ("containers", 1, "position", "canvas")) or {}
+        x = float(canvas.get("x", 0.0))
+        width = float(ride.tab._document.get(
+            ("containers", 1, "width")) or 0.0)
+        assert x == pytest.approx(c.x, abs=0.51), (x, c.x)
+        # The opposite edge stayed and the nominal width followed the handle.
+        assert x + width == pytest.approx(d.x + d.width, abs=0.51)
+        assert width == pytest.approx(d.width + (d.x - c.x), abs=0.51)
+    finally:
+        ride.close()
+
+
+def test_alt_mid_resize_releases_the_edge_snap(qapp):
+    ride = _ride(qapp)
+    try:
+        ride.only("containers", "horizontal_center")
+        d = ride.box("d")
+        c = ride.box("c")
+        _select(ride.surface, d)
+        handle = ride.surface._handle_rects(d)["e"].center()
+        zoom = ride.surface._zoom
+        delta = QPointF(-round(((d.x + d.width - c.x - c.width / 2) - 10)
+                               * zoom), 0)
+        _press(ride.surface, handle)
+        _move(ride.surface, handle + delta)
+        assert ride.surface._drag["live"].right() == pytest.approx(
+            c.x + c.width / 2, abs=0.51)
+        QTest.keyPress(ride.surface, Qt.Key.Key_Alt)
+        qapp.processEvents()
+        assert ride.surface._drag["live"].right() == pytest.approx(
+            c.x + c.width / 2 + 10, abs=1.5)
+        _release(ride.surface, handle + delta)
+        canvas = ride.tab._document.get(
+            ("containers", 1, "position", "canvas")) or {}
+        width = float(ride.tab._document.get(
+            ("containers", 1, "width")) or 0.0)
+        assert float(canvas.get("x", 0.0)) == pytest.approx(d.x, abs=0.51)
+        assert float(canvas.get("x", 0.0)) + width == pytest.approx(
+            c.x + c.width / 2 + 10, abs=1.5)
+    finally:
+        ride.close()

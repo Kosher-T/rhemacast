@@ -1194,19 +1194,21 @@ class StageSurface(QWidget):
         min/max clamp) still decide the final rect. The opposite edge is
         whatever the pin rules make it.
         """
-        sign = 0.0
-        edge = 0.0
+        # Every pin rule moves the dragged edge by exactly the pointer
+        # delta (rule 1, 2 and the centre rule), so the edge is linear in
+        # `move` and a snap is a plain correction of `move`.
+        edge = None
         if axis == "x":
             if "w" in handle:
-                sign, edge = -1.0, origin.left() - move
+                edge = origin.left() + move
             elif "e" in handle:
-                sign, edge = 1.0, origin.right() + move
+                edge = origin.right() + move
         else:
             if "n" in handle:
-                sign, edge = -1.0, origin.top() - move
+                edge = origin.top() + move
             elif "s" in handle:
-                sign, edge = 1.0, origin.bottom() + move
-        if sign == 0.0:
+                edge = origin.bottom() + move
+        if edge is None:
             return move, None
         threshold = self._snap_threshold()
         best = None
@@ -1228,12 +1230,14 @@ class StageSurface(QWidget):
         if best is None:
             return move, None
         _key, delta, line = best
-        dragged = ("right" if sign > 0 else "left") if axis == "x" else (
-            "bottom" if sign > 0 else "top")
+        if axis == "x":
+            dragged = "left" if "w" in handle else "right"
+        else:
+            dragged = "top" if "n" in handle else "bottom"
         match = snapping.SnapMatch(
             axis=axis, dragged=dragged, target=line.target, line=line.line,
             value=float(line.value), delta=delta, rect=line.rect)
-        return move + sign * delta, match
+        return move + delta, match
 
     def _refresh_drag_snap(self) -> None:
         """Alt changed mid-drag: re-solve the last position at once."""
