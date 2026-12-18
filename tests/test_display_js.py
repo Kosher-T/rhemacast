@@ -1473,14 +1473,13 @@ def test_stylesheet_content_animation_is_allowlisted():
     """Every CSS animation declaration is a justified, known exception.
 
     `transition: none` disables inherited transitions on the container.
-    `rc-blink` is the theme-authored typewriter cursor. Nothing else may
-    animate or transition content in the stylesheet.
+    Nothing else may animate or transition content in the stylesheet: the
+    typewriter cursor blink is a JS interval driven by the theme's
+    `cursor.blink_ms`, not a CSS animation (A0 audit).
     """
     css = (ROOT / "display" / "themes.css").read_text()
     allowed = {
         "transition: none;": "container transitions disabled",
-        "animation: rc-blink 1s step-start infinite;": "typewriter cursor",
-        "@keyframes rc-blink {": "typewriter cursor frames",
     }
     hits = [line.strip() for line in css.splitlines()
             if "@keyframes" in line or "animation:" in line
