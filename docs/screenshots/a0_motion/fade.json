@@ -1,0 +1,12 @@
+{
+  "strip": "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/a0_motion/fade.png",
+  "title": "A0 fade",
+  "agent_viewed": false,
+  "frames": [
+    "baseline",
+    "+118 ms",
+    "+118 ms",
+    "+118 ms",
+    "+366 ms"
+  ]
+}

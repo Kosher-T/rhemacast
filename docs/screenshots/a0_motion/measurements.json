@@ -1,0 +1,53 @@
+{
+  "agent_viewed": false,
+  "frames": [
+    {
+      "scenario": "hard_cut",
+      "wanted_ms": 16,
+      "elapsed_ms": 94.7,
+      "diff_from_first_frame": 0
+    },
+    {
+      "scenario": "hard_cut",
+      "wanted_ms": 32,
+      "elapsed_ms": 94.7,
+      "diff_from_first_frame": 0
+    },
+    {
+      "scenario": "hard_cut",
+      "wanted_ms": 80,
+      "elapsed_ms": 94.7,
+      "diff_from_first_frame": 0
+    },
+    {
+      "scenario": "hard_cut",
+      "wanted_ms": 320,
+      "elapsed_ms": 308.9,
+      "diff_from_first_frame": 0
+    },
+    {
+      "scenario": "fade",
+      "wanted_ms": 16,
+      "elapsed_ms": 117.5,
+      "diff_from_first_frame": 264
+    },
+    {
+      "scenario": "fade",
+      "wanted_ms": 32,
+      "elapsed_ms": 117.5,
+      "diff_from_first_frame": 264
+    },
+    {
+      "scenario": "fade",
+      "wanted_ms": 80,
+      "elapsed_ms": 117.5,
+      "diff_from_first_frame": 264
+    },
+    {
+      "scenario": "fade",
+      "wanted_ms": 320,
+      "elapsed_ms": 366.4,
+      "diff_from_first_frame": 266
+    }
+  ]
+}

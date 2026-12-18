@@ -1,0 +1,12 @@
+{
+  "strip": "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/a0_motion/hard_cut.png",
+  "title": "A0 hard_cut",
+  "agent_viewed": false,
+  "frames": [
+    "baseline",
+    "+95 ms",
+    "+95 ms",
+    "+95 ms",
+    "+309 ms"
+  ]
+}
