@@ -402,15 +402,22 @@ class LivePreviewPanel(QWidget):
         else:
             self.live_view.uncloak(False)
 
-    def set_motion_state(self, machine):
-        """Mirror the shared motion state on the Out/In button."""
+    def set_motion_state(self, machine, *, live_while_cloaked: bool = False):
+        """Mirror the shared motion state on the Out/In button.
+
+        ``live_while_cloaked`` is the Decks tab's rule: In/Out is the
+        operator's command even under the cloak, so it stays enabled and
+        keeps describing what decloak will restore. Scripture keeps the old
+        disabled-IN behavior.
+        """
         cloaked = bool(getattr(machine, "is_cloaked", False))
-        self.btn_motion.setEnabled(not cloaked)
-        if cloaked:
+        if cloaked and not live_while_cloaked:
+            self.btn_motion.setEnabled(False)
             self.btn_motion.setText("IN")
             self.btn_motion.setToolTip(
                 "In is unavailable while cloaked — uncloak first")
             return
+        self.btn_motion.setEnabled(True)
         if getattr(machine, "toggle_target", "out") == "in":
             self.btn_motion.setText("IN")
             self.btn_motion.setToolTip(

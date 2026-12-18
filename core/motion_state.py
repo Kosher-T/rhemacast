@@ -191,9 +191,12 @@ class MotionState:
     def toggle_target(self) -> str:
         """What the Out/In toggle should do next: ``"out"`` or ``"in"``.
 
-        Cloaked screens return ``"in"``; the control is disabled there, so
-        the value only documents the state.
+        While cloaked the button keeps describing the covered state, which is
+        what decloak will restore: the cloak never changes the button by
+        itself, and an In/Out command given behind the cloak updates it.
         """
+        if self.state is State.CLOAKED:
+            return "in" if self.covered is State.OUT else "out"
         return "in" if self.state is State.OUT else "out"
 
     @property
@@ -294,6 +297,30 @@ class MotionState:
             return ()
         self._to(State.ENTERING)
         return ({"action": "in"},)
+
+    def set_out(self) -> tuple[dict, ...]:
+        """The Out command: play the exit, or decide what uncloak restores.
+
+        While cloaked nothing may render, so the command only moves the
+        covered state. The button follows (``toggle_target``), and decloak
+        restores the decision: blank when it is Out.
+        """
+        if self.state is State.CLOAKED:
+            self.covered = State.OUT
+            return ()
+        return self.out()
+
+    def set_in(self) -> tuple[dict, ...]:
+        """The In command: replay entry, or decide what uncloak restores.
+
+        While cloaked nothing may render, so the command only moves the
+        covered state. With content behind the cloak it means "show it on
+        decloak"; without content it stays empty.
+        """
+        if self.state is State.CLOAKED:
+            self.covered = State.SHOWN if self._has_content else State.EMPTY
+            return ()
+        return self.enter()
 
     def phase_finished(self) -> tuple[dict, ...]:
         """Renderer reports the current phase (entry/transition/exit) ended."""

@@ -99,6 +99,19 @@ class DisplayState(QObject):
         nothing reaches the screens — not even for a frame."""
         self.live_muted = muted
 
+    def live_blocked(self, payload: dict | None = None) -> bool:
+        """THE gate: may this payload reach a live output right now?
+
+        Cloak covers everything except the blank itself. The live payload
+        model still advances while blocked, which is exactly what decloak
+        reveals; only rendering is refused. Both tabs' broadcast paths and
+        :meth:`publish_live` ask this one question, so no path can decide
+        visibility on its own.
+        """
+        if not (self.cloaked or self.live_muted):
+            return False
+        return (payload or {}).get("action") != "clear"
+
     def set_cloaked(self, on: bool):
         """Cloak is shared live-screen state: every tab's button, gate,
         and push path reads this — never a tab-local flag. Entering
@@ -276,7 +289,7 @@ class DisplayState(QObject):
         # broadcast.
         if not self.matching_live_output_payloads():
             self.remember_live_output_payloads({self.seed_output_id: payload})
-        if not self.live_muted:
+        if not self.live_blocked(payload):
             self.live_changed.emit(dict(payload))
         self.nav_changed.emit()
 
@@ -573,6 +586,10 @@ class DisplayStateHandle(QObject):
     @property
     def cloaked(self) -> bool:
         return self._scope.cloaked
+
+    def live_blocked(self, payload: dict | None = None) -> bool:
+        """The one visibility gate, delegated to the bound scope."""
+        return self._scope.live_blocked(payload)
 
     @property
     def motion(self) -> MotionState:

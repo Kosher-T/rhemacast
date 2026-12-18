@@ -298,6 +298,10 @@ def test_broadcast_carries_scripture_parts_to_every_output(monkeypatch):
     class _Display:
         cloaked = False
 
+        def live_blocked(self, payload=None):
+            return bool(self.cloaked) and (
+                (payload or {}).get("action") != "clear")
+
         def matching_live_output_payloads(self):
             return {}
 

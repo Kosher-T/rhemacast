@@ -434,7 +434,7 @@ class SlidesTab(QWidget):
     def _obs_gated(self, payload: dict) -> bool:
         """True when this payload must not reach OBS: cloaked covers
         everything except the blank itself."""
-        return bool(self._cloak) and payload.get("action") != "clear"
+        return self._display.live_blocked(payload)
 
     def _broadcast_to_ws(self, payload: dict, data: dict | None = None,
                            preserve_theme: bool = False,
@@ -987,25 +987,34 @@ class SlidesTab(QWidget):
         self._uncloak_now()
 
     def _sync_motion_button(self):
-        """Mirror the shared Out/In state on the live-panel button."""
-        self.live_preview.set_motion_state(self._display.motion)
+        """Mirror the shared Out/In state on the live-panel button.
+
+        Decks keeps the button live under the cloak: it is the operator's
+        command, and decloak shows the settled result.
+        """
+        self.live_preview.set_motion_state(self._display.motion,
+                                           live_while_cloaked=True)
 
     def _on_motion_toggle(self):
-        """Out plays exit and holds; In replays entry from that frame."""
-        if self._display.cloaked:
-            return
-        from core.outputs import shared_display_enabled
+        """Out plays exit and holds; In replays entry from that frame.
+
+        INTENDED: under the cloak the command still flips the state and the
+        label, but nothing is sent to a screen and no animation runs; decloak
+        shows the settled state (blank when the command was Out).
+        """
         from core.output_router import send_action
         machine = self._display.motion
-        actions = (machine.out() if machine.toggle_target == "out"
-                   else machine.enter())
-        # The content's owner drives its own output set (shared display can
-        # be showing scripture while the operator stands in SLIDES).
-        owner = self._display.content_owner_key()
-        for action in actions:
-            # Operator live view renders the same action, then OBS.
-            self.live_preview.live_view.motion(action["action"])
-            send_action(owner, action, scope_all=False)
+        cloaked = self._display.cloaked
+        actions = (machine.set_out() if machine.toggle_target == "out"
+                   else machine.set_in())
+        if not cloaked:
+            # The content's owner drives its own output set (shared display
+            # can be showing scripture while the operator stands in SLIDES).
+            owner = self._display.content_owner_key()
+            for action in actions:
+                # Operator live view renders the same action, then OBS.
+                self.live_preview.live_view.motion(action["action"])
+                send_action(owner, action, scope_all=False)
         self._sync_motion_button()
 
     def _cloak_now(self):

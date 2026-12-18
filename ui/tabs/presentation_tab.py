@@ -111,8 +111,8 @@ class PresentationTab(QWidget):
 
     def _obs_gated(self, payload: dict) -> bool:
         """True when this payload must not reach OBS: cloaked covers
-        everything except the blank itself (mirror of the slides tab)."""
-        return bool(self._cloak) and payload.get("action") != "clear"
+        everything except the blank itself (the one gate, shared)."""
+        return self._display.live_blocked(payload)
 
     @property
     def _current_sched_data(self):
