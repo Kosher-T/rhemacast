@@ -177,9 +177,108 @@ def snap_rect(rect: Mapping, options: Mapping, threshold: float,
                       matches=matches)
 
 
+#: Snap is how the user works, not part of the theme: these live in the app
+#: settings store, never in the theme JSON.
+SETTINGS_PREFIX = "designer.snap"
+DEFAULT_THRESHOLD = 8.0
+MIN_THRESHOLD = 1.0
+MAX_THRESHOLD = 30.0
+
+
+class SnapSettings:
+    """The 18 flags, the master switch and the threshold, persisted.
+
+    ``store`` is any object with ``get(key, default)`` and ``set(key, value)``:
+    the app passes the database settings store, a test a dict. Nothing here
+    touches the theme document, so changing snap can never dirty a theme.
+    """
+
+    def __init__(self, store=None):
+        self._store = store
+        self.enabled = True
+        self.threshold = DEFAULT_THRESHOLD
+        self.options = default_options()
+        self.load()
+
+    # ── store ───────────────────────────────────────────────────────────────
+    def _get(self, key: str, default: str) -> str:
+        if self._store is None:
+            return default
+        value = self._store.get(key, default)
+        return default if value is None else str(value)
+
+    def _set(self, key: str, value: str) -> None:
+        if self._store is not None:
+            self._store.set(key, str(value))
+
+    @staticmethod
+    def _flag(value: str, default: bool = True) -> bool:
+        text = str(value).strip().lower()
+        if text in ("0", "false", "off", "no", ""):
+            return False
+        if text in ("1", "true", "on", "yes"):
+            return True
+        return default
+
+    def load(self) -> None:
+        self.enabled = self._flag(
+            self._get(SETTINGS_PREFIX + ".enabled", "1"))
+        try:
+            threshold = float(self._get(SETTINGS_PREFIX + ".threshold",
+                                        str(DEFAULT_THRESHOLD)))
+        except (TypeError, ValueError):
+            threshold = DEFAULT_THRESHOLD
+        self.threshold = min(MAX_THRESHOLD, max(MIN_THRESHOLD, threshold))
+        options = default_options()
+        for target in SNAP_TARGETS:
+            for line in SNAP_LINES:
+                key = f"{SETTINGS_PREFIX}.{target}.{line}"
+                if not self._flag(self._get(key, "1")):
+                    options[target].discard(line)
+        self.options = options
+
+    def save(self) -> None:
+        self._set(SETTINGS_PREFIX + ".enabled", "1" if self.enabled else "0")
+        self._set(SETTINGS_PREFIX + ".threshold", f"{self.threshold:g}")
+        for target in SNAP_TARGETS:
+            for line in SNAP_LINES:
+                self._set(f"{SETTINGS_PREFIX}.{target}.{line}",
+                          "1" if line in self.options[target] else "0")
+
+    # ── edits (each saves) ──────────────────────────────────────────────────
+    def set_enabled(self, enabled: bool) -> None:
+        self.enabled = bool(enabled)
+        self.save()
+
+    def set_threshold(self, threshold: float) -> None:
+        self.threshold = min(MAX_THRESHOLD,
+                             max(MIN_THRESHOLD, float(threshold)))
+        self.save()
+
+    def set_option(self, target: str, line: str, on: bool) -> None:
+        if target not in SNAP_TARGETS or line not in SNAP_LINES:
+            return
+        if on:
+            self.options[target].add(line)
+        else:
+            self.options[target].discard(line)
+        self.save()
+
+    def set_options(self, target: str, lines: Iterable[str]) -> None:
+        if target not in SNAP_TARGETS:
+            return
+        wanted = {str(line) for line in lines if str(line) in SNAP_LINES}
+        self.options[target] = wanted
+        self.save()
+
+    def is_on(self, target: str, line: str) -> bool:
+        return line in self.options.get(target, ())
+
+
 __all__ = [
     "SNAP_TARGETS", "SNAP_LINES", "LINE_AXIS", "TARGET_LABELS", "LINE_LABELS",
     "DRAGGED_X", "DRAGGED_Y", "SnapLine", "SnapMatch", "SnapResult",
     "default_options", "normalize_options", "rect_box", "lines_for_rect",
-    "snap_rect",
+    "snap_rect", "SnapSettings", "SETTINGS_PREFIX", "DEFAULT_THRESHOLD",
+    "MIN_THRESHOLD", "MAX_THRESHOLD",
 ]

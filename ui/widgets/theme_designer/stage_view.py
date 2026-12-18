@@ -36,9 +36,12 @@ from core import theme_schema as schema
 from core.constants import DESIGNER_STAGE_MIN_SCALE
 from ui import tokens
 from ui.app_theme import color as theme_color
-from ui.theme_kit import ContainerBox, IconButton
+from ui.theme_kit import (
+    ChipSelect, ChoiceOption, ContainerBox, IconButton, NumberField, Switch,
+)
 from ui.theme_kit.base import font
 from ui.widgets.theme_designer import container_geometry as geometry
+from ui.widgets.theme_designer import snapping
 
 _HANDLES = ("nw", "n", "ne", "e", "se", "s", "sw", "w")
 _HANDLE_CURSORS = {
@@ -160,6 +163,8 @@ class StageSurface(QWidget):
         self._canvas_w = 1920.0
         self._canvas_h = 1080.0
         self._zoom = 0.3
+        #: Global snap preferences (app settings, never the theme document).
+        self.snap = snapping.SnapSettings(_DatabaseSnapStore())
         self._boxes: list[ContainerBox] = []
         self._containers: list[dict] = []
         self._errors: dict[str, str] = {}
@@ -1283,6 +1288,100 @@ def reason_label(reason: Optional[str]) -> str:
     return f"Tie not applied: {reason}" if reason else ""
 
 
+class _DatabaseSnapStore:
+    """The app settings store (the SQLite settings table) for snap.
+
+    Snap is how the user works, not part of the theme, so it is never written
+    to a theme document. Missing or unreadable settings fall back to defaults.
+    """
+
+    def get(self, key: str, default=None):
+        try:
+            from core.database import get_setting
+            value = get_setting(key)
+        except Exception:
+            return default
+        return default if value is None else value
+
+    def set(self, key: str, value) -> None:
+        try:
+            from core.database import set_setting
+            set_setting(key, str(value))
+        except Exception:
+            pass
+
+
+class SnapBar(QWidget):
+    """Global snap settings: master switch, threshold, 18 chips by target.
+
+    Each chip is one of the six lines of one target. They are global: the same
+    settings apply to every container and group drag, and they never enter the
+    theme document.
+    """
+
+    def __init__(self, settings: "snapping.SnapSettings", parent=None):
+        super().__init__(parent)
+        self._settings = settings
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, tokens.SPACE_4, 0, 0)
+        layout.setSpacing(tokens.SPACE_4)
+        caption = (f"color: {tokens.TEXT_MUTED}; font-size: 10px; "
+                   "background: transparent;")
+        head = QHBoxLayout()
+        head.setSpacing(tokens.SPACE_4)
+        title = QLabel("Snap", self)
+        title.setStyleSheet(caption)
+        head.addWidget(title)
+        self.enabled = Switch(settings.enabled, parent=self)
+        self.enabled.setAccessibleName("Snap enabled")
+        head.addWidget(self.enabled)
+        head.addStretch(1)
+        self.threshold = NumberField(
+            settings.threshold, minimum=snapping.MIN_THRESHOLD,
+            maximum=snapping.MAX_THRESHOLD, step=1, integer=True, unit="px",
+            label="Snap threshold", parent=self)
+        self.threshold.setFixedWidth(72)
+        head.addWidget(self.threshold)
+        layout.addLayout(head)
+        self.chips: dict = {}
+        for target in snapping.SNAP_TARGETS:
+            row = QHBoxLayout()
+            row.setSpacing(tokens.SPACE_4)
+            label = QLabel(snapping.TARGET_LABELS[target], self)
+            label.setStyleSheet(caption)
+            label.setFixedWidth(66)
+            row.addWidget(label)
+            chips = ChipSelect(
+                [ChoiceOption(line, snapping.LINE_LABELS[line])
+                 for line in snapping.SNAP_LINES],
+                [line for line in snapping.SNAP_LINES
+                 if settings.is_on(target, line)],
+                multi=True, parent=self)
+            chips.changed.connect(
+                lambda values, t=target: self._settings.set_options(t, values))
+            row.addWidget(chips, 1)
+            layout.addLayout(row)
+            self.chips[target] = chips
+        self.enabled.changed.connect(self._settings.set_enabled)
+        self.threshold.changed.connect(self._on_threshold)
+
+    def _on_threshold(self, value) -> None:
+        """The length field emits '5px'; the setting is a plain number."""
+        try:
+            number = float(str(value).strip().lower().removesuffix("px"))
+        except (TypeError, ValueError):
+            return
+        self._settings.set_threshold(number)
+
+    def refresh(self) -> None:
+        """Re-read the settings into every control (a second bar, a reload)."""
+        self.enabled.set_value(self._settings.enabled)
+        self.threshold.set_value(self._settings.threshold)
+        for target, chips in self.chips.items():
+            chips.set_values([line for line in snapping.SNAP_LINES
+                              if self._settings.is_on(target, line)])
+
+
 class StageView(QWidget):
     """The merged Stage: real renderer + editing overlay + zoom footer.
 
@@ -1352,6 +1451,12 @@ class StageView(QWidget):
             f"color: {tokens.TEXT_MUTED}; font-size: 10px; "
             "background: transparent;")
         row.addWidget(self.fill_note, 1)
+        self.snap_button = IconButton(
+            text="Snap", tooltip="Snap settings",
+            accessible_name="Snap settings", variant="ghost",
+            compact=True, parent=footer)
+        self.snap_button.clicked.connect(self._toggle_snap_bar)
+        row.addWidget(self.snap_button, 0)
         self.zoom_out_button = IconButton(
             glyph="minus", tooltip="Zoom out", accessible_name="Zoom out",
             variant="ghost", compact=True, parent=footer)
@@ -1376,6 +1481,9 @@ class StageView(QWidget):
         self.fit_button.clicked.connect(self.fit)
         row.addWidget(self.fit_button, 0)
         layout.addWidget(footer)
+        self.snap_bar = SnapBar(self.surface.snap, self)
+        self.snap_bar.setVisible(False)
+        layout.addWidget(self.snap_bar)
 
         self._apply()
 
@@ -1441,6 +1549,9 @@ class StageView(QWidget):
 
     def zoom(self) -> float:
         return self._zoom
+
+    def _toggle_snap_bar(self) -> None:
+        self.snap_bar.setVisible(not self.snap_bar.isVisible())
 
     def set_zoom(self, value: float) -> None:
         self._fit = False
