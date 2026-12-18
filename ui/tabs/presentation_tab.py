@@ -36,6 +36,13 @@ logger = logging.getLogger(__name__)
 class PresentationTab(QWidget):
     """The main Presentation workspace tab."""
 
+    #: Decloak policy this tab keeps today (pinned by A1, out of scope to
+    #: change): every push gesture that reaches live also breaks the cloak.
+    #: The Decks tab narrows this to the LIVE queue; the policy is per tab.
+    #: Its quick-verse and recall paths decloak too and stay as they are.
+    DECLOAK_GESTURES = frozenset({
+        "live_item", "preview_item", "schedule", "search", "preview_screen"})
+
     def __init__(self, parent=None):
         super().__init__(parent)
 

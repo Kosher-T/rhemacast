@@ -35,6 +35,11 @@ logger = logging.getLogger(__name__)
 class SlidesTab(QWidget):
     """SLIDES workspace tab."""
 
+    #: Double-click gestures that may break the cloak in this tab. Only the
+    #: LIVE queue is an unmistakable "show it now": a preview, schedule or
+    #: search double click still pushes to live, but the blanket stays.
+    DECLOAK_GESTURES = frozenset({"live_item"})
+
     def __init__(self, parent=None, schedule_model=None):
         super().__init__(parent)
         self.setStyleSheet(f"background: {SLATE_950};")
@@ -570,6 +575,15 @@ class SlidesTab(QWidget):
         (no flash possible)."""
         self._display.set_cloaked(on)
 
+    def _may_decloak(self, gesture: str) -> bool:
+        """Whether one gesture is allowed to break the cloak in this tab.
+
+        Privileges are per tab: Scripture keeps its own set, Decks only lets
+        the LIVE queue through. A gesture that may not decloak still does
+        everything else it did (push payload, set In).
+        """
+        return gesture in self.DECLOAK_GESTURES
+
     def _show_slide(self, deck: dict, index: int, live: bool,
                     sched_data: dict | None = None, force_grid: bool = False,
                     uncloak: bool = False):
@@ -802,7 +816,7 @@ class SlidesTab(QWidget):
             # slides) — without it the live screen updates but its strip keeps
             # the old cards.
             self._show_slide(deck, index, live=True, force_grid=True,
-                             uncloak=True)
+                             uncloak=self._may_decloak("preview_item"))
 
     def _on_live_slide_clicked(self, index: int):
         deck = self.live_grid.deck
@@ -813,7 +827,8 @@ class SlidesTab(QWidget):
         deck = self.live_grid.deck
         if deck:
             # Double-click push removes the cloak (one of its two exits).
-            self._show_slide(deck, index, live=True, uncloak=True)
+            self._show_slide(deck, index, live=True,
+                             uncloak=self._may_decloak("live_item"))
 
     # ── Schedule handlers (mirror SCRIPTURE behavior) ───────────────────────
 
@@ -837,12 +852,13 @@ class SlidesTab(QWidget):
                 self._show_slide(
                     {"id": data.get("deck_id"), "title": data.get("name") or data.get("ref", ""),
                      "slides": slides, "format": data.get("format")},
-                    0, live=True, sched_data=data, uncloak=True,
+                    0, live=True, sched_data=data,
+                    uncloak=self._may_decloak("schedule"),
                 )
             return
         self._show_verse(data.get("ref", ""), data.get("text", ""),
                          data.get("translation", ""), live=True, sched_data=data,
-                         uncloak=True)
+                         uncloak=self._may_decloak("schedule"))
 
     def _on_schedule_loaded(self, file_path: str):
         from core.database import set_setting
@@ -940,15 +956,21 @@ class SlidesTab(QWidget):
         super().closeEvent(event)
 
     def _on_preview_double_click(self):
-        """Double-click preview screen → push preview to live."""
+        """Double-click preview screen -> push preview to live.
+
+        Privilege: this is a double click but not on the LIVE queue, so in
+        the Decks tab it pushes and may set In without breaking the cloak
+        (KOSHER DECIDES in docs/A1_display_actions.md).
+        """
         if not self._current_preview:
             return
+        may_decloak = self._may_decloak("preview_screen")
         data = self._current_preview
         if data.get("item_type") == "slide":
             self._show_slide(
                 {"id": data.get("deck_id"), "title": data.get("deck_title", ""),
                  "slides": data.get("slides", []), "format": data.get("slide_format")},
-                data.get("slide_index", 0), live=True, uncloak=True,
+                data.get("slide_index", 0), live=True, uncloak=may_decloak,
             )
             return
 
@@ -962,7 +984,8 @@ class SlidesTab(QWidget):
             self._song_nav_active = False
             self._song_nav_index = None
             self._current_display = data
-            self._set_cloak(False)
+            if may_decloak:
+                self._set_cloak(False)
             self._display.publish_live(
                 stored, data, self._display.live_sched_uid,
                 self._display.live_from_schedule)
@@ -971,8 +994,8 @@ class SlidesTab(QWidget):
             return
 
         self._show_verse(data.get("ref", ""), data.get("text", ""),
-                         data.get("version", ""), live=True, uncloak=True,
-                         parts=data)
+                         data.get("version", ""), live=True,
+                         uncloak=may_decloak, parts=data)
 
     def _on_clear_recall(self):
         if not self._cloak:
