@@ -292,21 +292,34 @@ class SlidesTab(QWidget):
 
     # ── Payloads + broadcast ────────────────────────────────────────────────
 
+    def _resolved_output_theme(self, output_id: str | None = None,
+                               is_slide: bool = True) -> tuple[str, dict]:
+        """One output's (theme name, resolved theme data).
+
+        PERF: resolving is a file-change scan plus a deep copy of the whole
+        theme, so one push resolves each output ONCE and shares it between the
+        reference line (show_title) and the payload (theme_data).
+        """
+        from core.theme_loader import resolve_theme
+        output_id = output_id or self._main_output_id()
+        if is_slide:
+            # Slides fall back to the freeform "slides" theme, never the
+            # scripture "default" (per-kind defaults, not app-wide).
+            return resolve_theme(
+                self._themes_by_output.get(output_id, "template"),
+                fallback="template")
+        return resolve_theme(self._verse_themes_by_output.get(
+            output_id, "template"))
+
     def _build_payload(self, text: str, ref: str, version: str = "",
                        output_id: str | None = None, slide_format: dict | None = None,
                        is_slide: bool = True, deck_id: int | None = None,
                        book: str = "", chapter: str = "",
-                       verse: str = "") -> dict:
-        from core.theme_loader import resolve_theme
+                       verse: str = "", resolved: tuple | None = None) -> dict:
         output_id = output_id or self._main_output_id()
-        if is_slide:
-            theme_name = self._themes_by_output.get(output_id, "template")
-            # Slides fall back to the freeform "slides" theme — never the
-            # scripture "default" (per-kind defaults, not app-wide).
-            theme_name, theme_data = resolve_theme(theme_name, fallback="template")
-        else:
-            theme_name = self._verse_themes_by_output.get(output_id, "template")
-            theme_name, theme_data = resolve_theme(theme_name)
+        if resolved is None:
+            resolved = self._resolved_output_theme(output_id, is_slide)
+        theme_name, theme_data = resolved
         # The citation line is the BARE reference. `ref` already carries the
         # translation prefix ("[NKJV] Genesis 1:9"), and the renderer prints
         # the translation separately — sending ref as the reference put
@@ -462,8 +475,11 @@ class SlidesTab(QWidget):
                 themed_outputs = self._display.matching_live_output_payloads()
                 for output_id in self._themes_by_output:
                     if output_id not in themed_outputs:
-                        ref = (self._slide_display_ref(data, output_id) if is_slide
-                               else payload.get("ref", ""))
+                        resolved = self._resolved_output_theme(output_id,
+                                                               is_slide)
+                        ref = (self._slide_display_ref(
+                                   data, output_id, resolved=resolved)
+                               if is_slide else payload.get("ref", ""))
                         themed_outputs[output_id] = self._build_payload(
                             payload.get("text", ""), ref,
                             payload.get("translation", ""), output_id=output_id,
@@ -473,6 +489,7 @@ class SlidesTab(QWidget):
                             book=payload.get("book", ""),
                             chapter=payload.get("chapter", ""),
                             verse=payload.get("verse", ""),
+                            resolved=resolved,
                         )
             else:
                 themed_outputs = {}
@@ -480,8 +497,11 @@ class SlidesTab(QWidget):
                     # Slide title visibility is per-output (each output has its
                     # own slides theme); verses pass their ref through as-is.
                     # Theme namespace follows content type, not the tab.
-                    ref = (self._slide_display_ref(data, output_id) if is_slide
-                           else payload.get("ref", ""))
+                    # PERF: one resolve per output, shared by ref and payload.
+                    resolved = self._resolved_output_theme(output_id, is_slide)
+                    ref = (self._slide_display_ref(
+                               data, output_id, resolved=resolved)
+                           if is_slide else payload.get("ref", ""))
                     themed_outputs[output_id] = self._build_payload(
                         payload.get("text", ""), ref,
                         payload.get("translation", ""), output_id=output_id,
@@ -493,6 +513,7 @@ class SlidesTab(QWidget):
                         book=payload.get("book", ""),
                         chapter=payload.get("chapter", ""),
                         verse=payload.get("verse", ""),
+                        resolved=resolved,
                     )
                 # Even a muted/behind-cloak push advances the model, so its
                 # per-output themes become the next restore's authority.
@@ -525,17 +546,20 @@ class SlidesTab(QWidget):
         title = title or "(untitled)"
         return f"{title} · {section}" if section else title
 
-    def _slide_display_ref(self, data: dict, output_id: str | None = None) -> str:
-        output_id = output_id or self._main_output_id()
+    def _slide_display_ref(self, data: dict, output_id: str | None = None,
+                           resolved: tuple | None = None) -> str:
         """Reference line for a slide payload, honoring the theme's show_title.
 
         The stored display dict keeps the full "Title · Section" ref (logs,
         identity); the payload blanks it when the rendering theme opts out
-        with {"slide": {"show_title": false}}.
+        with {"slide": {"show_title": false}}. ``resolved`` lets a caller that
+        already resolved this output's theme pass it in instead of paying for
+        a second resolve and deep copy.
         """
-        from core.theme_loader import resolve_theme, slide_title_visible
-        _, theme = resolve_theme(
-            self._themes_by_output.get(output_id, "template"), fallback="template")
+        from core.theme_loader import slide_title_visible
+        output_id = output_id or self._main_output_id()
+        _name, theme = (resolved if resolved is not None
+                        else self._resolved_output_theme(output_id, True))
         if not slide_title_visible(theme):
             return ""
         if data.get("ref"):
@@ -613,10 +637,11 @@ class SlidesTab(QWidget):
             "slides": slides,
             "slide_index": index,
         }
-        payload = self._build_payload(data["text"],
-                                       self._slide_display_ref(data), "",
-                                       slide_format=data["slide_format"],
-                                       deck_id=data.get("deck_id"))
+        resolved = self._resolved_output_theme(self._main_output_id(), True)
+        payload = self._build_payload(
+            data["text"], self._slide_display_ref(data, resolved=resolved), "",
+            slide_format=data["slide_format"], deck_id=data.get("deck_id"),
+            resolved=resolved)
         if live:
             # A fresh live send (click, schedule, recall…) cancels any
             # in-progress Ctrl-navigation; nav steps re-arm after calling.
