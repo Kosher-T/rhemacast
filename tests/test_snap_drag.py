@@ -410,3 +410,30 @@ def test_alt_mid_resize_releases_the_edge_snap(qapp):
             c.x + c.width / 2 + 10, abs=1.5)
     finally:
         ride.close()
+
+
+def test_a_snapped_drag_is_one_undo_step(qapp):
+    ride = _ride(qapp)
+    try:
+        ride.only("containers", "left")
+        d = ride.box("d")
+        c = ride.box("c")
+        start = ride.surface._box_rect(d).center()
+        delta = QPointF(-round((d.x - c.x - 10) * ride.surface._zoom), 0)
+        entries = len(ride.tab._document._undo)
+        _press(ride.surface, start)
+        _move(ride.surface, start + delta)
+        _release(ride.surface, start + delta)
+        assert len(ride.tab._document._undo) == entries + 1
+        assert ride.stored(1)[0] == pytest.approx(c.x, abs=0.51)
+        QTest.keyClick(ride.surface, Qt.Key.Key_Z,
+                       Qt.KeyboardModifier.ControlModifier)
+        qapp.processEvents()
+        assert ride.stored(1)[0] == pytest.approx(d.x, abs=0.51)
+        QTest.keyClick(ride.surface, Qt.Key.Key_Z,
+                       Qt.KeyboardModifier.ControlModifier
+                       | Qt.KeyboardModifier.ShiftModifier)
+        qapp.processEvents()
+        assert ride.stored(1)[0] == pytest.approx(c.x, abs=0.51)
+    finally:
+        ride.close()
