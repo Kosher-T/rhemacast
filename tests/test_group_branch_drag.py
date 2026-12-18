@@ -84,6 +84,9 @@ def _ride(qapp, painted=True, target=(900, 600)):
             "a": (target[0] - 10.0, target[1] + 10.0, 280.0, 180.0)}
     workspace._sync_canvas()
     qapp.processEvents()
+    # This file measures the raw pointer delta; the snap magnet is a separate
+    # feature with its own tests (test_snap_drag.py).
+    workspace.canvas.surface.snap.enabled = False
     return tab, workspace, workspace.canvas.surface
 
 
