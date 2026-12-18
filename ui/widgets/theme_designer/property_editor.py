@@ -865,6 +865,8 @@ class ThemePropertyEditor(QWidget):
         #: written to the document; preservation uses them so a point change
         #: keeps the box exactly where it is painted (grown state included).
         self._painted_rects: dict[str, tuple] = {}
+        #: Members the renderer paints nothing for, forwarded with the rects.
+        self._renderer_empty: dict[str, bool] = {}
         self._container_index = 0
         self._selected_group = ""
         self._block = "text"
@@ -966,6 +968,15 @@ class ThemePropertyEditor(QWidget):
                 except (TypeError, ValueError):
                     continue
         self._painted_rects = clean
+
+    def set_renderer_empty(self, empty: Optional[dict]) -> None:
+        """Members the renderer paints nothing for, as the Stage knows them.
+
+        Overlay-only, like the painted rects: the group box must match the
+        frame the operator sees.
+        """
+        self._renderer_empty = ({str(k): bool(v) for k, v in empty.items()}
+                                if isinstance(empty, dict) else {})
 
     def preview_snapshot(self, theme: dict) -> None:
         """A live drag frame: update Position fields in place, no writes.
@@ -2481,8 +2492,11 @@ class ThemePropertyEditor(QWidget):
                           "width": shape[2], "height": shape[3]}
         layout = geometry.any_group_layout(containers, canvas_size, trunk,
                                            styles=styles)
-        rect = geometry.group_rect_from_scene(scene, layout, trunk,
-                                              use_scene=True)
+        # INVARIANT: the same frame the Stage draws: renderer-empty members
+        # are excluded, forwarded by the tab with the painted rects.
+        rect = geometry.group_rect_from_scene(
+            scene, layout, trunk, use_scene=True,
+            exclude=self._renderer_empty)
         if rect is None:
             return None
         payload = {"aligned": None, "anchor": "top_left",

@@ -235,3 +235,36 @@ def test_canvas_edge_xy_boxes_show_group_offsets(qapp):
         ride.close()
 
 
+def test_group_box_excludes_renderer_empty_members(qapp):
+    """The panel's group box matches the Stage frame, hidden members out."""
+    ride = _ride(qapp)
+    try:
+        theme = _theme()
+        theme["containers"].append(
+            _container("note", _tie("reference", x=400, y=300), 100, 50, 3))
+        ride.tab._document.replace(theme, source=object())
+        qapp.processEvents()
+        ride.workspace._on_group_selected("reference")
+        qapp.processEvents()
+        painted = {box.id: {"x": box.x, "y": box.y,
+                            "width": box.width, "height": box.height}
+                   for box in ride.workspace._boxes()}
+        ride.workspace._on_renderer_empty({"note": True})
+        ride.workspace._on_grown_rects(painted)
+        ride.tab._on_renderer_rects(None)
+        qapp.processEvents()
+        stage_box = ride.workspace._group_scene()["reference"]["rect"]
+        panel_box = ride.panel._group_box_state()["rect"]
+        for key in ("x", "y", "width", "height"):
+            assert float(panel_box[key]) == pytest.approx(
+                float(stage_box[key]), abs=0.01), (key, panel_box, stage_box)
+        # The excluded member really is outside the frame: the box is smaller
+        # than the union of every painted member.
+        union_w = (max(painted[cid]["x"] + painted[cid]["width"]
+                       for cid in painted)
+                   - min(painted[cid]["x"] for cid in painted))
+        assert float(stage_box["width"]) < union_w
+    finally:
+        ride.close()
+
+

@@ -982,6 +982,7 @@ class ThemeDesignerTab(QWidget):
         workspace = getattr(self, "_workspace", None)
         if panel is not None and workspace is not None:
             panel.set_painted_rects(workspace._painted_rects)
+            panel.set_renderer_empty(workspace._renderer_empty)
 
     def _on_workspace_preview(self, theme_dict: dict):
         """Canvas drag preview only; the document changes on release."""
