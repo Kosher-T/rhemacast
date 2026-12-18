@@ -305,3 +305,45 @@ def test_the_snap_holds_until_the_pointer_leaves_the_threshold(qapp):
     finally:
         ride.close()
 
+
+def _guide_pixels(surface):
+    """Pixels painted in the snap-guide colour (overlay render, no file)."""
+    from ui.widgets.theme_designer.stage_view import _SNAP_GUIDE
+    image = surface.grab().toImage()
+    red, green, blue, _alpha = _SNAP_GUIDE
+    count = 0
+    for y in range(image.height()):
+        for x in range(image.width()):
+            color = image.pixelColor(x, y)
+            if abs(color.red() - red) <= 6 and abs(color.green() - green) <= 6 \
+                    and abs(color.blue() - blue) <= 6 and color.alpha() > 100:
+                count += 1
+    return count
+
+
+def test_a_guide_is_painted_only_while_the_snap_holds(qapp):
+    ride = _ride(qapp)
+    try:
+        ride.only("containers", "left")
+        d = ride.box("d")
+        c = ride.box("c")
+        start = ride.surface._box_rect(d).center()
+        delta = QPointF(-round((d.x - c.x - 10) * ride.surface._zoom), 0)
+        assert _guide_pixels(ride.surface) == 0
+        _press(ride.surface, start)
+        _move(ride.surface, start + delta)
+        assert ride.surface._drag["snap_matches"]
+        assert _guide_pixels(ride.surface) > 0
+        # Alt releases the snap: the guide goes with it, before release.
+        QTest.keyPress(ride.surface, Qt.Key.Key_Alt)
+        qapp.processEvents()
+        assert ride.surface._drag["snap_matches"] == ()
+        assert _guide_pixels(ride.surface) == 0
+        QTest.keyRelease(ride.surface, Qt.Key.Key_Alt)
+        qapp.processEvents()
+        assert ride.surface._drag["snap_matches"]
+        assert _guide_pixels(ride.surface) > 0
+        _release(ride.surface, start + delta)
+        assert _guide_pixels(ride.surface) == 0
+    finally:
+        ride.close()

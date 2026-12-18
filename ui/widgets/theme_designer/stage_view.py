@@ -70,6 +70,8 @@ _ANCHOR_DOT = (196, 181, 253, 255)        # a lighter purple shade
 _ROPE = (148, 163, 184, 120)
 _ROPE_BRIGHT = (203, 213, 225, 210)
 _ROPE_FAINT = (148, 163, 184, 55)
+#: Snap guides: overlay only, never the preview render or the theme.
+_SNAP_GUIDE = (236, 72, 153, 210)
 
 _SELECTION_RING_PX = 1.5
 _HANDLE_SIZE_PX = 8.0
@@ -478,6 +480,7 @@ class StageSurface(QWidget):
         self._paint_outlines(painter)
         self._paint_groups(painter)
         self._paint_ropes(painter)
+        self._paint_snap_guides(painter)
         if self._selected_group:
             self._paint_group_selection(painter, self._selected_group)
         else:
@@ -641,6 +644,38 @@ class StageSurface(QWidget):
             painter.setBrush(colour)
             painter.drawEllipse(start, 2.4, 2.4)
             painter.drawEllipse(end, 2.4, 2.4)
+
+    def _paint_snap_guides(self, painter: QPainter) -> None:
+        """Thin guide on every matched target line, only while it matches.
+
+        Overlay only: nothing here reaches the renderer, the preview or the
+        theme. The span is the union of the dragged box and the target box, so
+        the line joins the two things it aligns.
+        """
+        drag = self._drag
+        if drag is None or not self._snap_active():
+            return
+        matches = drag.get("snap_matches") or ()
+        live = drag.get("live")
+        if not matches or not isinstance(live, QRectF):
+            return
+        zoom = float(self._zoom)
+        pen = QPen(QColor(*_SNAP_GUIDE), 1.0)
+        pen.setCosmetic(True)
+        painter.setPen(pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        for match in matches:
+            tx, ty, tw, th = (float(v) for v in match.rect)
+            if match.axis == "x":
+                x = float(match.value) * zoom
+                top = min(live.top(), ty) * zoom
+                bottom = max(live.bottom(), ty + th) * zoom
+                painter.drawLine(QPointF(x, top), QPointF(x, bottom))
+            else:
+                y = float(match.value) * zoom
+                left = min(live.left(), tx) * zoom
+                right = max(live.right(), tx + tw) * zoom
+                painter.drawLine(QPointF(left, y), QPointF(right, y))
 
     def _paint_selection(self, painter: QPainter, box: ContainerBox) -> None:
         rect = self._box_rect(box)
