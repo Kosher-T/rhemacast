@@ -1,0 +1,11 @@
+{
+  "strip": "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/snap_check/alt_held.png",
+  "title": "alt_held",
+  "agent_viewed": false,
+  "frames": [
+    "before",
+    "during snap",
+    "during Alt",
+    "after release"
+  ]
+}

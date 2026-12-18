@@ -1,0 +1,10 @@
+{
+  "strip": "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/snap_check/container_left.png",
+  "title": "container_left",
+  "agent_viewed": false,
+  "frames": [
+    "before",
+    "during snap",
+    "after release"
+  ]
+}
