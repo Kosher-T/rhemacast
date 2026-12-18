@@ -56,6 +56,21 @@ def strip_text_size() -> int:
         return DEFAULT_STRIP_TEXT_SIZE
 
 
+def deck_fingerprint(deck: dict | None) -> tuple:
+    """What a strip paints for one deck, as a comparable value.
+
+    PERF: one linear pass, far cheaper than rebuilding the cards. It is a
+    value, not an object identity, so an in-place edit of the same deck dict
+    is still detected while a fresh copy with the same content is not.
+    """
+    if not deck:
+        return ()
+    slides = deck.get("slides") or ()
+    return (deck.get("id"), deck.get("title"), deck.get("format"),
+            tuple((s.get("section"), s.get("text")) for s in slides
+                  if isinstance(s, dict)))
+
+
 def strip_font_family() -> str:
     """Operator strip-font override ("" = follow the deck theme)."""
     try:
@@ -377,6 +392,9 @@ class SlideGridPanel(QWidget):
         super().__init__(parent)
         self.setStyleSheet(f"background: {SLATE_950};")
         self._deck: dict | None = None
+        #: Fingerprint of the content the cards were built from (see
+        #: deck_fingerprint). None until the first build.
+        self._built_fingerprint: tuple | None = None
         self._selected_index: int | None = None
         self._columns = max(1, columns)
         self._built_strip_fonts: tuple | None = None
@@ -465,6 +483,7 @@ class SlideGridPanel(QWidget):
         Clears selection unless select_index given.
         """
         self._deck = deck
+        self._built_fingerprint = deck_fingerprint(deck)
         self._selected_index = None
         self._build_gen += 1
         self._clear_grid()

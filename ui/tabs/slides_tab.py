@@ -25,7 +25,7 @@ from PyQt6.QtCore import Qt
 from ui.styles import SLATE_950
 from ui.panels.schedule_panel import SchedulePanel
 from ui.panels.live_preview_panel import LivePreviewPanel
-from ui.panels.slide_grid_panel import SlideGridPanel
+from ui.panels.slide_grid_panel import SlideGridPanel, deck_fingerprint
 from ui.panels.deck_list_panel import DeckListPanel
 from core.bible_service import get_display_name
 
@@ -554,14 +554,21 @@ class SlidesTab(QWidget):
         return a.get("slides") is not None and a.get("slides") is b.get("slides")
 
     def _sync_grid(self, grid, deck: dict, index: int, title: str, force: bool = False):
-        """Show index on a strip WITHOUT rebuilding when the deck is unchanged.
+        """Show index on a strip WITHOUT rebuilding when the cards are current.
 
         Rebuilding on every step reset the scrollbar to the top and dropped
-        transient view state — selection-only updates keep scroll position.
-        Pass force=True when the deck object is fresh (edited / re-sent to
-        live): same id, new slides — the fast path would keep stale cards.
+        transient view state; a selection-only update keeps them.
+        ``force=True`` means "this deck object is fresh (edited / re-sent to
+        live), same id, new slides". The strip's content fingerprint decides:
+        a fresh object with the same content is still selection-only, and an
+        in-place edit (same object, new content) still rebuilds.
         """
+        built = getattr(grid, "_built_fingerprint", None)
         if not force and self._same_deck(grid.deck, deck):
+            grid.set_selected_index(index)
+        elif force and built is not None \
+                and built == deck_fingerprint(deck):
+            # PERF: the identity check alone cannot see content, this can.
             grid.set_selected_index(index)
         else:
             grid.set_deck(deck, select_index=index)
