@@ -2854,6 +2854,9 @@ const _activeAnims = new WeakMap();
 const _animatedEls = new Set();
 const _activeTypewriters = new Set();
 let _phaseTimer = null;
+// Hides the screen once the last exit target has finished: an exit's held
+// final frame is never the resting state.
+let _exitHideTimer = null;
 let _phaseToken = 0;
 
 function _reducedMotion() {
@@ -2902,6 +2905,10 @@ function _cancelAllAnimations() {
     if (_phaseTimer) {
         clearTimeout(_phaseTimer);
         _phaseTimer = null;
+    }
+    if (_exitHideTimer) {
+        clearTimeout(_exitHideTimer);
+        _exitHideTimer = null;
     }
     _phaseToken++;
     _clearOverlapTimers();
@@ -3315,7 +3322,7 @@ function _playElementAnimation(el, def, opts) {
             duration: duration,
             delay: delay,
             easing: ANIM_EASINGS[def.easing] || def.easing || RC_ANIM_DEFAULTS.easing,
-            fill: "forwards",
+            fill: "both",
             iterations: opts.iterations || 1,
         });
     } catch (e) {
@@ -5337,14 +5344,26 @@ function handlePayload(data, silent) {
         _stopSustain();
         const theme = _currentTheme || _prevPayload.theme_data;
         const plan = _collectExit(theme);
+        let total = 0;
         plan.forEach(function (p) {
             if (p.def) {
                 _playElementAnimation(p.el, p.def, { kind: p.kind, phase: "out" });
+                total = Math.max(total, _phaseDuration(p.def));
             }
-            _playPropertyTracks(p.el, p.anim, "out");
+            total = Math.max(total, _playPropertyTracks(p.el, p.anim, "out"));
         });
         _motionState = "out";
-        if (!plan.length) _setContainersHidden(true);
+        if (!plan.length) {
+            _setContainersHidden(true);
+        } else {
+            // INVARIANT: exit is complete when the last target ends. The
+            // held final frame is cancelled, not left as residue, so a
+            // partial exit keyframe can never stay on the screen.
+            _exitHideTimer = setTimeout(function () {
+                _exitHideTimer = null;
+                if (_motionState === "out") _setContainersHidden(true);
+            }, total);
+        }
         _publishMotion();
         return;
     }
