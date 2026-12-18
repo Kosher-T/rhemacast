@@ -209,7 +209,7 @@ window.__run = async function () {
 
 def _chrome_html(driver, *, theme=None, screenshot=None, extra_js="",
                  text="X", outline="none", extra=None, screenshot_css=""):
-    from tests.test_theme_v2_animation_runtime import _build_page
+    from tests.harness.display_page import _build_page
 
     th = theme or {"schema_version": 2, "canvas": {"width": 800, "height": 600},
                    "containers": []}
@@ -478,7 +478,7 @@ def test_live_update_width_and_color_within_two_frames_60hz():
         pytest.skip("no Chrome")
     import asyncio
     import websockets
-    from tests.test_theme_v2_animation_runtime import _build_page
+    from tests.harness.display_page import _build_page
 
     driver = DRIVER + r"""
 async function __capture(after) {

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import pytest
 
-from tests.test_theme_v2_animation_runtime import (
+from tests.harness.display_page import (
     RENDERERS, _drive, _motion_theme,
 )
 
@@ -127,7 +127,7 @@ window.__run = async function () {
 
 
 @pytest.mark.skipif(
-    __import__("tests.test_theme_v2_animation_runtime", fromlist=["CHROME"]).CHROME
+    __import__("tests.harness.display_page", fromlist=["CHROME"]).CHROME
     is None,
     reason="no Chrome/Chromium available",
 )
@@ -169,7 +169,7 @@ def test_preview_transition_replay_uses_overlap_pair(renderer):
 
 
 @pytest.mark.skipif(
-    __import__("tests.test_theme_v2_animation_runtime", fromlist=["CHROME"]).CHROME
+    __import__("tests.harness.display_page", fromlist=["CHROME"]).CHROME
     is None,
     reason="no Chrome/Chromium available",
 )

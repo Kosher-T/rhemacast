@@ -68,7 +68,7 @@ def _theme(*, size="60px", text_autosize=True, order=None, autosize="ABSENT",
 def _render(frames):
     if CHROME is None:
         pytest.skip("no Chrome/Chromium")
-    from tests.test_theme_v2_animation_runtime import _build_page
+    from tests.harness.display_page import _build_page
 
     driver = DRIVER + "\nwindow.__frames = " + json.dumps(frames) + ";\n"
     from tests.harness.webengine import run_chrome

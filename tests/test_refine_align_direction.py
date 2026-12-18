@@ -36,7 +36,7 @@ window.__run = async function () {
 
 
 def _render(theme):
-    from tests.test_theme_v2_animation_runtime import _build_page
+    from tests.harness.display_page import _build_page
     from tests.harness.webengine import run_chrome
 
     html = _build_page(str(ROOT / "display/display.js"), theme=theme,

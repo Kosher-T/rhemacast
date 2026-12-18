@@ -721,7 +721,7 @@ window.__run = async function () {
 
 
 def _drive_positions(script_path: str) -> dict:
-    from tests.test_theme_v2_animation_runtime import _build_page
+    from tests.harness.display_page import _build_page
 
     driver = (POSITION_DRIVER
               + "\nwindow.__base = " + json.dumps(RENDER_THEME) + ";\n"

@@ -99,7 +99,7 @@ def _container(i=0):
 def _render(count=1, reload=False, text=LONG_TEXT, text_outline=None,
             align="justify"):
     """One-line docstring: justify renders real justified lines after reload."""
-    from tests.test_theme_v2_animation_runtime import _build_page
+    from tests.harness.display_page import _build_page
     from tests.harness.webengine import run_chrome
 
     theme = {"schema_version": 2, "name": "justify", "kind": "scripture",

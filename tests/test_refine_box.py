@@ -86,7 +86,7 @@ def _theme(containers):
 
 def render(containers, text="Box proof"):
     theme = _theme(containers)
-    from tests.test_theme_v2_animation_runtime import _build_page
+    from tests.harness.display_page import _build_page
     from tests.harness.webengine import run_chrome
 
     html = _build_page(str(ROOT / "display/display.js"), theme=theme,

@@ -18,7 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from tests.test_theme_v2_animation_runtime import _build_page  # noqa: E402
+from tests.harness.display_page import _build_page  # noqa: E402
 from tests.harness.webengine import run_chrome  # noqa: E402
 
 CONTENT_TYPES = ("verse", "reference", "translation", "custom", "none")

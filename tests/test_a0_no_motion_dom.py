@@ -1,7 +1,7 @@
 """Runtime proof that a displayed slide is still unless the theme moves it.
 
-Drives the real renderer in headless Chrome (the harness of
-tests/test_theme_v2_animation_runtime.py) and inspects the live DOM: no entry
+Drives the real renderer in headless Chrome (tests/harness/display_page.py)
+and inspects the live DOM: no entry
 in ``document.getAnimations()``, no computed ``animation-name`` or non-zero
 ``transition-duration`` anywhere (shadow roots and SVG included, pseudo
 elements included), no renderer-scheduled rAF or timer, and a DOM signature
@@ -17,7 +17,7 @@ import shutil
 
 import pytest
 
-from tests.test_theme_v2_animation_runtime import RENDERERS, _drive
+from tests.harness.display_page import RENDERERS, _drive
 
 CHROME = (shutil.which("google-chrome-stable")
           or shutil.which("google-chrome")

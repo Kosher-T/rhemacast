@@ -59,7 +59,7 @@ def _theme(count=1):
 
 
 def render(theme, slide_format=None):
-    from tests.test_theme_v2_animation_runtime import _build_page
+    from tests.harness.display_page import _build_page
     from tests.harness.webengine import run_chrome
 
     driver = (DRIVER + "\nwindow.__th = " + json.dumps(theme)

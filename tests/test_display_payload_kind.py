@@ -9,8 +9,8 @@ motion model and the per-output OBS payload.
 
 The theme used here (``default``) declares no animation slots at all, let
 alone transition slots. Scripture -> scripture therefore has nothing to play;
-the renderer-level zero-animation proof lives in ``test_display_js.py`` and
-``test_theme_v2_animation_runtime.py``.
+the renderer-level zero-animation proof lives in ``test_display_js.py``
+and ``tests/test_a0_no_motion_dom.py``.
 """
 
 from tests.display_push_paths import (

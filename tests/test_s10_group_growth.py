@@ -70,7 +70,7 @@ def _theme():
 def _render(text):
     if CHROME is None:
         pytest.skip("no Chrome")
-    from tests.test_theme_v2_animation_runtime import _build_page
+    from tests.harness.display_page import _build_page
     from tests.harness.webengine import run_chrome
 
     th = _theme()

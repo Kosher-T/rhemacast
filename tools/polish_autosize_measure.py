@@ -25,7 +25,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from tests.test_theme_v2_animation_runtime import _build_page  # noqa: E402
+from tests.harness.display_page import _build_page  # noqa: E402
 from tests.harness.webengine import run_chrome, chrome_session  # noqa: E402
 
 WRAP = "lorem ipsum dolor sit amet consectetur "

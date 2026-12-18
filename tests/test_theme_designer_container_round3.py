@@ -510,7 +510,7 @@ def _script_text(rel_path: str) -> str:
 
 
 def _drive_shadows(script_path: str) -> dict:
-    from tests.test_theme_v2_animation_runtime import _build_page
+    from tests.harness.display_page import _build_page
 
     from tests.harness.webengine import run_chrome
 

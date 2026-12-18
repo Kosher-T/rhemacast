@@ -24,7 +24,7 @@ from PyQt6.QtTest import QTest  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from tests.test_theme_v2_animation_runtime import _build_page  # noqa: E402
+from tests.harness.display_page import _build_page  # noqa: E402
 from tests.harness.webengine import run_chrome  # noqa: E402
 from ui.theme_kit import Switch  # noqa: E402
 from ui.widgets.theme_designer import ThemePropertyEditor  # noqa: E402

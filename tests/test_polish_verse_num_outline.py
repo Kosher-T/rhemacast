@@ -76,7 +76,7 @@ def _theme(text_outline="3px #000000"):
 
 
 def _render(reference):
-    from tests.test_theme_v2_animation_runtime import _build_page
+    from tests.harness.display_page import _build_page
     from tests.harness.webengine import run_chrome
     theme = _theme()
     driver = (DRIVER + "\nwindow.__th = " + json.dumps(theme)

@@ -72,7 +72,7 @@ window.__run = async function () {
 def _render(theme, texts, cid="c1"):
     if CHROME is None:
         pytest.skip("no Chrome/Chromium")
-    from tests.test_theme_v2_animation_runtime import _build_page
+    from tests.harness.display_page import _build_page
 
     frames = [{"theme": theme, "text": text, "cid": cid} for text in texts]
     driver = DRIVER + "\nwindow.__frames = " + json.dumps(frames) + ";\n"

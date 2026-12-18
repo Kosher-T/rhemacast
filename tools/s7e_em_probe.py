@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 
-from tests.test_theme_v2_animation_runtime import _build_page  # noqa: E402
+from tests.harness.display_page import _build_page  # noqa: E402
 from tests.harness.webengine import run_chrome  # noqa: E402
 
 DRIVER = r"""

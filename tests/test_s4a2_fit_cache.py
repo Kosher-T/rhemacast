@@ -94,7 +94,7 @@ def _theme():
 def _run():
     if CHROME is None:
         pytest.skip("no Chrome/Chromium")
-    from tests.test_theme_v2_animation_runtime import _build_page
+    from tests.harness.display_page import _build_page
 
     th = _theme()
     text = "lorem ipsum dolor sit amet consectetur " * 6

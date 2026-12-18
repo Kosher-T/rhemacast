@@ -11,7 +11,7 @@ import shutil
 
 import pytest
 
-from tests.test_theme_v2_animation_runtime import RENDERERS, _drive
+from tests.harness.display_page import RENDERERS, _drive
 
 CHROME = (shutil.which("google-chrome-stable")
           or shutil.which("google-chrome")

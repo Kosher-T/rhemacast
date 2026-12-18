@@ -115,7 +115,7 @@ def _tab(qapp, monkeypatch, zoom=0.4):
 
 
 def renderer_rects(script_path, frames, host_size, *, dpr=1):
-    from tests.test_theme_v2_animation_runtime import _build_page
+    from tests.harness.display_page import _build_page
     from tests.harness.webengine import run_chrome
 
     base = frames[0]["theme"]

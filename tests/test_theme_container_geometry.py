@@ -16,7 +16,7 @@ from __future__ import annotations
 import pytest
 
 from core.theme_schema import normalize_theme
-from tests.test_theme_v2_animation_runtime import CHROME, RENDERERS, _drive
+from tests.harness.display_page import CHROME, RENDERERS, _drive
 
 GEOMETRY_DRIVER = r"""
 window.__log = [];

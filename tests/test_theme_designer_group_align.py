@@ -927,7 +927,7 @@ window.__run = async function () {
 
 
 def _drive_groups(script_path: str) -> dict:
-    from tests.test_theme_v2_animation_runtime import _build_page
+    from tests.harness.display_page import _build_page
 
     base = _render_theme()
     driver = (GROUP_DRIVER
@@ -975,7 +975,7 @@ window.__run = async function () {
 
 
 def _drive_paint_order(script_path: str) -> dict:
-    from tests.test_theme_v2_animation_runtime import _build_page
+    from tests.harness.display_page import _build_page
 
     base = _render_theme()
     nested = dict(base["containers"][1])

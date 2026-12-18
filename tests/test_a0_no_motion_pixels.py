@@ -20,7 +20,7 @@ import pytest
 from PIL import Image, ImageChops
 
 from tests.test_a0_no_motion_dom import MOVING_THEME, NO_KEYS_THEME
-from tests.test_theme_v2_animation_runtime import _build_page
+from tests.harness.display_page import _build_page
 
 CHROME = shutil.which("google-chrome-stable") or shutil.which("google-chrome")
 

@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from tests.harness.webengine import CHROME, close_widget, run_chrome  # noqa: E402
-from tests.test_theme_v2_animation_runtime import _build_page  # noqa: E402
+from tests.harness.display_page import _build_page  # noqa: E402
 from tools import frame_capture  # noqa: E402
 from tools import param_parity  # noqa: E402
 from tools.frame_capture import Ride, frame_table, pump  # noqa: E402
