@@ -906,7 +906,7 @@ Typography or layout keys on `body` are inert and warned.
 | `font_style` | enum | `normal` | `normal`, `italic`. |
 | `text_decoration` | enum | `none` | `none`, `underline`, `line-through`. |
 | `opacity` | number | `1` | 0–1. |
-| `max_lines` | integer / null | `null` | 1–20. Renderer clamp; split falls back to whole-block when set. |
+| `max_lines` | integer / null | `null` | 1–20. Final renderer crop, applied after autosize; split falls back to whole-block when set. |
 | `direction` | enum | `ltr` | `ltr`, `rtl`. |
 | `margin_top` / `_right` / `_bottom` / `_left` | length | `0` for every margin, else `0` | Box inset per side; px or `em`; rendered px clamps 0..200. |
 | `padding*` | length | `0` | Box inside padding per side; px; value clamps 0..200; `padding` covers all sides. |
@@ -1220,8 +1220,9 @@ neither, it is off. The stored keys are read, never rewritten.
 - `blocks.text.autosize` false: the font stays nominal. Container `autosize`
   absent or false: the box never grows and the existing fit-to-panel path is
   unchanged.
-- `blocks.text.max_lines` disables growth: a line clamp cannot spend more
-  room by growing.
+- `blocks.text.max_lines` is the final crop: autosize runs first on the
+  whole text (the box may grow, the font may shrink), then the clamp hides
+  lines beyond N. A box can therefore be larger than the N lines it shows.
 - The grown height is placed by the normal scene pass, so anchored and tied
   containers keep their pinned edge.
 - The font search is bounded: at most 12 probes, 0.5 px tolerance.

@@ -1697,6 +1697,41 @@ function _paintGroupFrame(rootId, members, scene, canvasW, depth) {
 }
 
 
+// WHAT: lift the max_lines crop for the duration of a fit.
+// WHY: autosize must see the whole text (grow the box, shrink the font)
+//      before Max lines finally crops it. A clamp caps the measured height,
+//      so a clamped element always looks like it fits.
+// RULES: returns the exact inline styles to restore; no-op without a clamp.
+// INVARIANT: restore writes back what lift read, so the visible crop is
+//            unchanged by fitting.
+// SEE: docs/POLISH_max_lines_autosize.md;
+//      tests/test_polish_max_lines_autosize.py.
+function _liftLinesClamp(el) {
+    const saved = {display: el.style.display,
+                   orient: el.style.webkitBoxOrient,
+                   clamp: el.style.webkitLineClamp,
+                   overflow: el.style.overflow};
+    if (el.style.webkitLineClamp) {
+        el.style.display = "";
+        el.style.webkitBoxOrient = "";
+        el.style.webkitLineClamp = "";
+        el.style.overflow = "";
+    }
+    return saved;
+}
+
+// WHAT: put the max_lines crop back after a fit.
+// WHY: the clamp is a rendering decision, not part of the measured need.
+// RULES: restores all four inline styles exactly.
+// INVARIANT: idempotent with the saved state from _liftLinesClamp.
+// SEE: docs/POLISH_max_lines_autosize.md.
+function _restoreLinesClamp(el, saved) {
+    el.style.display = saved.display;
+    el.style.webkitBoxOrient = saved.orient;
+    el.style.webkitLineClamp = saved.clamp;
+    el.style.overflow = saved.overflow;
+}
+
 // WHAT: horizontal text overflow of one element, in layout px.
 // WHY: a run with no break opportunity overflows sideways without growing
 //      the line box, so a height-only fit measure says it fits.
@@ -2232,12 +2267,6 @@ function _fitPanelText(el, c) {
     let maxPx = _authoredFontSizePx(el, t, canvasH, null);
     if (maxPx == null) maxPx = parseFloat(getComputedStyle(h1).fontSize) || 300;
     if (_deckTextSize != null && _deckTextSize > 0) maxPx = _deckTextSize;
-    // A clamped block (max_lines) cannot spend more room by growing: the
-    // clamp reports the same height at any size. Cap at the authored size.
-    if (t.max_lines != null) {
-        const authoredPx = _authoredFontSizePx(el, t, canvasH, null);
-        if (authoredPx) maxPx = Math.min(maxPx, authoredPx);
-    }
     const target = _panelFitTarget(el);
     if (!target || target <= 0) return;
     const ref = el.querySelector(".verse-ref");
@@ -2261,23 +2290,31 @@ function _fitPanelText(el, c) {
         return overflow > 1 ? Math.max(need, Math.max(target, maxH) + 1)
                             : need;
     };
-    if (t.max_lines == null && _containerAutosizeOn(c)) {
-        _fitPanelTextGrow(el, c, t, h1, measure, canvasW, canvasH,
-                          t.autosize === false ? maxPx : minPx,
-                          maxPx, maxH, t.autosize !== false);
-        return;
+    // Max lines is the FINAL crop, not the fit's input: lift the clamp while
+    // the box grows and the font shrinks, then put it back so the operator
+    // still sees exactly N lines. SEE: docs/POLISH_max_lines_autosize.md.
+    const clamp = _liftLinesClamp(h1);
+    try {
+        if (_containerAutosizeOn(c)) {
+            _fitPanelTextGrow(el, c, t, h1, measure, canvasW, canvasH,
+                              t.autosize === false ? maxPx : minPx,
+                              maxPx, maxH, t.autosize !== false);
+            return;
+        }
+        if (t.autosize === false) return;
+        // S6b: nominal is the cap. If nominal fits, render exactly nominal.
+        h1.style.fontSize = maxPx + "px";
+        if (measure() <= target) return;
+        let lo = Math.min(minPx, maxPx), hi = maxPx;
+        while (hi - lo > 0.5) {
+            const mid = (lo + hi) / 2;
+            h1.style.fontSize = mid + "px";
+            if (measure() <= target) lo = mid; else hi = mid;
+        }
+        h1.style.fontSize = Math.floor(lo) + "px";
+    } finally {
+        _restoreLinesClamp(h1, clamp);
     }
-    if (t.autosize === false) return;
-    // S6b: nominal is the cap. If nominal fits, render exactly nominal.
-    h1.style.fontSize = maxPx + "px";
-    if (measure() <= target) return;
-    let lo = Math.min(minPx, maxPx), hi = maxPx;
-    while (hi - lo > 0.5) {
-        const mid = (lo + hi) / 2;
-        h1.style.fontSize = mid + "px";
-        if (measure() <= target) lo = mid; else hi = mid;
-    }
-    h1.style.fontSize = Math.floor(lo) + "px";
 }
 
 function _invalidatePanelOutlines() {
