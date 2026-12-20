@@ -189,7 +189,15 @@ def test_themes_panel_deck_scoped(qapp, tmpdb):
         assert sorted(panel._columns) == ["4", "5", "6"]
         assert panel._columns["4"].output_id == "4"
         names = {c.current_theme for c in panel._columns.values()}
-        assert "slides" in names
+        # A theme is only selected when it can show something for this tab;
+        # otherwise the built-in fallback stands in.
+        from core.theme_loader import eligible_theme_names
+        from core import builtin_themes
+        eligible = set(eligible_theme_names(FREEFORM))
+        if eligible:
+            assert names <= eligible, names
+        else:
+            assert names == {builtin_themes.DECKS_ID}, names
     finally:
         pass
 

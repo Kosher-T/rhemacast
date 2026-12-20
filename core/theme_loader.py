@@ -362,10 +362,13 @@ def select_theme(preferred: Optional[str], kind: str) -> str:
     eligible user theme; otherwise that tab's built-in fallback. Never
     returns a name that cannot resolve.
     """
+    from core import builtin_themes
     eligible = eligible_theme_names(kind)
     if preferred and preferred in eligible:
         return str(preferred)
-    return eligible[0] if eligible else ""
+    if eligible:
+        return eligible[0]
+    return builtin_themes.fallback_id(kind)
 
 
 def resolve_theme(name: str, fallback: Optional[str] = None, *,
@@ -386,10 +389,13 @@ def resolve_theme(name: str, fallback: Optional[str] = None, *,
     deepcopy: payload builders must never hand out (or mutate) the live cache
     reference.
     """
+    from core import builtin_themes
     _load_all()
     _check_for_changes()
     if kind is not None:
         name = select_theme(name, kind)
+    if builtin_themes.is_builtin(name):
+        return str(name), copy.deepcopy(builtin_themes.resolved(str(name)))
     theme = _cache.get(name) if name else None
     if theme is None:
         if fallback is None:
@@ -718,6 +724,9 @@ def reload_themes():
 
 
 def save_theme(name: str, theme_dict: dict, subdir: Optional[str] = None) -> Path:
+    from core import builtin_themes
+    if builtin_themes.is_reserved(name):
+        raise ValueError(f"theme id {name!r} is reserved for a built-in theme")
     """Write a theme dict to its subfolder file and update the cache.
 
     The dict is written exactly as given — no normalization. The designer's
