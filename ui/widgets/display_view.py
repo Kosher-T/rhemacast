@@ -2528,7 +2528,8 @@ function _fitPanelTextGrowCompute(el, c, h1, measure, nominal, minFont,
 // WHY: without it a large verse measured far wider than its panel and clipped.
 // RULES: text autosize off returns before any shrink; container growth is a
 //        separate switch and still runs when text autosize is off; max_lines
-//        skips growth and caps the font at the authored size.
+//        is lifted for the fit and restored after it, so autosize runs on the
+//        whole text and the clamp is only the final crop.
 // INVARIANT: a block with no text or no usable target does nothing.
 // KOSHER-DECIDES: 1. Two independent autosize switches; see
 //       docs/POLISH_autosize_interaction.md. Left untouched.
