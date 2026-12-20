@@ -342,7 +342,34 @@ def _resolved_for(name: str) -> dict:
     return resolved
 
 
-def resolve_theme(name: str, fallback: Optional[str] = None) -> tuple[str, dict]:
+def eligible_theme_names(kind: str) -> list[str]:
+    """User themes that can show something for one tab, in listing order.
+
+    The eligibility rule itself lives in `core.theme_classify.theme_serves`;
+    this only enumerates the loaded themes for it.
+    """
+    _load_all()
+    _check_for_changes()
+    from core.theme_classify import theme_serves
+    return [name for name, theme in _cache.items()
+            if theme_serves(kind, theme)]
+
+
+def select_theme(preferred: Optional[str], kind: str) -> str:
+    """The theme a tab should actually use, in one place.
+
+    Keep the selected theme while it is eligible; otherwise another
+    eligible user theme; otherwise that tab's built-in fallback. Never
+    returns a name that cannot resolve.
+    """
+    eligible = eligible_theme_names(kind)
+    if preferred and preferred in eligible:
+        return str(preferred)
+    return eligible[0] if eligible else ""
+
+
+def resolve_theme(name: str, fallback: Optional[str] = None, *,
+                  kind: Optional[str] = None) -> tuple[str, dict]:
     """Resolve a theme name to (name, deepcopy of the resolved v2 theme).
 
     Unknown/empty names fall back to `fallback` (default: the shared
@@ -350,12 +377,19 @@ def resolve_theme(name: str, fallback: Optional[str] = None) -> tuple[str, dict]
     Slide/freeform callers share the same template; an unknown theme
     falls back to `template`.
 
+    ``kind`` (a tab kind) applies :func:`select_theme` first, so the live
+    display, the external displays and the preview all get the same
+    selection: the selected theme while eligible, another eligible one,
+    else the built-in fallback.
+
     The returned dict is migrated, validated, default-filled v2. It is a
     deepcopy: payload builders must never hand out (or mutate) the live cache
     reference.
     """
     _load_all()
     _check_for_changes()
+    if kind is not None:
+        name = select_theme(name, kind)
     theme = _cache.get(name) if name else None
     if theme is None:
         if fallback is None:

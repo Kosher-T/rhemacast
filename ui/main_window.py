@@ -847,10 +847,15 @@ class MainWindow(QMainWindow):
             self._theme_designer_tab.set_theme(theme_name)
 
     def _on_theme_saved(self, theme_name: str):
-        # Reload themes in the presentation tab's queue panel
+        # Reload both theme selectors: eligibility is derived from the edited
+        # containers, so one save can add or remove the theme from either
+        # list (Scripture and Decks serve different content types).
         pres_tab = self._tabs.get("SCRIPTURE")
         if pres_tab and hasattr(pres_tab, 'queue_panel'):
             pres_tab.queue_panel._themes_panel.reload()
+        slides_tab = self._tabs.get("SLIDES")
+        if slides_tab and hasattr(slides_tab, 'deck_panel'):
+            slides_tab.deck_panel._outputs_themes.reload()
 
     @staticmethod
     def _press_in_schedule(obj) -> bool:

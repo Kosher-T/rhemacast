@@ -480,13 +480,16 @@ class PresentationTab(QWidget):
         (Converting here would double-escape the spans into visible text.)
         """
         from core import content_types
-        from core.theme_loader import resolve_theme
+        from core.theme_loader import resolve_theme, SCRIPTURE, FREEFORM
         output_id = output_id or self._main_output_id()
         theme_name = self._themes_by_output.get(output_id, "template")
         # Per-kind fallback: slide content never falls back app-wide to the
-        # scripture theme.
+        # scripture theme. `kind` applies the one selection (selected while
+        # eligible, another eligible theme, else the built-in fallback).
         fallback = "template"
-        theme_name, theme_data = resolve_theme(theme_name, fallback=fallback)
+        theme_name, theme_data = resolve_theme(
+            theme_name, fallback=fallback,
+            kind=FREEFORM if content == "slide" else SCRIPTURE)
         is_slide = content == "slide"
         reference = f"{book} {chapter}:{verse}" if book else ref
         # The registry decides what each type may read: a slide writes Custom

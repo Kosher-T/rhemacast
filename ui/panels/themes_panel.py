@@ -339,11 +339,12 @@ class OutputColumn(QWidget):
             self._remove_btn.setEnabled(bool(enabled))
 
     def _load_themes(self):
-        from core.theme_loader import get_themes_by_kind
+        from core.theme_loader import get_themes_by_kind, select_theme
         from core.database import get_setting
 
         # Theme kind follows the owning tab: scripture themes here, the
         # freeform (song/slide) folder in deck columns — never mixed.
+        # Eligibility is the one check in core.theme_classify.
         themes = get_themes_by_kind(self._theme_kind)
         for index, (name, theme) in enumerate(themes.items()):
             card = ThemeCard(theme)
@@ -356,9 +357,19 @@ class OutputColumn(QWidget):
 
         saved = get_setting(f"{self._setting_prefix}_{self.output_id}_theme",
                             self._default_theme)
-        if saved in self._cards:
-            self._cards[saved].set_active(True)
-            self._current_theme = saved
+        # One selection for the panel and the display: the saved theme while
+        # eligible, another eligible one, else the built-in fallback.
+        self._current_theme = select_theme(saved, self._theme_kind)
+        if self._current_theme in self._cards:
+            self._cards[self._current_theme].set_active(True)
+        elif not self._cards:
+            # Nothing can show anything for this tab. One subtle line, never
+            # an empty block (KOSHER DECIDES: wording and placement).
+            note = QLabel("Using built-in default")
+            note.setStyleSheet(
+                f"color: {TEXT_MUTED}; font-size: 11px; "
+                "background: transparent;")
+            self._grid.addWidget(note, 0, 0, 1, self.GRID_COLUMNS)
 
     def _on_theme_selected(self, name: str):
         if name == self._current_theme:

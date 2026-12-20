@@ -300,16 +300,18 @@ class SlidesTab(QWidget):
         theme, so one push resolves each output ONCE and shares it between the
         reference line (show_title) and the payload (theme_data).
         """
-        from core.theme_loader import resolve_theme
+        from core.theme_loader import resolve_theme, SCRIPTURE, FREEFORM
         output_id = output_id or self._main_output_id()
         if is_slide:
             # Slides fall back to the freeform "slides" theme, never the
             # scripture "default" (per-kind defaults, not app-wide).
+            # `kind` applies the one selection: selected while eligible,
+            # another eligible theme, else the built-in fallback.
             return resolve_theme(
                 self._themes_by_output.get(output_id, "template"),
-                fallback="template")
+                fallback="template", kind=FREEFORM)
         return resolve_theme(self._verse_themes_by_output.get(
-            output_id, "template"))
+            output_id, "template"), kind=SCRIPTURE)
 
     def _build_payload(self, text: str, ref: str, version: str = "",
                        output_id: str | None = None, slide_format: dict | None = None,
