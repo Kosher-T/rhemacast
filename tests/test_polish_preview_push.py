@@ -88,7 +88,7 @@ def _preview_double(qapp, tab, index):
 def test_a_preview_double_click_pushes_that_slide_to_live(tab, qapp):
     _preview_double(qapp, tab, 2)
     assert tab._current_display["slide_index"] == 2
-    assert tab._display.live_payload["text"] == "l3"
+    assert tab._display.live_payload["slots"]["custom"] == "l3"
     assert tab.live_grid.selected_index == 2
 
 
@@ -102,7 +102,7 @@ def test_a_stale_live_strip_is_refreshed_by_the_push(tab, qapp):
     assert "l3" in tab.live_grid._card_at(2)._body.text()
     _preview_double(qapp, tab, 2)
     assert "CHANGED" in tab.live_grid._card_at(2)._body.text()
-    assert tab._display.live_payload["text"] == "CHANGED"
+    assert tab._display.live_payload["slots"]["custom"] == "CHANGED"
 
 
 def test_every_active_output_gets_its_own_payload(tab, qapp):

@@ -470,18 +470,27 @@ def log_display_event(session_id: str, action: str, kind: str, ref: str,
 
 
 def log_live_payload(payload: dict, kind: str | None = None,
-                     ref: str | None = None) -> None:
-    """Document a broadcast live payload (display or clear). Never raises."""
+                     ref: str | None = None,
+                     text: str | None = None) -> None:
+    """Document a broadcast live payload (display or clear). Never raises.
+
+    ``text`` overrides the payload body: a Decks payload carries its body in
+    the Custom slot, not in a verse text field.
+    """
     if not isinstance(payload, dict):
         return
     action = payload.get("action", "display")
     if action not in ("display", "clear"):
         return
+    if text is None:
+        slots = payload.get("slots")
+        text = payload.get("text") or (
+            slots.get("custom") if isinstance(slots, dict) else "") or ""
     log_display_event(
         current_operator_session(), action,
         kind or payload.get("content") or "verse",
         ref or payload.get("reference") or payload.get("ref") or "",
-        payload.get("text") or "",
+        text,
         payload.get("translation") or "",
         payload.get("theme") or "",
         payload.get("deck_id"),

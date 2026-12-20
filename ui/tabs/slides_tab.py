@@ -315,7 +315,9 @@ class SlidesTab(QWidget):
                        output_id: str | None = None, slide_format: dict | None = None,
                        is_slide: bool = True, deck_id: int | None = None,
                        book: str = "", chapter: str = "",
-                       verse: str = "", resolved: tuple | None = None) -> dict:
+                       verse: str = "", resolved: tuple | None = None,
+                       deck_title: str | None = None) -> dict:
+        from core import content_types
         output_id = output_id or self._main_output_id()
         if resolved is None:
             resolved = self._resolved_output_theme(output_id, is_slide)
@@ -328,26 +330,37 @@ class SlidesTab(QWidget):
             reference = f"{book} {chapter}:{verse}"
         else:
             reference = ref
-        payload = {
-            "action": "display",
+        # What this payload carries. The registry decides what each container
+        # type may read: a Decks payload writes Custom and Deck title only,
+        # a Scripture payload writes verse, reference and translation only.
+        parts = {
             "text": text,
-            "ref": ref,
             "reference": reference,
             "translation": get_display_name(version) if version else "",
-            # Verses displayed here keep their scripture parts: the inline
-            # verse number and the full reference are rendered from these,
-            # so blanking them left OBS with bare text + translation.
-            "book": book or "",
-            "chapter": str(chapter or ""),
-            "verse": str(verse or ""),
+            "slots": {"custom": text} if is_slide else {},
+            "deck_title": deck_title or "",
+        }
+        payload = {
+            "action": "display",
+            "ref": ref,
             "content": "slide" if is_slide else "verse",
-            # Named operator text slots: custom containers read these. The
-            # default slot is the body line, the second the heading line.
-            "slots": {"custom": text, "custom_2": reference},
             "kind": "freeform" if is_slide else "scripture",
             "theme": theme_name,
             "theme_data": theme_data,
+            "content_types": content_types.renderer_registry(),
+            **content_types.content_fields(
+                content_types.DECKS if is_slide else content_types.SCRIPTURE,
+                parts),
         }
+        if not is_slide:
+            # Verses displayed here keep their scripture parts: the inline
+            # verse number and the full reference are rendered from these,
+            # so blanking them left OBS with bare text + translation.
+            payload.update({
+                "book": book or "",
+                "chapter": str(chapter or ""),
+                "verse": str(verse or ""),
+            })
         if slide_format is not None:
             payload["slide_format"] = slide_format
         if deck_id is not None:
@@ -357,11 +370,12 @@ class SlidesTab(QWidget):
     def _payload_for_display(self, data: dict, output_id: str | None = None) -> dict:
         output_id = output_id or self._main_output_id()
         if data.get("item_type") == "slide":
-            return self._build_payload(data.get("text", ""),
-                                       self._slide_display_ref(data, output_id),
+            title_line = self._slide_display_ref(data, output_id)
+            return self._build_payload(data.get("text", ""), title_line,
                                        "", output_id,
                                        slide_format=data.get("slide_format"),
-                                       deck_id=data.get("deck_id"))
+                                       deck_id=data.get("deck_id"),
+                                       deck_title=title_line)
         # Verse display dicts carry a prebuilt ref — or book/chapter parts
         # (SCRIPTURE-tab shape); never emit a blank ref when parts exist.
         ref = data.get("ref", "")
@@ -477,11 +491,12 @@ class SlidesTab(QWidget):
                     if output_id not in themed_outputs:
                         resolved = self._resolved_output_theme(output_id,
                                                                is_slide)
-                        ref = (self._slide_display_ref(
-                                   data, output_id, resolved=resolved)
-                               if is_slide else payload.get("ref", ""))
+                        text, deck_title = self._rebuild_parts(
+                            payload, data, output_id, resolved)
+                        ref = (deck_title if is_slide
+                               else payload.get("ref", ""))
                         themed_outputs[output_id] = self._build_payload(
-                            payload.get("text", ""), ref,
+                            text, ref,
                             payload.get("translation", ""), output_id=output_id,
                             slide_format=(data.get("slide_format") if is_slide else None),
                             is_slide=is_slide,
@@ -489,7 +504,7 @@ class SlidesTab(QWidget):
                             book=payload.get("book", ""),
                             chapter=payload.get("chapter", ""),
                             verse=payload.get("verse", ""),
-                            resolved=resolved,
+                            resolved=resolved, deck_title=deck_title,
                         )
             else:
                 themed_outputs = {}
@@ -499,11 +514,12 @@ class SlidesTab(QWidget):
                     # Theme namespace follows content type, not the tab.
                     # PERF: one resolve per output, shared by ref and payload.
                     resolved = self._resolved_output_theme(output_id, is_slide)
-                    ref = (self._slide_display_ref(
-                               data, output_id, resolved=resolved)
-                           if is_slide else payload.get("ref", ""))
+                    text, deck_title = self._rebuild_parts(
+                        payload, data, output_id, resolved)
+                    ref = (deck_title if is_slide
+                           else payload.get("ref", ""))
                     themed_outputs[output_id] = self._build_payload(
-                        payload.get("text", ""), ref,
+                        text, ref,
                         payload.get("translation", ""), output_id=output_id,
                         slide_format=(data.get("slide_format") if is_slide else None),
                         is_slide=is_slide,
@@ -513,7 +529,7 @@ class SlidesTab(QWidget):
                         book=payload.get("book", ""),
                         chapter=payload.get("chapter", ""),
                         verse=payload.get("verse", ""),
-                        resolved=resolved,
+                        resolved=resolved, deck_title=deck_title,
                     )
                 # Even a muted/behind-cloak push advances the model, so its
                 # per-output themes become the next restore's authority.
@@ -565,6 +581,19 @@ class SlidesTab(QWidget):
         if data.get("ref"):
             return data["ref"]
         return self._slide_ref(data.get("deck_title", ""), data.get("section"))
+
+    def _rebuild_parts(self, payload: dict, data: dict | None,
+                       output_id: str, resolved: tuple) -> tuple[str, str]:
+        """(body, title line) for re-theming a payload that is already live.
+
+        A slide's payload no longer carries verse fields, so its body comes
+        from the display dict (or its Custom slot) and its title line from the
+        slide identity; a verse keeps its stored fields.
+        """
+        if data is not None and data.get("item_type") == "slide":
+            return (data.get("text", ""),
+                    self._slide_display_ref(data, output_id, resolved=resolved))
+        return payload.get("text", ""), payload.get("deck_title", "")
 
     @staticmethod
     def _same_deck(a: dict | None, b: dict | None) -> bool:
@@ -638,10 +667,11 @@ class SlidesTab(QWidget):
             "slide_index": index,
         }
         resolved = self._resolved_output_theme(self._main_output_id(), True)
+        title_line = self._slide_display_ref(data, resolved=resolved)
         payload = self._build_payload(
-            data["text"], self._slide_display_ref(data, resolved=resolved), "",
+            data["text"], title_line, "",
             slide_format=data["slide_format"], deck_id=data.get("deck_id"),
-            resolved=resolved)
+            resolved=resolved, deck_title=title_line)
         if live:
             # A fresh live send (click, schedule, recall…) cancels any
             # in-progress Ctrl-navigation; nav steps re-arm after calling.

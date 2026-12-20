@@ -470,7 +470,8 @@ class PresentationTab(QWidget):
     def _build_payload(self, text: str, ref: str, version: str, book: str = "",
                        chapter: str = "", verse: str = "", output_id: str | None = None,
                        slide_format: dict | None = None,
-                       content: str = "verse", deck_id: int | None = None) -> dict:
+                       content: str = "verse", deck_id: int | None = None,
+                       deck_title: str | None = None) -> dict:
         """Build a display payload matching the WS broadcast format.
 
         Slide text may carry inline color markup ([words: (#rrggbb)]). It is
@@ -478,6 +479,7 @@ class PresentationTab(QWidget):
         wire, and display.js converts markers to <span> at render time.
         (Converting here would double-escape the spans into visible text.)
         """
+        from core import content_types
         from core.theme_loader import resolve_theme
         output_id = output_id or self._main_output_id()
         theme_name = self._themes_by_output.get(output_id, "template")
@@ -485,20 +487,22 @@ class PresentationTab(QWidget):
         # scripture theme.
         fallback = "template"
         theme_name, theme_data = resolve_theme(theme_name, fallback=fallback)
+        is_slide = content == "slide"
+        reference = f"{book} {chapter}:{verse}" if book else ref
+        # The registry decides what each type may read: a slide writes Custom
+        # and Deck title, a verse writes verse, reference and translation.
+        parts = {
+            "text": text,
+            "reference": reference,
+            "translation": get_display_name(version) if version else "",
+            "slots": {"custom": text} if is_slide else {},
+            "deck_title": ((ref if deck_title is None else deck_title)
+                           if is_slide else ""),
+        }
         payload = {
             "action": "display",
-            "text": text,
             "ref": ref,
-            "reference": f"{book} {chapter}:{verse}" if book else ref,
-            "translation": get_display_name(version) if version else "",
-            "book": book,
-            "chapter": str(chapter),
-            "verse": str(verse),
             "content": content,
-            # Named operator text slots: custom containers read these. The
-            # default slot is the body line, the second the heading line.
-            "slots": {"custom": text,
-                      "custom_2": (f"{book} {chapter}:{verse}" if book else ref)},
             # Display kind for motion pairing (scripture->scripture plays
             # transitions; everything else plays OUT then IN). Unknown
             # content is "other".
@@ -506,7 +510,14 @@ class PresentationTab(QWidget):
                      else "freeform" if content == "slide" else "other"),
             "theme": theme_name,
             "theme_data": theme_data,
+            "content_types": content_types.renderer_registry(),
+            **content_types.content_fields(
+                content_types.DECKS if is_slide else content_types.SCRIPTURE,
+                parts),
         }
+        if not is_slide:
+            payload.update({"book": book, "chapter": str(chapter),
+                            "verse": str(verse)})
         if slide_format is not None:
             payload["slide_format"] = slide_format
         if deck_id is not None:
@@ -517,12 +528,14 @@ class PresentationTab(QWidget):
         """Build a display payload from a stored display dict (verse or slide)."""
         output_id = output_id or self._main_output_id()
         if data.get("item_type") == "slide":
+            ref = data.get("ref", "")
             return self._build_payload(
-                data.get("text", ""), data.get("ref", ""), "",
+                data.get("text", ""), ref, "",
                 output_id=output_id,
                 slide_format=data.get("slide_format"),
                 content="slide",
                 deck_id=data.get("deck_id"),
+                deck_title=ref,
             )
         book = data.get("book", "")
         chapter = data.get("chapter", "")
@@ -579,7 +592,8 @@ class PresentationTab(QWidget):
             # Double-click push removes the cloak (one of its two exits).
             self._set_cloak(False)
         payload = self._build_payload(text, ref, "", slide_format=slide_format,
-                                        content="slide", deck_id=deck_id)
+                                        content="slide", deck_id=deck_id,
+                                        deck_title=ref)
         # Publish to shared state (renders in every tab's live view)
         self._display.publish_live(payload, self._current_display,
                                    self._display.live_sched_uid,
@@ -1735,6 +1749,19 @@ class PresentationTab(QWidget):
         else:
             self.stt_panel.btn_pause_rec.setText("PAUSE")
 
+    @staticmethod
+    def _rebuild_parts(payload: dict) -> tuple[str, str]:
+        """(body, title line) for re-theming a payload already on screen.
+
+        A slide carries its body in the Custom slot and its title line in
+        ``deck_title``; a verse keeps ``text``. Never read one type's field
+        for another.
+        """
+        if payload.get("content") == "slide":
+            slots = payload.get("slots") or {}
+            return slots.get("custom", ""), payload.get("deck_title", "")
+        return payload.get("text", ""), ""
+
     def _broadcast_to_ws(self, payload: dict, data: dict | None = None,
                            preserve_theme: bool = False,
                            scope_all: bool = False):
@@ -1760,9 +1787,10 @@ class PresentationTab(QWidget):
                     themed_outputs = self._display.matching_live_output_payloads()
                     for output_id in self._themes_by_output:
                         if output_id not in themed_outputs:
+                            text, deck_title = self._rebuild_parts(payload)
                             themed_outputs[output_id] = self._build_payload(
-                                payload.get("text", ""),
-                                payload.get("ref", ""),
+                                text,
+                                deck_title or payload.get("ref", ""),
                                 payload.get("translation", ""),
                                 payload.get("book", ""),
                                 payload.get("chapter", ""),
@@ -1771,12 +1799,14 @@ class PresentationTab(QWidget):
                                 slide_format=payload.get("slide_format"),
                                 content=payload.get("content", "verse"),
                                 deck_id=payload.get("deck_id"),
+                                deck_title=deck_title,
                             )
                 else:
+                    text, deck_title = self._rebuild_parts(payload)
                     themed_outputs = {
                         output_id: self._build_payload(
-                            payload.get("text", ""),
-                            payload.get("ref", ""),
+                            text,
+                            deck_title or payload.get("ref", ""),
                             payload.get("translation", ""),
                             payload.get("book", ""),
                             payload.get("chapter", ""),
@@ -1787,6 +1817,7 @@ class PresentationTab(QWidget):
                             # identity — a slide rebroadcast stays a slide.
                             content=payload.get("content", "verse"),
                             deck_id=payload.get("deck_id"),
+                            deck_title=deck_title,
                         )
                         for output_id in self._themes_by_output
                     }

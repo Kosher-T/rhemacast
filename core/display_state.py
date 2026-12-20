@@ -167,9 +167,13 @@ class DisplayState(QObject):
         if not isinstance(data, dict):
             return False
         if data.get("item_type") == "slide":
+            # A slide carries its body in the Custom slot: it has no verse
+            # text field to compare.
+            slots = payload.get("slots")
+            body = slots.get("custom") if isinstance(slots, dict) else None
             return (
                 payload.get("content") == "slide"
-                and payload.get("text") == data.get("text")
+                and body == data.get("text")
                 and payload.get("deck_id") == data.get("deck_id")
             )
         return (

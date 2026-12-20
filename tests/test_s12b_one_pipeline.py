@@ -107,9 +107,12 @@ tag.textContent=JSON.stringify(%s);document.body.appendChild(tag);})()""" % obj
 
 def display(theme, kind, text, *, reference="John 3:16", translation="NKJV",
             slots=None, silent=True):
+    from core import content_types
     payload = {"action": "display", "kind": kind, "text": text,
                "reference": reference, "translation": translation,
-               "slots": slots or {"custom": text}, "theme_data": theme}
+               "slots": slots or {"custom": text},
+               "content_types": content_types.renderer_registry(),
+               "theme_data": theme}
     return "handlePayload(" + json.dumps(payload) + ", " + json.dumps(silent) + ");"
 
 

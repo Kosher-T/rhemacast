@@ -119,7 +119,7 @@ def test_preview_double_click_pushes_but_keeps_the_cloak(tab, qapp):
     _preview(tab, qapp, 1)
     assert tab._cloak is True
     assert tab._current_display["slide_index"] == 1
-    assert tab._display.live_payload["text"] == "l2"
+    assert tab._display.live_payload["slots"]["custom"] == "l2"
     assert tab._display.motion.covered_name == "shown"
     assert tab._obs_gated({"action": "display"}) is True
 
@@ -208,7 +208,7 @@ def test_the_slide_1_to_5_sequence_decloaks_on_5(tab, qapp):
     tab._display.revealed.connect(revealed.append)
     _click(qapp, tab.live_preview.btn_clear)
     assert tab._cloak is False
-    assert revealed and revealed[-1]["text"] == "l5", revealed
+    assert revealed and revealed[-1]["slots"]["custom"] == "l5", revealed
     assert tab._current_display["slide_index"] == 4
 
 

@@ -110,6 +110,9 @@ class Ride:
         self.view.display_verse({
             "action": "display", "kind": "scripture", "text": text,
             "reference": "John 11:35", "translation": "",
+            # A custom container shows the body through its slot, never
+            # through the verse text field.
+            "slots": {"custom": text, "custom_2": "John 11:35"},
             "theme_data": resolved})
         if wait:
             pump(400)
