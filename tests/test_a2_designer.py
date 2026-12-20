@@ -95,9 +95,9 @@ def test_a_deck_title_container_shows_its_registry_sample(qapp):
     parts = {"text": "Jesus wept.", "reference": "JOHN 11:35",
              "translation": "KJV",
              "slots": {"custom": "Custom sample", "custom_2": "Second"},
-             "deck_title": "Sunday Morning \u00b7 Verse 1"}
+             "deck_title": "Sunday Morning"}
     fields = content_types.sample_fields(parts)
-    assert fields["deck_title"] == "Sunday Morning \u00b7 Verse 1"
+    assert fields["deck_title"] == "Sunday Morning"
     assert fields["slots"] == {"custom": "Custom sample", "custom_2": "Second"}
     for spec in content_types.all_types():
         if not spec.box_only:
@@ -106,5 +106,5 @@ def test_a_deck_title_container_shows_its_registry_sample(qapp):
         "action": "display", "kind": "scripture",
         **fields, "content_types": content_types.renderer_registry(),
     }])["display/display.js"][0]
-    assert out["deck_title"]["text"] == "Sunday Morning \u00b7 Verse 1"
+    assert out["deck_title"]["text"] == "Sunday Morning"
     assert out["custom"]["text"] == "Custom sample"

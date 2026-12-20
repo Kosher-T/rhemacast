@@ -377,7 +377,8 @@ class SlidesTab(QWidget):
                                        "", output_id,
                                        slide_format=data.get("slide_format"),
                                        deck_id=data.get("deck_id"),
-                                       deck_title=title_line)
+                                       deck_title=self._deck_title_for(
+                                           data, output_id))
         # Verse display dicts carry a prebuilt ref — or book/chapter parts
         # (SCRIPTURE-tab shape); never emit a blank ref when parts exist.
         ref = data.get("ref", "")
@@ -564,6 +565,21 @@ class SlidesTab(QWidget):
         title = title or "(untitled)"
         return f"{title} · {section}" if section else title
 
+    def _deck_title_for(self, data: dict, output_id: str | None = None,
+                        resolved: tuple | None = None) -> str:
+        """The bare deck title for the Deck title content type.
+
+        ``data["ref"]`` is "Title · Section": identity for logs and the queue.
+        The display's Deck title container shows the deck's title only, and
+        the theme's show_title switch still blanks it.
+        """
+        if not self._slide_display_ref(data, output_id, resolved=resolved):
+            return ""
+        title = data.get("deck_title")
+        if title:
+            return str(title)
+        return str(data.get("ref") or "").split(" · ")[0]
+
     def _slide_display_ref(self, data: dict, output_id: str | None = None,
                            resolved: tuple | None = None) -> str:
         """Reference line for a slide payload, honoring the theme's show_title.
@@ -594,7 +610,7 @@ class SlidesTab(QWidget):
         """
         if data is not None and data.get("item_type") == "slide":
             return (data.get("text", ""),
-                    self._slide_display_ref(data, output_id, resolved=resolved))
+                    self._deck_title_for(data, output_id, resolved=resolved))
         return payload.get("text", ""), payload.get("deck_title", "")
 
     @staticmethod
@@ -673,7 +689,8 @@ class SlidesTab(QWidget):
         payload = self._build_payload(
             data["text"], title_line, "",
             slide_format=data["slide_format"], deck_id=data.get("deck_id"),
-            resolved=resolved, deck_title=title_line)
+            resolved=resolved,
+            deck_title=self._deck_title_for(data, resolved=resolved))
         if live:
             # A fresh live send (click, schedule, recall…) cancels any
             # in-progress Ctrl-navigation; nav steps re-arm after calling.

@@ -140,3 +140,19 @@ def test_a_push_while_out_sets_in(tab, qapp):
     assert tab._display.motion.is_out
     _preview_double(qapp, tab, 1)
     assert tab._display.motion.state.value == "shown"
+
+
+def test_a_sectioned_slide_pushes_the_bare_deck_title(tab, qapp):
+    """Deck title content is the title, not the "Title · Section" identity.
+
+    The ref keeps the section (logs and the queue); the display's Deck title
+    container shows the deck's title only.
+    """
+    from core.slide_service import create_deck, get_deck
+    create_deck("# Sunday Morning\n\n* Verse 1\n\n\nl1\n\n\nl2")
+    deck = get_deck(2)
+    tab.preview_grid.set_deck(deck, select_index=0)
+    qapp.processEvents()
+    _preview_double(qapp, tab, 0)
+    assert tab._display.live_payload["deck_title"] == "Sunday Morning"
+    assert tab._current_display["ref"] == "Sunday Morning \u00b7 Verse 1"

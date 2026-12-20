@@ -110,7 +110,7 @@ _BUILTIN: tuple[ContentType, ...] = (
                 sample="Sunday morning, we gather in Your presence.",
                 slot=True),
     ContentType("deck_title", "Deck title", (DECKS,), "deck_title",
-                sample="Sunday Morning \u00b7 Verse 1"),
+                sample="Sunday Morning"),
     ContentType(NONE, "None", (), None, sample=""),
 )
 

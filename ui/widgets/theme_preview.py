@@ -160,10 +160,7 @@ class ThemePreview(QWidget):
             "text": verse["text"],
             "reference": verse["reference"],
             "translation": verse["translation"],
-            "slots": {
-                "custom": verse["text"],
-                "custom_2": verse.get("title") or verse["reference"],
-            },
+            "slots": {"custom": verse["text"]},
             "deck_title": (verse.get("title")
                            or content_types.get("deck_title").sample),
         }

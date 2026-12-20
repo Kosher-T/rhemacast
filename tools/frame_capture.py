@@ -112,7 +112,7 @@ class Ride:
             "reference": "John 11:35", "translation": "",
             # A custom container shows the body through its slot, never
             # through the verse text field.
-            "slots": {"custom": text, "custom_2": "John 11:35"},
+            "slots": {"custom": text},
             "theme_data": resolved})
         if wait:
             pump(400)

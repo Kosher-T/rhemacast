@@ -538,7 +538,8 @@ class PresentationTab(QWidget):
                 slide_format=data.get("slide_format"),
                 content="slide",
                 deck_id=data.get("deck_id"),
-                deck_title=ref,
+                deck_title=(data.get("deck_title")
+                            or ref.split(" · ")[0]),
             )
         book = data.get("book", "")
         chapter = data.get("chapter", "")
@@ -596,7 +597,7 @@ class PresentationTab(QWidget):
             self._set_cloak(False)
         payload = self._build_payload(text, ref, "", slide_format=slide_format,
                                         content="slide", deck_id=deck_id,
-                                        deck_title=ref)
+                                        deck_title=title)
         # Publish to shared state (renders in every tab's live view)
         self._display.publish_live(payload, self._current_display,
                                    self._display.live_sched_uid,

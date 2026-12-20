@@ -46,10 +46,10 @@ def _content_keys(payload):
 
 def test_a_decks_slide_payload_supplies_only_custom_and_deck_title():
     payload = _slides_tab()._build_payload(
-        "Deck body", "Sunday Morning \u00b7 Verse 1", "",
-        is_slide=True, deck_title="Sunday Morning \u00b7 Verse 1")
+        "Deck body", "Sunday Morning", "",
+        is_slide=True, deck_title="Sunday Morning")
     assert payload["slots"] == {"custom": "Deck body"}
-    assert payload["deck_title"] == "Sunday Morning \u00b7 Verse 1"
+    assert payload["deck_title"] == "Sunday Morning"
     assert _content_keys(payload) == {"slots", "deck_title"}, payload
 
 
@@ -64,11 +64,11 @@ def test_a_scripture_payload_supplies_only_verse_reference_translation():
 
 def test_the_scripture_tab_routes_slide_and_verse_payloads_the_same_way():
     tab = _presentation_tab()
-    slide = tab._build_payload("Deck body", "Sunday Morning \u00b7 Verse 1",
+    slide = tab._build_payload("Deck body", "Sunday Morning",
                                "", content="slide")
     verse = tab._build_payload("Jesus wept.", "JOHN 11:35", "KJV")
     assert slide["slots"] == {"custom": "Deck body"}
-    assert slide["deck_title"] == "Sunday Morning \u00b7 Verse 1"
+    assert slide["deck_title"] == "Sunday Morning"
     assert "text" not in slide and "reference" not in slide
     assert "slots" not in verse and "deck_title" not in verse
     assert verse["text"] == "Jesus wept."
@@ -102,7 +102,7 @@ def _theme():
 
 DECK = {"action": "display", "kind": "freeform", "content": "slide",
         "slots": {"custom": "Deck body"},
-        "deck_title": "Sunday Morning \u00b7 Verse 1"}
+        "deck_title": "Sunday Morning"}
 SCRIPTURE = {"action": "display", "kind": "scripture", "content": "verse",
              "text": "Jesus wept.", "reference": "JOHN 11:35",
              "translation": "KJV"}
@@ -144,7 +144,7 @@ def test_only_the_types_the_payload_feeds_show_text(renderer):
     out = _render_sequence([DECK, SCRIPTURE])[renderer]
     deck, scripture = out
     assert deck["custom"]["text"] == "Deck body"
-    assert deck["deck_title"]["text"] == "Sunday Morning \u00b7 Verse 1"
+    assert deck["deck_title"]["text"] == "Sunday Morning"
     for blank in ("verse", "reference", "translation"):
         assert not deck[blank]["shown"], (blank, deck[blank])
         assert deck[blank]["text"] == "", (blank, deck[blank])
@@ -176,7 +176,7 @@ def test_an_empty_deck_title_or_slide_only_blanks_its_own_container(renderer):
     assert not no_title["deck_title"]["shown"]
     assert no_title["custom"]["text"] == "Deck body"
     assert not no_body["custom"]["shown"]
-    assert no_body["deck_title"]["text"] == "Sunday Morning \u00b7 Verse 1"
+    assert no_body["deck_title"]["text"] == "Sunday Morning"
 
 
 # ─── real Chrome: the DOM really loses the old payload's text ──────────────
@@ -237,7 +237,7 @@ window.__run = function () {
     # And back: the deck payload refills both and clears the verse.
     again = result["afterAgain"]
     assert again["custom"]["text"] == "Deck body"
-    assert again["deck_title"]["text"] == "Sunday Morning \u00b7 Verse 1"
+    assert again["deck_title"]["text"] == "Sunday Morning"
     assert again["verse"]["text"] == ""
     assert again["verse"]["kids"] == 0
 
@@ -246,15 +246,15 @@ window.__run = function () {
 def test_the_real_producer_payload_routes_in_the_real_renderer(renderer):
     """End to end: the tab builds the payload, the renderer routes it."""
     tab = _slides_tab()
-    deck = tab._build_payload("Deck body", "Sunday Morning \u00b7 Verse 1",
+    deck = tab._build_payload("Deck body", "Sunday Morning",
                               "", is_slide=True,
-                              deck_title="Sunday Morning \u00b7 Verse 1")
+                              deck_title="Sunday Morning")
     verse = tab._build_payload("Jesus wept.", "JOHN 11:35", "",
                                is_slide=False)
     out = _render_sequence([deck, verse])[renderer]
     deck, verse = out
     assert deck["custom"]["text"] == "Deck body"
-    assert deck["deck_title"]["text"] == "Sunday Morning \u00b7 Verse 1"
+    assert deck["deck_title"]["text"] == "Sunday Morning"
     assert deck["verse"]["text"] == "" and not deck["verse"]["shown"]
     assert deck["reference"]["text"] == ""
     assert verse["verse"]["text"] == "Jesus wept."

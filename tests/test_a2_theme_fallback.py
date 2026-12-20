@@ -194,7 +194,7 @@ def test_a_new_type_joins_the_fallback_and_the_lists():
      {"text": "Jesus wept.", "reference": "JOHN 11:35", "translation": "KJV"}),
     (builtin_themes.DECKS_ID, content_types.DECKS,
      {"slots": {"custom": "Deck body"},
-      "deck_title": "Sunday Morning \u00b7 Verse 1"}),
+      "deck_title": "Sunday Morning"}),
 ])
 def test_the_fallback_renders_every_content_of_its_payload(
         theme_id, source, fields):
