@@ -157,3 +157,21 @@ written as chosen and the browser falls back if it is absent.
 With DM Sans bundled, the parity table is clean: container rects, line
 boxes, font sizes and text all agree across external, designer, preview and
 live at every measured shape.
+
+## 10. The final test set
+
+`tests/test_a4_autosize_types.py` (12 tests):
+
+- the three ITEM 1 reproductions, on both renderer copies;
+- a matrix generated from the registry: every registered type (including a
+  throwaway type registered by the test), font/container/both/neither, both
+  resize orders, height-first / width-first / keep-ratio, and short, long and
+  very long text. It asserts the final rect never exceeds the max, the
+  nominal W/H are never rewritten, the font never moves when font autosize
+  is off, the box never moves when container autosize is off, the font fits
+  when it can, and a still-unfitted box used all its room. The two renderer
+  copies produce identical rows;
+- a real QTest click on the Autosize switch of a translation container that
+  must change the next painted frame;
+- a guard that fails if any sizing function names a content type;
+- the font bundle and offline loading tests.
