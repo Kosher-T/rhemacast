@@ -75,6 +75,7 @@ MEASURE_JS = r"""
       rect: [r.x, r.y, r.width, r.height],
       text: value,
       lines: lines,
+      font: text ? parseFloat(getComputedStyle(text).fontSize) : null,
       shown: el.style.display !== "none",
     };
   });
@@ -115,6 +116,7 @@ def probe_theme() -> dict:
                         "body": {"valign": "center", "padding": 0}}},
             {"id": "reference", "label": "Reference", "type": "reference",
              "visible": True, "layer": 11, "width": 460, "height": 90,
+             "autosize": True, "max_width": 900, "max_height": 200,
              "position": {"mode": "edge", "anchor": "top",
                           "edge": {"anchor": "top", "target": "verse",
                                    "targetPoint": "bottom", "x": 0, "y": 24,
@@ -125,6 +127,7 @@ def probe_theme() -> dict:
             {"id": "translation", "label": "Translation",
              "type": "translation", "visible": True, "layer": 12,
              "width": 220, "height": 70,
+             "autosize": True, "max_width": 600, "max_height": 200,
              "position": {"mode": "edge", "anchor": "left",
                           "edge": {"anchor": "left", "target": "reference",
                                    "targetPoint": "right", "x": 20, "y": 0,
@@ -172,6 +175,7 @@ def _fractions(raw: dict, stage: dict) -> dict:
             "lines": [[round((q[0] - sx) / sw, 5), round((q[1] - sy) / sh, 5),
                        round(q[2] / sw, 5), round(q[3] / sh, 5)]
                       for q in item["lines"]],
+            "font": item.get("font"),
             "shown": item["shown"],
         }
     return out
@@ -311,7 +315,7 @@ def first_diff(table: dict) -> dict | None:
                         "values": [a is not None, b is not None]}
             if a is None:
                 continue
-            for field in ("rect", "lines", "text", "shown"):
+            for field in ("rect", "lines", "font", "text", "shown"):
                 va, vb = a[field], b[field]
                 if field == "rect":
                     for i, (x, y) in enumerate(zip(va, vb)):
@@ -332,6 +336,16 @@ def first_diff(table: dict) -> dict | None:
                                         "field": f"line[{li}][{i}]",
                                         "surfaces": [base_name, other_name],
                                         "values": [x, y]}
+                elif field == "font":
+                    if va is None or vb is None:
+                        if va != vb:
+                            return {"container": cid, "field": field,
+                                    "surfaces": [base_name, other_name],
+                                    "values": [va, vb]}
+                    elif abs(float(va) - float(vb)) > 1:
+                        return {"container": cid, "field": field,
+                                "surfaces": [base_name, other_name],
+                                "values": [va, vb]}
                 elif va != vb:
                     return {"container": cid, "field": field,
                             "surfaces": [base_name, other_name],

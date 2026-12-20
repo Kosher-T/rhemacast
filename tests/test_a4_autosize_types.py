@@ -108,7 +108,8 @@ def test_a_translation_container_grows_to_fit_its_text(renderer):
     theme = _theme(_container(
         "translation", "translation", autosize=True, max_width=400,
         grow_order="width-first",
-        blocks={"text": {"size": 40, "autosize": True, "min_size": 8},
+        blocks={"text": {"size": 40, "autosize": True, "min_size": 8,
+                         "autosize_order": "container-first"},
                 "body": {"valign": "center"}}))
     row = _render(renderer, theme)["translation"]
     assert row["width"] > 90, (renderer, row)
@@ -123,7 +124,7 @@ def test_a_single_word_autosizes_the_same_as_a_sentence(renderer):
         _container("verse", "verse", blocks={
             "text": {"size": 40, "autosize": True, "min_size": 8},
             "body": {"valign": "center"}}),
-        _container("translation", "translation", width=360, blocks={
+        _container("translation", "translation", blocks={
             "text": {"size": 40, "autosize": True, "min_size": 8},
             "body": {"valign": "center"}}),
     )

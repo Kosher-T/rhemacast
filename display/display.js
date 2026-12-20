@@ -1464,6 +1464,11 @@ function _makeContentEl(c, spec, content, refText) {
     const t = _authoredBlock(c, "text") || {};
     const deck = _currentSlideFormat || {};
     const el = document.createElement(spec.element || "p");
+    // INVARIANT: one starting point for every type. h1 and p carry different
+    // UA defaults (weight, size, line height); inheriting makes the tag a
+    // name only, so two types with the same authored settings measure and
+    // fit identically. Authored styles below still win.
+    el.style.font = "inherit";
     let textMode = t.text_transform;
     if (deck.case === "upper") textMode = "upper";
     else if (deck.case === "lower") textMode = "lower";
@@ -1691,6 +1696,35 @@ function _paintGroupFrame(rootId, members, scene, canvasW, depth) {
     return el;
 }
 
+
+// WHAT: horizontal text overflow of one element, in layout px.
+// WHY: a run with no break opportunity overflows sideways without growing
+//      the line box, so a height-only fit measure says it fits.
+// RULES: union of the text's Range rects, normalized by the stage scale;
+//        scrollWidth fallback; 0 when nothing can be measured.
+// INVARIANT: pure read, no style writes, and no content type is consulted.
+// PERF: one Range per measure, only while a fit is already running.
+// SEE: docs/A4_autosize.md; tests/test_a4_autosize_types.py.
+function _hOverflowPx(el) {
+    if (!el) return 0;
+    try {
+        if (document.createRange) {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            const boxes = range.getClientRects();
+            if (boxes && boxes.length) {
+                let min = Infinity, max = -Infinity;
+                for (let i = 0; i < boxes.length; i++) {
+                    min = Math.min(min, boxes[i].left);
+                    max = Math.max(max, boxes[i].right);
+                }
+                const scale = _ocScale(el) || 1;
+                return Math.max(0, (max - min) / scale - el.clientWidth);
+            }
+        }
+    } catch (e) {}
+    return Math.max(0, (el.scrollWidth || 0) - (el.clientWidth || 0));
+}
 
 // WHAT: the usable text height of a panel, excluding its vertical padding.
 // WHY: autosize measures text against the space inside the box, not the border.
@@ -2208,16 +2242,25 @@ function _fitPanelText(el, c) {
     if (!target || target <= 0) return;
     const ref = el.querySelector(".verse-ref");
     const gap = parseFloat(getComputedStyle(el).rowGap) || 0;
-    const measure = function () {
-        const margin = parseInt(getComputedStyle(h1).marginBottom) || 0;
-        return h1.offsetHeight + margin + (ref ? ref.offsetHeight : 0)
-            + (ref ? gap : 0);
-    };
     // S4a1: height growth is opt-in. S8: with Autosize on and no Max height,
     // the canvas is the bound, so a freshly created container grows without
     // the operator having to type a limit first.
     let maxH = _resolveLength(c && c.max_height, canvasH);
     if (maxH == null) maxH = canvasH;
+    const measure = function () {
+        const margin = parseInt(getComputedStyle(h1).marginBottom) || 0;
+        const need = h1.offsetHeight + margin + (ref ? ref.offsetHeight : 0)
+            + (ref ? gap : 0);
+        // INTENDED: horizontal overflow counts as not fitting at this width.
+        // A run with no break opportunity cannot wrap, so its line box never
+        // grows and a height-only need would say it fits while it is cut off.
+        // The font search then shrinks it and the grow search widens the box,
+        // exactly as for wrapped text. No content type is consulted.
+        // SEE: docs/A4_autosize.md; tests/test_a4_autosize_types.py.
+        const overflow = _hOverflowPx(h1);
+        return overflow > 1 ? Math.max(need, Math.max(target, maxH) + 1)
+                            : need;
+    };
     if (t.max_lines == null && _containerAutosizeOn(c)) {
         _fitPanelTextGrow(el, c, t, h1, measure, canvasW, canvasH,
                           t.autosize === false ? maxPx : minPx,
