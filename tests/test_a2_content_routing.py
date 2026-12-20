@@ -240,3 +240,24 @@ window.__run = function () {
     assert again["deck_title"]["text"] == "Sunday Morning \u00b7 Verse 1"
     assert again["verse"]["text"] == ""
     assert again["verse"]["kids"] == 0
+
+
+@pytest.mark.parametrize("renderer", RENDERERS)
+def test_the_real_producer_payload_routes_in_the_real_renderer(renderer):
+    """End to end: the tab builds the payload, the renderer routes it."""
+    tab = _slides_tab()
+    deck = tab._build_payload("Deck body", "Sunday Morning \u00b7 Verse 1",
+                              "", is_slide=True,
+                              deck_title="Sunday Morning \u00b7 Verse 1")
+    verse = tab._build_payload("Jesus wept.", "JOHN 11:35", "",
+                               is_slide=False)
+    out = _render_sequence([deck, verse])[renderer]
+    deck, verse = out
+    assert deck["custom"]["text"] == "Deck body"
+    assert deck["deck_title"]["text"] == "Sunday Morning \u00b7 Verse 1"
+    assert deck["verse"]["text"] == "" and not deck["verse"]["shown"]
+    assert deck["reference"]["text"] == ""
+    assert verse["verse"]["text"] == "Jesus wept."
+    assert verse["reference"]["text"] == "JOHN 11:35"
+    assert verse["custom"]["text"] == "" and not verse["custom"]["shown"]
+    assert verse["deck_title"]["text"] == ""
