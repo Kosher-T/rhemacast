@@ -32,6 +32,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from core import content_types
 from core import theme_schema as schema
 from core.constants import DESIGNER_STAGE_MIN_SCALE
 from ui import tokens
@@ -606,9 +607,11 @@ class StageSurface(QWidget):
             painter.drawRect(rect.adjusted(0.5, 0.5, -0.5, -0.5))
 
     def _is_empty(self, box_id: str) -> bool:
+        """True for a box-only type (none): a painted pad, not missing content."""
         for container in self._containers:
             if str(container.get("id", "")) == box_id:
-                return str(container.get("type") or "none") == "none"
+                return content_types.get_or_none(
+                    container.get("type")).box_only
         return False
 
     def _paint_ropes(self, painter: QPainter) -> None:

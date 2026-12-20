@@ -8,6 +8,7 @@ QFrame (black bg, border) → DisplayView, wrapped in AspectRatioWidget (16:9).
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QFrame
 from PyQt6.QtCore import Qt, pyqtSignal
 
+from core import content_types
 from ui.widgets.display_view import DisplayView
 from ui.widgets.aspect_ratio import AspectRatioWidget
 from ui.styles import TEXT_MUTED
@@ -152,22 +153,29 @@ class ThemePreview(QWidget):
         # Designer samples are scripture verses unless the theme is
         # freeform: the pairing rule uses this label, not the theme name.
         kind = "scripture"   # payload motion kind; renderer needs no theme kind
-        return {
-            "action": "display",
-            "kind": kind,
+        # One sample for every registered type, from the registry: a container
+        # set to Deck title or Custom has something sensible to show while
+        # the operator designs, and a type added later is covered here too.
+        parts = {
             "text": verse["text"],
             "reference": verse["reference"],
             "translation": verse["translation"],
-            "title": verse.get("title", ""),
-            "book": verse.get("book", ""),
-            "chapter": verse.get("chapter", ""),
-            "verse": verse.get("verse", ""),
-            # Sample content for every container type: the verse and its
-            # citation are above; custom containers read these named slots.
             "slots": {
                 "custom": verse["text"],
                 "custom_2": verse.get("title") or verse["reference"],
             },
+            "deck_title": (verse.get("title")
+                           or content_types.get("deck_title").sample),
+        }
+        return {
+            "action": "display",
+            "kind": kind,
+            "title": verse.get("title", ""),
+            "book": verse.get("book", ""),
+            "chapter": verse.get("chapter", ""),
+            "verse": verse.get("verse", ""),
+            "content_types": content_types.renderer_registry(),
+            **content_types.sample_fields(parts),
             "theme_data": resolved,
         }
 

@@ -88,9 +88,11 @@ class Tab:
     def show(self, text, reference="John 11:35"):
         resolved = self.tab._preview._resolved_theme(
             self.tab._document.snapshot())
+        from core import content_types
         self.view.display_verse({
             "action": "display", "kind": "scripture", "text": text,
             "reference": reference, "translation": "",
+            "content_types": content_types.renderer_registry(),
             "theme_data": resolved})
         pump(350)
 

@@ -157,8 +157,10 @@ def test_no_stored_kind_anywhere_in_bundled_themes():
 
 
 def test_payload_enum_is_one_source():
+    from core import content_types
     from core.theme_schema import CONTENT_TYPES
 
-    assert set(CONTENT_TYPES) == {"verse", "reference", "translation",
-                                  "custom", "none"}
-    assert len(CONTENT_TYPES) == 5
+    assert CONTENT_TYPES == content_types.ids()
+    for existing in ("verse", "reference", "translation", "custom", "none"):
+        assert existing in CONTENT_TYPES
+    assert "deck_title" in CONTENT_TYPES

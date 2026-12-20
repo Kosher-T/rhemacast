@@ -31,7 +31,8 @@ window.__run = async function () {
   const th = window.__th, text = window.__text;
   const payload = function (theme, txt) {
     return {action: "display", theme_data: theme, kind: "scripture",
-            text: txt, reference: "", translation: ""};
+            text: txt, reference: "", translation: "",
+            content_types: window.__ct};
   };
   applyTheme(th);
   handlePayload(payload(th, text), true);
@@ -98,8 +99,11 @@ def _run():
 
     th = _theme()
     text = "lorem ipsum dolor sit amet consectetur " * 6
+    from core import content_types
     driver = (DRIVER + "\nwindow.__th = " + json.dumps(th)
-              + ";\nwindow.__text = " + json.dumps(text) + ";\n")
+              + ";\nwindow.__text = " + json.dumps(text)
+              + ";\nwindow.__ct = "
+              + json.dumps(content_types.renderer_registry()) + ";\n")
     from tests.harness.webengine import run_chrome
 
     page_html = _build_page(str(ROOT / "display/display.js"),

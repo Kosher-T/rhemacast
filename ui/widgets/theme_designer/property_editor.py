@@ -23,6 +23,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from core import content_types
 from core import theme_schema as schema
 from core.theme_shared import load_family
 from ui import tokens
@@ -1630,7 +1631,8 @@ class ThemePropertyEditor(QWidget):
         content_type = str(self._get(
             ("containers", self._container_index, "type"))
             or schema.CONTENT_TYPE_DEFAULT)
-        is_none = content_type == "none"
+        spec = content_types.get_or_none(content_type)
+        is_none = spec.box_only
         if self._text_none_note is not None:
             self._text_none_note.setVisible(is_none)
         for index in range(self._layout.count()):
@@ -1642,7 +1644,7 @@ class ThemePropertyEditor(QWidget):
             verse_on = self._get(
                 ("containers", self._container_index, "show_verse_numbers"))
             self._text_verse_section.setVisible(
-                not is_none and content_type == "verse"
+                not is_none and spec.verse_numbers
                 and (True if verse_on is None else bool(verse_on)))
         self._refresh_autosize(("containers", self._container_index,
                                 "blocks", "text"))
@@ -2107,13 +2109,14 @@ class ThemePropertyEditor(QWidget):
         two rows inside the same block (ChipSelect's own flow layout); there
         is no dropdown and no popover.
         """
-        current = str(self._get(self._joined_path(prefix, ("type",)))
-                      or schema.CONTENT_TYPE_DEFAULT)
-        if current not in schema.CONTENT_TYPES:
-            current = schema.CONTENT_TYPE_DEFAULT
+        current = content_types.get_or_none(str(
+            self._get(self._joined_path(prefix, ("type",)))
+            or schema.CONTENT_TYPE_DEFAULT)).id
+        # The registry is the only list: a type registered later appears
+        # here with no edit to this file.
         pills = ChipSelect(
-            [ChoiceOption(value, value.title())
-             for value in schema.CONTENT_TYPES], current)
+            [ChoiceOption(spec.id, spec.label)
+             for spec in content_types.all_types()], current)
         pills.set_accessible_label("Container type")
         self._type_pills = pills
         row = PropertyRow("Type", pills, label_width=76, full_width=True)
@@ -2171,18 +2174,15 @@ class ThemePropertyEditor(QWidget):
             return
         prefix = self._container_prefixes[0] if self._container_prefixes \
             else ["containers", self._container_index]
-        current = str(self._get(self._joined_path(prefix, ("type",)))
-                      or schema.CONTENT_TYPE_DEFAULT)
-        if current not in schema.CONTENT_TYPES:
-            current = schema.CONTENT_TYPE_DEFAULT
-        self._type_pills.set_value(current)
-        is_custom = current == "custom"
-        is_verse = current == "verse"
-        controls["slot_row"].setVisible(is_custom)
-        controls["slot_note"].setVisible(is_custom)
-        controls["verse_row"].setVisible(is_verse)
-        controls["verse_note"].setVisible(is_verse)
-        controls["none_note"].setVisible(current == "none")
+        current = content_types.get_or_none(str(
+            self._get(self._joined_path(prefix, ("type",)))
+            or schema.CONTENT_TYPE_DEFAULT))
+        self._type_pills.set_value(current.id)
+        controls["slot_row"].setVisible(current.slot)
+        controls["slot_note"].setVisible(current.slot)
+        controls["verse_row"].setVisible(current.verse_numbers)
+        controls["verse_note"].setVisible(current.verse_numbers)
+        controls["none_note"].setVisible(current.box_only)
         controls["slot"].setText(str(
             self._get(self._joined_path(prefix, ("slot",)))
             or schema.SLOT_DEFAULT))
@@ -2201,8 +2201,7 @@ class ThemePropertyEditor(QWidget):
         """Type is one undo step and never touches style or position."""
         if self._loading:
             return
-        value = (value if value in schema.CONTENT_TYPES
-                 else schema.CONTENT_TYPE_DEFAULT)
+        value = content_types.get_or_none(value).id
         path = ("containers", self._container_index, "type")
         if self._get(path) == value:
             return
@@ -2213,13 +2212,13 @@ class ThemePropertyEditor(QWidget):
     def _content_warnings(self) -> str:
         """Say when the theme carries no container for a content type.
 
-        Only the three scripture types warn: `none` is a decision, and custom
-        slots are the operator's to fill.
+        Only the types the Scripture payload provides warn: `none` is a
+        decision, and custom slots are the operator's to fill.
         """
-        types = {str(c.get("type") or "none") for c in self._containers()
-                 if isinstance(c, dict)}
-        missing = [name for name in ("verse", "reference", "translation")
-                   if name not in types]
+        types = {str(c.get("type") or content_types.NONE)
+                 for c in self._containers() if isinstance(c, dict)}
+        missing = [spec.label for spec in content_types.provided_by(
+            content_types.SCRIPTURE) if spec.id not in types]
         if not missing:
             return ""
         noun = "container" if len(missing) == 1 else "containers"
@@ -3311,9 +3310,9 @@ class ThemePropertyEditor(QWidget):
             else:
                 paths.append(prefix + tuple(spec["path"]))
         if self._page() == "text":
-            content_type = self._get(("containers", self._container_index,
-                                      "type"))
-            if content_type == "verse":
+            content_type = content_types.get_or_none(self._get(
+                ("containers", self._container_index, "type")))
+            if content_type.verse_numbers:
                 paths.extend(prefix + tuple(spec["path"])
                              for spec in VERSE_NUM_SPECS)
             body = ("containers", self._container_index, "blocks", "body")

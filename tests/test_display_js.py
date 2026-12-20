@@ -17,10 +17,13 @@ from pathlib import Path
 
 import pytest
 
+from core import content_types
 from core.constants import OVERLAP_IN_OFFSET_MS as RC_OFFSET
 
 ROOT = Path(__file__).resolve().parents[1]
 STUB = Path(__file__).with_name("jsdom_stub.js")
+#: Every display payload carries the type definitions; the renderer names none.
+CONTENT_TYPES_JS = json.dumps(content_types.renderer_registry())
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None,
                                 reason="node not available")
@@ -39,7 +42,8 @@ def run(rel_path: str, body: str):
     """Evaluate a renderer under the DOM stub and return its console output."""
     defaults = (ROOT / "display" / "animation_defaults.js").read_text()
     harness = (STUB.read_text() + "\n" + defaults + "\n"
-               + _script_text(rel_path) + "\n" + body)
+               + _script_text(rel_path) + "\n"
+               + "const __ct = " + CONTENT_TYPES_JS + ";\n" + body)
     # The renderers are ~126 KB, and Linux caps one argv string at 128 KiB, so
     # `node -e <harness>` overflows once the stub is prepended. Write the
     # harness to a file and run that instead.
@@ -1131,7 +1135,7 @@ _playElementAnimation = function (el, def, opts) {
 };
 handlePayload({ action: "display", kind: "freeform", text: "A", theme_data: t });
 played.length = 0;
-handlePayload({ action: "display", kind: "freeform", text: "B", theme_data: t });
+handlePayload({ action: "display", kind: "freeform", text: "B", theme_data: t, content_types: __ct });
 console.log(JSON.stringify({
   played: played.slice(), plan: window.__rcMotionState.plan,
 }));
@@ -1165,10 +1169,10 @@ _playElementAnimation = function (el, def, opts) {
   played.push((opts && opts.phase) || "in");
   return originalPlay(el, def, opts);
 };
-handlePayload({ action: "display", kind: "scripture", text: "A", reference: "1:1", theme_data: t });
+handlePayload({ action: "display", kind: "scripture", text: "A", reference: "1:1", theme_data: t, content_types: __ct });
 setTimeout(function () {
   played.length = 0;
-  handlePayload({ action: "display", kind: "scripture", text: "B", reference: "1:2", theme_data: t });
+  handlePayload({ action: "display", kind: "scripture", text: "B", reference: "1:2", theme_data: t, content_types: __ct });
   setTimeout(function () {
     console.log(JSON.stringify({
       played: played.slice(), plan: window.__rcMotionState.plan,
@@ -1205,10 +1209,10 @@ _playElementAnimation = function (el, def, opts) {
   played.push((opts && opts.phase) || "in");
   return originalPlay(el, def, opts);
 };
-handlePayload({ action: "display", kind: "scripture", text: "A", reference: "1:1", theme_data: t });
+handlePayload({ action: "display", kind: "scripture", text: "A", reference: "1:1", theme_data: t, content_types: __ct });
 setTimeout(function () {
   played.length = 0;
-  handlePayload({ action: "display", kind: "freeform", text: "B", theme_data: t });
+  handlePayload({ action: "display", kind: "freeform", text: "B", theme_data: t, content_types: __ct });
   setTimeout(function () {
     console.log(JSON.stringify({
       played: played.slice(), plan: window.__rcMotionState.plan,
@@ -1243,7 +1247,7 @@ const missing = {
   unlabelled: window.__rcMotionState.unlabelled,
   plan: window.__rcMotionState.plan,
 };
-handlePayload({ action: "display", kind: "scripture", text: "B", reference: "1:2", theme_data: t });
+handlePayload({ action: "display", kind: "scripture", text: "B", reference: "1:2", theme_data: t, content_types: __ct });
 const labelled = {
   kind: window.__rcMotionState.kind,
   unlabelled: window.__rcMotionState.unlabelled,
@@ -1640,7 +1644,7 @@ const theme = {
   }]
 };
 handlePayload({ action: "display", text: "Hello", reference: "John 3:16",
-                theme_data: theme });
+                theme_data: theme, content_types: __ct });
 console.log(JSON.stringify({
   html: document.getElementById("rc-cont-main").children.filter(function (ch) { return ch.className === "verse-text"; }).map(function (ch) { return ch.innerHTML; }).join(""),
   attrs: _verseNumAttrs(theme.containers[0].blocks.text.verse_num)

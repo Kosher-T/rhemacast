@@ -27,6 +27,7 @@ QApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
 from PyQt6 import QtWebEngineWidgets  # noqa: F401,E402
 
 import ui.tabs.theme_designer_tab as tabmod  # noqa: E402
+from core import content_types  # noqa: E402
 
 _QAPP = None
 LONG = ("I indeed baptize you with water unto repentance: but he that cometh "
@@ -82,7 +83,9 @@ class Ride:
             self.tab._document.snapshot())
         self.view.display_verse({"action": "display", "kind": "scripture",
                                  "text": LONG, "reference": "Matthew 3:11",
-                                 "translation": "KJV", "theme_data": resolved})
+                                 "translation": "KJV", "theme_data": resolved,
+                                 "content_types":
+                                     content_types.renderer_registry()})
         _pump(500)
         self.panel = self.tab._properties_panel
         self.panel._pages.set_value("text")

@@ -21,7 +21,9 @@ sys.path.insert(0, str(ROOT))
 from tests.harness.display_page import _build_page  # noqa: E402
 from tests.harness.webengine import run_chrome  # noqa: E402
 
-CONTENT_TYPES = ("verse", "reference", "translation", "custom", "none")
+from core import content_types  # noqa: E402
+
+CONTENT_TYPES = content_types.ids()
 
 CONTAINER_PROBE = {
     "visible": True,

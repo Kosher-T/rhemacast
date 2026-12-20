@@ -32,6 +32,7 @@ from typing import Any, Optional
 
 logger = logging.getLogger(__name__)
 
+from core import content_types
 from core.animation_registry import (
     ANIMATION_SPECS,
     ANIMATION_TYPES,
@@ -59,11 +60,13 @@ TRANSLATION_POSITIONS = (
     "left_of_reference", "right_of_reference",
 )
 VERSE_MODES = ("inline", "block")
-#: What rides in a container. Ids are rejected by the validator below.
-CONTENT_TYPES = ("verse", "reference", "translation", "custom", "none")
-CONTENT_TYPE_DEFAULT = "none"
+#: What rides in a container. The registry is the one definition; this is a
+#: snapshot for readers, while the validator asks the registry live so a new
+#: registration validates without a restart.
+CONTENT_TYPES = content_types.ids()
+CONTENT_TYPE_DEFAULT = content_types.NONE
 #: Custom containers name the operator text slot they show.
-SLOT_DEFAULT = "custom"
+SLOT_DEFAULT = content_types.SLOT_DEFAULT
 SLOT_MAX_LENGTH = 32
 #: Shared group background: off by default, padding starts at 24 px.
 GROUP_PADDING_DEFAULT = 24
@@ -2119,7 +2122,7 @@ def _validate_container(raw: Any, index: int, *, theme_kind: str,
                                 path=f"{path}.overflow", report=report),
         # What rides in the container; rendering never looks at the id.
         "type": coerce_enum(raw.get("type", CONTENT_TYPE_DEFAULT),
-                            CONTENT_TYPES, CONTENT_TYPE_DEFAULT,
+                            content_types.ids(), CONTENT_TYPE_DEFAULT,
                             path=f"{path}.type", report=report),
         "slot": clean_text(raw.get("slot", SLOT_DEFAULT), SLOT_MAX_LENGTH,
                            path=f"{path}.slot", report=report,

@@ -314,7 +314,7 @@ border visible. A container with no border width skips the track.
 |---|---|---|---|
 | `id` | string | `container{index}` | `^[a-z][a-z0-9_-]{0,31}$` (`theme_schema.valid_container_id`, `CONTAINER_ID_MAX_LENGTH = 32`). Must be unique; on load duplicates get `_index` and an invalid id is repaired to `container{index}`. This is the only stored reference to a container: nothing else in the document names it. |
 | `label` | string | `id` | Max 80. Designer-facing layer name; the canvas badge and its accessible name read it (`ContainerBox.title()`). |
-| `type` | enum | `none` | What rides in the container: `verse`, `reference`, `translation`, `custom`, `none`. See §5.5. Easy to extend (image, video are reserved future values); never read the `id` to decide content. |
+| `type` | enum | `none` | What rides in the container: `verse`, `reference`, `translation`, `custom`, `deck_title`, `none`. Defined in the one registry, `core/content_types.py`; see §5.5. Easy to extend (image, video are reserved future values); never read the `id` to decide content. |
 | `slot` | string | `custom` | Only for `type: "custom"`. Named operator text slot; `^[a-zA-Z0-9_-]{1,32}$`. Two custom containers with the same slot share text. See §5.5. |
 | `show_verse_numbers` | boolean | `true` | Only for `type: "verse"`. The number itself is styled by `blocks.text.verse_num` (§6.4). |
 | `layer` | integer | `index * 10` | 0–100. Paint/render order. The shared group mat paints just below the lowest member (`.5` under it). |
@@ -731,8 +731,13 @@ A container carries **one** passenger. `type` says which:
 | `verse` | the verse, with an optional leading verse number | payload `text` (+ number parsed from `reference`) | `text` is blank |
 | `reference` | the citation line | payload `reference` | `reference` is blank |
 | `translation` | the translation name/label | payload `translation` | `translation` is blank |
-| `custom` | one named operator text slot | payload `slots[slot]`, falling back to `slots.custom`, then payload `text` for the default slot | that slot is blank |
+| `custom` | one named operator text slot | payload `slots[slot]`, falling back to `slots.custom` | that slot is blank |
+| `deck_title` | the deck title line (`Title · Section`) | payload `deck_title` | `deck_title` is blank |
 | `none` | nothing — a pad or a frame | — | never (it is intentional) |
+
+The full list is the registry in `core/content_types.py`; the table above
+documents the built-in entries. Each entry also says which payload sources
+provide it (`scripture`, `decks`), which drives theme eligibility (see §5.5 and `theme_serves()`).
 
 Rules:
 
@@ -740,8 +745,8 @@ Rules:
   type and then show the same content; two `custom` containers with the same
   `slot` likewise.
 - A type with no container in the theme simply does not appear. The Theme
-  Designer warns (`"This theme has no container for reference."`) for `verse`,
-  `reference` and `translation`; it never warns about `none`.
+  Designer warns (`"This theme has no container for Reference."`) for every
+  type the Scripture payload provides; it never warns about `none`.
 - **Empty content paints nothing at all** — no box, no ring, no stray padding —
   but it still resolves a rectangle so a tie to it holds, and it is excluded
   from its group's bounding box, so the group re-centres around what is
@@ -956,9 +961,12 @@ omits keeps the default.
 
 Only one bundled theme exists: `themes/template.json`, a minimal custom
 container canvas. New themes are created by copying that template. Scripture
-vs freeform is derived at runtime, not stored: `classify()` returns
-`scripture` iff any container `type` is `verse`, `reference`, or `translation`;
-everything else, including `custom`, `none`, and empty, is `freeform`.
+vs freeform is derived at runtime, not stored: a theme is listed in a tab when
+at least one container `type` is provided by that tab's payload source
+(`theme_serves()` in `core/theme_classify.py`). Scripture provides `verse`,
+`reference` and `translation`; Decks provides `custom` and `deck_title`. A
+theme can serve both, and a theme whose containers are all `none` serves
+neither.
 
 ## 7. Shared files (`themes/_shared/`)
 

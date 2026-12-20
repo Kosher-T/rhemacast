@@ -22,6 +22,7 @@ from pathlib import Path
 
 import pytest
 
+from core import content_types
 from tests.test_display_render_matrix import CHROME, pytestmark  # noqa: F401
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -68,6 +69,7 @@ async function __drive(cases) {
     try {
       const payload = {action: "display", text: c.text,
                        reference: "Ps 133", containers: {},
+                       content_types: window.__contentTypes,
                        theme_data: window.__realTheme};
       if (c.mode === "theme_only") {
         applyTheme(window.__realTheme);   // py pushTheme: no slideFormat arg
@@ -159,6 +161,8 @@ def _run(rel_path: str) -> dict:
             "padding_left": 0,
         })
         boot = ("<script>window.__realTheme = " + json.dumps(theme) + ";"
+                "window.__contentTypes = "
+                + json.dumps(content_types.renderer_registry()) + ";"
                 + DRIVER + "__drive(" + json.dumps(SEQUENCE) + ");\n</script>")
         html = html.replace("</body>", boot + "</body>", 1)
         page = tmp / "page.html"

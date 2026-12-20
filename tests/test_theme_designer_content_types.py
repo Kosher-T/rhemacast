@@ -30,6 +30,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
 
+from core import content_types
 from core import theme_loader
 from core import theme_schema as schema
 
@@ -98,6 +99,8 @@ PAYLOAD = {
     "reference": "PSALM 100:4",
     "translation": "KJV",
     "slots": {"custom": "First slot", "custom_2": "Second slot"},
+    # Type definitions travel with every payload; the renderer names none.
+    "content_types": content_types.renderer_registry(),
 }
 
 
@@ -528,11 +531,18 @@ def test_only_one_bundled_template_and_nothing_else():
 
 
 def test_template_classification_is_derived():
+    from core.theme_classify import theme_serves
+
     theme_loader.reload_themes()
     scripture = theme_loader.get_themes_by_kind(theme_loader.SCRIPTURE)
     freeform = theme_loader.get_themes_by_kind(theme_loader.FREEFORM)
-    assert len(scripture) + len(freeform) == 1
-    assert freeform.keys() == {"template"}, (scripture, freeform)
+    raw = theme_loader.get_theme("template")
+    # The template is operator-owned and edited by hand: assert the lists
+    # agree with its containers instead of pinning today's content.
+    assert ("template" in scripture) == theme_serves(
+        theme_loader.SCRIPTURE, raw), (scripture, raw.get("containers"))
+    assert ("template" in freeform) == theme_serves(
+        theme_loader.FREEFORM, raw), (freeform, raw.get("containers"))
     theme_loader.reload_themes()
 
 
@@ -626,12 +636,13 @@ def _pills(editor):
     return None
 
 
-def test_the_type_block_offers_all_five_pills(qapp):
+def test_the_type_block_offers_every_registry_pill(qapp):
+    from core import content_types
     editor, _ = _editor(_theme(_container("verse", "verse")))
     pills = _pills(editor)
     assert pills is not None
     assert [option.value for option in pills.options()] == list(
-        schema.CONTENT_TYPES)
+        content_types.ids())
     assert pills.value() == "verse"
     editor.close()
 

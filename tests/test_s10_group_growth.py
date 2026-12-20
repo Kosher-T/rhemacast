@@ -32,7 +32,8 @@ window.__run = async function () {
     applyTheme(window.__th);
     handlePayload({action: "display", theme_data: window.__th,
                    kind: "scripture", text: window.__text,
-                   reference: "John 11:35", translation: ""}, true);
+                   reference: "John 11:35", translation: "",
+                   content_types: window.__ct}, true);
     await new Promise(r => setTimeout(r, 100));
     const out = {};
     for (const id of ["rc-cont-c1", "rc-cont-c2", "rc-group-frame-c1"]) {
@@ -73,9 +74,12 @@ def _render(text):
     from tests.harness.display_page import _build_page
     from tests.harness.webengine import run_chrome
 
+    from core import content_types
     th = _theme()
     driver = (DRIVER + "\nwindow.__th = " + json.dumps(th)
-              + ";\nwindow.__text = " + json.dumps(text) + ";\n")
+              + ";\nwindow.__text = " + json.dumps(text)
+              + ";\nwindow.__ct = "
+              + json.dumps(content_types.renderer_registry()) + ";\n")
     page_html = _build_page(os.path.join(ROOT, "display/display.js"),
                             theme=th, driver=driver)
     out = run_chrome(page_html, budget_ms=12000, timeout=120)

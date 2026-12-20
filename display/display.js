@@ -629,14 +629,15 @@ function _tiePosition(edge, target, width, height) {
              width: width, height: height };
 }
 
-// ─── Container content types (round 7) ───────────────────────────────────
-// What a container shows is its `type`. The id is a name only: no rendering
-// path reads it to decide content (docs/theme_file_reference.md §4.2.1).
-const _RC_CONTENT_TYPES = ["verse", "reference", "translation", "custom", "none"];
-
-function _contentType(c) {
+// ─── Container content types ─────────────────────────────────────────────
+// What a container shows is its `type`, and the type definitions are data:
+// core/content_types.py ships them in every payload as `content_types`.
+// The id is a name only: no rendering path reads it to decide content
+// (docs/theme_file_reference.md §4.2.1). An unknown id degrades to `none`.
+function _contentSpec(c, data) {
+    const specs = (data && data.content_types) || {};
     const value = (c && c.type != null) ? String(c.type) : "none";
-    return _RC_CONTENT_TYPES.indexOf(value) >= 0 ? value : "none";
+    return specs[value] || specs.none || null;
 }
 
 function _payloadReference(data) {
@@ -654,26 +655,27 @@ function _slotText(data, slot) {
     const slots = (data && data.slots && typeof data.slots === "object")
         ? data.slots : {};
     if (slots[slot] != null) return String(slots[slot]);
-    // A slides payload carries one body line, so the default slot reads it:
-    // existing slide content keeps rendering with no operator change.
-    if (slot === "custom" && data && data.text) return String(data.text);
+    // Same type, another named slot: the default one. Never another type's
+    // field, so a verse payload cannot fill a custom container.
+    if (slot !== "custom" && slots.custom != null) return String(slots.custom);
     return "";
 }
 
 function _contentFor(c, data, refText) {
-    const type = _contentType(c);
-    if (type === "verse") return (data && data.text) || "";
-    if (type === "reference") return refText || "";
-    if (type === "translation") return (data && data.translation) || "";
-    if (type === "custom") return _slotText(data, _slotKey(c));
-    return "";
+    const spec = _contentSpec(c, data);
+    if (!spec || spec.boxOnly) return "";
+    if (spec.slot) return _slotText(data, _slotKey(c));
+    if (spec.field === "reference") return refText || "";
+    const value = data ? data[spec.field] : "";
+    return value == null ? "" : String(value);
 }
 
 // Empty content paints nothing at all (no orphan box or border) and leaves the
 // group's bounding box. `none` is a decision, not an absence: it paints its
 // box and joins the group like any visible container.
 function _contentIsEmpty(c, data, refText) {
-    if (!c || _contentType(c) === "none") return false;
+    const spec = _contentSpec(c, data);
+    if (!spec || spec.boxOnly) return false;
     return !String(_contentFor(c, data, refText) || "").trim();
 }
 
@@ -1461,10 +1463,10 @@ function applyThemeInPlace(theme) {
 //        No stored value changes; content case + inline runs are separate.
 // INVARIANT: justify never changes stored geometry or other alignments.
 // SEE: tests/test_polish_justify_alignment.py; tests/test_refine_align_direction.py.
-function _makeContentEl(c, type, content, refText) {
+function _makeContentEl(c, spec, content, refText) {
     const t = _authoredBlock(c, "text") || {};
     const deck = _currentSlideFormat || {};
-    const el = document.createElement(type === "verse" ? "h1" : "p");
+    const el = document.createElement(spec.element || "p");
     let textMode = t.text_transform;
     if (deck.case === "upper") textMode = "upper";
     else if (deck.case === "lower") textMode = "lower";
@@ -1473,8 +1475,8 @@ function _makeContentEl(c, type, content, refText) {
     // One class for every content type: autosize, split animation and the
     // outline pass all target it, whatever the container carries.
     el.className = "verse-text";
-    el.setAttribute("data-rc-content", type);
-    if (type === "verse") {
+    el.setAttribute("data-rc-content", spec.id);
+    if (spec.verseNumbers) {
         let html = renderInlineColors(content);
         const vn = (t.verse_num && typeof t.verse_num === "object")
             ? t.verse_num : {};
@@ -2701,9 +2703,9 @@ function _renderMultiContainers(data) {
         // content follows it, so every re-render starts from one known DOM.
         el.innerHTML = "";
 
-        const type = _contentType(c);
+        const spec = _contentSpec(c, data);
         const content = _contentFor(c, data, refText);
-        if (type !== "none" && !String(content || "").trim()) {
+        if (spec && !spec.boxOnly && !String(content || "").trim()) {
             // Empty content paints nothing at all: no box, no border, no
             // shadow. It is not in the group box either (see `empty` above).
             el.style.display = "none";
@@ -2751,8 +2753,8 @@ function _renderMultiContainers(data) {
         el.style.padding = `${pt}px ${pr}px ${pb}px ${pl}px`;
 
         _applyContainerPaint(el, sharedRoot[c.id] ? _unpaintedContainer(c) : c, canvasW);
-        if (type === "none") return;  // an intentional pad or frame: box only
-        el.appendChild(_makeContentEl(c, type, content, refText));
+        if (!spec || spec.boxOnly) return;  // an intentional pad or frame: box only
+        el.appendChild(_makeContentEl(c, spec, content, refText));
     });
     _autoFitPanels();
     _repaintGroupFramesAfterFit(roots, scene, canvasW);

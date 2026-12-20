@@ -9,9 +9,9 @@ for derived classification lists. `SCHEMA_VERSION` stays 2.
 1. Copy `themes/template.json`.
 2. Edit the copy.
 3. Save it anywhere under `themes/` (not in `_shared/`); the id is the
-   filename stem. Container `type` is verse, reference, translation, custom,
-   or none; renderer `kind` fields are retired. Shared border/shadow/animation
-   defs live in `themes/_shared/`.
+   filename stem. Container `type` comes from the registry in
+   `core/content_types.py`; renderer `kind` fields are retired. Shared
+   border/shadow/animation defs live in `themes/_shared/`.
 """
 
 
@@ -395,11 +395,11 @@ def get_theme_kind(name: str) -> str:
 
 
 def get_themes_by_kind(kind: str) -> dict[str, dict]:
-    """Return loaded raw themes of one kind as {name: theme_dict}."""
+    """Return loaded raw themes that serve one tab, as {name: theme_dict}."""
     _load_all()
     _check_for_changes()
-    from core.theme_classify import classify
-    return {n: t for n, t in _cache.items() if classify(t) == kind}
+    from core.theme_classify import theme_serves
+    return {n: t for n, t in _cache.items() if theme_serves(kind, t)}
 
 
 # ─── ID-keyed file index (the designer's selector, the file watcher) ────────
