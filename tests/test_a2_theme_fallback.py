@@ -273,3 +273,28 @@ def test_deleting_every_theme_leaves_both_tabs_on_the_fallback(
     finally:
         scripture.close()
         decks.close()
+
+
+def test_a_fresh_install_shows_the_fallbacks_in_both_panels(
+        qapp, tmpdb, themes_root):
+    """Empty folder at startup: no cards, the fallback, one subtle line."""
+    scripture = _panel(theme_loader.SCRIPTURE, "display.output", output="1")
+    decks = _panel(theme_loader.FREEFORM, "display.slides_output", output="4")
+    try:
+        assert not scripture._columns["1"]._cards
+        assert not decks._columns["4"]._cards
+        assert scripture.get_theme_for_output("1") == \
+            builtin_themes.SCRIPTURE_ID
+        assert decks.get_theme_for_output("4") == builtin_themes.DECKS_ID
+        assert "Using built-in default" in _note_text(scripture)
+        assert "Using built-in default" in _note_text(decks)
+        for kind, theme_id in ((theme_loader.SCRIPTURE,
+                               builtin_themes.SCRIPTURE_ID),
+                              (theme_loader.FREEFORM,
+                               builtin_themes.DECKS_ID)):
+            name, theme = theme_loader.resolve_theme(theme_id, kind=kind)
+            assert name == theme_id
+            assert theme["containers"]
+    finally:
+        scripture.close()
+        decks.close()
