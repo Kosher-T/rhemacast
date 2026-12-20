@@ -16,7 +16,16 @@ function makeEl(id) {
     removeAttribute(n) { delete _attrs[String(n)]; },
     id: id || "",
     innerHTML: "",
-    textContent: "",
+    _text: "",
+    // Real DOM semantics enough for the renderer: reading aggregates own text
+    // and children, writing replaces the children.
+    get textContent() {
+      return this._text + this.children.map((c) => c.textContent || "").join("");
+    },
+    set textContent(value) {
+      this._text = value == null ? "" : String(value);
+      this.children.length = 0;
+    },
     style: {
       _props: {},
       setProperty(k, v) { this._props[k] = v; },
@@ -107,6 +116,10 @@ globalThis.document = {
     return el;
   },
   createElementNS(_ns, tag) { return makeEl(tag); },
+  createTextNode(text) {
+    return {nodeValue: String(text), textContent: String(text),
+            parentElement: null};
+  },
   createTreeWalker() { return { nextNode() { return null; } }; },
   createRange() {
     return {

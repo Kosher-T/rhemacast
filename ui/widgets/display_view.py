@@ -1776,7 +1776,8 @@ function _makeContentEl(c, spec, content, refText) {
         }
         el.innerHTML = html;
     } else {
-        el.textContent = content;
+        // Newlines are breaks for every type, not just verse.
+        _setPlainText(el, content);
     }
     if (t.color) el.style.color = t.color;
     if (t.size != null) {
@@ -1982,6 +1983,23 @@ function _paintGroupFrame(rootId, members, scene, canvasW, depth) {
     return el;
 }
 
+
+// WHAT: write plain text into an element with real line breaks.
+// WHY: textContent keeps newline characters but CSS collapses them to one
+//      space, so a multi-line slide rendered as one line. The verse path
+//      already turns them into <br/> (renderInlineColors); this gives every
+//      other content type the same rendered result without parsing markup.
+// RULES: split on \r\n, \n or \r; one <br> between parts; no HTML.
+// INVARIANT: the visible characters are exactly the input, in order.
+// SEE: docs/POLISH_newlines.md; tests/test_polish_newlines.py.
+function _setPlainText(el, text) {
+    const parts = String(text == null ? "" : text).split(/\r\n|\n|\r/);
+    el.textContent = "";
+    parts.forEach(function (part, index) {
+        if (index) el.appendChild(document.createElement("br"));
+        el.appendChild(document.createTextNode(part));
+    });
+}
 
 // WHAT: lift the max_lines crop for the duration of a fit.
 // WHY: autosize must see the whole text (grow the box, shrink the font)
