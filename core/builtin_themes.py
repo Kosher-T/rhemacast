@@ -10,9 +10,9 @@ They live in code, not in the user's theme folder or database:
 
 - they are never in the theme cache, the theme lists or the designer
   catalog, so no UI can select, rename, edit or delete them;
-- their ids start with ``_``, the prefix the loader already refuses to read
-  from disk, so a user file can never collide with one;
-- ``save_theme`` refuses a reserved id as well.
+- the loader refuses a theme file that names one of their ids and
+  ``save_theme`` refuses to write one, so a user theme can never collide;
+- they are never written to disk.
 
 Plain by design: high contrast, large readable text, one stacked container
 per type the tab's payload provides, no animations and no effects.
@@ -24,10 +24,10 @@ import copy
 
 from core import content_types
 
-#: Reserved ids. The leading underscore is the loader's own "not a theme"
-#: namespace, so no file under themes/ can ever take one of these names.
-SCRIPTURE_ID = "_rc_builtin_scripture"
-DECKS_ID = "_rc_builtin_decks"
+#: Reserved ids. Valid theme-name strings, but the loader skips any file that
+#: names one and save_theme refuses to write one.
+SCRIPTURE_ID = "rc_builtin_scripture"
+DECKS_ID = "rc_builtin_decks"
 
 _IDS = {content_types.SCRIPTURE: SCRIPTURE_ID,
         content_types.DECKS: DECKS_ID,
@@ -93,12 +93,12 @@ def _raw(theme_id: str) -> dict:
             "border_shadow": "none",
             "backdrop_filter": "none",
             "blocks": {
-                "body": {"valign": "center", "padding": 24},
+                "body": {"valign": "center"},
                 "text": {
                     "size": 60, "min_size": 14, "max_size": 120,
                     "autosize": True, "color": "#ffffff",
                     "line_height": 1.25, "text_align": "left",
-                    "font_family": "sans-serif",
+                    "font_family": "sans-serif", "padding": 24,
                 },
             },
         })

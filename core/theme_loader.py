@@ -152,6 +152,12 @@ def _load_all():
                 logger.error(f"Ignoring theme {path.name}: root is not an object")
                 continue
             name = _theme_name(theme, path)
+            from core import builtin_themes
+            if builtin_themes.is_reserved(name):
+                logger.warning(
+                    f"Ignoring theme {path.name}: {name!r} is reserved for a "
+                    "built-in theme")
+                continue
             if name in _cache:
                 logger.warning(
                     "Duplicate theme name '%s': %s replaces %s",
@@ -194,6 +200,9 @@ def _check_for_changes():
                     logger.error(f"Ignoring theme {path.name}: root is not an object")
                     continue
                 name = _theme_name(theme, path)
+                from core import builtin_themes
+                if builtin_themes.is_reserved(name):
+                    continue
                 _store(name, theme, path, mtime)
                 logger.info(f"Theme '{name}' reloaded from disk (file changed)")
         except Exception as e:
