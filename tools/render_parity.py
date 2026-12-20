@@ -251,6 +251,10 @@ def measure_designer(theme: dict, payload: dict, width: int, height: int):
     tab.show()
     _pump(50)
     try:
+        # The overlay reads the designer's document, so it must be the same
+        # theme the payload renders (the tab otherwise opens the last one).
+        tab._document.replace(theme, source=object())
+        _pump(80)
         view = tab._preview._view
         _wait_ready(view)
         measured = _qt_measure(view, theme, payload)
