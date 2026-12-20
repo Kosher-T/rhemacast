@@ -1,5 +1,6 @@
 import json
 import logging
+from pathlib import Path
 
 from core.animation_registry import runtime_defaults_js
 from PyQt6.QtCore import QTimer, QUrl, Qt, pyqtSignal
@@ -50,6 +51,10 @@ body, html {
     justify-content: center;
     padding-bottom: var(--rc-padding-bottom, 80px);
 }
+
+/* Mirrors display/display.html's inline rule: the multi-container number
+   inherits the text size (the per-number style is authored on the span). */
+.rc-container .verse-num { font-size: inherit; opacity: 0.6; margin-right: 0.3em; }
 
 #stage {
     position: absolute;
@@ -1254,15 +1259,12 @@ function applyCanvas(canvas) {
 
     if (typeof window === "undefined" || !window.innerWidth || !window.innerHeight) return;
 
-    let boxW = window.innerWidth;
-    let boxH = window.innerHeight;
-    if (window.__RC_PREVIEW) {
-        // The Designer preview is always a fixed 16:9 stage: the whole canvas
-        // is contained inside a centred 16:9 box and letterboxed/pillarboxed
-        // around it — never cropped, never reshaped.
-        boxW = Math.min(window.innerWidth, window.innerHeight * 16 / 9);
-        boxH = boxW * 9 / 16;
-    }
+    // One rule on every surface: contain the whole canvas, letterbox or
+    // pillarbox the rest. The surface's shape never reshapes the canvas, and
+    // the Designer stage, the in-app panes and the external display all come
+    // through here. (The panes are already 16:9 widgets; no special case.)
+    const boxW = window.innerWidth;
+    const boxH = window.innerHeight;
     const scale = Math.min(boxW / cw, boxH / ch);
     const left = (window.innerWidth - cw * scale) / 2;
     const top = (window.innerHeight - ch * scale) / 2;
@@ -6096,7 +6098,13 @@ class DisplayView(QWebEngineView):
         # over white. The white-screen toggle paints over this on demand.
         self.page().setBackgroundColor(QColor("#000000"))
 
-        self.setHtml(_DISPLAY_HTML, QUrl("http://localhost"))
+        # Relative resources (the bundled fonts in display/fonts/) must
+        # resolve to the real display folder. With an http:// base URL the
+        # pane silently fell back to system fonts while the external display
+        # used the bundled ones, so the same theme measured differently.
+        base = QUrl.fromLocalFile(
+            str(Path(__file__).resolve().parents[2] / "display") + "/")
+        self.setHtml(_DISPLAY_HTML, base)
         self.loadFinished.connect(self._on_load_finished)
 
     def _on_load_finished(self, ok: bool):

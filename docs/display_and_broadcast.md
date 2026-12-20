@@ -167,7 +167,7 @@ The display layout operates on a fixed 1920×1080 design canvas inside a root st
   The stage is centered with automatic letterboxing or pillarboxing:
   `transform: translate(dx, dy) scale(scale)`
 - With a browser source that matches the canvas size (the standard OBS setup) the scale factor is 1, so the output is 1:1 pixel parity.
-- The Designer preview (`window.__RC_PREVIEW`) is always a fixed 16:9 stage: the whole canvas is contained inside a centred 16:9 box and letterboxed/pillarboxed around it,   independent of the output scaling.
+- One rule on every surface: the Designer stage, the in-app preview/live panes and the external display all contain the whole canvas with the same formula above. The surface's shape never reshapes the canvas, and no surface has its own scale rule (A3). The panes happen to be 16:9 widgets; the Designer stage and a browser window may be any shape.
 
 ### Single-Container vs. Multi-Container Execution
 

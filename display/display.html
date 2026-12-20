@@ -5,11 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="RhemaCast live sermon verse display overlay for OBS">
     <title>RhemaCast Display</title>
-    <link rel="stylesheet" href="themes.css">
-    <!-- Google Fonts: Nunito (clean sans-serif) + DM Sans (geometric sans) -->
+    <!-- Google Fonts: Nunito (clean sans-serif) + DM Sans (geometric sans).
+         Before themes.css on purpose: the bundled Nunito in themes.css must
+         win the cascade so every surface (OBS and the in-app panes) shapes
+         text with the same font file. -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="themes.css">
     <style>
         .rc-container { display: none; position: absolute; overflow: hidden; }
         .rc-container .verse-num { font-size: inherit; opacity: 0.6; margin-right: 0.3em; }

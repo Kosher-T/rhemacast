@@ -983,15 +983,12 @@ function applyCanvas(canvas) {
 
     if (typeof window === "undefined" || !window.innerWidth || !window.innerHeight) return;
 
-    let boxW = window.innerWidth;
-    let boxH = window.innerHeight;
-    if (window.__RC_PREVIEW) {
-        // The Designer preview is always a fixed 16:9 stage: the whole canvas
-        // is contained inside a centred 16:9 box and letterboxed/pillarboxed
-        // around it — never cropped, never reshaped.
-        boxW = Math.min(window.innerWidth, window.innerHeight * 16 / 9);
-        boxH = boxW * 9 / 16;
-    }
+    // One rule on every surface: contain the whole canvas, letterbox or
+    // pillarbox the rest. The surface's shape never reshapes the canvas, and
+    // the Designer stage, the in-app panes and the external display all come
+    // through here. (The panes are already 16:9 widgets; no special case.)
+    const boxW = window.innerWidth;
+    const boxH = window.innerHeight;
     const scale = Math.min(boxW / cw, boxH / ch);
     const left = (window.innerWidth - cw * scale) / 2;
     const top = (window.innerHeight - ch * scale) / 2;
