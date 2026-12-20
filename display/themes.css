@@ -10,6 +10,18 @@
          url('./fonts/nunito-latin-ext.woff2') format('woff2');
 }
 
+/* Local DM Sans (offline-first): variable weight, bundled in display/fonts/
+   with its OFL. The reference line uses it, so every surface must load the
+   same file. */
+@font-face {
+    font-family: 'DM Sans';
+    font-style: normal;
+    font-weight: 100 1000;
+    font-display: swap;
+    src: url('./fonts/dm-sans-latin.woff2') format('woff2'),
+         url('./fonts/dm-sans-latin-ext.woff2') format('woff2');
+}
+
 /* Base Reset & Transparency for OBS */
 * {
     box-sizing: border-box;

@@ -142,3 +142,64 @@ def test_a_single_word_autosizes_the_same_as_a_sentence(renderer):
     assert _fits(rows["verse"]) == _fits(rows["translation"]), (renderer, rows)
     assert rows["verse"]["font"] == rows["translation"]["font"], (
         renderer, rows)
+
+
+# ─── fonts: bundled, offline, identical everywhere ────────────────────────
+
+def test_every_display_font_is_bundled_with_its_license():
+    from pathlib import Path
+    fonts = Path(__file__).resolve().parents[1] / "display" / "fonts"
+    for name in ("nunito-latin.woff2", "nunito-latin-ext.woff2",
+                 "dm-sans-latin.woff2", "dm-sans-latin-ext.woff2",
+                 "OFL-Nunito.txt", "OFL-DM-Sans.txt"):
+        assert (fonts / name).is_file(), name
+    # No runtime network font is left on either page.
+    root = Path(__file__).resolve().parents[1]
+    for rel in ("display/display.html", "ui/widgets/display_view.py",
+                "display/themes.css"):
+        src = (root / rel).read_text()
+        assert "fonts.googleapis" not in src, rel
+        assert "fonts.gstatic" not in src, rel
+
+
+@pytest.mark.parametrize("renderer", RENDERERS)
+def test_both_fonts_load_with_the_network_blocked(renderer):
+    """A live service cannot depend on the venue's internet."""
+    theme = _theme(_container("reference", "reference"))
+    driver = """
+window.__run = function () {
+  handlePayload({action: "display", kind: "scripture", text: "Jesus wept.",
+                 reference: "JOHN 11:35", translation: "KJV",
+                 content_types: window.__ct,
+                 theme_data: window.__theme}, true);
+  setTimeout(function () {
+    const out = {
+      nunito: document.fonts.check("16px Nunito"),
+      dm: document.fonts.check("16px 'DM Sans'"),
+      loaded: (function () {
+        const list = [];
+        document.fonts.forEach(function (f) {
+          if (f.status === "loaded") list.push(f.family);
+        });
+        return list;
+      })(),
+    };
+    const tag = document.createElement("script");
+    tag.type = "text/plain"; tag.setAttribute("data-rc", "log");
+    tag.textContent = JSON.stringify(out);
+    document.body.appendChild(tag);
+  }, 500);
+};
+"""
+    boot = ("window.__ct = "
+            + json.dumps(content_types.renderer_registry()) + ";\n")
+    page = _build_page(renderer, theme=theme, driver=boot + driver)
+    out = run_chrome(page, window_size=(1280, 720), budget_ms=8000,
+                     timeout=120,
+                     extra_args=("--host-resolver-rules=MAP * 0.0.0.0",))
+    found = re.findall(r'<script[^>]*data-rc="log"[^>]*>(.*?)</script>',
+                       out, re.S)
+    assert found, out[:800]
+    row = json.loads(found[-1])
+    assert row["nunito"] is True, (renderer, row)
+    assert row["dm"] is True, (renderer, row)

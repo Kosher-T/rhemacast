@@ -17,9 +17,7 @@ _DISPLAY_HTML = r"""<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>RhemaCast</title>
 <script>window.__RC_PREVIEW = true;</script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<!-- All display fonts are bundled in display/fonts/ (themes.css). -->
 <style>
 /* Local Nunito (offline-first): variable weight 200-1000, bundled in
    display/fonts/. The Google Fonts <link> in display.html stays as a
@@ -31,6 +29,18 @@ _DISPLAY_HTML = r"""<!DOCTYPE html>
     font-display: swap;
     src: url('./fonts/nunito-latin.woff2') format('woff2'),
          url('./fonts/nunito-latin-ext.woff2') format('woff2');
+}
+
+/* Local DM Sans (offline-first): variable weight, bundled in display/fonts/
+   with its OFL. The reference line uses it, so every surface must load the
+   same file. */
+@font-face {
+    font-family: 'DM Sans';
+    font-style: normal;
+    font-weight: 100 1000;
+    font-display: swap;
+    src: url('./fonts/dm-sans-latin.woff2') format('woff2'),
+         url('./fonts/dm-sans-latin-ext.woff2') format('woff2');
 }
 
 /* Base Reset & Transparency for OBS */

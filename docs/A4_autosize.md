@@ -130,3 +130,30 @@ above the largest target (the box height or the max height). The existing
 searches then behave as they do for wrapped text: the font shrinks toward
 minimum, and the width grow search widens the box in its order. There is no
 type check anywhere in the path; every registered type uses it.
+
+## 9. Fonts on every surface
+
+Bundled in `display/fonts/`, all SIL Open Font License:
+
+| Family | Files | Used by |
+|---|---|---|
+| Nunito | `nunito-latin.woff2`, `nunito-latin-ext.woff2`, `OFL-Nunito.txt` | text default (`core/theme_schema.py:870`), safe theme |
+| DM Sans | `dm-sans-latin.woff2`, `dm-sans-latin-ext.woff2`, `OFL-DM-Sans.txt` | reference default (`core/theme_schema.py:915`) |
+
+Both pages declare them in `themes.css` and neither loads a network font
+any more (`display/display.html`, the embedded HTML in
+`ui/widgets/display_view.py`). The embedded page resolves `./fonts/` from
+the real display folder (the A3 base-URL fix), so a pane loads the same
+files as OBS.
+
+The Theme Designer's Font control is the list of installed system families
+(`_installed_families`, `ui/widgets/theme_designer/property_editor.py:4119-4145`),
+so it offers far more than the app bundles. The two families the app's own
+themes and defaults use are bundled. Any other family the operator picks is
+as portable as the machine it was picked on: it cannot be guaranteed on the
+venue's OBS machine. Nothing is silently substituted: the family name is
+written as chosen and the browser falls back if it is absent.
+
+With DM Sans bundled, the parity table is clean: container rects, line
+boxes, font sizes and text all agree across external, designer, preview and
+live at every measured shape.
