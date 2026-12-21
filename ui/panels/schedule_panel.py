@@ -431,7 +431,7 @@ class SchedulePanel(QWidget):
         # platforms. The view emits this one everywhere.
         self.list_widget.itemDoubleClicked.connect(self._on_view_double_clicked)
 
-        self._model.items_changed.connect(self._rebuild)
+        self._model.items_changed.connect(self._sync_rows)
         self._model.items_changed.connect(lambda: self.schedule_modified.emit())
         self._model.file_changed.connect(self._update_title)
         self._rebuild()
@@ -515,9 +515,58 @@ class SchedulePanel(QWidget):
         item_widget.style().unpolish(item_widget)
         item_widget.style().polish(item_widget)
 
+    def _sync_rows(self):
+        """Reconcile rows with the shared model, keyed by uid.
+
+        The add path only appends, so it builds widgets for the new rows and
+        touches nothing else. Selection, order and viewport behave exactly as
+        the full rebuild did.
+
+        PERF: pure append is O(added rows), unchanged list is O(n) reads with
+        no widget work, any other change falls back to _rebuild.
+        INVARIANT: row uids equal the model uids, in order, after the call.
+        SEE: tests/test_polish_schedule_add.py.
+        """
+        if self._rebuilding:
+            return
+        items = self._model.get_items()
+        wanted = [d.get("_sched_uid") for d in items]
+        count = self.list_widget.count()
+        current = [self.list_widget.item(i).data(Qt.ItemDataRole.UserRole)
+                   for i in range(count)]
+        if wanted == current:
+            # Same rows in the same order. A replaced dict leaves its row
+            # widget stale, so rebuild (rare); patch_item mutates in place
+            # and needs nothing.
+            for i, data in enumerate(items):
+                widget = self.list_widget.item(i).data(
+                    Qt.ItemDataRole.UserRole + 1)
+                if widget is None or widget.data is not data:
+                    self._rebuild()
+                    return
+            return
+        if current == wanted[:count]:
+            # Pure append: the common add. Only the new rows are built, and
+            # the existing selection cannot change.
+            bar = self.list_widget.verticalScrollBar()
+            at_bottom = bar.value() >= bar.maximum()
+            for data in items[count:]:
+                self._add_widget(data)
+            if self._color_enabled:
+                self._assign_colors()
+            bar.setValue(bar.maximum() if at_bottom
+                         else min(bar.value(), bar.maximum()))
+            return
+        self._rebuild()
+
     def _rebuild(self):
         """Re-render all rows from the model, preserving selection by uid
-        and the scroll position (adds must not throw the view to top)."""
+        and the scroll position (adds must not throw the view to top).
+
+        PERF: O(n) widget construction. Only for order/content changes that
+        _sync_rows cannot reconcile in place.
+        SEE: tests/test_polish_schedule_add.py.
+        """
         if self._rebuilding:
             return
         self._rebuilding = True
