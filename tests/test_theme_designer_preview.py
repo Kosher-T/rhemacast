@@ -51,8 +51,8 @@ class FakePreview:
     def show_sample(self, sample_id, theme):
         self.calls.append(("sample", sample_id))
 
-    def replay_phase(self, phase):
-        self.calls.append(("replay", phase))
+    def replay_phase(self, phase, element=None):
+        self.calls.append(("replay", phase, element))
 
 
 _QAPP = None
@@ -104,7 +104,7 @@ def test_block_target_writes_block_animation_not_container(qapp):
     document = ThemeDocument(_theme())
     panel = AnimationPanel()
     panel.bind_document(document)
-    panel._target.set_value("text", emit=True)
+    panel.select_element("text")
     panel._write_slot("entry", "fade_up")
 
     assert document.get(("containers", 0, "blocks", "text", "animation",
@@ -124,7 +124,7 @@ def test_phase_card_replay_routes_to_manager(qapp):
     seen = []
     panel.replay_requested.connect(seen.append)
     panel.card("entry").replay.emit("fade_up")
-    assert seen == ["entry"]
+    assert seen == [("entry", "text")]
     panel.deleteLater()
 
 

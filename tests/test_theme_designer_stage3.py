@@ -47,14 +47,16 @@ def _theme() -> dict:
         "containers": [{
             "id": "c1",
             "rect": {"x": 0.1, "y": 0.2, "w": 0.8, "h": 0.6},
-            "animation": {
+            "animation": {"properties": {"border.draw": {
+                "phase": "entry", "duration_ms": 500}}},
+            "blocks": {"text": {"animation": {
                 "entry": "gold",
                 "out": {"type": "fade_in", "duration_ms": 400},
                 "transition": {
                     "in": {"use": "gold", "duration_ms": 300},
                     "out": "morph",
                 },
-            },
+            }}},
         }],
     }
 
@@ -104,19 +106,19 @@ def test_named_theme_definition_edits_preserve_unknown_keys(qapp):
     assert gold["duration_ms"] == 900
     assert gold["x_custom"] == 7
     assert emitted and emitted[-1]["unknown_top"] == {"keep": True}
-    assert emitted[-1]["containers"][0]["animation"]["entry"] == "gold"
+    assert emitted[-1]["containers"][0]["blocks"]["text"]["animation"]["entry"] == "gold"
 
 
 def test_inline_slot_edits_slot_in_place(qapp):
     theme = _theme()
-    theme["containers"][0]["animation"]["transition"]["in"] = {
+    theme["containers"][0]["blocks"]["text"]["animation"]["transition"]["in"] = {
         "type": "typewriter", "duration_ms": 400, "reveal": "char"}
     panel = _panel(qapp, theme)
     form = _form(panel.card("transition_in"))
     assert form is not None and form.spec.type == "typewriter"
     form.set_value("reveal", "word", emit=True)
 
-    slot = panel.theme()["containers"][0]["animation"]["transition"]["in"]
+    slot = panel.theme()["containers"][0]["blocks"]["text"]["animation"]["transition"]["in"]
     assert slot["type"] == "typewriter"
     assert slot["reveal"] == "word"
     assert slot["duration_ms"] == 400
@@ -154,7 +156,7 @@ def test_switch_to_builtin_shows_read_only_note(qapp):
     assert _form(entry) is None
     notes = [n.text() for n in entry.findChildren(InlineMessage)]
     assert any("Built-in" in text for text in notes), notes
-    assert panel.theme()["containers"][0]["animation"]["entry"] == builtin
+    assert panel.theme()["containers"][0]["blocks"]["text"]["animation"]["entry"] == builtin
 
     # The read-only note must offer an action that really copies the definition.
     from ui.theme_kit import IconButton
@@ -164,7 +166,7 @@ def test_switch_to_builtin_shows_read_only_note(qapp):
     _flush(qapp)
     copied = panel.theme()
     assert copied["animations"][builtin]["type"] == "typewriter"
-    assert copied["containers"][0]["animation"]["entry"] == builtin
+    assert copied["containers"][0]["blocks"]["text"]["animation"]["entry"] == builtin
     entry = panel.card("entry")
     assert _form(entry) is not None
     assert _form(entry).spec.type == "typewriter"
@@ -174,12 +176,12 @@ def test_slot_none_clears_and_preserves_transition_shape(qapp):
     panel = _panel(qapp)
     panel.card("transition_in").set_value("none")
     panel.card("transition_in").changed.emit("none")
-    animation = panel.theme()["containers"][0]["animation"]
+    animation = panel.theme()["containers"][0]["blocks"]["text"]["animation"]
     assert "in" not in animation.get("transition", {})
     assert animation["transition"]["out"] == "morph"
     panel.card("out").set_value("none")
     panel.card("out").changed.emit("none")
-    assert "out" not in panel.theme()["containers"][0]["animation"]
+    assert "out" not in panel.theme()["containers"][0]["blocks"]["text"]["animation"]
 
 
 def test_container_without_v2_geometry_is_read_only(qapp):
@@ -193,7 +195,7 @@ def test_builtin_typewriter_hides_unused_cursor_rows(qapp):
     theme = _theme()
     theme["animations"]["soft"] = {"type": "typewriter", "duration_ms": 500,
                                    "cursor": "none"}
-    theme["containers"][0]["animation"]["entry"] = "soft"
+    theme["containers"][0]["blocks"]["text"]["animation"]["entry"] = "soft"
     panel = _panel(qapp, theme)
     card = panel.card("entry")
     qapp.processEvents()
@@ -203,7 +205,7 @@ def test_builtin_typewriter_hides_unused_cursor_rows(qapp):
     assert card.tw_blink_row.isHidden()
     assert card.tw_hide_row.isHidden()
 
-    theme["containers"][0]["animation"]["entry"] = {
+    theme["containers"][0]["blocks"]["text"]["animation"]["entry"] = {
         "type": "typewriter", "duration_ms": 500,
         "cursor": {"char": "|", "color": "currentColor",
                    "blink_ms": 500, "hide_after_ms": 600},
@@ -229,7 +231,7 @@ def test_property_row_label_clears_the_reset_glyph(qapp):
 def test_copy_keeps_slot_overrides_and_creates_animations_map(qapp):
     theme = _theme()
     theme.pop("animations")
-    theme["containers"][0]["animation"]["entry"] = {
+    theme["containers"][0]["blocks"]["text"]["animation"]["entry"] = {
         "use": "fade_up", "duration_ms": 420}
     panel = _panel(qapp, theme)
     entry = panel.card("entry")
@@ -241,7 +243,7 @@ def test_copy_keeps_slot_overrides_and_creates_animations_map(qapp):
 
     copied = panel.theme()
     assert copied["animations"]["fade_up"]["type"] == "fade_up"
-    slot = copied["containers"][0]["animation"]["entry"]
+    slot = copied["containers"][0]["blocks"]["text"]["animation"]["entry"]
     assert slot["use"] == "fade_up"
     assert slot["duration_ms"] == 420
 

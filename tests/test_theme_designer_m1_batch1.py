@@ -248,11 +248,17 @@ def test_container_selection_drives_animation_panel(designer):
         assert panel._container_id == container_id
         assert panel._animation_path()[1] == index
 
-    panel._on_target_changed("body")
-    assert props.selected_block() == "body"
-    # The target is remembered for the animation path without pulling the
-    # sidebar to a dead Blocks page.
+    # Text is the one element with a block behind it: choosing it moves the
+    # Blocks selection without pulling the sidebar to a dead Blocks page.
+    panel.select_element("text")
+    assert props.selected_block() == "text"
     assert props._page() in ("canvas", "container")
+    # Body has no element: it is reported, never followed.
+    panel.set_block("body")
+    assert props.selected_block() == "text"
+    assert panel._unmapped_block == "body"
+    panel.select_element("border")
+    assert panel._unmapped_block == ""
 
 
 @pytest.mark.parametrize(
@@ -450,5 +456,6 @@ def test_panels_share_the_tab_owned_document(designer):
 
     working = designer._working_theme
     assert working["canvas"]["background"] == "#123456"
-    assert working["containers"][0]["animation"]["entry"] == "fade_up"
+    assert working["containers"][0]["blocks"]["text"]["animation"][
+        "entry"] == "fade_up"
     assert document.snapshot() == working

@@ -374,9 +374,18 @@ def js_constants() -> str:
         "js_constants; open('display/animation_defaults.js','w').write("
         "js_constants())\"\n"
         f"const RC_ANIM_DEFAULTS = {_js_json()};\n"
+        f"const RC_ANIM_ELEMENTS = {_elements_json()};\n"
     )
 
 
+def _elements_json() -> str:
+    # Lazy import: core.animation_elements reads ANIMATION_SPECS from here.
+    from core.animation_elements import renderer_registry
+    return json.dumps(renderer_registry(), ensure_ascii=False,
+                      separators=(",", ":"))
+
+
 def runtime_defaults_js() -> str:
-    """A script body that defines the same object on `window`."""
-    return f"window.RC_ANIM_DEFAULTS = {_js_json()};"
+    """A script body that defines the same objects on `window`."""
+    return (f"window.RC_ANIM_DEFAULTS = {_js_json()};\n"
+            f"window.RC_ANIM_ELEMENTS = {_elements_json()};")

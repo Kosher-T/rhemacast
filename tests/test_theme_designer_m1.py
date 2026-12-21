@@ -152,10 +152,10 @@ def _theme() -> dict:
         "unknown_top": {"keep": True},
         "containers": [{
             "id": "c1",
-            "animation": {
+            "blocks": {"text": {"animation": {
                 "entry": "fade_up",
                 "out": {"type": "fade_in", "duration_ms": 400},
-            },
+            }}},
         }],
     }
 
@@ -203,7 +203,7 @@ def test_builtin_animation_copies_into_theme_at_240px(qapp):
     qapp.processEvents()
     copied = panel.theme()
     assert copied["animations"]["fade_up"]["type"] == "fade_up"
-    assert copied["containers"][0]["animation"]["entry"] == "fade_up"
+    assert copied["containers"][0]["blocks"]["text"]["animation"]["entry"] == "fade_up"
 
 
 def test_switching_slot_types_leaves_no_stale_editor_at_240px(qapp):
@@ -244,8 +244,9 @@ def _animated_document() -> dict:
         "containers": [{
             "id": "main",
             "layer": 0,
-            "animation": {"out": {"type": "fade_in", "duration_ms": 400}},
-            "blocks": {"text": {"size": "44px"}},
+            "blocks": {"text": {
+                "size": "44px",
+                "animation": {"out": {"type": "fade_in", "duration_ms": 400}}}},
         }],
     }
 
@@ -263,9 +264,9 @@ def test_properties_and_animation_views_share_one_document(qapp):
 
     snapshot = document.snapshot()
     assert snapshot["containers"][0]["border"]["radius"] == 8
-    assert snapshot["containers"][0]["animation"]["entry"] == "fade_up"
+    assert snapshot["containers"][0]["blocks"]["text"]["animation"]["entry"] == "fade_up"
     # Both views render the one document, including the other panel's edit.
-    assert properties.get_theme()["containers"][0]["animation"]["entry"] == (
+    assert properties.get_theme()["containers"][0]["blocks"]["text"]["animation"]["entry"] == (
         "fade_up")
     assert animations.theme()["containers"][0]["border"]["radius"] == 8
     assert snapshot["unknown_top"] == {"keep": True}
@@ -285,9 +286,9 @@ def test_an_animation_edit_does_not_revert_workspace_geometry(qapp):
 
     snapshot = document.snapshot()
     assert snapshot["containers"][0]["position"]["x"] == 120
-    assert snapshot["containers"][0]["animation"]["entry"][
+    assert snapshot["containers"][0]["blocks"]["text"]["animation"]["entry"][
         "duration_ms"] == 500
-    assert workspace.theme()["containers"][0]["animation"]["entry"][
+    assert workspace.theme()["containers"][0]["blocks"]["text"]["animation"]["entry"][
         "duration_ms"] == 500
 
 

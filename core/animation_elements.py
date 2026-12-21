@@ -58,6 +58,14 @@ class ElementSpec:
     label: str
     target: str
     empty_note: str = ""
+    #: Where the assignment lives: ``container`` (the container's own
+    #: ``animation``) or ``block`` (``blocks.<block>.animation``).
+    source: str = "container"
+    #: Block id for a ``block`` source.
+    block: str = ""
+    #: ``any`` when every content change is relevant to it (the box),
+    #: ``own`` when only a change of that element's content is.
+    relevance: str = "own"
     #: Show the five phase cards for this element.
     slot_phases: bool = True
     #: Show the property track sections this element supports.
@@ -70,10 +78,12 @@ ELEMENTS: tuple[ElementSpec, ...] = (
     ElementSpec(
         TEXT, "Text", target="text",
         empty_note="This container shows no text.",
+        source="block", block="text", relevance="own",
         slot_phases=True, property_tracks=False, split=True),
     ElementSpec(
         BORDER, "Border", target="border",
         empty_note="This container draws no border.",
+        source="container", relevance="any",
         slot_phases=True, property_tracks=True, split=False),
 )
 
@@ -163,6 +173,27 @@ def phase_supports(animation: str, phase: str) -> bool:
 def supports_split(element_id: str) -> bool:
     spec = get(element_id)
     return bool(spec and spec.split)
+
+
+def renderer_registry() -> dict:
+    """What the Display page needs: the element list and its animations.
+
+    The page resolves each element's DOM node by its ``target`` strategy and
+    plays only what ``animations`` lists here.
+    """
+    return {"elements": [
+        {
+            "id": spec.id,
+            "label": spec.label,
+            "target": spec.target,
+            "source": spec.source,
+            "block": spec.block,
+            "relevance": spec.relevance,
+            "split": spec.split,
+            "animations": list(animations_for(spec.id)),
+        }
+        for spec in all_elements()
+    ]}
 
 
 # ─── registering (tests and future elements) ───────────────────────────────

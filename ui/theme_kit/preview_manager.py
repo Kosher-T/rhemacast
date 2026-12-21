@@ -130,6 +130,7 @@ class PreviewManager(QObject):
         self._theme: dict = {}
         self._sample_id: Optional[str] = None
         self._pending_phase: Optional[str] = None
+        self._pending_element: Optional[str] = None
         self._last_phase: Optional[str] = None
         self._focus_inside = False
         self._visible = True
@@ -217,11 +218,20 @@ class PreviewManager(QObject):
                 self._preview.set_verse(sample_id)
             self._preview.apply_theme(self._theme)
 
-    def request_replay(self, phase: str) -> None:
-        """Phase-card replay entry point; uses the same debounce as edits."""
+    def request_replay(self, request) -> None:
+        """Phase-card replay entry point; uses the same debounce as edits.
+
+        ``request`` is a phase name or ``(phase, element_id)``. The element
+        narrows the replay to that element's targets.
+        """
+        if isinstance(request, (tuple, list)) and len(request) == 2:
+            phase, element = request
+        else:
+            phase, element = request, None
         if not self._running or phase not in _PHASE_PRIORITY:
             return
         self._pending_phase = phase
+        self._pending_element = element
         self._loop.stop()
         self._debounce.start()
 
@@ -290,11 +300,17 @@ class PreviewManager(QObject):
         if not self._running:
             return
         phase = self._pending_phase or self._last_phase
+        element = self._pending_element if self._pending_phase else None
         self._pending_phase = None
+        self._pending_element = None
         if phase is None:
             return
         if hasattr(self._preview, "replay_phase"):
-            self._preview.replay_phase(phase)
+            try:
+                self._preview.replay_phase(phase, element=element)
+            except TypeError:
+                # Lightweight preview stubs predate the element keyword.
+                self._preview.replay_phase(phase)
         self._last_phase = phase
         self._refresh_loop()
 

@@ -146,3 +146,127 @@ def test_no_element_or_animation_list_lives_outside_the_registry():
     assert offenders == [], (
         "declare these in core/animation_elements.py instead: "
         + repr(offenders))
+
+
+# ─── item 2: chips ─────────────────────────────────────────────────────────
+
+def _panel(qapp, theme=None):
+    from ui.widgets.theme_designer.animation_panel import AnimationPanel
+
+    panel = AnimationPanel()
+    panel.load_theme(theme or {
+        "schema_version": 2,
+        "containers": [
+            {"id": "c1", "type": "verse", "border": "2px solid #fff",
+             "blocks": {"text": {}}},
+            {"id": "c2", "type": "verse", "border": "none",
+             "blocks": {"text": {}}},
+        ],
+    })
+    qapp.processEvents()
+    return panel
+
+
+def _click_chip(qapp, panel, value):
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtTest import QTest
+
+    chip = next(chip for chip in panel.element_chips()._chips
+                if chip.option().value == value)
+    QTest.mouseClick(chip, Qt.MouseButton.LeftButton,
+                     pos=chip.rect().center())
+    qapp.processEvents()
+
+
+def test_chips_are_single_select_and_default_to_text(qapp):
+    panel = _panel(qapp)
+    values = [option.value for option in panel.element_chips().options()]
+    assert values == [elements.TEXT, elements.BORDER]
+    assert panel.element() == elements.TEXT
+    panel.deleteLater()
+
+
+def test_clicking_a_chip_switches_what_the_phase_cards_edit(qapp):
+    panel = _panel(qapp)
+    assert set(panel._cards) == {"entry", "transition_in", "sustain",
+                                "transition_out", "out"}
+    _click_chip(qapp, panel, elements.BORDER)
+    assert panel.element() == elements.BORDER
+    # Border has its draw track; Text has the split editor.
+    assert panel._property_section is not None
+    assert panel._split_section is None
+    _click_chip(qapp, panel, elements.TEXT)
+    assert panel.element() == elements.TEXT
+    assert panel._property_section is None
+    assert panel._split_section is not None
+    panel.deleteLater()
+
+
+def test_the_chip_is_kept_when_the_container_changes(qapp):
+    panel = _panel(qapp)
+    _click_chip(qapp, panel, elements.BORDER)
+    panel.set_container("c2")
+    qapp.processEvents()
+    assert panel.element() == elements.BORDER
+    panel.set_container("c1")
+    qapp.processEvents()
+    assert panel.element() == elements.BORDER
+    panel.deleteLater()
+
+
+def test_play_button_previews_the_selected_element(qapp):
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtTest import QTest
+
+    panel = _panel(qapp)
+    seen = []
+    panel.replay_requested.connect(seen.append)
+    _click_chip(qapp, panel, elements.BORDER)
+    card = panel.card("entry")
+    card.set_value("fade_in")
+    card.changed.emit(card.value())
+    qapp.processEvents()
+    card = panel.card("entry")
+    QTest.mouseClick(card.replay_button, Qt.MouseButton.LeftButton,
+                     pos=card.replay_button.rect().center())
+    qapp.processEvents()
+    assert seen == [("entry", elements.BORDER)]
+    panel.deleteLater()
+
+
+def test_an_element_that_draws_nothing_says_so_quietly(qapp):
+    from ui.theme_kit import InlineMessage
+
+    panel = _panel(qapp)
+    _click_chip(qapp, panel, elements.BORDER)
+    # Container c1 has a real border.
+    notes = [note.text() for note in panel.findChildren(InlineMessage)
+             if note.isVisibleTo(panel)]
+    assert elements.get(elements.BORDER).empty_note not in notes
+    panel.set_container("c2")
+    qapp.processEvents()
+    notes = [note.text() for note in panel.findChildren(InlineMessage)
+             if note.isVisibleTo(panel)]
+    assert elements.get(elements.BORDER).empty_note in notes
+    # Still selectable.
+    assert panel.element_chips().value() == elements.BORDER
+    panel.deleteLater()
+
+
+def test_split_caption_is_named_from_the_registry():
+    from ui.widgets.theme_designer.animation_panel import AnimationPanel
+
+    assert AnimationPanel.split_caption() == "Split applies to Text."
+
+
+def test_motion_is_reachable_with_either_chip(qapp):
+    panel = _panel(qapp)
+    for element in (elements.TEXT, elements.BORDER):
+        _click_chip(qapp, panel, element)
+        for key in ("in_out", "transition", "deck_steps",
+                    "sustain_when_cloaked"):
+            control = panel.motion_control(key)
+            assert control is not None, (element, key)
+            assert control.isVisibleTo(panel), (element, key)
+        assert panel.motion_offset_field() is not None
+    panel.deleteLater()

@@ -17,6 +17,7 @@ from PyQt6.QtWidgets import (
     QHBoxLayout, QScrollArea, QVBoxLayout, QWidget,
 )
 
+from core import animation_elements
 from core import animation_registry as registry
 from core import theme_schema as schema
 from core.constants import (
@@ -27,9 +28,9 @@ from core.constants import (
 from core.motion_state import DEFAULT_MOTION
 from core.theme_shared import load_family
 from ui.theme_kit import (
-    AnimationDefinition, AnimationPhaseCard, ChoiceOption, CompactDropdown,
-    IconButton, InlineMessage, NumberField, PropertyRow, PropertySection,
-    ShadowField, SplitEditor, Timeline,
+    AnimationDefinition, AnimationPhaseCard, ChoiceOption, ChipSelect,
+    CompactDropdown, IconButton, InlineMessage, NumberField, PropertyRow,
+    PropertySection, SplitEditor, Timeline,
 )
 from ui.widgets.theme_designer.document import ThemeDocument
 from ui.widgets.theme_designer.param_form import ParamForm
@@ -79,23 +80,6 @@ PHASES = (
 CARD_OWNED_PARAMS = ("duration_ms", "delay_ms", "easing", "origin",
                      "keyframes")
 
-#: Blocks whose animation the renderer actually plays. ``_animationTargets``
-#: in display.js covers body, text, reference and translation; freeform's
-#: ``title`` block is folded into the reference element there. Verse number is
-#: never read, so the panel explains it instead of offering dead cards.
-RENDERED_BLOCKS = ("body", "text", "reference", "translation")
-#: Container property targets. Their values are reserved dropdown ids, not
-#: block ids; selecting one edits a property track instead of a phase slot.
-BORDER_TARGET = "@border"
-SHADOW_TARGET = "@shadow"
-PROPERTY_TARGETS = {
-    BORDER_TARGET: "border.draw",
-    SHADOW_TARGET: "shadow.bloom",
-}
-PROPERTY_TARGET_LABELS = {
-    BORDER_TARGET: "Border",
-    SHADOW_TARGET: "Shadow",
-}
 TRACK_PHASE_VALUES = tuple(value for value, _label in PHASES)
 PROPERTY_PHASES = PHASES
 BORDER_DIRECTIONS = (
@@ -116,17 +100,6 @@ TRACK_TIMING_DEFAULTS = {
     "delay_ms": 0,
     "easing": "ease-out",
 }
-#: Split is laid out only for the text-bearing elements (display.js
-#: ``_layoutSplitUnits``). Container and body splits are accepted by the
-#: schema but never produce units.
-SPLIT_BLOCKS = ("text", "reference", "title", "translation")
-
-BLOCK_LABELS = {
-    "body": "Body", "text": "Text", "reference": "Reference",
-    "title": "Title", "translation": "Translation",
-    "verse_num": "Verse number",
-}
-
 #: Theme-level motion keys, their labels and option labels. The values and
 #: defaults are the schema's, not a second table: ``schema`` imports them
 #: from ``core.motion_state`` and this panel only chooses display labels.
@@ -152,6 +125,31 @@ MOTION_ROWS = (
 MOTION_DEFAULTS = dict(DEFAULT_MOTION)
 MOTION_VALUES = {key: tuple(value for value, _label in options)
                  for key, _label, options in MOTION_ROWS}
+
+
+def _border_paints(value: Any) -> bool:
+    """Whether a theme border value can paint anything (the chip's note)."""
+    if value is None:
+        return False
+    if isinstance(value, dict):
+        if "shared" in value:
+            return True  # resolved elsewhere; assume it paints
+        widths = []
+        for raw in [value.get("width")] + [
+                (value.get(side) or {}).get("width")
+                for side in ("top", "right", "bottom", "left")
+                if isinstance(value.get(side), dict)]:
+            if isinstance(raw, (int, float)) and not isinstance(raw, bool):
+                widths.append(float(raw))
+        return any(width > 0 for width in widths)
+    text = str(value).strip().lower()
+    if not text or text in ("none", "off"):
+        return False
+    first = text.split()[0]
+    try:
+        return float(first.replace("px", "")) > 0
+    except ValueError:
+        return True
 
 
 def _palette() -> list[tuple[str, str]]:
@@ -186,7 +184,8 @@ class AnimationPanel(QWidget):
     """Phase cards for the selected container or block target."""
 
     theme_changed = pyqtSignal(dict)
-    replay_requested = pyqtSignal(str)
+    #: ``(phase, element_id)``: the card's play button previews one element.
+    replay_requested = pyqtSignal(object)
     #: Request only: the tab keeps the single selection and tells the left
     #: Blocks section to follow this target.
     block_selected = pyqtSignal(str)
@@ -199,8 +198,12 @@ class AnimationPanel(QWidget):
         self._cards: dict[str, AnimationPhaseCard] = {}
         self._palette = _palette()
         self._container_id = ""
-        self._block = ""
-        self._property_target = ""
+        #: The one selected element (Text by default, kept across containers
+        #: and tab visits). A block selected on the left that has no element
+        #: is reported, not followed.
+        self._element = animation_elements.TEXT
+        self._unmapped_block = ""
+        self._shown_empty_note = ""
         self._property_section: Optional[PropertySection] = None
         self._property_controls: dict[str, QWidget] = {}
         self._split_editor: Optional[SplitEditor] = None
@@ -214,9 +217,12 @@ class AnimationPanel(QWidget):
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
-        self._target = CompactDropdown(self._target_options(), "", parent=self)
-        self._target.changed.connect(self._on_target_changed)
-        self._target_row = PropertyRow("Edit", self._target, label_width=36)
+        self._element_chips = ChipSelect(
+            self._element_options(), self._element, parent=self)
+        self._element_chips.set_accessible_label("Animate")
+        self._element_chips.changed.connect(self._on_element_changed)
+        self._target_row = PropertyRow(
+            "Animate", self._element_chips, label_width=52)
         root.addWidget(self._target_row)
         self._scroll = QScrollArea(self)
         self._scroll.setWidgetResizable(True)
@@ -297,6 +303,26 @@ class AnimationPanel(QWidget):
     def card(self, phase: str) -> Optional[AnimationPhaseCard]:
         return self._cards.get(str(phase))
 
+    def element_chips(self) -> ChipSelect:
+        """The single-select Text / Border chips (tests and automation)."""
+        return self._element_chips
+
+    def element(self) -> str:
+        return self._element
+
+    def select_element(self, element_id: str) -> None:
+        """Pick an element as a chip click would."""
+        self._element_chips.set_value(str(element_id), emit=True)
+
+    def offered_animations(self, phase: str) -> list[str]:
+        """Animation ids the selected element is offered in one phase."""
+        card = self._cards.get(str(phase))
+        if card is None:
+            return list(animation_elements.property_animations_for(
+                self._element))
+        return [option.value for option in card._selector_options()
+                if isinstance(option.value, str) and option.value]
+
     def motion_control(self, key: str) -> Optional[CompactDropdown]:
         """The dropdown editing one theme-level motion key (tests/automation)."""
         return self._motion_controls.get(str(key))
@@ -336,32 +362,45 @@ class AnimationPanel(QWidget):
         if container_id == self._container_id:
             return
         self._container_id = container_id
-        if self._cards and not self._property_target:
+        spec = animation_elements.get(self._element)
+        note = self._empty_note(spec) if spec is not None else ""
+        if note != self._shown_empty_note:
+            # The note is a row: a container whose border or text appeared or
+            # disappeared needs the rebuilt layout, not just new values.
+            self._rebuild()
+            return
+        if self._cards or self._property_section is not None:
             # Prompt J: same rows, different values. Only the split editor
             # can gain or lose a value; its structure is unchanged.
             self._theme = (self._document.snapshot()
                            if self._document is not None else self._theme)
             self._sync_target()
             self._sync_split_editor()
-            library, builtins = self._library()
-            for phase, card in self._cards.items():
-                card.set_library(library, builtins)
-                card.set_value(self._slot(phase))
-                self._refresh_editor(phase)
+            self._sync_cards()
+            self._sync_property_section()
             return
         self._rebuild()
 
     def set_block(self, block: str) -> None:
-        """Follow the tab's block selection without emitting it back."""
+        """Follow the tab's block selection without emitting it back.
+
+        Only a block with an element is followed (Text). Body has no
+        animation element, so it is reported instead of silently keeping a
+        stale selection.
+        """
         block = str(block or "")
-        values = {option.value for option in self._target_options()}
-        if block not in values:
-            return
-        if block == self._block and not self._property_target:
-            return
-        self._property_target = ""
-        self._block = block
-        self._rebuild()
+        for spec in animation_elements.all_elements():
+            if spec.block == block:
+                if self._element == spec.id and not self._unmapped_block:
+                    return
+                self._unmapped_block = ""
+                self._element = spec.id
+                self._element_chips.set_value(spec.id)
+                self._rebuild()
+                return
+        if block and block != self._unmapped_block:
+            self._unmapped_block = block
+            self._rebuild()
 
     def _container_index(self) -> int:
         containers = self._theme.get("containers")
@@ -385,27 +424,51 @@ class AnimationPanel(QWidget):
         container = self._container()
         if container is None:
             return None
-        if self._block:
+        spec = animation_elements.get(self._element)
+        if spec is None:
+            return None
+        if spec.source == "block":
             blocks = container.get("blocks")
-            block = blocks.get(self._block) if isinstance(blocks, dict) else None
+            block = (blocks.get(spec.block)
+                     if isinstance(blocks, dict) else None)
             animation = block.get("animation") if isinstance(block, dict) else None
         else:
             animation = container.get("animation")
         return animation if isinstance(animation, dict) else None
 
+    def _slot_type(self, value: Any) -> str:
+        """The animation type behind a slot value, or ""."""
+        if isinstance(value, dict) and "type" in value:
+            return str(value.get("type") or "")
+        name = value.get("use") if isinstance(value, dict) else value
+        if not isinstance(name, str) or name in ("", "none"):
+            return ""
+        definition = self._definition_named(name)
+        return definition.type if definition else ""
+
+    def _playable_slot(self, value: Any) -> Any:
+        """Treat an animation the selected element cannot run as none."""
+        typ = self._slot_type(value)
+        if typ and not animation_elements.supports(typ, self._element):
+            return "none"
+        return value
+
     def _slot(self, phase: str) -> Any:
         animation = self._target_animation() or {}
         if phase in ("entry", "sustain", "out"):
-            return animation.get(phase, "none")
-        transition = animation.get("transition")
-        if isinstance(transition, dict):
-            return transition.get("in" if phase == "transition_in" else "out", "none")
-        return "none"
+            value = animation.get(phase, "none")
+        else:
+            transition = animation.get("transition")
+            value = (transition.get(
+                "in" if phase == "transition_in" else "out", "none")
+                if isinstance(transition, dict) else "none")
+        return self._playable_slot(value)
 
     def _animation_path(self) -> tuple:
         index = max(0, self._container_index())
-        if self._block:
-            return ("containers", index, "blocks", self._block, "animation")
+        spec = animation_elements.get(self._element)
+        if spec is not None and spec.source == "block":
+            return ("containers", index, "blocks", spec.block, "animation")
         return ("containers", index, "animation")
 
     def _slot_path(self, phase: str) -> tuple:
@@ -465,46 +528,30 @@ class AnimationPanel(QWidget):
         document.set_many(edits, source=self)
         self._theme = document.snapshot()
 
-    def _target_options(self) -> list[ChoiceOption]:
-        options = [ChoiceOption("", "Container")]
-        if self._container() is not None and not self._block:
-            for target, label in PROPERTY_TARGET_LABELS.items():
-                options.append(ChoiceOption(target, label))
-        for block in schema.BLOCK_IDS:
-            options.append(ChoiceOption(
-                block, BLOCK_LABELS.get(block, block.title())))
-        return options
-
-    def _target_value(self) -> str:
-        return self._property_target or self._block
+    def _element_options(self) -> list[ChoiceOption]:
+        return [ChoiceOption(spec.id, spec.label)
+                for spec in animation_elements.all_elements()]
 
     def _sync_target(self) -> None:
-        options = self._target_options()
-        values = {option.value for option in options}
-        if self._property_target not in values:
-            self._property_target = ""
-        if self._block not in values:
-            self._block = ""
-        self._target.set_options(options, value=self._target_value())
-        self._target.setEnabled(self._container() is not None)
-        self._target_row.setEnabled(self._container() is not None)
+        ids = animation_elements.element_ids()
+        if self._element not in ids:
+            self._element = ids[0] if ids else ""
+        self._element_chips.set_options(
+            self._element_options(), value=self._element)
+        enabled = self._container() is not None
+        self._element_chips.setEnabled(enabled)
+        self._target_row.setEnabled(enabled)
 
-    def _on_target_changed(self, value: Any) -> None:
-        target = str(value or "")
-        if target in PROPERTY_TARGETS:
-            if target == self._property_target:
-                return
-            self._property_target = target
-            self._block = ""
-            self._rebuild()
+    def _on_element_changed(self, value: Any) -> None:
+        element_id = str(value or "")
+        if element_id == self._element and not self._unmapped_block:
             return
-        if target == self._block and not self._property_target:
-            return
-        self._property_target = ""
-        self._block = target
+        self._element = element_id
+        self._unmapped_block = ""
         self._rebuild()
-        if not self._loading:
-            self.block_selected.emit(target)
+        spec = animation_elements.get(element_id)
+        if spec is not None and spec.block and not self._loading:
+            self.block_selected.emit(spec.block)
 
     def _emit(self) -> None:
         if not self._loading:
@@ -531,27 +578,74 @@ class AnimationPanel(QWidget):
         self._split_section = None
         self._split_builder = None
         self._sync_target()
-        if self._block and self._block not in RENDERED_BLOCKS \
-                and self._block != "title":
-            self._layout.addWidget(InlineMessage(
-                f"{BLOCK_LABELS.get(self._block, self._block)} is not "
-                "animated: the renderer never reads its animation slots.",
-                "muted"))
-            self._layout.addStretch(1)
-            return
+        spec = animation_elements.get(self._element)
+        self._shown_empty_note = self._empty_note(spec) if spec is not None else ""
+        # Motion is the container's choreography, not an element animation:
+        # it stays first and editable whatever the chips select.
         self._layout.addWidget(self._build_motion_section())
-        if self._property_target:
-            self._layout.addWidget(self._build_property_section())
+        if self._unmapped_block:
+            self._layout.addWidget(InlineMessage(
+                f"{self._unmapped_block.title()} has no animation element.",
+                "muted"))
+        spec = animation_elements.get(self._element)
+        if spec is None:
             self._layout.addStretch(1)
             return
-        self._layout.addWidget(self._build_split_section())
+        note = self._empty_note(spec)
+        if note:
+            self._layout.addWidget(InlineMessage(note, "muted"))
+        if spec.property_tracks:
+            self._layout.addWidget(self._build_property_section())
+        if spec.slot_phases:
+            if spec.split:
+                self._layout.addWidget(self._build_split_section())
+            self._build_phase_cards(spec)
+        self._layout.addStretch(1)
+        if self._container() is None:
+            note = InlineMessage(
+                "This theme has no v2 container; animations are read-only.",
+                "warning")
+            self._layout.addWidget(note)
+
+    def _empty_note(self, spec) -> str:
+        """One short honest line when the element paints nothing."""
+        container = self._container()
+        if container is None:
+            return ""
+        if spec.id == animation_elements.TEXT:
+            from core import content_types
+            if content_types.get(container.get("type")) is None \
+                    or str(container.get("type")) == content_types.NONE:
+                return spec.empty_note
+            blocks = container.get("blocks")
+            text = blocks.get("text") if isinstance(blocks, dict) else None
+            if isinstance(text, dict) and text.get("visible") is False:
+                return spec.empty_note
+        elif spec.id == animation_elements.BORDER:
+            if not _border_paints(container.get("border")):
+                return spec.empty_note
+        return ""
+
+    def _card_library(self, spec) -> tuple[list, list]:
+        """Definitions the element can actually run (registry-filtered)."""
         library, builtins = self._library()
+        keep = lambda definition: animation_elements.supports(
+            definition.type, spec.id)
+        return ([definition for definition in library if keep(definition)],
+                [definition for definition in builtins if keep(definition)])
+
+    def _build_phase_cards(self, spec) -> None:
+        library, builtins = self._card_library(spec)
+        from ui.theme_kit.animation_phase import INLINE_TYPES
+        inline_types = [name for name in INLINE_TYPES
+                        if animation_elements.supports(name, spec.id)]
         duration = registry.SLOT_PARAMS["duration_ms"]
         delay = registry.SLOT_PARAMS["delay_ms"]
         for phase, title in PHASES:
             card = AnimationPhaseCard(
                 title, self._slot(phase), phase=phase,
                 library=library, builtins=builtins,
+                inline_types=inline_types,
                 duration_range=(duration.minimum, duration.maximum),
                 delay_range=(delay.minimum, delay.maximum),
                 easing_presets=list(registry.ANIMATION_EASINGS),
@@ -563,20 +657,27 @@ class AnimationPanel(QWidget):
             card.changed.connect(
                 lambda value, p=phase: self._on_slot_changed(p, value))
             card.replay.connect(
-                lambda _v, p=phase: self.replay_requested.emit(p))
+                lambda _v, p=phase: self.replay_requested.emit(
+                    (p, self._element)))
             self._layout.addWidget(card)
             self._cards[phase] = card
             self._refresh_editor(phase)
-        self._layout.addStretch(1)
-        if self._container() is None:
-            note = InlineMessage(
-                "This theme has no v2 container; animations are read-only.",
-                "warning")
-            self._layout.addWidget(note)
+
+    def _sync_cards(self) -> None:
+        spec = animation_elements.get(self._element)
+        if spec is None:
+            return
+        library, builtins = self._card_library(spec)
+        for phase, card in self._cards.items():
+            card.set_library(library, builtins)
+            card.set_value(self._slot(phase))
+            self._refresh_editor(phase)
 
     # ── container property tracks ───────────────────────────────────────────
     def _property_track_id(self) -> str:
-        return PROPERTY_TARGETS.get(self._property_target, "")
+        """The property track the selected element edits (registry order)."""
+        tracks = animation_elements.property_animations_for(self._element)
+        return tracks[0] if tracks else ""
 
     def _property_track(self) -> Optional[dict]:
         animation = self._target_animation()
@@ -595,7 +696,7 @@ class AnimationPanel(QWidget):
         for key, default in TRACK_TIMING_DEFAULTS.items():
             if key not in out:
                 out[key] = default
-        if self._property_target == BORDER_TARGET:
+        if self._property_track_id() == "border.draw":
             direction = out.get("direction")
             if isinstance(direction, str):
                 direction = direction.strip().lower().replace(
@@ -612,8 +713,7 @@ class AnimationPanel(QWidget):
     def _build_property_section(self) -> PropertySection:
         track = self._track_defaults(self._property_track())
         track_id = self._property_track_id()
-        title = ("Border draw" if track_id == "border.draw"
-                 else "Shadow bloom")
+        title = animation_elements.PROPERTY_LABELS.get(track_id, track_id)
         section = PropertySection(title, expanded=True)
         self._property_section = section
         self._property_controls = {}
@@ -654,17 +754,6 @@ class AnimationPanel(QWidget):
                 lambda value: self._on_track_changed("to", value))
             self._property_controls["from"] = from_field
             self._property_controls["to"] = to_field
-        else:
-            from_field = self._track_shadow(
-                track.get("from"), section, "From shadow")
-            to_field = self._track_shadow(
-                track.get("to"), section, "To shadow")
-            from_field.changed.connect(
-                lambda value: self._on_track_changed("from", value))
-            to_field.changed.connect(
-                lambda value: self._on_track_changed("to", value))
-            self._property_controls["from"] = from_field
-            self._property_controls["to"] = to_field
 
         duration = NumberField(
             track.get("duration_ms"), minimum=0, maximum=5000, step=10,
@@ -694,7 +783,7 @@ class AnimationPanel(QWidget):
         if track_id == "border.draw":
             note = "Speed overrides duration; 0 uses the duration above."
         else:
-            note = "Shadow bloom is saved here; the renderer does not play it yet."
+            note = "This track is saved here; check the renderer note."
         section.add_widget(InlineMessage(note, "muted"))
 
         row = QWidget(section)
@@ -722,15 +811,6 @@ class AnimationPanel(QWidget):
         section.add_row(PropertyRow(label, field, label_width=86))
         return field
 
-    def _track_shadow(self, value: Any, section: PropertySection,
-                      label: str) -> ShadowField:
-        initial = value if isinstance(value, (str, dict)) else "none"
-        field = ShadowField(
-            initial, palette=self._palette, allow_shared=False,
-            max_layers=4, structured=True, parent=section)
-        section.add_row(PropertyRow(label, field, label_width=86))
-        return field
-
     def _on_track_speed_changed(self, value: Any) -> None:
         try:
             speed = float(value)
@@ -743,9 +823,9 @@ class AnimationPanel(QWidget):
             self._on_track_changed("speed", min(5000.0, max(10.0, speed)))
 
     def _on_track_changed(self, key: str, value: Any) -> None:
-        if self._loading or self._document is None or not self._property_target:
+        if self._loading or self._document is None or not self._property_track_id():
             return
-        if key in ("from", "to") and self._property_target == BORDER_TARGET:
+        if key in ("from", "to") and self._property_track_id() == "border.draw":
             try:
                 value = min(1.0, max(0.0, float(value)))
             except (TypeError, ValueError):
@@ -805,10 +885,7 @@ class AnimationPanel(QWidget):
 
     # ── split ───────────────────────────────────────────────────────────────
     def _build_split_section(self) -> QWidget:
-        """Split editor for text-bearing blocks; a note for everything else."""
-        if self._block not in SPLIT_BLOCKS:
-            return InlineMessage(
-                "Split applies to text, reference and translation.", "muted")
+        """Split editor for the element the registry marks as splittable."""
         animation = self._target_animation() or {}
         split = animation.get("split")
         section = PropertySection("Split", expanded=False)
@@ -840,6 +917,15 @@ class AnimationPanel(QWidget):
             section.set_expanded(True)
             build()
         return section
+
+    @staticmethod
+    def split_caption() -> str:
+        """The split note, named from the registry, never a block literal."""
+        labels = [spec.label for spec in animation_elements.all_elements()
+                  if spec.split]
+        if not labels:
+            return "Split is not available."
+        return "Split applies to " + ", ".join(labels) + "."
 
     def _sync_split_editor(self) -> None:
         section = self._split_section
@@ -910,6 +996,20 @@ class AnimationPanel(QWidget):
         section.add_widget(self._motion_note)
         self._update_motion_note()
         return section
+
+    def _sync_property_section(self) -> None:
+        section = self._property_section
+        if section is None:
+            return
+        track = self._track_defaults(self._property_track())
+        phase = self._property_controls.get("phase")
+        if phase is not None:
+            phase.set_value(track.get("phase"), emit=False)
+        for key, control in self._property_controls.items():
+            if key == "phase" or key not in track:
+                continue
+            if hasattr(control, "set_value"):
+                control.set_value(track.get(key), emit=False)
 
     def _sync_motion(self) -> None:
         if not self._motion_controls:
