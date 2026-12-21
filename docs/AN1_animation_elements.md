@@ -211,3 +211,45 @@ border-specific channel are listed under KOSHER DECIDES in the report.
    treats it as none everywhere else.
 3. If it needs a renderer path, implement it in `PROPERTY_ANIMATORS` or the
    keyframe player in both renderer copies. No UI list needs editing.
+
+## What normalization does to old data
+
+`normalize_theme` is the renderer's gate, so it drops what no element can run
+(a note is reported, the raw file is not rewritten):
+
+| Stored data | Result |
+|---|---|
+| `containers[].animation.entry/sustain/out/transition` of a type Border supports (fade, scale, custom) | kept; the renderer plays it on the border layer |
+| `containers[].animation.*` of a text-only type (typewriter, fade up/down, slide) | dropped, inline at normalize or a named `use` after the library resolves |
+| `containers[].animation.split` | dropped: Border is not splittable |
+| `containers[].animation.properties["border.draw"]` | kept and played on the border layer |
+| `containers[].animation.properties["shadow.bloom"]` | dropped: the Shadow element was removed |
+| an unknown property track (`background.fade`) | kept: a newer theme may name it, and the renderer ignores what it cannot play |
+| `blocks.text.animation.*` | kept for every slot type; split kept; property tracks dropped |
+| `blocks.body.animation` | dropped with a note: the body element was removed |
+| `reference` / `translation` blocks | already rejected as the old block format |
+
+Recommendation, and what was done: drop the known removed settings on load.
+The raw document keeps its keys until the operator saves, because the Designer
+edits the raw file and the JSON tab shows it as written; the resolved theme
+(what the renderer sees) never carries them.
+
+Bundled and test themes that carried removed-element data are listed in
+section 5 above. No tracked theme carries a `shadow.bloom` track.
+
+The renderer no longer treats a whole container as an element: the Border
+target is the container's border layer and the Text target is its text block.
+The v1 raw-payload fallback still animates the legacy container, as A0 decided;
+that path is not a v2 element.
+
+The A0 motion guard and its allowlist name no elements, so they needed no
+change (6 passed).
+
+## Where Motion lives
+
+Motion (In / out, Transition, Deck steps, While cloaked, In offset) is the
+container's choreography, not an animation of an element. It stays the first
+section of the panel, visible and editable for every container and every chip,
+including a theme with no v2 container. The chips row is the panel's target
+selector above it, like a tab bar; the in/out explanation line still appears
+only when In / out or Transition is `overlap`.
