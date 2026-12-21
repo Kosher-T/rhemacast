@@ -290,3 +290,9 @@ Prompt P4 (refresh and keep-ratio), offscreen harness:
 | 2026-12-16 | Idle 60 frames at 60 Hz after the keep-ratio growth run | `fix/refresh-and-keep-ratio` `f8679ab` | paint serial, document revision and overlay update count deltas | not measured | paint 0, revision 0, overlay 0 | pending |
 | 2026-12-16 | autosize table, unchanged tool | `fix/refresh-and-keep-ratio` | `tools/autosize_table.py` | not measured | font-first first 7.9, p95 2.6; container-first first 14.9, p95 6.7 | pending |
 | 2026-12-18 | Stage drag frame, snap on (12 candidate lines), 300 `_update_drag` calls | `s14/snap` `63b0d57` | offscreen ThemeDesignerTab + real QtWebEngine, `time.perf_counter`, median | 0.686 (snap off, same run) | 0.677 (snap on) | pending |
+
+Prompt AN1 (animation element chips), offscreen harness; the main user action is switching the Animate chip:
+
+| Date | Action | Build / commit | Method | Before (ms) | After (ms) | Accepted by owner |
+|---|---|---|---|---|---|---|
+| 2026-12-21 | Animate chip switch (20 clicks, Text/Border alternating, 4 containers) | `an1/animation-elements` | offscreen pytest harness, shown `AnimationPanel`, `time.perf_counter` from QTest click to events processed | not measured (the old dropdown rebuilt the same panel; no optimization claim) | first 47.27, median 59.85, p95 67.68; derived at 1.2GHz (x3.4): median 203.5, p95 230.1 | pending |
