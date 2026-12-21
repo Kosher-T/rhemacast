@@ -74,6 +74,13 @@ class LiveSnapshot:
             return MappingProxyType({})
         return slides[self.clamp(index)]
 
+    def matches(self, deck: Mapping | None) -> bool:
+        """True when ``deck`` has the same id and slides as the snapshot."""
+        other = dict(deck or {})
+        return (self.deck.get("id") == other.get("id")
+                and list(self.deck.get("slides") or ())
+                == list(other.get("slides") or ()))
+
     def deck_copy(self) -> dict:
         """A fresh plain deck for a widget or a payload builder.
 

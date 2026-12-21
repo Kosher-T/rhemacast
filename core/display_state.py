@@ -63,6 +63,9 @@ class DisplayState(QObject):
         #: external display's reconnect state all read from it. Written only
         #: by publish_live_snapshot below.
         self.live_snapshot = None
+        #: What is live: "deck" or "scripture". The last push wins, from any
+        #: tab; Next/Previous follow it (core/display_state.py).
+        self.live_source: str | None = None
         self.preview_payload: dict | None = None
         self._live_data: dict | None = None
         self.preview_data: dict | None = None
@@ -299,6 +302,22 @@ class DisplayState(QObject):
             self.motion.phase_finished()
         if data is not None:
             self.live_data = data
+            # The one live session: every push path, from every tab, lands
+            # here. A slide push refreshes the A6 snapshot when its content
+            # changed (navigation keeps the same object); a verse push makes
+            # Scripture the source. No tab keeps its own copy.
+            if data.get("item_type") == "slide" and data.get("slides"):
+                incoming = {"id": data.get("deck_id"),
+                            "title": data.get("deck_title") or "",
+                            "slides": data.get("slides"),
+                            "format": data.get("slide_format")}
+                if (self.live_snapshot is None
+                        or not self.live_snapshot.matches(incoming)):
+                    self.publish_live_snapshot(
+                        incoming, int(data.get("slide_index") or 0))
+                self.live_source = "deck"
+            else:
+                self.live_source = "scripture"
         self.live_sched_uid = sched_uid
         self.live_from_schedule = from_schedule
         self.is_cleared = False
@@ -367,6 +386,7 @@ def _carry_into(source: "DisplayState", target: "DisplayState") -> None:
                 target.remember_live_output_payloads(
                     source.live_output_payloads)
             target.live_snapshot = source.live_snapshot
+            target.live_source = source.live_source
         if source.preview_payload is not None:
             target.publish_preview(dict(source.preview_payload),
                                    source.preview_data)
@@ -383,6 +403,7 @@ def _clear_scope(scope: "DisplayState") -> None:
     try:
         scope.live_payload = None
         scope.live_snapshot = None
+        scope.live_source = None
         scope.preview_payload = None
         scope.live_data = None
         scope.preview_data = None
@@ -543,6 +564,10 @@ class DisplayStateHandle(QObject):
     @property
     def live_snapshot(self):
         return self._scope.live_snapshot
+
+    @property
+    def live_source(self):
+        return self._scope.live_source
 
     def publish_live_snapshot(self, deck, index: int):
         """Publish a deck into the bound scope (the one snapshot writer)."""
