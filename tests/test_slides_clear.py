@@ -31,7 +31,10 @@ _OPEN_TABS = []
 def _close_tabs():
     """Tabs hold WebEngine views and singleton signal connections;
     leaving them shown across tests corrupts native state for later
-    files (same rationale as the designer fixture)."""
+    files (same rationale as the designer fixture). The shared display
+    state (including the live snapshot) is reset like the A1 suite does."""
+    from core.display_state import reset_display_states
+    reset_display_states()
     yield
     while _OPEN_TABS:
         w = _OPEN_TABS.pop()
@@ -41,6 +44,7 @@ def _close_tabs():
         except RuntimeError:
             pass
     QApplication.instance().processEvents()
+    reset_display_states()
 
 
 def _tab(qapp, tmp_path, raw="# T\n\n\nl1\n\n\nl2\n\n\nl3"):

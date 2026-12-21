@@ -664,8 +664,25 @@ class SlidesTab(QWidget):
 
     def _show_slide(self, deck: dict, index: int, live: bool,
                     sched_data: dict | None = None, force_grid: bool = False,
-                    uncloak: bool = False):
-        """Show one slide on preview or live (+broadcast when live)."""
+                    uncloak: bool = False, publish: bool = False):
+        """Show one slide on preview or live (+broadcast when live).
+
+        Live is a published snapshot, not the draft:
+        - ``publish=True`` is a publishing gesture (Preview queue double
+          click, Schedule double click, preview screen push, deck go live).
+          It freezes a fresh deep copy of the whole queue first.
+        - ``publish=False`` is navigation inside live (Live card click,
+          stepping, section hop). It reads the existing snapshot and never
+          the draft, so an unpublished edit cannot reach the audience.
+        """
+        if live:
+            if publish or self._display.live_snapshot is None:
+                self._display.publish_live_snapshot(deck, index)
+            snapshot = self._display.live_snapshot
+            if snapshot is None or not snapshot.count():
+                return
+            deck = snapshot.deck_copy()
+            index = snapshot.clamp(index)
         slides = deck.get("slides", []) if deck else []
         if not slides:
             return
@@ -813,7 +830,8 @@ class SlidesTab(QWidget):
         from core.slide_service import get_deck
         deck = get_deck(deck_id)
         if deck and deck.get("slides"):
-            self._show_slide(deck, 0, live=True, force_grid=True)
+            self._show_slide(deck, 0, live=True, force_grid=True,
+                             publish=True)
 
     def _on_deck_deleted(self, deck_id: int):
         for grid, attr in ((self.preview_grid, "_current_preview"),
@@ -897,10 +915,23 @@ class SlidesTab(QWidget):
             # slides) — without it the live screen updates but its strip keeps
             # the old cards.
             self._show_slide(deck, index, live=True, force_grid=True,
-                             uncloak=self._may_decloak("preview_item"))
+                             uncloak=self._may_decloak("preview_item"),
+                             publish=True)
+
+    def _live_deck(self) -> dict | None:
+        """A fresh copy of the published queue, never the draft.
+
+        Only when nothing was ever published (a harness that feeds the Live
+        strip directly) does it read the strip, which then becomes the seed
+        of the first snapshot.
+        """
+        snapshot = self._display.live_snapshot
+        if snapshot is not None:
+            return snapshot.deck_copy()
+        return self.live_grid.deck
 
     def _on_live_slide_clicked(self, index: int):
-        deck = self.live_grid.deck
+        deck = self._live_deck()
         if deck:
             # KOSHER-DECIDES: a single click on the LIVE strip pushes live.
             # That is today's behavior and it sits outside the A1 privilege
@@ -909,7 +940,7 @@ class SlidesTab(QWidget):
             self._show_slide(deck, index, live=True)
 
     def _on_live_slide_double_clicked(self, index: int):
-        deck = self.live_grid.deck
+        deck = self._live_deck()
         if deck:
             # Double-click push removes the cloak (one of its two exits).
             self._show_slide(deck, index, live=True,
@@ -938,7 +969,7 @@ class SlidesTab(QWidget):
                     {"id": data.get("deck_id"), "title": data.get("name") or data.get("ref", ""),
                      "slides": slides, "format": data.get("format")},
                     0, live=True, sched_data=data,
-                    uncloak=self._may_decloak("schedule"),
+                    uncloak=self._may_decloak("schedule"), publish=True,
                 )
             return
         self._show_verse(data.get("ref", ""), data.get("text", ""),
@@ -1056,6 +1087,7 @@ class SlidesTab(QWidget):
                 {"id": data.get("deck_id"), "title": data.get("deck_title", ""),
                  "slides": data.get("slides", []), "format": data.get("slide_format")},
                 data.get("slide_index", 0), live=True, uncloak=may_decloak,
+                publish=True,
             )
             return
 
@@ -1205,13 +1237,12 @@ class SlidesTab(QWidget):
         neighbouring item.
         """
         cur = self._current_display
-        if cur and cur.get("item_type") == "slide":
-            idx = cur.get("slide_index", 0) + delta
-            if 0 <= idx < len(cur.get("slides", [])):
+        snapshot = self._display.live_snapshot
+        if cur and cur.get("item_type") == "slide" and snapshot is not None:
+            idx = snapshot.clamp(cur.get("slide_index", 0) + delta)
+            if 0 <= idx < snapshot.count():
                 return self._show_slide(
-                    {"id": cur.get("deck_id"), "title": cur.get("deck_title", ""),
-                     "slides": cur["slides"], "format": cur.get("slide_format")},
-                    idx, live=True,
+                    snapshot.deck_copy(), idx, live=True,
                     sched_data={"_sched_uid": self._live_sched_uid}
                     if self._live_from_schedule else None,
                 )
@@ -1235,7 +1266,7 @@ class SlidesTab(QWidget):
                     return self._show_slide(
                         {"id": d.get("deck_id"), "title": d.get("name") or d.get("ref", ""),
                          "slides": slides, "format": d.get("format")},
-                        idx, live=True, sched_data=d,
+                        idx, live=True, sched_data=d, publish=True,
                     )
                 target += delta
                 continue
