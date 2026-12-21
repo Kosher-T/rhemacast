@@ -637,7 +637,7 @@ def test_theme_local_animations_shadow_shared_and_builtin(shared):
         "schema_version": 2,
         "animations": {
             "verse_rise": {"type": "fade_in", "duration_ms": 200},
-            "fade_in": {"type": "slide_up", "duration_ms": 250},
+            "fade_in": {"type": "scale_up", "duration_ms": 250},
         },
         "containers": [{
             "id": "main",
@@ -649,7 +649,7 @@ def test_theme_local_animations_shadow_shared_and_builtin(shared):
     definitions = resolved["animations"]
     assert definitions["verse_rise"]["type"] == "fade_in"
     assert definitions["verse_rise"]["duration_ms"] == 200
-    assert definitions["fade_in"]["type"] == "slide_up"
+    assert definitions["fade_in"]["type"] == "scale_up"
 
 
 def test_a_shared_animation_shadows_a_builtin(shared):

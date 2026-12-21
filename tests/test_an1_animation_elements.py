@@ -270,3 +270,84 @@ def test_motion_is_reachable_with_either_chip(qapp):
             assert control.isVisibleTo(panel), (element, key)
         assert panel.motion_offset_field() is not None
     panel.deleteLater()
+
+
+# ─── item 3: the list follows the element, stored data stays valid ────────
+
+def _normalize(theme):
+    from core import theme_schema as schema
+
+    return schema.normalize_theme(theme, kind="scripture", name="an1")
+
+
+def _base_theme(**container):
+    data = {
+        "schema_version": 2,
+        "name": "an1",
+        "containers": [{"id": "c1", "type": "verse", "blocks": {"text": {}}}],
+    }
+    data["containers"][0].update(container)
+    return data
+
+
+def test_border_cannot_run_typewriter_on_load():
+    theme = _base_theme(animation={"entry": {
+        "type": "typewriter", "duration_ms": 500}})
+    resolved, report = _normalize(theme)
+    assert "entry" not in resolved["containers"][0].get("animation", {})
+    assert any("cannot run" in note for note in report.notes), report.notes
+
+
+def test_border_keeps_a_box_animation_on_load():
+    theme = _base_theme(animation={"entry": {"type": "fade_in",
+                                            "duration_ms": 500}})
+    resolved, _report = _normalize(theme)
+    assert resolved["containers"][0]["animation"]["entry"]["type"] == "fade_in"
+
+
+def test_border_keeps_only_its_property_tracks():
+    theme = _base_theme(animation={"properties": {
+        "border.draw": {"phase": "entry"},
+        "shadow.bloom": {"phase": "entry"},
+    }})
+    resolved, _report = _normalize(theme)
+    properties = resolved["containers"][0]["animation"]["properties"]
+    assert set(properties) == {"border.draw"}
+
+
+def test_text_keeps_typewriter_and_split_but_not_border_tracks():
+    theme = _base_theme(blocks={"text": {"animation": {
+        "entry": {"type": "typewriter", "duration_ms": 400},
+        "split": {"by": "word"},
+        "properties": {"border.draw": {"phase": "entry"}},
+    }}})
+    resolved, _report = _normalize(theme)
+    animation = resolved["containers"][0]["blocks"]["text"]["animation"]
+    assert animation["entry"]["type"] == "typewriter"
+    assert animation["split"]["by"] == "word"
+    assert "properties" not in animation
+
+
+def test_a_named_definition_is_checked_after_the_library_resolves():
+    theme = _base_theme(animation={"entry": "typing"})
+    theme["animations"] = {"typing": {"type": "typewriter",
+                                     "duration_ms": 500}}
+    resolved, report = _normalize(theme)
+    assert "entry" not in resolved["containers"][0].get("animation", {})
+    assert any("cannot run" in note for note in report.notes), report.notes
+
+    theme = _base_theme(blocks={"text": {"animation": {"entry": "typing"}}})
+    theme["animations"] = {"typing": {"type": "typewriter",
+                                     "duration_ms": 500}}
+    resolved, _report = _normalize(theme)
+    assert (resolved["containers"][0]["blocks"]["text"]["animation"]["entry"]
+            == {"use": "typing"})
+
+
+def test_the_designer_shows_an_unsupported_stored_animation_as_none(qapp):
+    theme = _base_theme(animation={"entry": {
+        "type": "typewriter", "duration_ms": 500}})
+    panel = _panel(qapp, theme)
+    _click_chip(qapp, panel, elements.BORDER)
+    assert panel.card("entry").value() in (None, "none")
+    panel.deleteLater()

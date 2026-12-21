@@ -15,7 +15,7 @@ animation, conservatively:
 | fade_up / fade_down | yes | no | a border that drifts is not a border |
 | slide_up / slide_down | yes | no | moves the box away from its geometry |
 | typewriter | yes | no | a border has no characters to reveal |
-| custom | yes | no (KOSHER-DECIDES) | arbitrary keyframes on a line are unpredictable |
+| custom | yes | yes | authored keyframes are explicit: the operator chose them |
 | border.draw | no | yes | it draws the border path |
 | shadow.bloom | no | no | no renderer animator; the element is removed |
 
@@ -99,12 +99,15 @@ ANIMATION_ELEMENTS: dict[str, tuple[str, ...]] = {
     "slide_up": (TEXT,),
     "slide_down": (TEXT,),
     "typewriter": (TEXT,),
-    "custom": (TEXT,),
+    "custom": (TEXT, BORDER),
 }
 
 #: Property track id -> the elements it can move.
 PROPERTY_ANIMATIONS: dict[str, tuple[str, ...]] = {
     "border.draw": (BORDER,),
+    # Removed with the Shadow element: known, so normalization drops it, but
+    # no element offers it and the renderer never played it.
+    "shadow.bloom": (),
 }
 PROPERTY_LABELS: dict[str, str] = {
     "border.draw": "Border draw",

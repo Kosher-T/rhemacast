@@ -32,6 +32,7 @@ from typing import Any, Optional
 
 logger = logging.getLogger(__name__)
 
+from core import animation_elements
 from core import content_types
 from core.animation_registry import (
     ANIMATION_SPECS,
@@ -1281,7 +1282,8 @@ def split_defaults() -> dict[str, Any]:
     return {"by": "line", "stagger_ms": 70}
 
 
-def _normalize_split(raw: Any, *, path: str, report: ThemeReport) -> Optional[dict]:
+def _normalize_split(raw: Any, *, path: str, report: ThemeReport,
+                     element: Optional[str] = None) -> Optional[dict]:
     """`animation.split`: render-time line/word units with staggered phases."""
     if raw is None:
         return None
@@ -1301,7 +1303,7 @@ def _normalize_split(raw: Any, *, path: str, report: ThemeReport) -> Optional[di
         if part in raw and raw[part] is not None:
             sub = normalize_animation_assignment(
                 raw[part], path=f"{path}.{part}", report=report,
-                allow_split=False)
+                allow_split=False, element=element)
             if sub:
                 out[part] = sub
     look = raw.get("look")
@@ -1405,7 +1407,16 @@ def _normalize_property_tracks(raw: Any, *, path: str,
 
 def normalize_animation_assignment(raw: Any, *, path: str,
                                    report: ThemeReport,
-                                   allow_split: bool = True) -> dict:
+                                   allow_split: bool = True,
+                                   element: Optional[str] = None) -> dict:
+    """One ``animation`` assignment, filtered to what an element can run.
+
+    ``element`` is an id from :mod:`core.animation_elements`. Slot values
+    whose animation the element does not support are treated as none (a note
+    is reported), ``split`` is kept only for a splittable element, and
+    property tracks are kept only for an element that declares them. Without
+    ``element`` the old grammar is unchanged (v1 migration and nested data).
+    """
     if raw is None:
         return {}
     if isinstance(raw, str) and raw.strip().lower() == "none":
@@ -1418,12 +1429,24 @@ def normalize_animation_assignment(raw: Any, *, path: str,
     if "properties" in raw:
         properties = _normalize_property_tracks(
             raw["properties"], path=f"{path}.properties", report=report)
+        if element is not None:
+            # A known track the element cannot run is not live data. An
+            # unknown track is kept: a newer theme may name one this build
+            # does not know, and the renderer ignores what it cannot play.
+            kept = {track: value for track, value in properties.items()
+                    if track not in animation_elements.declared_property_animations()
+                    or animation_elements.supports(track, element)}
+            for track in sorted(set(properties) - set(kept)):
+                report.note(f"{path}.properties.{track}",
+                            f"the {element} element has no {track} animation")
+            properties = kept
         if properties:
             out["properties"] = properties
     if "split" in raw:
-        if allow_split:
+        if allow_split and (element is None
+                            or animation_elements.supports_split(element)):
             split = _normalize_split(raw["split"], path=f"{path}.split",
-                                     report=report)
+                                     report=report, element=element)
             if split:
                 out["split"] = split
         else:
@@ -1471,7 +1494,35 @@ def normalize_animation_assignment(raw: Any, *, path: str,
         out[key] = copy.deepcopy(raw[key])
     if extra:
         report.note(path, "preserving unknown animation keys", sorted(extra))
+    if element is not None:
+        for key in ("entry", "sustain", "out"):
+            if key in out and not _slot_supported(
+                    out[key], element, report, f"{path}.{key}"):
+                out.pop(key)
+        transition = out.get("transition")
+        if isinstance(transition, dict):
+            for key in ("in", "out"):
+                if key in transition and not _slot_supported(
+                        transition[key], element, report,
+                        f"{path}.transition.{key}"):
+                    transition.pop(key)
+            if not transition:
+                out.pop("transition")
     return out
+
+
+def _slot_supported(slot: Any, element: str, report: ThemeReport,
+                    path: str) -> bool:
+    """Whether a normalized slot's known type can run on ``element``.
+
+    A ``use`` reference is checked later, once the library is known
+    (:func:`_resolve_animation_refs`); here it passes.
+    """
+    typ = slot.get("type") if isinstance(slot, dict) else None
+    if not typ or animation_elements.supports(str(typ), element):
+        return True
+    report.note(path, f"the {element} element cannot run {typ!r}; ignored")
+    return False
 
 
 # ─── Canvas, containers, blocks ─────────────────────────────────────────────
@@ -2024,7 +2075,8 @@ def _validate_block(block_id: str, raw: Any, *, path: str,
 
     if "animation" in raw:
         anim = normalize_animation_assignment(
-            raw["animation"], path=f"{path}.animation", report=report)
+            raw["animation"], path=f"{path}.animation", report=report,
+            element=animation_elements.TEXT)
         if anim:
             put("animation", anim)
 
@@ -2146,7 +2198,8 @@ def _validate_container(raw: Any, index: int, *, theme_kind: str,
     }
     if "animation" in raw:
         anim = normalize_animation_assignment(
-            raw["animation"], path=f"{path}.animation", report=report)
+            raw["animation"], path=f"{path}.animation", report=report,
+            element=animation_elements.BORDER)
         if anim:
             out["animation"] = anim
     if out["position"]["anchor"] == "fill":
@@ -2265,7 +2318,8 @@ def _resolve_animation_refs(theme: dict, local: dict,
 
     referenced: dict = {}
 
-    def resolve_slot(slot: dict, path: str, phase: str) -> Optional[dict]:
+    def resolve_slot(slot: dict, path: str, phase: str,
+                     element: Optional[str] = None) -> Optional[dict]:
         if "use" not in slot:
             return slot
         name = slot["use"]
@@ -2273,29 +2327,35 @@ def _resolve_animation_refs(theme: dict, local: dict,
         if definition is None:
             report.warn(path, "unknown animation name", name)
             return None
+        typ = definition.get("type")
+        if element is not None and typ and not animation_elements.supports(
+                str(typ), element):
+            report.note(path, f"the {element} element cannot run {typ!r}; "
+                              "ignored")
+            return None
         referenced[name] = copy.deepcopy(definition)
         return {"use": name, **{k: v for k, v in slot.items() if k != "use"}}
 
-    def walk(anim: Any, path: str) -> None:
+    def walk(anim: Any, path: str, element: Optional[str] = None) -> None:
         if not isinstance(anim, dict):
             return
         if "entry" in anim:
             slot = resolve_slot(anim["entry"],
-                                f"{path}.animation.entry", "entry")
+                                f"{path}.animation.entry", "entry", element)
             if slot is None:
                 anim.pop("entry")
             else:
                 anim["entry"] = slot
         if "sustain" in anim:
             slot = resolve_slot(
-                anim["sustain"], f"{path}.animation.sustain", "entry")
+                anim["sustain"], f"{path}.animation.sustain", "entry", element)
             if slot is None:
                 anim.pop("sustain")
             else:
                 anim["sustain"] = slot
         if "out" in anim:
             slot = resolve_slot(anim["out"],
-                                f"{path}.animation.out", "out")
+                                f"{path}.animation.out", "out", element)
             if slot is None:
                 anim.pop("out")
             else:
@@ -2304,14 +2364,16 @@ def _resolve_animation_refs(theme: dict, local: dict,
         if isinstance(trans, dict):
             if "out" in trans:
                 slot = resolve_slot(
-                    trans["out"], f"{path}.animation.transition.out", "out")
+                    trans["out"], f"{path}.animation.transition.out", "out",
+                    element)
                 if slot is None:
                     trans.pop("out")
                 else:
                     trans["out"] = slot
             if "in" in trans:
                 slot = resolve_slot(
-                    trans["in"], f"{path}.animation.transition.in", "in")
+                    trans["in"], f"{path}.animation.transition.in", "in",
+                    element)
                 if slot is None:
                     trans.pop("in")
                 else:
@@ -2323,13 +2385,15 @@ def _resolve_animation_refs(theme: dict, local: dict,
             for part in ("first", "rest"):
                 sub = split.get(part)
                 if isinstance(sub, dict):
-                    walk(sub, f"{path}.animation.split.{part}")
+                    walk(sub, f"{path}.animation.split.{part}", element)
 
     for index, container in enumerate(theme.get("containers", [])):
-        walk(container.get("animation"), f"containers[{index}]")
+        walk(container.get("animation"), f"containers[{index}]",
+             animation_elements.BORDER)
         for block_id, block in container.get("blocks", {}).items():
+            element = (animation_elements.TEXT if block_id == "text" else None)
             walk(block.get("animation"),
-                 f"containers[{index}].blocks.{block_id}")
+                 f"containers[{index}].blocks.{block_id}", element)
     theme["animations"] = referenced
 
 

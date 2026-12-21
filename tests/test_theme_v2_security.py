@@ -244,7 +244,8 @@ def test_typewriter_cursor_char_is_capped_and_color_is_validated():
             "type": "typewriter", "duration_ms": 900,
             "cursor": {"char": "<script>", "color": "url(x)"},
         }},
-        "containers": [{"id": "main", "animation": {"entry": "ty"}}],
+        "containers": [{"id": "main",
+                        "blocks": {"text": {"animation": {"entry": "ty"}}}}],
     }, name="evil")
     cursor = resolved["animations"]["ty"]["cursor"]
     assert cursor["char"] == "<s"
