@@ -468,6 +468,10 @@ class SlideGridPanel(QWidget):
     # Build tuning: first screenful synchronous, then this many per idle slice.
     _FIRST_PAINT_CARDS = 30
     _BUILD_CHUNK = 25
+    #: Seconds one background slice may spend building cards. A slice yields
+    #: after this so the operator's clicks and scroll never wait behind the
+    #: rest of a large deck (measured stalls were 100 to 225 ms per chunk).
+    _BUILD_BUDGET_S = 0.005
 
     def set_deck(self, deck: dict | None, select_index: int | None = None):
         """Load a deck's slides, grouped under section headers.
@@ -549,8 +553,19 @@ class SlideGridPanel(QWidget):
 
         self._build_jobs = jobs
         self._build_pos = 0
-        sync_n = min(len(jobs), max(self._FIRST_PAINT_CARDS, (select_index or 0) + 1))
-        self._build_cards(sync_n)
+        # First paint: enough rows to cover the top of the strip, bounded by
+        # one slice budget so opening a 189 slide deck never blocks the event
+        # loop for more than a frame. The rest arrives through _build_more.
+        # A requested select_index is completed synchronously afterwards by
+        # set_selected_index (the card must exist to be highlighted).
+        import time
+        deadline = time.perf_counter() + self._BUILD_BUDGET_S
+        minimum = min(len(jobs), self._columns * 2)
+        built = 0
+        while (self._build_pos < len(jobs)
+               and (built < minimum or time.perf_counter() < deadline)):
+            self._build_cards(1)
+            built += 1
         if self._build_pos < len(jobs):
             gen = self._build_gen
             QTimer.singleShot(0, lambda: self._build_more(gen))
@@ -585,10 +600,20 @@ class SlideGridPanel(QWidget):
                 logger.warning(f"Slide {idx} of deck '{deck_title}' has empty text")
 
     def _build_more(self, gen: int):
-        """Idle-chained continuation; stale generations no-op."""
+        """Idle-chained continuation, one short time slice at a time.
+
+        PERF: at most _BUILD_BUDGET_S of card construction per slice (plus
+        the one card in progress), then the event loop runs. A stale
+        generation no-ops, so opening another deck cancels this chain.
+        INVARIANT: slices build in queue order and never skip a card.
+        """
         if gen != self._build_gen:
             return
-        self._build_cards(self._BUILD_CHUNK)
+        import time
+        deadline = time.perf_counter() + self._BUILD_BUDGET_S
+        while (self._build_pos < len(self._build_jobs)
+               and time.perf_counter() < deadline):
+            self._build_cards(1)
         if self._build_pos < len(self._build_jobs):
             QTimer.singleShot(0, lambda: self._build_more(gen))
 
