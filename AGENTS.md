@@ -151,6 +151,7 @@ Shutdown cascade: poison pills pushed through Queue A → B → DB queue.
 - Keep fixes small and local. No unrelated refactors.
 - If the measured time is under 150 ms, do not optimize it.
 - Target for UI settling and render updates: under 100 ms, and 50 ms where possible.
+- The real target is Windows at 1.2 GHz, which cannot be simulated exactly here. Alongside every measured time, report a derived "value at 1.2GHz": the measured milliseconds multiplied by 3.4 (the operator's calibration factor for this machine). Label it as derived, never as measured, and use it to compare optimization results: the goal is to make that value as low as possible.
 - Maintain `docs/PERF_LOG.md`. Every time you take a measurement, add a row. Never skip this. When an optimization brings an action under its target, and the owner has accepted the result, also record what the action was doing wrong (the cause, in one or two lines). Do not record causes for fixes the owner has not accepted.
 
 The real window runs about 2x slower than the offscreen Qt harness. Judge targets with that factor, and report harness numbers as measured, not scaled.
