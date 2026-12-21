@@ -17,6 +17,7 @@ from typing import Any, Iterable, Optional
 from PyQt6.QtCore import QObject, QTimer, Qt
 from PyQt6.QtWidgets import QApplication, QWidget
 
+from core import animation_elements
 from core import constants
 
 _PHASE_PRIORITY = ("entry", "transition_in", "sustain", "transition_out", "out")
@@ -65,10 +66,13 @@ def _target_animations(theme: dict) -> Iterable[tuple[str, Any]]:
                 yield label, animation
             blocks = container.get("blocks")
             if isinstance(blocks, dict):
-                for block_name, block in blocks.items():
+                # Only an element's assignment can be replayed. Body and the
+                # old content blocks are not elements any more.
+                for element in animation_elements.all_elements():
+                    block = blocks.get(element.block) if element.block else None
                     if isinstance(block, dict) and isinstance(
                             block.get("animation"), dict):
-                        yield f"{label}.{block_name}", block["animation"]
+                        yield f"{label}.{element.block}", block["animation"]
     # Legacy v1 has a single top-level container.
     container = theme.get("container")
     if isinstance(container, dict) and isinstance(container.get("animation"), dict):

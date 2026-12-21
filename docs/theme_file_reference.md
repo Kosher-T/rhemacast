@@ -180,7 +180,11 @@ reduce` still switches instantly and reports the plan as sequential.
 
 ## 4. Animation assignments
 
-Container and block `animation` values use the same assignment grammar.
+Container and block `animation` values use the same assignment grammar. One
+registry (`core/animation_elements.py`) decides which animations each element
+can run: Text is the text block, Border is the container's box (played on the
+border layer). A known animation the element cannot run is treated as absent
+with a note; an unknown one is kept for a newer renderer.
 
 | Property | Type | Default | Rules |
 |---|---|---|---|
@@ -238,8 +242,8 @@ document/library.
 | `opacity` | number | `1` | 0–1. This is the resting style; a running animation owns `opacity` until it finishes. |
 | `letter_spacing` | length | `0` | px or `em`, −20–40. |
 
-Split applies to `text`, `reference` (and freeform `title`), and `translation`.
-It is dropped from containers and `body`; `verse_num` is not a split target.
+Split applies to the Text element (`blocks.text`). It is dropped from Border
+(`containers[].animation`) and from `body`.
 `entry` and `transition.in` run per unit; `out`/`transition.out` always run on
 the whole block. Split is skipped, falling back to the whole-block assignment,
 when the block has `text_outline`, `max_lines`, `<br>`/`<sup>`/`<sub>`, a
@@ -253,7 +257,9 @@ into the first line rather than becoming its own unit.
 
 Property tracks animate values the keyframe channels cannot reach. They sit
 beside the phase slots, so a container can keep its `entry` keyframes and add
-a border draw in the same assignment:
+a border draw in the same assignment. A track belongs to an element: `border.draw`
+is a Border track on a container, `shadow.bloom` was removed with the Shadow
+element and is dropped. Unknown track ids are preserved for newer renderers:
 
 ```json
 "animation": {
@@ -342,7 +348,7 @@ an integer percent `0`-`100` with `%`. `visible` absent means `true`
 (effective default `true`, painted); panel reads effective value. Shared
 `effective_opacity` / `effective_visible`. No schema change.
 | `overflow` | enum | `hidden` | `hidden` or `visible`. |
-| `animation` | assignment | absent | Container-level phases; see §4. A container split is dropped. |
+| `animation` | assignment | absent | The Border element's phases, played on the border layer; see §4. A container split is dropped, and a slot whose animation Border cannot run is ignored. |
 | `group_background` | boolean | `false` | Draw the whole group as one container: the root's own Container bg / Border / Shadow / Backdrop are painted once over the union box, beneath every member. See §5.6. |
 | `group_padding` | boolean | `false` | Expand that union box by `group_padding_px` on all sides. The expanded box is what gets aligned. Stored even while off. |
 | `group_padding_px` | length | `24` | 0–200 px. Only used when `group_padding` is on. |
@@ -882,7 +888,7 @@ theme.
 | `padding_right` | length | inherits `padding` | 0–400 px. |
 | `padding_bottom` | length | inherits `padding` | 0–400 px. |
 | `padding_left` | length | inherits `padding` | 0–400 px. |
-| `animation` | assignment | absent | Body-level phases; split is dropped. |
+| `animation` | assignment | absent | Ignored: the body element was removed. Only the layout keys above are read. |
 
 Typography or layout keys on `body` are inert and warned.
 
@@ -912,7 +918,7 @@ Typography or layout keys on `body` are inert and warned.
 | `padding*` | length | `0` | Box inside padding per side; px; value clamps 0..200; `padding` covers all sides. |
 | `autosize` | boolean | `true` | Shrinks between nominal Size and `min_size`; container may then grow to `max_height`. |
 | `verse_num` | object | absent | Verse-number sub-style; see §6.3. Only painted by `type: "verse"`. |
-| `animation` | assignment | absent | Accepts `split`; see §4.1. |
+| `animation` | assignment | absent | The Text element's phases; accepts `split`; see §4.1. |
 
 `min_size` is the floor autofit may not cross. A long verse still clips if the
 container cannot fit that floor; size the container for the tested worst case.

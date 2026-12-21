@@ -2563,8 +2563,8 @@ function _layoutSplitUnits(theme) {
     _animationTargets(theme).forEach(function (t) {
         const split = _splitConfig(t.anim);
         if (!split || !t.el) return;
-        if (t.kind !== "text" && t.kind !== "reference"
-            && t.kind !== "translation") return;
+        const spec = _elementSpec(t.kind);
+        if (!spec || !spec.split) return;
         const el = t.el;
         if (el.dataset && el.dataset.rcSplitAnimated) return;
         if (el.dataset && el.dataset.rcSplit
@@ -3399,8 +3399,8 @@ function _playElementAnimation(el, def, opts) {
         // §4.9.5: legal only on text-bearing blocks, never as an exit, and
         // never when the block's text has been rebuilt as outlined SVG. An
         // invalid context means no animation, not a silent fade.
-        if (phase === "out" || (kind !== "text" && kind !== "reference"
-                && kind !== "translation") || _outlineConflict(el)) {
+        if (phase === "out" || !_elementSupports(kind, "typewriter")
+                || _outlineConflict(el)) {
             return null;
         }
         return _playTypewriter(el, def);
@@ -3714,21 +3714,23 @@ const PROPERTY_ANIMATORS = {
                      duration: _borderDrawDuration },
 };
 
-function _hasPropertyTracks(anim, phase) {
+function _hasPropertyTracks(anim, phase, element) {
     if (!anim || !anim.properties) return false;
     return Object.keys(anim.properties).some(trackId => {
         const track = anim.properties[trackId];
         return !!track && track.phase === phase
-            && !!PROPERTY_ANIMATORS[trackId];
+            && !!PROPERTY_ANIMATORS[trackId]
+            && _elementSupports(element, trackId);
     });
 }
 
-function _playPropertyTracks(el, anim, phase) {
+function _playPropertyTracks(el, anim, phase, element) {
     if (!el || !anim || !anim.properties || _reducedMotion()) return 0;
     let total = 0;
     Object.keys(anim.properties).forEach(trackId => {
         const track = anim.properties[trackId];
         if (!track || track.phase !== phase) return;
+        if (!_elementSupports(element, trackId)) return;
         const animator = PROPERTY_ANIMATORS[trackId];
         if (!animator) return;
         total = Math.max(total, animator.play(el, track) || 0);
@@ -3736,12 +3738,13 @@ function _playPropertyTracks(el, anim, phase) {
     return total;
 }
 
-function _propertyPhaseDuration(el, anim, phase) {
+function _propertyPhaseDuration(el, anim, phase, element) {
     if (!el || !anim || !anim.properties) return 0;
     let total = 0;
     Object.keys(anim.properties).forEach(trackId => {
         const track = anim.properties[trackId];
         if (!track || track.phase !== phase) return;
+        if (!_elementSupports(element, trackId)) return;
         const animator = PROPERTY_ANIMATORS[trackId];
         if (!animator) return;
         total = Math.max(total, animator.duration(el, track) || 0);
@@ -3754,37 +3757,62 @@ function _containerElement(c) {
     return document.getElementById("rc-cont-" + c.id) || container;
 }
 
-function _bodyElement(el) {
-    if (el === container) {
-        return document.getElementById("verse-content") || el;
+function _elementSpecs() {
+    return (typeof RC_ANIM_ELEMENTS !== "undefined" && RC_ANIM_ELEMENTS
+        && Array.isArray(RC_ANIM_ELEMENTS.elements))
+        ? RC_ANIM_ELEMENTS.elements : [];
+}
+
+function _elementSpec(id) {
+    const specs = _elementSpecs();
+    for (let i = 0; i < specs.length; i++) {
+        if (specs[i] && specs[i].id === id) return specs[i];
     }
-    return el;
+    return null;
+}
+
+function _elementSupports(id, animation) {
+    const spec = _elementSpec(id);
+    if (!spec || !Array.isArray(spec.animations)) return true;
+    return spec.animations.indexOf(animation) !== -1;
+}
+
+// The Designer replays one element at a time: set for the synchronous part
+// of previewReplay and cleared on the next task.
+let _previewElement = null;
+
+function _elementRelevant(id, changed) {
+    if (!changed) return false;
+    const spec = _elementSpec(id);
+    if (spec && spec.relevance === "any") return !!changed.any;
+    return !!changed[id];
 }
 
 function _blockElement(rootEl, name) {
-    if (!rootEl) return null;
+    if (!rootEl || name !== "text") return null;
     if (rootEl === container || rootEl.id === "container") {
-        if (name === "text") return document.getElementById("verse-text");
-        if (name === "reference") {
-            return document.getElementById("verse-ref-text")
-                || document.getElementById("verse-ref");
-        }
-        if (name === "translation") {
-            return document.getElementById("verse-ref-translation");
-        }
-        return null;
+        return document.getElementById("verse-text");
     }
     if (typeof rootEl.querySelector !== "function") return null;
-    if (name === "text") return rootEl.querySelector(".verse-text");
-    if (name === "reference") {
-        return rootEl.querySelector(".verse-ref-text")
-            || rootEl.querySelector(".verse-ref");
-    }
-    if (name === "translation") {
-        return rootEl.querySelector(".verse-ref-translation")
-            || rootEl.querySelector(".verse-ref");
+    return rootEl.querySelector(".verse-text");
+}
+
+function _elementTarget(rootEl, spec) {
+    if (!spec) return null;
+    if (spec.target === "border") return _borderLayer(rootEl) || rootEl;
+    if (spec.target === "text") {
+        return _blockElement(rootEl, spec.block || "text");
     }
     return null;
+}
+
+function _elementAnimation(c, blocks, spec) {
+    if (!spec) return null;
+    if (spec.source === "block") {
+        const block = spec.block ? blocks[spec.block] : null;
+        return (block && block.animation) || null;
+    }
+    return c.animation || null;
 }
 
 function _animationTargets(theme) {
@@ -3793,22 +3821,22 @@ function _animationTargets(theme) {
     const containers = Array.isArray(theme.containers)
         ? theme.containers
         : (_currentContainers || [themeContainer(theme)]);
+    const specs = _elementSpecs();
     containers.forEach(c => {
         if (!c || typeof c !== "object" || c.visible === false) return;
         const el = _containerElement(c);
         if (!el) return;
-        if (c.animation) out.push({ el: el, kind: "container", anim: c.animation });
         const blocks = _getContainerBlocks(c);
-        if (blocks.body && blocks.body.animation) {
-            out.push({ el: _bodyElement(el), kind: "body", anim: blocks.body.animation });
-        }
-        ["text", "reference", "translation"].forEach(name => {
-            const b = blocks[name];
-            if (!b || !b.animation) return;
-            const bEl = _blockElement(el, name);
-            if (bEl) out.push({ el: bEl, kind: name, anim: b.animation });
+        specs.forEach(spec => {
+            const anim = _elementAnimation(c, blocks, spec);
+            if (!anim) return;
+            const target = _elementTarget(el, spec);
+            if (target) out.push({ el: target, kind: spec.id, anim: anim });
         });
     });
+    if (_previewElement) {
+        return out.filter(t => t.kind === _previewElement);
+    }
     return out;
 }
 
@@ -3820,11 +3848,9 @@ function _collectTransitionOut(theme, changed) {
     _animationTargets(theme).forEach(t => {
         if (!t.anim) return;
         const trans = t.anim.transition;
-        const tracks = _hasPropertyTracks(t.anim, "transition_out");
+        const tracks = _hasPropertyTracks(t.anim, "transition_out", t.kind);
         if ((!trans || !trans.out) && !tracks) return;
-        const relevant = (t.kind === "container" || t.kind === "body")
-            ? changed.any : !!changed[t.kind];
-        if (!relevant) return;
+        if (!_elementRelevant(t.kind, changed)) return;
         const def = (trans && trans.out)
             ? _resolveSlotDef(trans.out, anims, "out") : null;
         if (def || tracks) {
@@ -3845,7 +3871,7 @@ function _collectExit(theme) {
     }
     _animationTargets(theme).forEach(t => {
         if (!t.anim) return;
-        const tracks = _hasPropertyTracks(t.anim, "out");
+        const tracks = _hasPropertyTracks(t.anim, "out", t.kind);
         if (!t.anim.out && !tracks) return;
         const def = t.anim.out ? _resolveSlotDef(t.anim.out, anims, "out") : null;
         if (def || tracks) {
@@ -3882,14 +3908,12 @@ function _runAnimation(phase, changed) {
         if (phase === "entry") {
             slot = t.anim.entry;
         } else if (phase === "in") {
-            const relevant = (t.kind === "container" || t.kind === "body")
-                ? changed.any : !!changed[t.kind];
-            if (!relevant) return;
+            if (!_elementRelevant(t.kind, changed)) return;
             slot = t.anim.transition && t.anim.transition.in;
         }
         // Property tracks run even when the slot is empty or split owns the
         // text: they are independent of the keyframe channels.
-        total = Math.max(total, _playPropertyTracks(t.el, t.anim, trackPhase));
+        total = Math.max(total, _playPropertyTracks(t.el, t.anim, trackPhase, t.kind));
         if (!slot) return;
         if (phase !== "out" && _splitConfig(t.anim)
             && _runSplitAnimation(t.el, t.anim, phase, anims)) return;
@@ -5336,7 +5360,7 @@ function _sustainTargets(theme) {
     if (!theme || theme.schema_version !== 2) return plan;
     _animationTargets(theme).forEach(function (t) {
         if (!t.anim) return;
-        const tracks = _hasPropertyTracks(t.anim, "sustain");
+        const tracks = _hasPropertyTracks(t.anim, "sustain", t.kind);
         if (!t.anim.sustain && !tracks) return;
         const def = t.anim.sustain
             ? _resolveSlotDef(t.anim.sustain, theme.animations || {}, "in") : null;
@@ -5376,7 +5400,7 @@ function _startSustain(theme) {
                 kind: p.kind, phase: "sustain", iterations: Infinity
             });
         }
-        _playPropertyTracks(p.el, p.anim, "sustain");
+        _playPropertyTracks(p.el, p.anim, "sustain", p.kind);
     });
 }
 
@@ -5395,8 +5419,7 @@ function _scheduleSustain(delay) {
 }
 
 function _motionAllChanged() {
-    return { any: true, text: true, reference: true,
-             translation: true, title: true };
+    return { any: true, text: true, border: true };
 }
 
 function handlePayload(data, silent) {
@@ -5721,11 +5744,9 @@ function _collectTransitionIn(theme, changed) {
     _animationTargets(theme).forEach(t => {
         if (!t.anim) return;
         const trans = t.anim.transition;
-        const tracks = _hasPropertyTracks(t.anim, "transition_in");
+        const tracks = _hasPropertyTracks(t.anim, "transition_in", t.kind);
         if ((!trans || !trans.in) && !tracks) return;
-        const relevant = (t.kind === "container" || t.kind === "body")
-            ? changed.any : !!changed[t.kind];
-        if (!relevant) return;
+        if (!_elementRelevant(t.kind, changed)) return;
         const def = (trans && trans.in)
             ? _resolveSlotDef(trans.in, anims, "in") : null;
         if (def || tracks) {
@@ -5735,8 +5756,12 @@ function _collectTransitionIn(theme, changed) {
     return plan;
 }
 
-function previewReplay(phase, current, alternate) {
+function previewReplay(phase, current, alternate, element) {
     if (!current || !current.theme_data) return previewState();
+    // Targets are collected synchronously below; the filter clears before
+    // any later render so only the requested element replays.
+    _previewElement = element || null;
+    setTimeout(function () { _previewElement = null; }, 0);
     const theme = current.theme_data;
     const all = { any: true, text: true, reference: true, translation: true, title: true };
     const alternateTheme = (alternate && alternate.theme_data) || theme;
@@ -5747,7 +5772,7 @@ function previewReplay(phase, current, alternate) {
     if (phase === "entry") {
         _renderDisplay(current, true, all, null);
         const plan = _animationTargets(theme).filter(t => t.anim
-            && (t.anim.entry || _hasPropertyTracks(t.anim, "entry")));
+            && (t.anim.entry || _hasPropertyTracks(t.anim, "entry", t.kind)));
         const token = _previewStart("entry", plan);
         _runAnimation("entry", all);
         let total = 0;
@@ -5757,7 +5782,7 @@ function previewReplay(phase, current, alternate) {
                 total = Math.max(total, _phaseDuration(def));
             }
             total = Math.max(total,
-                _propertyPhaseDuration(p.el, p.anim, "entry"));
+                _propertyPhaseDuration(p.el, p.anim, "entry", p.kind));
         });
         _previewDoneAfter(token, total);
         return previewState();
@@ -5838,7 +5863,7 @@ function previewReplay(phase, current, alternate) {
                 total = Math.max(total, _phaseDuration(p.def));
             }
             total = Math.max(total,
-                _playPropertyTracks(p.el, p.anim, "sustain"));
+                _playPropertyTracks(p.el, p.anim, "sustain", p.kind));
         });
         _previewDoneAfter(token, total);
         return previewState();

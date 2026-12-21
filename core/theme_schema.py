@@ -1867,10 +1867,10 @@ def _validate_block(block_id: str, raw: Any, *, path: str,
                                    report=report, minimum=0, maximum=200)
 
         if "animation" in raw:
-            anim = normalize_animation_assignment(
-                raw["animation"], path=f"{path}.animation", report=report)
-            if anim:
-                out["animation"] = anim
+            # Body is a layout block, not an element: nothing can select or
+            # show its animation any more, so it does not become live data.
+            report.note(f"{path}.animation",
+                        "the body element was removed; animation ignored")
         inert = set(raw) - {"visible", "valign", "gap", "animation"}
         if inert:
             report.warn(path, "body typography/layout keys are inert",
