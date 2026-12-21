@@ -127,11 +127,15 @@ def test_typewriter_on_border_plays_nothing_and_keeps_the_text(renderer):
     theme = _theme()
     theme["containers"][0]["animation"] = {"entry": "typing"}
     log = _run(renderer, theme)
-    for label in ("start", "mid"):
+    texts = []
+    for label in ("start", "mid", "done"):
         entry = log[label]
         assert entry["borderAnims"] == [], entry
         assert entry["twSpans"] == 0, entry
         assert "Jesus wept." in entry["text"], entry
+        texts.append(entry["text"])
+    # The frame check: the text never changes, so nothing was revealed.
+    assert len(set(texts)) == 1, texts
 
 
 @pytest.mark.parametrize("renderer", RENDERERS)
@@ -147,9 +151,10 @@ def test_typewriter_on_text_reveals_it(renderer):
 
 
 @pytest.mark.parametrize("renderer", RENDERERS)
-def test_body_animation_plays_nothing(renderer):
+@pytest.mark.parametrize("animation", ["fade", "typing"])
+def test_body_animation_plays_nothing(renderer, animation):
     theme = _theme()
-    theme["containers"][0]["blocks"]["body"]["animation"] = {"entry": "fade"}
+    theme["containers"][0]["blocks"]["body"]["animation"] = {"entry": animation}
     log = _run(renderer, theme)
     start = log["start"]
     assert start["allAnims"] == [], start

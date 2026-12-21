@@ -351,3 +351,80 @@ def test_the_designer_shows_an_unsupported_stored_animation_as_none(qapp):
     _click_chip(qapp, panel, elements.BORDER)
     assert panel.card("entry").value() in (None, "none")
     panel.deleteLater()
+
+
+# ─── item 5: Motion is not an element animation ──────────────────────────
+
+def test_motion_is_the_first_section_and_editable_with_either_chip(qapp):
+    panel = _panel(qapp)
+    for element in (elements.TEXT, elements.BORDER):
+        _click_chip(qapp, panel, element)
+        first = panel._layout.itemAt(0).widget()
+        assert first is panel._motion_section, element
+        panel.motion_control("transition").set_value("overlap", emit=True)
+        assert panel.theme()["motion"]["transition"] == "overlap"
+        panel.motion_offset_field().set_value(320, emit=True)
+        assert panel.theme()["motion"]["overlap_in_offset_ms"] == 320
+    panel.deleteLater()
+
+
+def test_motion_is_reachable_without_a_v2_container(qapp):
+    panel = _panel(qapp, {"animations": {}})
+    assert panel._container() is None
+    assert panel.motion_control("in_out") is not None
+    assert panel.motion_offset_field() is not None
+    panel.deleteLater()
+
+
+# ─── item 6: every phase, every chip, against the registry ────────────────
+
+def _offered_everywhere(panel, phase):
+    card = panel.card(phase)
+    values = set()
+    for option in card._selector_options():
+        value = option.value
+        if isinstance(value, tuple):
+            value = value[1]
+        if value:
+            values.add(value)
+    return values
+
+
+def test_each_of_the_five_phases_offers_exactly_the_registry_list(qapp):
+    panel = _panel(qapp)
+    phases = ("entry", "transition_in", "sustain", "transition_out", "out")
+    for element in (elements.TEXT, elements.BORDER):
+        _click_chip(qapp, panel, element)
+        expected = set(elements.slot_animations_for(element))
+        for phase in phases:
+            offered = _offered_everywhere(panel, phase)
+            assert offered == expected, (element, phase,
+                                         offered ^ expected)
+            assert ("typewriter" in offered) == (element == elements.TEXT)
+    panel.deleteLater()
+
+
+def test_a_border_offers_its_draw_track_and_text_does_not(qapp):
+    panel = _panel(qapp)
+    _click_chip(qapp, panel, elements.BORDER)
+    assert panel._property_track_id() == "border.draw"
+    from ui.widgets.theme_designer.animation_panel import TRACK_PHASE_VALUES
+
+    assert panel._property_controls["phase"].value() in TRACK_PHASE_VALUES
+    assert len(TRACK_PHASE_VALUES) == 5
+    _click_chip(qapp, panel, elements.TEXT)
+    assert panel._property_section is None
+    panel.deleteLater()
+
+
+def test_a_container_with_no_text_says_so(qapp):
+    from ui.theme_kit import InlineMessage
+
+    panel = _panel(qapp, {
+        "schema_version": 2,
+        "containers": [{"id": "c1", "type": "none", "blocks": {"text": {}}}],
+    })
+    notes = [note.text() for note in panel.findChildren(InlineMessage)
+             if note.isVisibleTo(panel)]
+    assert elements.get(elements.TEXT).empty_note in notes
+    panel.deleteLater()
