@@ -25,3 +25,8 @@ There is no explicit source today. `live_data.item_type` is the only discriminat
 ### Reproduction
 
 `tests/test_a7_live_model.py::test_next_follows_the_last_push_from_another_tab`: deck A is pushed live from the Decks tab, then deck B is pushed from the Scripture tab, then the shared Next runs. Before the fix it steps deck A (the stale snapshot). Same mechanism as Kosher's six steps, without the three real decks.
+
+## PART B pointer
+
+The large deck loading numbers, top costs and leak check are in
+`docs/A7_deck_load.md` (bench: `tools/deck_load_bench.py`).
