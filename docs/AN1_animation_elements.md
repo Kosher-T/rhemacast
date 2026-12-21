@@ -1,0 +1,160 @@
+# AN1: Animation elements research
+
+Branch `an1/animation-elements` from `a7/live-model-lazy-load` (`04db569`), the
+latest accepted branch. Read-only item. No code change.
+
+Line numbers are the files at this branch tip. The two renderer copies are
+byte-identical in the shared block; `display/display.js` numbers are used and
+the embedded copy in `ui/widgets/display_view.py` is the same code shifted by
+its preload block.
+
+## 1. Where the element list lives
+
+| Place | File:line | What it declares |
+|---|---|---|
+| Designer "Edit" dropdown | `ui/widgets/theme_designer/animation_panel.py:468` (`_target_options`) | Container, then (only while a container exists and no block is selected) Border and Shadow, then every id in `schema.BLOCK_IDS` (Body, Text). |
+| Dropdown row | `ui/widgets/theme_designer/animation_panel.py:217-220` | `PropertyRow("Edit", CompactDropdown(...))`. |
+| Property targets | `ui/widgets/theme_designer/animation_panel.py:91-98` | `@border -> border.draw`, `@shadow -> shadow.bloom`, plus their labels. |
+| Block labels | `ui/widgets/theme_designer/animation_panel.py:124-128` | Body, Text, Reference, Title, Translation, Verse number. |
+| Blocks the renderer plays | `ui/widgets/theme_designer/animation_panel.py:86` (`RENDERED_BLOCKS`) | body, text, reference, translation. |
+| Blocks that accept split | `ui/widgets/theme_designer/animation_panel.py:122` (`SPLIT_BLOCKS`) | text, reference, title, translation. |
+| Schema block ids | `core/theme_schema.py:287` (`BLOCK_IDS`) | `("body", "text")`; `LEGACY_BLOCKS` at 291 rejects reference/translation/verse_num/title files. |
+| Block validation | `core/theme_schema.py:1801` (`_validate_block`), animation at 2025 | Container animation at `core/theme_schema.py:2147` (`_validate_container`). |
+| Assignment grammar | `core/theme_schema.py:1406` (`normalize_animation_assignment`) | entry, sustain, out, transition.in/out, split, properties. |
+| Resolved library | `core/theme_schema.py:2258` (`_resolve_animation_refs`) | Resolves `use` names and emits only the referenced definitions. |
+| Normalizer entry | `core/theme_schema.py:2544` (`normalize_theme`), called by the theme loader, the designer save path and the display resolver. |
+| Renderer targets | `display/display.js:3790` (`_animationTargets`) | container (3800), body (3802), text/reference/translation (3805-3810). |
+| Renderer element lookup | `display/display.js:3757` (`_bodyElement`), 3764 (`_blockElement`) | Body falls back to the whole container when there is no `#verse-content`; each block name maps to a DOM element. |
+| Property renderer lookup | `display/display.js:3712` (`PROPERTY_ANIMATORS`) | `border.draw` only; `shadow.bloom` has no animator. |
+
+### Where the settings are stored
+
+- `containers[i].animation` with the keys `entry`, `sustain`, `out`,
+  `transition.in`, `transition.out`, `split`, `properties.<track id>`.
+- `containers[i].blocks.<block>.animation` with the same keys (`split` only on
+  text-bearing blocks).
+- `animations.<name>` is the theme's definition library; a slot references it
+  by name (`"fade_up"` or `{"use": "fade_up", ...}`) or carries an inline
+  definition (`{"type": "fade_in", ...}`).
+- `motion` is theme-level, not per element: `in_out`, `transition`,
+  `overlap_in_offset_ms`, `sustain_when_cloaked`, `deck_steps`.
+
+## 2. Animation inventory
+
+`core/animation_registry.py:247` (`ANIMATION_SPECS`) holds every slot animation.
+Two property tracks are implemented on top (`display/display.js:3712`).
+
+| Animation | Kind | Entry | Transition in | Sustain | Transition out | Exit |
+|---|---|---|---|---|---|---|
+| fade_in | slot preset | yes | yes | yes | yes | yes |
+| fade_out | slot preset | yes | yes | yes | yes | yes |
+| fade_up | slot preset | yes | yes | yes | yes | yes |
+| fade_down | slot preset | yes | yes | yes | yes | yes |
+| scale_up | slot preset | yes | yes | yes | yes | yes |
+| scale_down | slot preset | yes | yes | yes | yes | yes |
+| slide_up | slot preset | yes | yes | yes | yes | yes |
+| slide_down | slot preset | yes | yes | yes | yes | yes |
+| typewriter | slot | yes | yes | yes | no (disabled, `ui/theme_kit/animation_phase.py:54` `_OFF_PHASES` and `display/display.js:3398-3406`) | no |
+| custom | slot (keyframes) | yes | yes | yes | yes | yes |
+| border.draw | property track | yes | yes | yes | yes | yes (one `phase` field per track) |
+| shadow.bloom | property track | never played: no animator in either renderer |
+
+Total: 10 slot types plus 2 property track ids.
+
+### What the renderer applies where today
+
+| Element (`kind`) | DOM target | Slot animations | Property tracks |
+|---|---|---|---|
+| container | `#rc-cont-<id>` | all; typewriter returns null (kind is not text-bearing) | yes (border.draw works on the border layer) |
+| body | `#verse-content`, or the container itself for non-main containers | all; typewriter returns null | yes |
+| text | `.verse-text` | all, including typewriter and split | yes (border.draw finds no border width on the text block and draws nothing) |
+| reference | `.verse-ref-text` / `.verse-ref` | all, including typewriter | yes |
+| translation | `.verse-ref-translation` / `.verse-ref` | all, including typewriter | yes |
+
+### What is empty or broken on a border or on text
+
+- Border: `typewriter` finds no text spans and returns null
+  (`_playTypewriter` -> `_splitTypewriter`); split never builds units
+  (`_layoutSplitUnits` only accepts text/reference/translation, line 2566);
+  `shadow.bloom` has no animator. Preset fades/scales do move the element they
+  are attached to; slides move it away from its box.
+- Text: `border.draw` measures a border width of 0 on the text block and draws
+  nothing (`_borderDrawMetrics` returns null); `shadow.bloom` has no animator.
+  Presets, typewriter, custom and split all work.
+
+## 3. What else lives under "Edit"
+
+`_rebuild` (`ui/widgets/theme_designer/animation_panel.py:517`) always adds the
+Motion section first (542, built at 885), for every target. Then:
+
+- Motion rows: In / out, Transition, Deck steps, While cloaked, In offset
+  (`MOTION_ROWS`, 133-150; `_build_motion_section`, 885-912).
+- The in/out explanation line (`_update_motion_note`, 926) appears only when
+  In / out or Transition is `overlap`; it is about the theme, not an element.
+- The Split section (807) shows the `SplitEditor` for `SPLIT_BLOCKS` and a note
+  for every other target. The note at 809-811 reads "Split applies to text,
+  reference and translation." for every non-split target, including containers
+  and Border.
+- Border/Shadow targets replace the phase cards with a property track editor
+  (543-546); they still get Motion.
+- The phase cards (five) and the editor for the selected slot follow for block
+  targets.
+
+Motion is container-level and does not depend on the target: the only way it
+could become unreachable is if the whole panel stopped rebuilding, not if one
+dropdown entry is removed. The in/out note is driven by `motion` values and the
+split note by the target.
+
+## 4. Hardcoded content type names in the tab
+
+- `BLOCK_LABELS` (124): Body, Text, Reference, Title, Translation, Verse number.
+- `RENDERED_BLOCKS` (86) and `SPLIT_BLOCKS` (122): block ids that are content
+  names in the old model.
+- The split caption at 811: "text, reference and translation".
+- `ui/theme_kit/animation_phase.py:45` (`INLINE_TYPES`): a second copy of the
+  animation type list, not the content type registry.
+- `ui/theme_kit/preview_manager.py:55` walks container and every block by name.
+
+The A2 content type registry (`core/content_types.py`) is the source for
+content names; the Designer should read it (or the new element registry, which
+names elements rather than content types) instead of these literals.
+
+## 5. Bundled and fixture themes with animation on elements that will be removed
+
+Scanned every theme-shaped JSON in `themes/`, `docs/theme_schema_examples/`
+and `windows_update/themes/`:
+
+| File | Data |
+|---|---|
+| `docs/theme_schema_examples/two_container_scripture.json` | container `animation.entry` and `animation.out` on both containers |
+| `docs/theme_schema_examples/song_slides.json` | text block entry/out (kept element) |
+
+`themes/_shared/animations.json` holds definitions only, no assignments.
+`core/builtin_themes.py` ships no animations. `windows_update/themes/*` carry
+no animation assignments. `themes/` in this worktree has only the
+operator-owned `template.json` and `_shared`.
+
+Test themes that assign animation to a removed element (container slots or the
+body block): `tests/test_theme_designer_m1.py`, `test_theme_designer_stage3.py`,
+`test_theme_designer_stage4.py`, `test_theme_designer_preview.py`,
+`test_theme_v2_designer_roundtrip.py`, `test_theme_v2_schema.py` (body split),
+`test_theme_v2_shared.py`, `test_theme_v2_security.py`, `test_motion_state.py`,
+`test_animation_registry.py`. No tracked theme or fixture stores a
+`shadow.bloom` track.
+
+## Answers in one line each
+
+- Element list: the dropdown at `animation_panel.py:468`, the schema blocks at
+  `theme_schema.py:287`, the renderer targets at `display.js:3790`.
+- Storage: `containers[i].animation.*` and `blocks.<block>.animation.*`.
+- Animations: 10 slot types and 2 property tracks; typewriter is the only
+  phase-restricted one (not on out phases); `shadow.bloom` never plays.
+- Border makes sense for border.draw and box-level fades/scales; typing, split
+  and shadow do not. Text makes sense for every slot type including typewriter
+  and split; border.draw and shadow do not.
+- Motion is always shown and belongs to the container/theme, not to an
+  element; removing "Container" from the dropdown does not remove it.
+- Content type names are hardcoded in `BLOCK_LABELS`, `RENDERED_BLOCKS`,
+  `SPLIT_BLOCKS`, the split caption and `INLINE_TYPES`.
+- Two tracked theme examples and many test themes carry animation for
+  elements this task removes.
