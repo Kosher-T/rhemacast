@@ -400,6 +400,9 @@ class SchedulePanel(QWidget):
         # Color coding toggle (bottom bar) — shared across tabs (see
         # _shared_color_enabled): a new panel opens matching the live state.
         self._color_enabled = SchedulePanel._shared_color_enabled
+        #: Running state of the positional color walk, so an append colors
+        #: only its new rows (None = recompute from the top).
+        self._color_state = None
         bottom_bar = QWidget()
         bottom_bar.setStyleSheet("background: transparent;")
         bottom_layout = QHBoxLayout(bottom_bar)
@@ -553,7 +556,7 @@ class SchedulePanel(QWidget):
             for data in items[count:]:
                 self._add_widget(data)
             if self._color_enabled:
-                self._assign_colors()
+                self._assign_color_tail(count)
             bar.setValue(bar.maximum() if at_bottom
                          else min(bar.value(), bar.maximum()))
             return
@@ -672,53 +675,84 @@ class SchedulePanel(QWidget):
             except RuntimeError:
                 pass  # panel mid-teardown; the WeakSet drops it
 
-    def _assign_colors(self):
-        """Assign background colors to schedule items based on the card above.
+    #: The color walk's starting state: (color index, palette index, book,
+    #: chapter, shade index).
+    _COLOR_START = (0, 0, None, None, 0)
 
-        Rules (positional, not identity-based):
-        - Same book + same chapter as previous → same shade
-        - Same book + different chapter → different shade of same color
-        - Different book → next color in sequence
+    def _color_for(self, data: dict | None, state: tuple) -> tuple:
+        """One row: (background shade, next state).
+
+        WHAT: groups schedule verses by book and chapter into a repeating
+        palette, and leaves deck rows on the default background.
+        RULES: a new book advances the palette and resets the shade; a new
+        chapter in the same book advances the shade; the same book and
+        chapter keeps both. Decks are exempt.
+        INVARIANT: pure; the same data and state give the same result.
+        """
+        color_idx, color_idx_at, prev_book, prev_chapter, chapter_idx = state
+        # Decks are exempt from color coding: every freeform deck is its
+        # own thing, so grouping colors are meaningless for them.
+        if data and data.get("item_type") == "slide":
+            return _DEFAULT_BG, state
+        book = data.get("book") if data else ""
+        chapter = ((data.get("chapter", "") if data else "")
+                   or (data.get("section", "") if data else ""))
+        if book != prev_book:
+            # Different book -> next color in sequence
+            color_idx_at = color_idx % len(_BOOK_COLORS)
+            color_idx += 1
+            chapter_idx = 0
+            prev_book = book
+            prev_chapter = chapter
+        elif chapter != prev_chapter:
+            # Same book, different chapter -> different shade
+            chapter_idx += 1
+            prev_chapter = chapter
+        # else: same book + same chapter -> keep same shade
+        palette = _BOOK_COLORS[color_idx_at]
+        shade = palette[chapter_idx % len(palette)]
+        return shade, (color_idx, color_idx_at, prev_book, prev_chapter,
+                       chapter_idx)
+
+    def _assign_colors(self):
+        """Recompute every row's color and reset the running state.
+
+        PERF: O(n) stylesheet writes; only for a full rebuild or a toggle.
+        SEE: _assign_color_tail for the append path.
         """
         if not self._color_enabled:
             return
-
-        color_idx = 0
-        color_idx_at = 0
-        prev_book = None
-        prev_chapter = None
-        chapter_idx = 0
-
+        state = self._COLOR_START
         for i in range(self.list_widget.count()):
-            list_item = self.list_widget.item(i)
-            item_widget = list_item.data(Qt.ItemDataRole.UserRole + 1)
+            item_widget = self.list_widget.item(i).data(
+                Qt.ItemDataRole.UserRole + 1)
             if not item_widget:
                 continue
-            data = item_widget.data if item_widget else None
-            # Decks are exempt from color coding: every freeform deck is
-            # its own thing, so grouping colors are meaningless for them.
-            if data and data.get("item_type") == "slide":
-                item_widget.set_background(_DEFAULT_BG)
-                continue
-            book = data.get("book") if data else ""
-            chapter = (data.get("chapter", "") if data else "") or (data.get("section", "") if data else "")
-
-            if book != prev_book:
-                # Different book → next color in sequence
-                color_idx_at = color_idx % len(_BOOK_COLORS)
-                color_idx += 1
-                chapter_idx = 0
-                prev_book = book
-                prev_chapter = chapter
-            elif chapter != prev_chapter:
-                # Same book, different chapter → different shade
-                chapter_idx += 1
-                prev_chapter = chapter
-            # else: same book + same chapter → keep same shade
-
-            palette = _BOOK_COLORS[color_idx_at]
-            shade = palette[chapter_idx % len(palette)]
+            shade, state = self._color_for(item_widget.data, state)
             item_widget.set_background(shade)
+        self._color_state = state
+
+    def _assign_color_tail(self, start: int):
+        """Color only rows from ``start`` on, continuing the last walk.
+
+        PERF: O(added rows) stylesheet writes after an append, and no write
+        at all when the shade did not change.
+        """
+        if not self._color_enabled:
+            return
+        if self._color_state is None:
+            self._assign_colors()
+            return
+        state = self._color_state
+        for i in range(max(0, start), self.list_widget.count()):
+            item_widget = self.list_widget.item(i).data(
+                Qt.ItemDataRole.UserRole + 1)
+            if not item_widget:
+                continue
+            shade, state = self._color_for(item_widget.data, state)
+            if getattr(item_widget, "_bg_color", None) != shade:
+                item_widget.set_background(shade)
+        self._color_state = state
 
     def _clear_colors(self):
         """Reset all items to the default background."""
