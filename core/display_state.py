@@ -58,6 +58,11 @@ class DisplayState(QObject):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.live_payload: dict | None = None
+        #: The published Live queue: a frozen snapshot (core/live_snapshot.py).
+        #: The Live strip, the payload builder, replay, cloak/In/Out and the
+        #: external display's reconnect state all read from it. Written only
+        #: by publish_live_snapshot below.
+        self.live_snapshot = None
         self.preview_payload: dict | None = None
         self._live_data: dict | None = None
         self.preview_data: dict | None = None
@@ -260,6 +265,16 @@ class DisplayState(QObject):
         except Exception:
             logger.exception("live_data hook failed")
 
+    def publish_live_snapshot(self, deck, index: int):
+        """Publish a deck: freeze a deep copy and make it the live source.
+
+        This is the ONLY writer of ``live_snapshot``. Every live reader goes
+        through it, so a draft edit cannot reach the display by aliasing.
+        """
+        from core.live_snapshot import publish_live_snapshot
+        self.live_snapshot = publish_live_snapshot(deck, index)
+        return self.live_snapshot
+
     def publish_live(self, payload: dict, data: dict | None = None,
                      sched_uid: str | None = None, from_schedule: bool = False,
                      seed_output_id: str | None = None):
@@ -351,6 +366,7 @@ def _carry_into(source: "DisplayState", target: "DisplayState") -> None:
             if source.live_output_payloads:
                 target.remember_live_output_payloads(
                     source.live_output_payloads)
+            target.live_snapshot = source.live_snapshot
         if source.preview_payload is not None:
             target.publish_preview(dict(source.preview_payload),
                                    source.preview_data)
@@ -366,6 +382,7 @@ def _clear_scope(scope: "DisplayState") -> None:
     authoritative, so nothing stale can be restored from it later."""
     try:
         scope.live_payload = None
+        scope.live_snapshot = None
         scope.preview_payload = None
         scope.live_data = None
         scope.preview_data = None
@@ -522,6 +539,14 @@ class DisplayStateHandle(QObject):
     @live_payload.setter
     def live_payload(self, value: dict | None) -> None:
         self._scope.live_payload = value
+
+    @property
+    def live_snapshot(self):
+        return self._scope.live_snapshot
+
+    def publish_live_snapshot(self, deck, index: int):
+        """Publish a deck into the bound scope (the one snapshot writer)."""
+        return self._scope.publish_live_snapshot(deck, index)
 
     @property
     def preview_payload(self) -> dict | None:
