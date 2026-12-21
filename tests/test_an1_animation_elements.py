@@ -1,0 +1,148 @@
+"""AN1: the element registry is the only place elements and their animations
+are declared, and the animation UI is built from it.
+
+One registry (`core.animation_elements`) says which elements exist and which
+animations each supports. The Designer chips, the phase-card animation lists,
+the schema normalizer and the renderer lookup all read it.
+"""
+from __future__ import annotations
+
+import ast
+import os
+from pathlib import Path
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+import pytest  # noqa: E402
+from PyQt6.QtWidgets import QApplication  # noqa: E402
+
+from core import animation_elements as elements  # noqa: E402
+from core import animation_registry as registry  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
+
+_QAPP = None
+
+
+@pytest.fixture(scope="module")
+def qapp():
+    global _QAPP
+    _QAPP = QApplication.instance() or QApplication([])
+    return _QAPP
+
+
+@pytest.fixture(autouse=True)
+def _clean_registry():
+    yield
+    elements.reset_registry()
+
+
+# ─── the registry itself ────────────────────────────────────────────────────
+
+def test_only_text_and_border_are_elements():
+    assert [element.id for element in elements.all_elements()] == [
+        elements.TEXT, elements.BORDER]
+    assert elements.get(elements.TEXT).label == "Text"
+    assert elements.get(elements.BORDER).label == "Border"
+
+
+def test_text_offers_typewriter_and_border_does_not():
+    text = elements.animations_for(elements.TEXT)
+    border = elements.animations_for(elements.BORDER)
+    assert "typewriter" in text
+    assert "typewriter" not in border
+    # A border is a line: drawing it is the one animation that is its own.
+    assert "border.draw" in border
+    assert "border.draw" not in text
+    # Every preset can move text.
+    for name in registry.PRESET_TYPES:
+        assert name in text, name
+
+
+def test_every_registered_slot_animation_declares_its_elements():
+    declared = elements.declared_slot_animations()
+    assert set(declared) == set(registry.ANIMATION_SPECS), (
+        "an ANIMATION_SPECS entry has no element declaration")
+
+
+def test_typewriter_is_not_offered_on_out_phases():
+    assert not elements.phase_supports("typewriter", "out")
+    assert not elements.phase_supports("typewriter", "transition_out")
+    assert elements.phase_supports("typewriter", "entry")
+    assert elements.phase_supports("fade_in", "out")
+
+
+def test_a_throwaway_element_and_animation_come_from_the_registry_only(qapp):
+    from ui.widgets.theme_designer.animation_panel import AnimationPanel
+
+    doodle = elements.ElementSpec(
+        "doodle", "Doodle", target="text",
+        empty_note="Nothing to doodle.")
+    elements.register_element(doodle)
+    elements.register_animation("fade_in", (elements.TEXT, "doodle"),
+                                replace=True)
+
+    panel = AnimationPanel()
+    panel.load_theme({
+        "schema_version": 2,
+        "containers": [{"id": "c1", "type": "verse",
+                        "blocks": {"text": {}}}],
+    })
+    qapp.processEvents()
+
+    assert "doodle" in [chip.option().value for chip in panel.element_chips()._chips]
+    panel.select_element("doodle")
+    assert "fade_in" in panel.offered_animations("entry")
+    assert "typewriter" not in panel.offered_animations("entry")
+    panel.deleteLater()
+
+
+# ─── no second list outside the registry ────────────────────────────────────
+
+_REGISTRY_FILES = {
+    ROOT / "core" / "animation_elements.py",
+    ROOT / "core" / "animation_registry.py",
+}
+#: Files that predate the registry and are not part of the animation model.
+_DEAD_FILES = {
+    ROOT / "ui" / "widgets" / "theme_animations_panel.py",
+}
+
+
+def _literal_names(node):
+    if isinstance(node, (ast.List, ast.Tuple, ast.Set)):
+        values = []
+        for item in node.elts:
+            if isinstance(item, ast.Constant) and isinstance(item.value, str):
+                values.append(item.value)
+            else:
+                return None
+        return values
+    return None
+
+
+def test_no_element_or_animation_list_lives_outside_the_registry():
+    """A literal list of animation or element ids outside the registry fails."""
+    animation_ids = set(registry.ANIMATION_SPECS) | {"border.draw",
+                                                     "shadow.bloom"}
+    element_ids = set(elements.element_ids())
+    offenders = []
+    for path in sorted((ROOT / "core").rglob("*.py")) + sorted(
+            (ROOT / "ui").rglob("*.py")):
+        if path in _REGISTRY_FILES or path in _DEAD_FILES:
+            continue
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+        except SyntaxError:
+            continue
+        for node in ast.walk(tree):
+            values = _literal_names(node)
+            if not values or len(values) < 2:
+                continue
+            if set(values) <= animation_ids:
+                offenders.append((str(path.relative_to(ROOT)), values))
+            elif set(values) <= element_ids and len(values) > 1:
+                offenders.append((str(path.relative_to(ROOT)), values))
+    assert offenders == [], (
+        "declare these in core/animation_elements.py instead: "
+        + repr(offenders))

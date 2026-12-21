@@ -83,8 +83,17 @@ from core.animation_registry import (
     spec_for as _anim_spec,
 )
 
-_IN_TYPES = ["fade_up", "fade_in", "scale_up", "slide_up", "typewriter"]
-_OUT_TYPES = ["fade_down", "fade_out", "scale_down", "slide_down"]
+def _ends_hidden(name: str) -> bool:
+    """True when a preset's last keyframe leaves the element hidden."""
+    frames = _anim_spec(name).keyframes
+    return bool(frames) and frames[-1].get("opacity") == 0
+
+
+# Derived from the registry, not a second list: an "out" animation ends
+# hidden, an "in" animation ends at rest. `custom` is neither.
+_IN_TYPES = [t for t in _REGISTRY_TYPES
+             if not _ends_hidden(t) and _anim_spec(t).category != "custom"]
+_OUT_TYPES = [t for t in _REGISTRY_TYPES if _ends_hidden(t)]
 ANIMATION_TYPES = {
     "display_enter": [t for t in _IN_TYPES if t in _REGISTRY_TYPES],
     "between_slides_out": [t for t in _OUT_TYPES if t in _PRESET_TYPES],

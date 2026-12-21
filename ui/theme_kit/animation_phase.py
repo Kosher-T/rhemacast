@@ -28,6 +28,8 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from core import animation_elements
+from core import animation_registry
 from ui import tokens
 from ui.theme_kit.base import (
     ChoiceOption, coerce_options, draw_chevron, elide, font, paint_focus_ring,
@@ -41,17 +43,15 @@ from ui.theme_kit.property_row import PropertyRow
 from ui.theme_kit.small import IconButton, InlineMessage
 from ui.theme_kit.switch import Switch
 
-#: Inline definition types from the reference. The caller may narrow this.
-INLINE_TYPES = (
-    "fade_in", "fade_up", "fade_down", "scale_up", "scale_down",
-    "slide_up", "slide_down", "typewriter", "custom",
-)
+#: Inline definition types from the registry. The caller may narrow this.
+#: fade_out stays out, as before: it is the out counterpart of fade_in.
+INLINE_TYPES = tuple(
+    name for name in animation_registry.ANIMATION_TYPES if name != "fade_out")
 ORIGINS = (
     "center", "top", "bottom", "left", "right",
     "top left", "top right", "bottom left", "bottom right",
 )
 _OVERRIDE_KEYS = ("duration_ms", "delay_ms", "easing", "origin")
-_OFF_PHASES = ("transition_out", "out")
 
 
 @dataclass
@@ -316,9 +316,13 @@ class AnimationPhaseCard(QFrame):
             self._definitions[definition.name] = definition
         self._inline_types = [str(t) for t in inline_types]
         self._disabled_types = dict(disabled_types)
-        if phase in _OFF_PHASES:
-            self._disabled_types.setdefault(
-                "typewriter", "Typewriter cannot run on an out phase")
+        # Phase restrictions come from the element registry, not a second
+        # list: the typewriter reveals text, so it has no out phase.
+        for name, blocked in animation_elements.PHASE_RESTRICTIONS.items():
+            if phase in blocked:
+                self._disabled_types.setdefault(
+                    name, f"{name.replace('_', ' ').title()} cannot run on "
+                          "an out phase")
         self._disabled_library = dict(disabled_library)
 
         self._mode = "none"

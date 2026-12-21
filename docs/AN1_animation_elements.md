@@ -158,3 +158,56 @@ body block): `tests/test_theme_designer_m1.py`, `test_theme_designer_stage3.py`,
   `SPLIT_BLOCKS`, the split caption and `INLINE_TYPES`.
 - Two tracked theme examples and many test themes carry animation for
   elements this task removes.
+
+## The element registry
+
+`core/animation_elements.py` is the one place an element or its animation list
+is declared. It holds `ElementSpec` records (Text and Border), a slot
+animation map (`ANIMATION_ELEMENTS`: animation id to the elements it can move),
+a property track map (`PROPERTY_ANIMATIONS`) and the phase restrictions
+(`PHASE_RESTRICTIONS`, the typewriter on out phases). The phase cards, the
+schema normalizer and the renderer's element lookup read it.
+
+### Compatibility table
+
+| Animation | Text | Border | Why |
+|---|---|---|---|
+| fade_in | yes | yes | opacity works on any painted element |
+| fade_out | yes | yes | same |
+| scale_up | yes | yes | transform from an origin works on the border layer |
+| scale_down | yes | yes | same |
+| fade_up | yes | no | a border that drifts is not a border |
+| fade_down | yes | no | same |
+| slide_up | yes | no | moves the box away from its geometry |
+| slide_down | yes | no | same |
+| typewriter | yes | no | a border has no characters to reveal |
+| custom | yes | no | KOSHER-DECIDES: arbitrary keyframes on a line are unpredictable |
+| border.draw | no | yes | it draws the border path |
+| shadow.bloom | no | no | no renderer animator, and the element is removed |
+
+A border fade or scale is offered because it moves the border layer, not the
+whole container. Border animations that would only make sense with a new
+border-specific channel are listed under KOSHER DECIDES in the report.
+
+### How to add an element
+
+1. Add one `ElementSpec` to `ELEMENTS` in `core/animation_elements.py`
+   (`id`, `label`, `target`, `empty_note`, and the `slot_phases`,
+   `property_tracks` or `split` flags).
+2. Add its target resolver to `_animationTargets` in both renderer copies
+   (`display/display.js` and the embedded copy in `ui/widgets/display_view.py`);
+   the registry ships the element list to the page, the resolver only finds the
+   DOM node for a `target` strategy.
+3. If it stores settings at a new path, teach `animation_panel.py` the path.
+   The chips, the animation lists and the empty note come from the registry.
+
+### How to add an animation
+
+1. Add its `AnimationSpec` to `core/animation_registry.py` (parameters,
+   keyframes, defaults).
+2. Add one line to `ANIMATION_ELEMENTS` (or `PROPERTY_ANIMATIONS` for a
+   property track) in `core/animation_elements.py` naming the elements it can
+   move. The Designer lists it only for those elements and the normalizer
+   treats it as none everywhere else.
+3. If it needs a renderer path, implement it in `PROPERTY_ANIMATORS` or the
+   keyframe player in both renderer copies. No UI list needs editing.
