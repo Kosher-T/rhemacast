@@ -217,3 +217,65 @@ def test_only_publish_writes_the_live_snapshot():
         for banned in ("get_deck", "slide_service", "preview_grid",
                        "live_grid", "live_snapshot"):
             assert banned not in body, (name, banned)
+
+
+def _displayed_dom_text(payload):
+    """Render a live payload in the real display page and read the DOM text."""
+    import json
+    import re
+
+    from tests.harness.display_page import CHROME, _build_page
+    from tests.harness.webengine import run_chrome
+    if CHROME is None:
+        pytest.skip("no Chrome/Chromium")
+
+    # A theme with a Custom container: the point is the payload's text, not
+    # the operator's current theme.
+    theme = {"schema_version": 2, "name": "a6_dom",
+             "canvas": {"width": 1920, "height": 1080,
+                        "background": "#101010"},
+             "containers": [{
+                 "id": "body", "type": "custom", "visible": True,
+                 "layer": 1, "width": 1200, "height": 500,
+                 "position": {"mode": "canvas", "anchor": "top_left",
+                              "canvas": {"aligned": None,
+                                         "anchor": "top_left",
+                                         "x": 100, "y": 100}},
+                 "blocks": {"text": {"size": 48, "color": "#ffffff"},
+                            "body": {"valign": "center"}}}]}
+    payload = {**payload, "theme_data": theme}
+    driver = """
+window.__payload = %s;
+window.__run = function () {
+  applyTheme(window.__theme);
+  handlePayload(window.__payload, true);
+  setTimeout(function () {
+    const texts = [];
+    document.querySelectorAll(".verse-text").forEach(function (t) {
+      texts.push(t.textContent);
+    });
+    const tag = document.createElement("script");
+    tag.type = "text/plain"; tag.setAttribute("data-rc", "log");
+    tag.textContent = JSON.stringify(texts);
+    document.body.appendChild(tag);
+  }, 400);
+};
+""" % json.dumps(payload)
+    page = _build_page("display/display.js", theme=theme, driver=driver)
+    out = run_chrome(page, window_size=(1280, 720), budget_ms=8000,
+                     timeout=120)
+    found = re.findall(r'<script[^>]*data-rc="log"[^>]*>(.*?)</script>',
+                       out, re.S)
+    assert found, out[:500]
+    return " ".join(json.loads(found[-1]))
+
+
+def test_the_external_display_dom_keeps_the_published_text(tab, qapp):
+    """The payload an external display stores on reconnect still renders
+    the published text, not the unpublished edit."""
+    _preview_double(qapp, tab, 1)
+    _edit(qapp, tab, 1, "this is a story")
+    _live_click(qapp, tab, 1)
+    text = _displayed_dom_text(tab._display.live_payload)
+    assert "l2" in text, text
+    assert "this is a story" not in text, text
