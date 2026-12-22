@@ -297,18 +297,22 @@ def test_animation_missing_duration_warns_and_defaults_to_600(shared):
     assert "duration is required" in _joined(report)
 
 
-def test_preset_animation_with_keyframes_is_dropped(shared):
-    # §4.9.4: only type=custom accepts keyframes; a preset carrying them is a
-    # mistake and must fall back per phase rather than silently ignore them.
+def test_preset_animation_with_keyframes_keeps_the_definition(shared):
+    # The definition owns a preset's frames; a stored copy is not used.
     shared.write("animations", {"schema_version": 2, "animations": {
         "preset_with_frames": {
             "type": "fade_in", "duration_ms": 300,
             "keyframes": [{"at": 0, "scale": 0.5}, {"at": 100, "scale": 1}],
         },
     }})
+    from core.theme_shared import clear_cache
+    clear_cache()
     report = ThemeReport()
-    assert load_family("animations", report=report) == {}
-    assert "only type=custom accepts keyframes" in _joined(report)
+    loaded = load_family("animations", report=report)
+    assert "preset_with_frames" in loaded
+    assert "keyframes" not in loaded["preset_with_frames"]
+    assert any("the definition decides the frames" in note
+               for note in report.notes), report.notes
 
 
 def test_typewriter_entry_keeps_cursor_defaults(shared):

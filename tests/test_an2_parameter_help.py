@@ -132,7 +132,7 @@ def test_a_throwaway_element_and_animation_show_their_help(qapp):
     animation_elements.register_element(animation_elements.ElementSpec(
         "probe", "Probe", target="text", help="Moves the probe."))
     animation_registry.ANIMATION_SPECS["spin"] = animation_registry.AnimationSpec(
-        "spin", "Spin", "preset", "Turns the probe around.",
+        "spin", "Spin", "Turns the probe around.",
         (animation_registry.SLOT_PARAMS["duration_ms"],))
     animation_elements.register_animation("spin", ("probe",))
     try:
@@ -148,7 +148,7 @@ def test_an_animation_without_help_fails_completeness(qapp):
     from core import animation_registry
 
     animation_registry.ANIMATION_SPECS["mute"] = animation_registry.AnimationSpec(
-        "mute", "Mute", "preset", "",
+        "mute", "Mute", "",
         (animation_registry.SLOT_PARAMS["duration_ms"],))
     try:
         problems = parameter_help.registry_help_problems()
