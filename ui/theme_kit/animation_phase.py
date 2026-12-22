@@ -129,15 +129,13 @@ def resolve_slot(value: Any,
 
 
 class _PhaseHeader(QAbstractButton):
-    """Collapsed line: chevron, phase name, type chip, delay/duration bar."""
+    """Collapsed line: chevron, phase name and type chip."""
 
     def __init__(self, title: str, *, light: bool = False, parent=None):
         super().__init__(parent)
         self._title = title
         self._type_label = "None"
         self._active = False
-        self._delay = 0
-        self._duration = 0
         self._light = light
         self._hover = False
         self.setCheckable(True)
@@ -150,12 +148,9 @@ class _PhaseHeader(QAbstractButton):
         self.setAccessibleName(f"{title} phase")
         self.toggled.connect(self.update)
 
-    def set_summary(self, type_label: str, *, active: bool, delay: int,
-                    duration: int) -> None:
+    def set_type(self, type_label: str, *, active: bool) -> None:
         self._type_label = type_label
         self._active = bool(active)
-        self._delay = max(0, int(delay))
-        self._duration = max(0, int(duration))
         self.update()
 
     def enterEvent(self, event) -> None:
@@ -219,31 +214,6 @@ class _PhaseHeader(QAbstractButton):
                     Qt.AlignmentFlag.AlignVCenter),
                 metrics.elidedText(chip_text, Qt.TextElideMode.ElideRight,
                                    int(chip.width() - 10)))
-            bar_left = chip.right() + 6
-        else:
-            bar_left = title_rect.right() + 6
-
-        bar_right = rect.right() - 4
-        if (self._active and bar_right - bar_left >= 26
-                and (self._delay or self._duration)):
-            track = QRectF(bar_left, rect.center().y() - 2,
-                           bar_right - bar_left, 4)
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(tokens.BORDER_HAIRLINE))
-            painter.drawRoundedRect(track, 2, 2)
-            total = max(1, self._delay + self._duration)
-            delay_width = track.width() * self._delay / total
-            if delay_width >= 1:
-                painter.setBrush(QColor(tokens.TEXT_MUTED))
-                painter.drawRoundedRect(
-                    QRectF(track.left(), track.top(), delay_width,
-                           track.height()), 2, 2)
-            start = track.left() + delay_width
-            duration_width = max(1.0, track.right() - start)
-            painter.setBrush(QColor(tokens.ACCENT))
-            painter.drawRoundedRect(
-                QRectF(start, track.top(), duration_width, track.height()),
-                2, 2)
         if self.hasFocus():
             paint_focus_ring(painter, rect.adjusted(1, 1, -1, -1),
                              tokens.RADIUS_SM)
@@ -749,11 +719,8 @@ class AnimationPhaseCard(QFrame):
         try:
             self.switch.set_value(self._mode != "none")
             data = self.effective()
-            self.header.set_summary(
-                self._type_label(),
-                active=self._mode != "none",
-                delay=int(data.get("delay_ms", 0) or 0),
-                duration=int(data.get("duration_ms", 0) or 0))
+            self.header.set_type(
+                self._type_label(), active=self._mode != "none")
             self._sync_replay()
             if not self._body_built:
                 return
