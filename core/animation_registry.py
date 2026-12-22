@@ -182,14 +182,14 @@ _PRESET_KEYFRAMES: dict[str, tuple[dict, ...]] = {
 }
 
 _PRESET_HELP = {
-    "fade_in": "Fade the block in.",
-    "fade_out": "Fade the block out.",
-    "fade_up": "Fade in while rising into place.",
-    "fade_down": "Fade out while dropping away.",
-    "scale_up": "Fade in while growing.",
-    "scale_down": "Fade out while shrinking.",
-    "slide_up": "Slide up into place.",
-    "slide_down": "Slide down out of place.",
+    "fade_in": "Fades in from invisible to fully visible.",
+    "fade_out": "Fades out from visible to invisible.",
+    "fade_up": "Fades in while rising a little into place.",
+    "fade_down": "Fades out while dropping a little away.",
+    "scale_up": "Fades in while growing from the origin point.",
+    "scale_down": "Fades out while shrinking toward the origin point.",
+    "slide_up": "Slides up into place.",
+    "slide_down": "Slides down out of place.",
 }
 
 _CURSOR_DEFAULTS = {

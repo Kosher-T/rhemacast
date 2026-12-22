@@ -223,6 +223,7 @@ class AnimationPanel(QWidget):
         self._element_chips.changed.connect(self._on_element_changed)
         self._target_row = PropertyRow(
             "Animate", self._element_chips, label_width=52)
+        self._target_row.set_help_key("animate")
         root.addWidget(self._target_row)
         self._scroll = QScrollArea(self)
         self._scroll.setWidgetResizable(True)
@@ -652,6 +653,7 @@ class AnimationPanel(QWidget):
                 origin_options=registry.ORIGIN_VALUES,
                 palette=self._palette,
                 off_value="none", off_label="None",
+                help_prefix=f"animation_phase.{spec.id}",
                 expanded=(phase == "entry"),
             )
             card.changed.connect(
@@ -723,7 +725,9 @@ class AnimationPanel(QWidget):
             track.get("phase"), parent=section)
         phase.changed.connect(
             lambda value: self._on_track_changed("phase", value))
-        section.add_row(PropertyRow("Phase", phase, label_width=86))
+        phase_row = PropertyRow("Phase", phase, label_width=86)
+        phase_row.set_help_key(f"{track_id}.phase")
+        section.add_row(phase_row)
         self._property_controls["phase"] = phase
 
         if track_id == "border.draw":
@@ -732,7 +736,10 @@ class AnimationPanel(QWidget):
                 track.get("direction"), parent=section)
             direction.changed.connect(
                 lambda value: self._on_track_changed("direction", value))
-            section.add_row(PropertyRow("Direction", direction, label_width=86))
+            direction_row = PropertyRow(
+                "Direction", direction, label_width=86)
+            direction_row.set_help_key("border.draw.direction")
+            section.add_row(direction_row)
             self._property_controls["direction"] = direction
 
             speed = NumberField(
@@ -741,7 +748,9 @@ class AnimationPanel(QWidget):
                 minimum=0, maximum=5000, step=10, integer=True,
                 suffix="px/s", label="Speed, 0 uses duration", parent=section)
             speed.changed.connect(self._on_track_speed_changed)
-            section.add_row(PropertyRow("Speed", speed, label_width=86))
+            speed_row = PropertyRow("Speed", speed, label_width=86)
+            speed_row.set_help_key("border.draw.speed")
+            section.add_row(speed_row)
             self._property_controls["speed"] = speed
 
             from_field = self._track_number(
@@ -760,7 +769,9 @@ class AnimationPanel(QWidget):
             integer=True, suffix="ms", label="Duration", parent=section)
         duration.changed.connect(
             lambda value: self._on_track_changed("duration_ms", value))
-        section.add_row(PropertyRow("Duration", duration, label_width=86))
+        duration_row = PropertyRow("Duration", duration, label_width=86)
+        duration_row.set_help_key("border.draw.duration_ms")
+        section.add_row(duration_row)
         self._property_controls["duration_ms"] = duration
 
         delay = NumberField(
@@ -768,7 +779,9 @@ class AnimationPanel(QWidget):
             integer=True, suffix="ms", label="Delay", parent=section)
         delay.changed.connect(
             lambda value: self._on_track_changed("delay_ms", value))
-        section.add_row(PropertyRow("Delay", delay, label_width=86))
+        delay_row = PropertyRow("Delay", delay, label_width=86)
+        delay_row.set_help_key("border.draw.delay_ms")
+        section.add_row(delay_row)
         self._property_controls["delay_ms"] = delay
 
         easing = CompactDropdown(
@@ -777,7 +790,9 @@ class AnimationPanel(QWidget):
             track.get("easing"), parent=section)
         easing.changed.connect(
             lambda value: self._on_track_changed("easing", value))
-        section.add_row(PropertyRow("Easing", easing, label_width=86))
+        easing_row = PropertyRow("Easing", easing, label_width=86)
+        easing_row.set_help_key("border.draw.easing")
+        section.add_row(easing_row)
         self._property_controls["easing"] = easing
 
         if track_id == "border.draw":
@@ -808,7 +823,9 @@ class AnimationPanel(QWidget):
         field = NumberField(
             number, minimum=0, maximum=1, step=0.05, decimals=2,
             label=accessible, parent=section)
-        section.add_row(PropertyRow(label, field, label_width=86))
+        row = PropertyRow(label, field, label_width=86)
+        row.set_help_key(f"border.draw.{label.lower()}")
+        section.add_row(row)
         return field
 
     def _on_track_speed_changed(self, value: Any) -> None:
@@ -979,6 +996,7 @@ class AnimationPanel(QWidget):
             dropdown.changed.connect(
                 lambda value, k=key: self._on_motion_changed(k, value))
             row = PropertyRow(label, dropdown, label_width=86)
+            row.set_help_key(f"motion.{key}")
             section.add_row(row)
             self._motion_controls[key] = dropdown
         self._motion_offset = NumberField(
@@ -989,8 +1007,10 @@ class AnimationPanel(QWidget):
             label="Overlap incoming offset", parent=section)
         self._motion_offset.changed.connect(
             self._on_motion_offset_changed)
-        section.add_row(PropertyRow(
-            "In offset", self._motion_offset, label_width=86))
+        offset_row = PropertyRow(
+            "In offset", self._motion_offset, label_width=86)
+        offset_row.set_help_key("motion.overlap_in_offset_ms")
+        section.add_row(offset_row)
         self._motion_note = InlineMessage("", "muted")
         self._motion_note.setVisible(False)
         section.add_widget(self._motion_note)

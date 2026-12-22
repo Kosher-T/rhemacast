@@ -422,6 +422,45 @@ _BUILDER_LEAVES = ("position", "mode", "canvas", "edge", "type", "slot",
                    "show_verse_numbers", "group_background", "group_padding",
                    "group_padding_px")
 
+
+#: The Effects section is out of scope for parameter help and keeps the tip it
+#: had before AN2.
+_EFFECTS_HELP_PREFIXES = (
+    "containers.box_shadow", "containers.backdrop_filter",
+    "blocks.text.text_shadow", "blocks.text.text_outline",
+    "groups.shadow", "groups.backdrop",
+)
+
+
+def _keep_effects_tip(row, key: str) -> None:
+    if any(key == prefix or key.startswith(prefix + ".")
+           for prefix in _EFFECTS_HELP_PREFIXES):
+        row.set_echo_label_tooltip(True)
+
+
+def help_key_for(prefix, spec: dict) -> str:
+    """The catalog key for one row: a theme path without the container index.
+
+    ``containers.0.border.radius`` -> ``containers.border.radius``;
+    ``containers.0.blocks.text.max_lines`` -> ``blocks.text.max_lines``;
+    a sides row uses its base name (``blocks.text.margin``).
+    """
+    parts = [str(part) for part in prefix if not isinstance(part, int)]
+    if "blocks" in parts:
+        parts = parts[parts.index("blocks"):]
+    elif parts[:1] in (["containers"], ["groups"], ["canvas"]):
+        parts = parts[:1]
+    elif parts[:1] == ["slide"]:
+        parts = parts[:1]
+    path = spec.get("path") or ()
+    if spec.get("kind") == "sides":
+        leaf = str(spec.get("base") or "")
+    elif path:
+        leaf = ".".join(str(part) for part in path)
+    else:
+        leaf = str(spec.get("label") or "").strip().lower().replace(" ", "_")
+    return ".".join(parts + ([leaf] if leaf else []))
+
 CONTAINER_LAYOUT = [
     {"group": "Identity", "state_key": "identity", "rows": [
         # The selector is also the rename surface: the stored `label` stays in
@@ -1292,6 +1331,7 @@ class ThemePropertyEditor(QWidget):
         """A dropdown of every group, so the page can switch without leaving."""
         selector = CompactDropdown([], self._selected_group, variant="field")
         row = PropertyRow("Group", selector, label_width=76, full_width=True)
+        row.set_help_key("groups.pick")
         row.set_disclosure(False, reserve=True)
         section.add_row(row)
         self._group_selector = selector
@@ -2020,6 +2060,8 @@ class ThemePropertyEditor(QWidget):
             return
         row = PropertyRow(spec["label"], widget, label_width=76,
                           full_width=self._stacked(spec, widget))
+        row.set_help_key(help_key_for(prefix, spec))
+        _keep_effects_tip(row, row.help_key())
         if isinstance(widget, OutlineField):
             row.set_reset_above(True)
             row.add_label_control(widget.switch())
@@ -2061,6 +2103,8 @@ class ThemePropertyEditor(QWidget):
             return
         row = PropertyRow(spec["label"], widget, label_width=76,
                           full_width=self._stacked(spec, widget))
+        row.set_help_key(help_key_for(prefix, spec))
+        _keep_effects_tip(row, row.help_key())
         if isinstance(widget, OutlineField):
             row.set_reset_above(True)
             row.add_label_control(widget.switch())
@@ -2095,8 +2139,10 @@ class ThemePropertyEditor(QWidget):
         control.picked.connect(self._on_container_pick)
         control.rename_requested.connect(self._on_container_rename)
         self._identity = control
-        return PropertyRow("Container", control, label_width=76,
-                           full_width=True)
+        row = PropertyRow("Container", control, label_width=76,
+                          full_width=True)
+        row.set_help_key("containers.identity")
+        return row
 
     # ── content type (round 7) ──────────────────────────────────────────────
     def _add_type_block(self, section: PropertySection, prefix: list) -> None:
@@ -2120,6 +2166,7 @@ class ThemePropertyEditor(QWidget):
         pills.set_accessible_label("Container type")
         self._type_pills = pills
         row = PropertyRow("Type", pills, label_width=76, full_width=True)
+        row.set_help_key("containers.type")
         row.set_disclosure(False, reserve=True)
         section.add_row(row)
         _connect(pills, lambda *_a: self._on_content_type_changed(
@@ -2132,6 +2179,7 @@ class ThemePropertyEditor(QWidget):
         slot_path = self._joined_path(prefix, ("slot",))
         edit = TextInput(str(self._get(slot_path) or schema.SLOT_DEFAULT))
         slot_row = PropertyRow("Slot", edit, label_width=76, full_width=True)
+        slot_row.set_help_key("containers.slot")
         slot_row.set_disclosure(False, reserve=True)
         holder_layout.addWidget(slot_row)
         _connect(edit, lambda *_a: self._write_and_refresh(
@@ -2146,6 +2194,7 @@ class ThemePropertyEditor(QWidget):
         stored = self._get(verse_path)
         switch = Switch(True if stored is None else bool(stored))
         verse_row = PropertyRow("Verse nums", switch, label_width=76)
+        verse_row.set_help_key("containers.show_verse_numbers")
         verse_row.set_disclosure(False, reserve=True)
         holder_layout.addWidget(verse_row)
         _connect(switch, lambda *_a: self._write_and_refresh(
@@ -2274,6 +2323,9 @@ class ThemePropertyEditor(QWidget):
         share_row = PropertyRow("Share background", share, label_width=76)
         pad_row = PropertyRow("Padding", pad, label_width=76, full_width=True)
         px_row = PropertyRow("Pad px", pad_px, label_width=76)
+        share_row.set_help_key("groups.group_background")
+        pad_row.set_help_key("groups.group_padding")
+        px_row.set_help_key("groups.group_padding_px")
         for row in (share_row, pad_row, px_row):
             row.set_disclosure(False, reserve=True)
             section.add_row(row)
@@ -2432,6 +2484,9 @@ class ThemePropertyEditor(QWidget):
                 key: str) -> None:
             row = PropertyRow(label, control, label_width=76,
                               full_width=full)
+            row.set_help_key(
+                ("groups" if subject == "group" else "containers")
+                + ".position." + key)
             # Keep the empty chevron gutter so labels share one left edge.
             row.set_disclosure(False, reserve=True)
             section.add_row(row)
@@ -3249,7 +3304,9 @@ class ThemePropertyEditor(QWidget):
         switch.changed.connect(self._on_show_title_changed)
         self._show_title_switch = switch
         section = PropertySection("Freeform slide", expanded=True)
-        section.add_row(PropertyRow("Show title", switch, label_width=76))
+        title_row = PropertyRow("Show title", switch, label_width=76)
+        title_row.set_help_key("slide.show_title")
+        section.add_row(title_row)
         note = QLabel("When off, the reference line is hidden on slide payloads.")
         note.setWordWrap(True)
         note.setStyleSheet(
@@ -3550,6 +3607,8 @@ class ThemePropertyEditor(QWidget):
             chips = isinstance(widget, ChipSelect)
             row = PropertyRow(spec["label"], widget, label_width=76,
                               full_width=spec.get("full", False) or chips)
+            row.set_help_key(help_key_for(prefix, spec))
+            _keep_effects_tip(row, row.help_key())
             if isinstance(widget, OutlineField):
                 row.set_reset_above(True)
                 row.add_label_control(widget.switch())
@@ -3624,6 +3683,8 @@ class ThemePropertyEditor(QWidget):
             unit_ranges=unit_ranges)
         row = PropertyRow(spec["label"], widget, label_width=76,
                           full_width=True)
+        row.set_help_key(help_key_for(prefix, spec))
+        _keep_effects_tip(row, row.help_key())
         if section is not None:
             row.set_disclosure(False, reserve=True)
             section.add_row(row)

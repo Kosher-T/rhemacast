@@ -462,7 +462,8 @@ class _SwatchButton(QAbstractButton):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         self.setAccessibleName(label)
-        attach_tooltip(self, f"{label} — {value}")
+        attach_tooltip(self, "Click to choose a colour. "
+                             "The swatch shows the current one.")
 
     def value(self) -> str:
         return self._value

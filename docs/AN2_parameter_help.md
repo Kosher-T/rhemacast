@@ -32,6 +32,9 @@ through `_label_tooltip`. Fixing the fallback fixes it. The Position
 | `ui/theme_kit/number_field.py:247` | echoes the inline label | left alone: shared with the Effects section, which is out of scope |
 | `ui/theme_kit/four_side.py:110` | "Top side" | left alone: a side descriptor, not a parameter tip |
 
+The Effects section is the one place that keeps its pre-AN2 label tips on
+purpose (`PropertyRow.set_echo_label_tooltip`), so nothing in it changed.
+
 ## The parameters
 
 Every `PropertyRow` in the real Theme Designer panels was collected by

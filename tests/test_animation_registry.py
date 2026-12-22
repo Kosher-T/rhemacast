@@ -44,7 +44,8 @@ def _resolve(definition, *, type_name):
     raw = {
         "schema_version": 2,
         "animations": {type_name: definition},
-        "containers": [{"id": "main", "animation": {"entry": type_name}}],
+        "containers": [{"id": "main", "blocks": {
+            "text": {"animation": {"entry": type_name}}}}],
     }
     return normalize_theme(copy.deepcopy(raw))
 
@@ -181,12 +182,13 @@ def test_slot_overrides_use_the_slot_parameter_bounds():
     duration = reg.SLOT_PARAMS["duration_ms"]
     raw = {
         "schema_version": 2,
-        "containers": [{"id": "main",
-                        "animation": {"entry": {"use": "fade_in",
-                                                "duration_ms": 99999}}}],
+        "containers": [{"id": "main", "blocks": {"text": {
+            "animation": {"entry": {"use": "fade_in",
+                                    "duration_ms": 99999}}}}}],
     }
     resolved, _ = normalize_theme(copy.deepcopy(raw))
-    assert resolved["containers"][0]["animation"]["entry"]["duration_ms"] == duration.maximum
+    assert resolved["containers"][0]["blocks"]["text"]["animation"][
+        "entry"]["duration_ms"] == duration.maximum
 
 
 # ─── ParamForm ──────────────────────────────────────────────────────────────

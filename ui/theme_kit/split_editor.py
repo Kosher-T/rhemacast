@@ -139,7 +139,9 @@ class SplitEditor(QWidget):
         # Keep the Line/Word chips on one row in a 240 px side column.
         self.stagger.setFixedWidth(60)
         by_row.addWidget(self.stagger, 0)
-        body.addWidget(PropertyRow("By", by_host, label_width=42))
+        by_property = PropertyRow("By", by_host, label_width=42)
+        by_property.set_help_key("split.by")
+        body.addWidget(by_property)
 
         for unit, label in (("first", unit_labels[0]),
                             ("rest", unit_labels[1])):
@@ -152,6 +154,7 @@ class SplitEditor(QWidget):
                     palette=self._palette,
                     off_value=None, off_label="Inherit",
                     typewriter=True, light=True, expanded=False,
+                    help_prefix="animation_phase.text",
                     parent=self.body)
                 card.changed.connect(
                     lambda value, u=unit, p=phase: self._on_card(u, p, value,
@@ -170,6 +173,7 @@ class SplitEditor(QWidget):
             for key, field_label in _LOOK_FIELDS:
                 control = self._build_look_control(key, unit)
                 row = PropertyRow(field_label, control, label_width=66)
+                row.set_help_key(f"split.look.{key}")
                 row.reset_requested.connect(
                     lambda u=unit, k=key: self._clear_look(u, k))
                 section.add_row(row)

@@ -291,6 +291,7 @@ class AnimationPhaseCard(QFrame):
                  off_value: Any = "none",
                  off_label: str = "None",
                  typewriter: bool = True,
+                 help_prefix: str = "animation_phase",
                  slot_defaults: Optional[dict[str, Any]] = None,
                  light: bool = False,
                  expanded: bool = False,
@@ -309,6 +310,7 @@ class AnimationPhaseCard(QFrame):
         self._palette = list(palette)
         self._slot_defaults = dict(slot_defaults or {})
         self._typewriter_enabled = bool(typewriter)
+        self._help_prefix = str(help_prefix)
         self._definitions: dict[str, AnimationDefinition] = {}
         self._library = list(library)
         self._builtins = list(builtins)
@@ -386,6 +388,8 @@ class AnimationPhaseCard(QFrame):
             self.selector.changed.connect(self._on_selector)
             self.selector_row = PropertyRow(
                 "Animation", self.selector, label_width=self._label_width)
+            self.selector_row.set_help_key(
+                f"{self._help_prefix}.animation")
             body.addWidget(self.selector_row)
 
             self.duration = NumberField(
@@ -395,6 +399,8 @@ class AnimationPhaseCard(QFrame):
                 suffix="ms", label=f"{title} duration")
             self.duration_row = PropertyRow(
                 "Duration", self.duration, label_width=self._label_width)
+            self.duration_row.set_help_key(
+                f"{self._help_prefix}.duration_ms")
             self.duration_row.reset_requested.connect(
                 lambda: self._clear_override("duration_ms"))
             body.addWidget(self.duration_row)
@@ -406,6 +412,7 @@ class AnimationPhaseCard(QFrame):
                 suffix="ms", label=f"{title} delay")
             self.delay_row = PropertyRow(
                 "Delay", self.delay, label_width=self._label_width)
+            self.delay_row.set_help_key(f"{self._help_prefix}.delay_ms")
             self.delay_row.reset_requested.connect(
                 lambda: self._clear_override("delay_ms"))
             body.addWidget(self.delay_row)
@@ -415,6 +422,7 @@ class AnimationPhaseCard(QFrame):
                 presets=easing_presets, parent=self.body)
             self.easing_row = PropertyRow(
                 "Easing", self.easing, label_width=self._label_width)
+            self.easing_row.set_help_key(f"{self._help_prefix}.easing")
             self.easing_row.reset_requested.connect(
                 lambda: self._clear_override("easing"))
             body.addWidget(self.easing_row)
@@ -432,6 +440,7 @@ class AnimationPhaseCard(QFrame):
             self.origin.set_accessible_label(f"{title} origin")
             self.origin_row = PropertyRow(
                 "Origin", self.origin, label_width=self._label_width)
+            self.origin_row.set_help_key(f"{self._help_prefix}.origin")
             self.origin_row.reset_requested.connect(
                 lambda: self._clear_override("origin"))
             body.addWidget(self.origin_row)
@@ -450,15 +459,19 @@ class AnimationPhaseCard(QFrame):
             self.tw_reveal.changed.connect(
                 lambda value: self._write_typewriter(
                     "reveal", None if value == "default" else value))
-            tw.addWidget(PropertyRow("Reveal", self.tw_reveal,
-                                     label_width=self._label_width))
+            reveal_row = PropertyRow("Reveal", self.tw_reveal,
+                                     label_width=self._label_width)
+            reveal_row.set_help_key("animation_param.typewriter.reveal")
+            tw.addWidget(reveal_row)
             self.tw_cursor = ChipSelect(
                 [ChoiceOption("default", "Default", muted=True),
                  ChoiceOption("none", "None"), ChoiceOption("custom", "Custom")],
                 "default", parent=self.typewriter_host)
             self.tw_cursor.changed.connect(self._on_cursor_changed)
-            tw.addWidget(PropertyRow("Cursor", self.tw_cursor,
-                                     label_width=self._label_width))
+            cursor_row = PropertyRow("Cursor", self.tw_cursor,
+                                     label_width=self._label_width)
+            cursor_row.set_help_key("animation_param.typewriter.cursor.enabled")
+            tw.addWidget(cursor_row)
             self.tw_char = QLineEdit(self.typewriter_host)
             self.tw_char.setMaxLength(2)
             self.tw_char.setFixedHeight(tokens.CONTROL_HEIGHT)
@@ -476,6 +489,8 @@ class AnimationPhaseCard(QFrame):
                 lambda: self._set_cursor_field("char", self.tw_char.text()))
             self.tw_char_row = PropertyRow("Char", self.tw_char,
                                         label_width=self._label_width)
+            self.tw_char_row.set_help_key(
+                "animation_param.typewriter.cursor.char")
             tw.addWidget(self.tw_char_row)
             self.tw_color = ColorField(
                 "currentColor", palette=self._palette,
@@ -484,6 +499,8 @@ class AnimationPhaseCard(QFrame):
                 lambda value: self._set_cursor_field("color", value))
             self.tw_color_row = PropertyRow("Color", self.tw_color,
                                         label_width=self._label_width)
+            self.tw_color_row.set_help_key(
+                "animation_param.typewriter.cursor.color")
             tw.addWidget(self.tw_color_row)
             self.tw_blink = NumberField(
                 None, minimum=0, maximum=2000, integer=True, step=50,
@@ -493,6 +510,8 @@ class AnimationPhaseCard(QFrame):
                 lambda value: self._set_cursor_field("blink_ms", value))
             self.tw_blink_row = PropertyRow("Blink", self.tw_blink,
                                         label_width=self._label_width)
+            self.tw_blink_row.set_help_key(
+                "animation_param.typewriter.cursor.blink_ms")
             tw.addWidget(self.tw_blink_row)
             self.tw_hide = NumberField(
                 None, minimum=0, maximum=5000, integer=True, step=100,
@@ -502,6 +521,8 @@ class AnimationPhaseCard(QFrame):
                 lambda value: self._set_cursor_field("hide_after_ms", value))
             self.tw_hide_row = PropertyRow("Hide", self.tw_hide,
                                         label_width=self._label_width)
+            self.tw_hide_row.set_help_key(
+                "animation_param.typewriter.cursor.hide_after_ms")
             tw.addWidget(self.tw_hide_row)
             self.tw_convert = IconButton(
                 text="Edit as inline", tooltip="Copy into an inline animation",

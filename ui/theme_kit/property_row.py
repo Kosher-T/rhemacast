@@ -22,6 +22,7 @@ from PyQt6.QtWidgets import (
 from ui import tokens
 from ui.theme_kit.base import draw_chevron, paint_focus_ring
 from ui.theme_kit.panel_layout import GUTTER, TIER_STEP
+from ui.theme_kit import parameter_help
 from ui.theme_kit.popup import attach_tooltip
 
 #: Width of the leading arrow slot. Tier-2 rows in a tiered panel reserve this
@@ -205,6 +206,11 @@ class PropertyRow(QFrame):
         self._disclosure_reserved = False
         self._gutter: Optional[QWidget] = None
         self._label_hint = ""
+        self._help_key = ""
+        self._direct_help = ""
+        #: Legacy-only: keep the old "tip is the label" behavior for a section
+        #: that is explicitly out of scope (the Designer's Effects section).
+        self._echo_label = False
         self.setMouseTracking(True)
 
         self._outer = QVBoxLayout(self)
@@ -346,14 +352,38 @@ class PropertyRow(QFrame):
     def set_label_tooltip(self, text: str) -> None:
         """Show a fixed hint when the label is hovered (Width/Height use this)."""
         self._label_hint = str(text or "")
-        self._label.setToolTip(self._label_hint)
+
+    def set_help_key(self, key: str) -> None:
+        """Look the label help up in the one catalog by this key."""
+        self._help_key = str(key or "")
+
+    def help_key(self) -> str:
+        return self._help_key
+
+    def set_echo_label_tooltip(self, echo: bool) -> None:
+        """Keep the pre-AN2 label tip. Only the out-of-scope Effects section."""
+        self._echo_label = bool(echo)
+
+    def set_help(self, text: str) -> None:
+        """Direct help for a row whose text comes from a registry entry."""
+        self._direct_help = str(text or "")
 
     def _label_tooltip(self) -> str:
+        """Help for this label, or nothing. Never the label itself."""
+        if self._echo_label:
+            # Out-of-scope section (Effects): exactly the pre-AN2 tip.
+            text = self._label_hint or self._label_text
+            if self._disabled_reason:
+                text = f"{text}: {self._disabled_reason}"
+            return text
+        text = self._direct_help
+        if not text and self._help_key:
+            text = parameter_help.tooltip(self._help_key)
+        if not text:
+            text = self._label_hint
         if self._disabled_reason:
-            return f"{self._label_text} — {self._disabled_reason}"
-        if self._label_hint:
-            return self._label_hint
-        return self._label_text
+            text = (text + "\n" if text else "") + self._disabled_reason
+        return "" if text.strip() == self._label_text else text
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)

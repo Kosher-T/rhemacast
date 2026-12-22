@@ -72,6 +72,8 @@ class ElementSpec:
     property_tracks: bool = False
     #: ``animation.split`` is meaningful (a text-bearing element).
     split: bool = False
+    #: One plain sentence for the Designer.
+    help: str = ""
 
 
 ELEMENTS: tuple[ElementSpec, ...] = (
@@ -79,12 +81,16 @@ ELEMENTS: tuple[ElementSpec, ...] = (
         TEXT, "Text", target="text",
         empty_note="This container shows no text.",
         source="block", block="text", relevance="own",
-        slot_phases=True, property_tracks=False, split=True),
+        slot_phases=True, property_tracks=False, split=True,
+        help="The words in the container. They can fade, move, be revealed "
+             "letter by letter, or split into lines or words."),
     ElementSpec(
         BORDER, "Border", target="border",
         empty_note="This container draws no border.",
         source="container", relevance="any",
-        slot_phases=True, property_tracks=True, split=False),
+        slot_phases=True, property_tracks=True, split=False,
+        help="The line and fill around the container. It can be drawn, "
+             "faded or scaled."),
 )
 
 #: Slot animation id -> the elements it can move. Every ANIMATION_SPECS entry

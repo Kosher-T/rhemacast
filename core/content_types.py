@@ -54,6 +54,8 @@ class ContentType:
     element: str = "p"
     verse_numbers: bool = False
     slot: bool = False
+    #: One plain sentence for the Designer (what choosing it shows).
+    help: str = ""
 
     @property
     def box_only(self) -> bool:
@@ -101,17 +103,25 @@ class ContentType:
 #: not content.
 _BUILTIN: tuple[ContentType, ...] = (
     ContentType("verse", "Verse", (SCRIPTURE,), "text",
-                sample="Jesus wept.", element="h1", verse_numbers=True),
+                sample="Jesus wept.", element="h1", verse_numbers=True,
+                help="Shows the Bible verse itself, the words on screen."),
     ContentType("reference", "Reference", (SCRIPTURE,), "reference",
-                sample="JOHN 11:35"),
+                sample="JOHN 11:35",
+                help="Shows where the verse is from, like JOHN 11:35."),
     ContentType("translation", "Translation", (SCRIPTURE,), "translation",
-                sample="KJV"),
+                sample="KJV",
+                help="Shows the Bible version's short name, like KJV."),
     ContentType("custom", "Custom", (DECKS,), "slots",
                 sample="Sunday morning, we gather in Your presence.",
-                slot=True),
+                slot=True,
+                help="Shows your own text from a deck or a named slot, not "
+                     "Bible content."),
     ContentType("deck_title", "Deck title", (DECKS,), "deck_title",
-                sample="Sunday Morning"),
-    ContentType(NONE, "None", (), None, sample=""),
+                sample="Sunday Morning",
+                help="Shows the title of the deck that is playing."),
+    ContentType(NONE, "None", (), None, sample="",
+                help="Shows no words at all: the container is only a box or "
+                     "frame."),
 )
 
 #: id -> entry. Ordered; registration appends, unregistration removes.

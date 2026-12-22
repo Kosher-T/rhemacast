@@ -65,7 +65,8 @@ class AnchorPicker(QWidget):
         self.setAccessibleName(accessible_name)
         self.setSizePolicy(QSizePolicy.Policy.Fixed,
                            QSizePolicy.Policy.Fixed)
-        attach_tooltip(self, lambda: self._value.replace("_", " ").title())
+        attach_tooltip(self, "Click a point to pin the box there. The point "
+                             "lights up when it is the chosen one.")
 
     # ── public ──────────────────────────────────────────────────────────────
     def value(self) -> str:
