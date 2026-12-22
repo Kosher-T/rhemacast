@@ -85,21 +85,18 @@
     "entry": {
      "use": "(string, animation name from the built-in registry, the theme's local animations library, or the shared animations library; mutually exclusive with the inline definition keys below)",
      "duration_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 600)",
-     "delay_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 0)",
      "easing": "(one of: ease-out | ease-in | ease-in-out | linear | spring | smooth, or a cubic-bezier(x1,y1,x2,y2) string; slot override; default ease-out)",
      "type": "(one of the animation types listed under animations.<animation-name>; write an inline definition here instead of use, with label, origin, keyframes, reveal and cursor at this level)"
     },
     "sustain": {
      "use": "(string, animation name from the built-in registry, the theme's local animations library, or the shared animations library; mutually exclusive with the inline definition keys below)",
      "duration_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 600)",
-     "delay_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 0)",
      "easing": "(one of: ease-out | ease-in | ease-in-out | linear | spring | smooth, or a cubic-bezier(x1,y1,x2,y2) string; slot override; default ease-out)",
      "type": "(one of the animation types listed under animations.<animation-name>; write an inline definition here instead of use, with label, origin, keyframes, reveal and cursor at this level)"
     },
     "out": {
      "use": "(string, animation name from the built-in registry, the theme's local animations library, or the shared animations library; mutually exclusive with the inline definition keys below)",
      "duration_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 600)",
-     "delay_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 0)",
      "easing": "(one of: ease-out | ease-in | ease-in-out | linear | spring | smooth, or a cubic-bezier(x1,y1,x2,y2) string; slot override; default ease-out)",
      "type": "(one of the animation types listed under animations.<animation-name>; write an inline definition here instead of use, with label, origin, keyframes, reveal and cursor at this level)"
     },
@@ -107,14 +104,12 @@
      "out": {
       "use": "(string, animation name from the built-in registry, the theme's local animations library, or the shared animations library; mutually exclusive with the inline definition keys below)",
       "duration_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 600)",
-      "delay_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 0)",
       "easing": "(one of: ease-out | ease-in | ease-in-out | linear | spring | smooth, or a cubic-bezier(x1,y1,x2,y2) string; slot override; default ease-out)",
       "type": "(one of the animation types listed under animations.<animation-name>; write an inline definition here instead of use, with label, origin, keyframes, reveal and cursor at this level)"
      },
      "in": {
       "use": "(string, animation name from the built-in registry, the theme's local animations library, or the shared animations library; mutually exclusive with the inline definition keys below)",
       "duration_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 600)",
-      "delay_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 0)",
       "easing": "(one of: ease-out | ease-in | ease-in-out | linear | spring | smooth, or a cubic-bezier(x1,y1,x2,y2) string; slot override; default ease-out)",
       "type": "(one of the animation types listed under animations.<animation-name>; write an inline definition here instead of use, with label, origin, keyframes, reveal and cursor at this level)"
      }
@@ -126,21 +121,18 @@
       "entry": {
        "use": "(string, animation name from the built-in registry, the theme's local animations library, or the shared animations library; mutually exclusive with the inline definition keys below)",
        "duration_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 600)",
-       "delay_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 0)",
        "easing": "(one of: ease-out | ease-in | ease-in-out | linear | spring | smooth, or a cubic-bezier(x1,y1,x2,y2) string; slot override; default ease-out)",
        "type": "(one of the animation types listed under animations.<animation-name>; write an inline definition here instead of use, with label, origin, keyframes, reveal and cursor at this level)"
       },
       "sustain": {
        "use": "(string, animation name from the built-in registry, the theme's local animations library, or the shared animations library; mutually exclusive with the inline definition keys below)",
        "duration_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 600)",
-       "delay_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 0)",
        "easing": "(one of: ease-out | ease-in | ease-in-out | linear | spring | smooth, or a cubic-bezier(x1,y1,x2,y2) string; slot override; default ease-out)",
        "type": "(one of the animation types listed under animations.<animation-name>; write an inline definition here instead of use, with label, origin, keyframes, reveal and cursor at this level)"
       },
       "out": {
        "use": "(string, animation name from the built-in registry, the theme's local animations library, or the shared animations library; mutually exclusive with the inline definition keys below)",
        "duration_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 600)",
-       "delay_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 0)",
        "easing": "(one of: ease-out | ease-in | ease-in-out | linear | spring | smooth, or a cubic-bezier(x1,y1,x2,y2) string; slot override; default ease-out)",
        "type": "(one of the animation types listed under animations.<animation-name>; write an inline definition here instead of use, with label, origin, keyframes, reveal and cursor at this level)"
       },
@@ -148,14 +140,12 @@
        "out": {
         "use": "(string, animation name from the built-in registry, the theme's local animations library, or the shared animations library; mutually exclusive with the inline definition keys below)",
         "duration_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 600)",
-        "delay_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 0)",
         "easing": "(one of: ease-out | ease-in | ease-in-out | linear | spring | smooth, or a cubic-bezier(x1,y1,x2,y2) string; slot override; default ease-out)",
         "type": "(one of the animation types listed under animations.<animation-name>; write an inline definition here instead of use, with label, origin, keyframes, reveal and cursor at this level)"
        },
        "in": {
         "use": "(string, animation name from the built-in registry, the theme's local animations library, or the shared animations library; mutually exclusive with the inline definition keys below)",
         "duration_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 600)",
-        "delay_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 0)",
         "easing": "(one of: ease-out | ease-in | ease-in-out | linear | spring | smooth, or a cubic-bezier(x1,y1,x2,y2) string; slot override; default ease-out)",
         "type": "(one of the animation types listed under animations.<animation-name>; write an inline definition here instead of use, with label, origin, keyframes, reveal and cursor at this level)"
        }
@@ -165,21 +155,18 @@
       "entry": {
        "use": "(string, animation name from the built-in registry, the theme's local animations library, or the shared animations library; mutually exclusive with the inline definition keys below)",
        "duration_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 600)",
-       "delay_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 0)",
        "easing": "(one of: ease-out | ease-in | ease-in-out | linear | spring | smooth, or a cubic-bezier(x1,y1,x2,y2) string; slot override; default ease-out)",
        "type": "(one of the animation types listed under animations.<animation-name>; write an inline definition here instead of use, with label, origin, keyframes, reveal and cursor at this level)"
       },
       "sustain": {
        "use": "(string, animation name from the built-in registry, the theme's local animations library, or the shared animations library; mutually exclusive with the inline definition keys below)",
        "duration_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 600)",
-       "delay_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 0)",
        "easing": "(one of: ease-out | ease-in | ease-in-out | linear | spring | smooth, or a cubic-bezier(x1,y1,x2,y2) string; slot override; default ease-out)",
        "type": "(one of the animation types listed under animations.<animation-name>; write an inline definition here instead of use, with label, origin, keyframes, reveal and cursor at this level)"
       },
       "out": {
        "use": "(string, animation name from the built-in registry, the theme's local animations library, or the shared animations library; mutually exclusive with the inline definition keys below)",
        "duration_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 600)",
-       "delay_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 0)",
        "easing": "(one of: ease-out | ease-in | ease-in-out | linear | spring | smooth, or a cubic-bezier(x1,y1,x2,y2) string; slot override; default ease-out)",
        "type": "(one of the animation types listed under animations.<animation-name>; write an inline definition here instead of use, with label, origin, keyframes, reveal and cursor at this level)"
       },
@@ -187,14 +174,12 @@
        "out": {
         "use": "(string, animation name from the built-in registry, the theme's local animations library, or the shared animations library; mutually exclusive with the inline definition keys below)",
         "duration_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 600)",
-        "delay_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 0)",
         "easing": "(one of: ease-out | ease-in | ease-in-out | linear | spring | smooth, or a cubic-bezier(x1,y1,x2,y2) string; slot override; default ease-out)",
         "type": "(one of the animation types listed under animations.<animation-name>; write an inline definition here instead of use, with label, origin, keyframes, reveal and cursor at this level)"
        },
        "in": {
         "use": "(string, animation name from the built-in registry, the theme's local animations library, or the shared animations library; mutually exclusive with the inline definition keys below)",
         "duration_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 600)",
-        "delay_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 0)",
         "easing": "(one of: ease-out | ease-in | ease-in-out | linear | spring | smooth, or a cubic-bezier(x1,y1,x2,y2) string; slot override; default ease-out)",
         "type": "(one of the animation types listed under animations.<animation-name>; write an inline definition here instead of use, with label, origin, keyframes, reveal and cursor at this level)"
        }
@@ -234,21 +219,18 @@
       "entry": {
        "use": "(string, animation name from the built-in registry, the theme's local animations library, or the shared animations library; mutually exclusive with the inline definition keys below)",
        "duration_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 600)",
-       "delay_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 0)",
        "easing": "(one of: ease-out | ease-in | ease-in-out | linear | spring | smooth, or a cubic-bezier(x1,y1,x2,y2) string; slot override; default ease-out)",
        "type": "(one of the animation types listed under animations.<animation-name>; write an inline definition here instead of use, with label, origin, keyframes, reveal and cursor at this level)"
       },
       "sustain": {
        "use": "(string, animation name from the built-in registry, the theme's local animations library, or the shared animations library; mutually exclusive with the inline definition keys below)",
        "duration_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 600)",
-       "delay_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 0)",
        "easing": "(one of: ease-out | ease-in | ease-in-out | linear | spring | smooth, or a cubic-bezier(x1,y1,x2,y2) string; slot override; default ease-out)",
        "type": "(one of the animation types listed under animations.<animation-name>; write an inline definition here instead of use, with label, origin, keyframes, reveal and cursor at this level)"
       },
       "out": {
        "use": "(string, animation name from the built-in registry, the theme's local animations library, or the shared animations library; mutually exclusive with the inline definition keys below)",
        "duration_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 600)",
-       "delay_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 0)",
        "easing": "(one of: ease-out | ease-in | ease-in-out | linear | spring | smooth, or a cubic-bezier(x1,y1,x2,y2) string; slot override; default ease-out)",
        "type": "(one of the animation types listed under animations.<animation-name>; write an inline definition here instead of use, with label, origin, keyframes, reveal and cursor at this level)"
       },
@@ -256,14 +238,12 @@
        "out": {
         "use": "(string, animation name from the built-in registry, the theme's local animations library, or the shared animations library; mutually exclusive with the inline definition keys below)",
         "duration_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 600)",
-        "delay_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 0)",
         "easing": "(one of: ease-out | ease-in | ease-in-out | linear | spring | smooth, or a cubic-bezier(x1,y1,x2,y2) string; slot override; default ease-out)",
         "type": "(one of the animation types listed under animations.<animation-name>; write an inline definition here instead of use, with label, origin, keyframes, reveal and cursor at this level)"
        },
        "in": {
         "use": "(string, animation name from the built-in registry, the theme's local animations library, or the shared animations library; mutually exclusive with the inline definition keys below)",
         "duration_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 600)",
-        "delay_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 0)",
         "easing": "(one of: ease-out | ease-in | ease-in-out | linear | spring | smooth, or a cubic-bezier(x1,y1,x2,y2) string; slot override; default ease-out)",
         "type": "(one of the animation types listed under animations.<animation-name>; write an inline definition here instead of use, with label, origin, keyframes, reveal and cursor at this level)"
        }
@@ -275,21 +255,18 @@
         "entry": {
          "use": "(string, animation name from the built-in registry, the theme's local animations library, or the shared animations library; mutually exclusive with the inline definition keys below)",
          "duration_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 600)",
-         "delay_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 0)",
          "easing": "(one of: ease-out | ease-in | ease-in-out | linear | spring | smooth, or a cubic-bezier(x1,y1,x2,y2) string; slot override; default ease-out)",
          "type": "(one of the animation types listed under animations.<animation-name>; write an inline definition here instead of use, with label, origin, keyframes, reveal and cursor at this level)"
         },
         "sustain": {
          "use": "(string, animation name from the built-in registry, the theme's local animations library, or the shared animations library; mutually exclusive with the inline definition keys below)",
          "duration_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 600)",
-         "delay_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 0)",
          "easing": "(one of: ease-out | ease-in | ease-in-out | linear | spring | smooth, or a cubic-bezier(x1,y1,x2,y2) string; slot override; default ease-out)",
          "type": "(one of the animation types listed under animations.<animation-name>; write an inline definition here instead of use, with label, origin, keyframes, reveal and cursor at this level)"
         },
         "out": {
          "use": "(string, animation name from the built-in registry, the theme's local animations library, or the shared animations library; mutually exclusive with the inline definition keys below)",
          "duration_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 600)",
-         "delay_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 0)",
          "easing": "(one of: ease-out | ease-in | ease-in-out | linear | spring | smooth, or a cubic-bezier(x1,y1,x2,y2) string; slot override; default ease-out)",
          "type": "(one of the animation types listed under animations.<animation-name>; write an inline definition here instead of use, with label, origin, keyframes, reveal and cursor at this level)"
         },
@@ -297,14 +274,12 @@
          "out": {
           "use": "(string, animation name from the built-in registry, the theme's local animations library, or the shared animations library; mutually exclusive with the inline definition keys below)",
           "duration_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 600)",
-          "delay_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 0)",
           "easing": "(one of: ease-out | ease-in | ease-in-out | linear | spring | smooth, or a cubic-bezier(x1,y1,x2,y2) string; slot override; default ease-out)",
           "type": "(one of the animation types listed under animations.<animation-name>; write an inline definition here instead of use, with label, origin, keyframes, reveal and cursor at this level)"
          },
          "in": {
           "use": "(string, animation name from the built-in registry, the theme's local animations library, or the shared animations library; mutually exclusive with the inline definition keys below)",
           "duration_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 600)",
-          "delay_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 0)",
           "easing": "(one of: ease-out | ease-in | ease-in-out | linear | spring | smooth, or a cubic-bezier(x1,y1,x2,y2) string; slot override; default ease-out)",
           "type": "(one of the animation types listed under animations.<animation-name>; write an inline definition here instead of use, with label, origin, keyframes, reveal and cursor at this level)"
          }
@@ -314,21 +289,18 @@
         "entry": {
          "use": "(string, animation name from the built-in registry, the theme's local animations library, or the shared animations library; mutually exclusive with the inline definition keys below)",
          "duration_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 600)",
-         "delay_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 0)",
          "easing": "(one of: ease-out | ease-in | ease-in-out | linear | spring | smooth, or a cubic-bezier(x1,y1,x2,y2) string; slot override; default ease-out)",
          "type": "(one of the animation types listed under animations.<animation-name>; write an inline definition here instead of use, with label, origin, keyframes, reveal and cursor at this level)"
         },
         "sustain": {
          "use": "(string, animation name from the built-in registry, the theme's local animations library, or the shared animations library; mutually exclusive with the inline definition keys below)",
          "duration_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 600)",
-         "delay_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 0)",
          "easing": "(one of: ease-out | ease-in | ease-in-out | linear | spring | smooth, or a cubic-bezier(x1,y1,x2,y2) string; slot override; default ease-out)",
          "type": "(one of the animation types listed under animations.<animation-name>; write an inline definition here instead of use, with label, origin, keyframes, reveal and cursor at this level)"
         },
         "out": {
          "use": "(string, animation name from the built-in registry, the theme's local animations library, or the shared animations library; mutually exclusive with the inline definition keys below)",
          "duration_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 600)",
-         "delay_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 0)",
          "easing": "(one of: ease-out | ease-in | ease-in-out | linear | spring | smooth, or a cubic-bezier(x1,y1,x2,y2) string; slot override; default ease-out)",
          "type": "(one of the animation types listed under animations.<animation-name>; write an inline definition here instead of use, with label, origin, keyframes, reveal and cursor at this level)"
         },
@@ -336,14 +308,12 @@
          "out": {
           "use": "(string, animation name from the built-in registry, the theme's local animations library, or the shared animations library; mutually exclusive with the inline definition keys below)",
           "duration_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 600)",
-          "delay_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 0)",
           "easing": "(one of: ease-out | ease-in | ease-in-out | linear | spring | smooth, or a cubic-bezier(x1,y1,x2,y2) string; slot override; default ease-out)",
           "type": "(one of the animation types listed under animations.<animation-name>; write an inline definition here instead of use, with label, origin, keyframes, reveal and cursor at this level)"
          },
          "in": {
           "use": "(string, animation name from the built-in registry, the theme's local animations library, or the shared animations library; mutually exclusive with the inline definition keys below)",
           "duration_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 600)",
-          "delay_ms": "(integer, 0 to 5000 ms, step 50, slot override; default 0)",
           "easing": "(one of: ease-out | ease-in | ease-in-out | linear | spring | smooth, or a cubic-bezier(x1,y1,x2,y2) string; slot override; default ease-out)",
           "type": "(one of the animation types listed under animations.<animation-name>; write an inline definition here instead of use, with label, origin, keyframes, reveal and cursor at this level)"
          }
@@ -570,7 +540,6 @@
    "type": "(one of: fade_in | fade_out | fade_up | fade_down | scale_up | scale_down | slide_up | slide_down | typewriter | custom; required)",
    "label": "(string, max 80 chars, default: \"animation name\")",
    "duration_ms": "(integer, 0 to 5000 ms, step 50; required; default 600, 900 for typewriter)",
-   "delay_ms": "(integer, 0 to 5000 ms, step 50, default 0)",
    "easing": "(one of: ease-out | ease-in | ease-in-out | linear | spring | smooth, or a cubic-bezier(x1,y1,x2,y2) string; default ease-out, linear for typewriter)",
    "origin": "(one of: center | top | bottom | left | right | top left | top right | bottom left | bottom right; presets and custom only; rejected for typewriter; default center)",
    "keyframes": {
@@ -585,7 +554,7 @@
    },
    "reveal": "(one of: char | word; typewriter only; default char)",
    "cursor": {
-    "char": "(string, 1 to 2 characters, default \u258c)",
+    "char": "(string, 1 to 2 characters, default ▌)",
     "color": "(color or currentColor, default currentColor)",
     "blink_ms": "(integer, 0 to 2000 ms, step 50, default 500)",
     "hide_after_ms": "(integer, 0 to 5000 ms, step 50, default 600)"

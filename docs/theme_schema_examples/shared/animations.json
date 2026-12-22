@@ -5,7 +5,6 @@
       "type": "custom",
       "label": "Verse rise",
       "duration_ms": 700,
-      "delay_ms": 0,
       "easing": "ease-out",
       "origin": "center",
       "keyframes": [
@@ -18,7 +17,6 @@
       "type": "custom",
       "label": "Gentle out",
       "duration_ms": 400,
-      "delay_ms": 0,
       "easing": "ease-in",
       "origin": "center",
       "keyframes": [
@@ -30,7 +28,6 @@
       "type": "typewriter",
       "label": "Lyric typewriter",
       "duration_ms": 1400,
-      "delay_ms": 0,
       "easing": "linear",
       "reveal": "char",
       "cursor": {

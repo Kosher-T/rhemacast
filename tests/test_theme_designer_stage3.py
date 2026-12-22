@@ -35,7 +35,7 @@ def _theme() -> dict:
         "unknown_top": {"keep": True},
         "animations": {
             "gold": {
-                "type": "typewriter", "duration_ms": 900, "delay_ms": 0,
+                "type": "typewriter", "duration_ms": 900,
                 "easing": "ease-out", "cursor": "block", "x_custom": 7,
             },
             "morph": {

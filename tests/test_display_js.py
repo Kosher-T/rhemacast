@@ -957,8 +957,8 @@ const theme = {
   schema_version: 2,
   containers: [{ id: "main", animation: { entry: "fade_in", out: "fade_out" } }],
   animations: {
-    fade_in: { type: "fade_in", duration_ms: 100, delay_ms: 0, easing: "ease-out" },
-    fade_out: { type: "fade_out", duration_ms: 100, delay_ms: 0, easing: "ease-out" }
+    fade_in: { type: "fade_in", duration_ms: 100, easing: "ease-out" },
+    fade_out: { type: "fade_out", duration_ms: 100, easing: "ease-out" }
   }
 };
 handlePayload({ action: "display", text: "A", reference: "1:1", theme_data: theme });
@@ -985,8 +985,8 @@ console.log(JSON.stringify({ shown, out, outTwice, cloaked, afterUncloak, afterI
 
 _MOTION_THEME = """
 const MADEF = {
-  fade_in: { type: "fade_in", duration_ms: 0, delay_ms: 0, easing: "ease-out" },
-  fade_out: { type: "fade_out", duration_ms: 0, delay_ms: 0, easing: "ease-out" }
+  fade_in: { type: "fade_in", duration_ms: 0, easing: "ease-out" },
+  fade_out: { type: "fade_out", duration_ms: 0, easing: "ease-out" }
 };
 function motionTheme(name, withPhases) {
   const anim = withPhases
@@ -1335,7 +1335,7 @@ def test_motion_sustain_runs_until_stopped(renderer):
 const theme = {
   schema_version: 2,
   containers: [{ id: "main", animation: { sustain: "fade_up" } }],
-  animations: { fade_up: { type: "fade_up", duration_ms: 200, delay_ms: 0,
+  animations: { fade_up: { type: "fade_up", duration_ms: 200,
                            easing: "ease-out" } }
 };
 const el = document.getElementById("rc-cont-main");

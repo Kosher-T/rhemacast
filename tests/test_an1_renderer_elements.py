@@ -47,7 +47,7 @@ def _theme() -> dict:
         }],
         "animations": {
             "typing": {
-                "type": "typewriter", "duration_ms": 400, "delay_ms": 0,
+                "type": "typewriter", "duration_ms": 400,
                 "easing": "linear", "reveal": "char",
                 "cursor": {"char": "|", "color": "currentColor",
                            "blink_ms": 0, "hide_after_ms": 50},

@@ -2908,10 +2908,9 @@ function _runSplitAnimation(el, anim, phase, anims) {
         const span = Math.max(0, def.duration_ms != null
             ? def.duration_ms : RC_ANIM_DEFAULTS.duration_ms);
         const delay = Math.min(
-            span, (def.delay_ms || 0)
-            + Math.min(index * stagger, _SPLIT_MAX_DELAY));
+            span, Math.min(index * stagger, _SPLIT_MAX_DELAY));
         _playElementAnimation(unit, def, {
-            kind: "text", phase: phase, delay_ms: delay,
+            kind: "text", phase: phase, start_ms: delay,
         });
     });
     return true;
@@ -3565,12 +3564,8 @@ function _playTypewriter(el, def) {
     const cfg = def.cursor && def.cursor !== "none" ? def.cursor : null;
     const cursor = _typewriterCursor(cfg);
     const total = Math.max(0, def.duration_ms != null ? def.duration_ms : RC_ANIM_DEFAULTS.typewriter_duration_ms);
-    const delay = Math.max(0, def.delay_ms || 0);
-    // The reveal runs inside the Duration, not after a Delay added to it.
-    const active = Math.max(1, total - delay);
     let revealed = 0;
     let rafId = null;
-    let timer = null;
     let interval = null;
     let cursorTimer = null;
     let finishTimer = null;
@@ -3591,11 +3586,10 @@ function _playTypewriter(el, def) {
         if (rafId != null && typeof cancelAnimationFrame === "function") {
             cancelAnimationFrame(rafId);
         }
-        if (timer != null) clearTimeout(timer);
         if (interval != null) clearInterval(interval);
         if (cursorTimer != null) clearTimeout(cursorTimer);
         if (finishTimer != null) clearTimeout(finishTimer);
-        rafId = timer = interval = cursorTimer = finishTimer = null;
+        rafId = interval = cursorTimer = finishTimer = null;
         if (cursor && cursor.parentNode) cursor.parentNode.removeChild(cursor);
         split.restore();
         _activeTypewriters.delete(handle);
@@ -3630,10 +3624,8 @@ function _playTypewriter(el, def) {
             finish();
             return;
         }
-        if (elapsed > delay) {
-            show(Math.max(1, Math.ceil(
-                ((elapsed - delay) / active) * spans.length)));
-        }
+        show(Math.max(1, Math.ceil((elapsed / Math.max(1, total))
+            * spans.length)));
         rafId = requestAnimationFrame(tick);
     }
 
@@ -3703,8 +3695,9 @@ function _playElementAnimation(el, def, opts) {
     }
 
     const duration = def.duration_ms != null ? def.duration_ms : RC_ANIM_DEFAULTS.duration_ms;
-    const delay = Math.max(0, opts.delay_ms != null
-        ? opts.delay_ms : (def.delay_ms || 0));
+    // Internal start offset for a staggered split, never the removed Delay
+    // parameter: it is part of the Duration, not added to it.
+    const start = Math.max(0, Number(opts.start_ms) || 0);
     _cancelAnimations(el);
     if (duration <= 0 || typeof el.animate !== "function") return null;
 
@@ -3713,8 +3706,8 @@ function _playElementAnimation(el, def, opts) {
     let anim;
     try {
         anim = el.animate(frames, {
-            duration: Math.max(0, duration - delay),
-            delay: delay,
+            duration: Math.max(0, duration - start),
+            delay: start,
             easing: ANIM_EASINGS[def.easing] || def.easing || RC_ANIM_DEFAULTS.easing,
             fill: "both",
             iterations: opts.iterations || 1,
@@ -3871,14 +3864,11 @@ function _borderDrawMetrics(el) {
 function _borderDrawTiming(el, track) {
     const metrics = _borderDrawMetrics(el);
     if (!metrics) return null;
-    const delay = Math.max(0, Number(track.delay_ms) || 0);
     let duration = Number(track.duration_ms);
     if (!isFinite(duration)) duration = 600;
     duration = Math.max(0, Math.min(5000, duration));
     return {
         metrics: metrics,
-        delay: delay,
-        active: Math.max(0, duration - delay),
         duration: duration,
         from: _clamp01(track.from, 0),
         to: _clamp01(track.to, 1),
@@ -3959,8 +3949,7 @@ function _applyBorderDrawOverlay(el, track, timing, animate) {
                 { strokeDashoffset: 1 - timing.from },
                 { strokeDashoffset: 1 - timing.to },
             ], {
-                duration: timing.active,
-                delay: timing.delay,
+                duration: timing.duration,
                 easing: ANIM_EASINGS[track.easing] || track.easing || "ease-out",
                 fill: "forwards",
             });

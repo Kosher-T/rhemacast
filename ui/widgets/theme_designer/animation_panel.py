@@ -77,8 +77,7 @@ PHASES = (
 
 #: The card already edits these on every phase; repeating them in the form was
 #: the Stage 3 real-display duplicate-rows defect. Keyframes belong to Timeline.
-CARD_OWNED_PARAMS = ("duration_ms", "delay_ms", "easing", "origin",
-                     "keyframes")
+CARD_OWNED_PARAMS = ("duration_ms", "easing", "origin", "keyframes")
 
 TRACK_PHASE_VALUES = tuple(value for value, _label in PHASES)
 PROPERTY_PHASES = PHASES
@@ -97,7 +96,6 @@ BORDER_DIRECTIONS = (
 BORDER_DIRECTION_VALUES = tuple(value for value, _label in BORDER_DIRECTIONS)
 TRACK_TIMING_DEFAULTS = {
     "duration_ms": 600,
-    "delay_ms": 0,
     "easing": "ease-out",
 }
 #: Theme-level motion keys, their labels and option labels. The values and
@@ -171,7 +169,6 @@ def _definition(name: str, raw: dict, source: str) -> Optional[AnimationDefiniti
         name=name, type=typ,
         label=str(raw.get("label") or spec.label),
         duration_ms=int(raw.get("duration_ms") or param("duration_ms").default),
-        delay_ms=int(raw.get("delay_ms") or 0),
         easing=str(raw.get("easing") or param("easing").default),
         origin=str(raw.get("origin") or "center"),
         reveal=str(raw.get("reveal") or ""),
@@ -657,14 +654,12 @@ class AnimationPanel(QWidget):
         inline_types = [name for name in INLINE_TYPES
                         if animation_elements.supports(name, spec.id)]
         duration = registry.SLOT_PARAMS["duration_ms"]
-        delay = registry.SLOT_PARAMS["delay_ms"]
         for phase, title in PHASES:
             card = AnimationPhaseCard(
                 title, self._slot(phase), phase=phase,
                 library=library, builtins=builtins,
                 inline_types=inline_types,
                 duration_range=(duration.minimum, duration.maximum),
-                delay_range=(delay.minimum, delay.maximum),
                 easing_presets=list(registry.ANIMATION_EASINGS),
                 origin_options=registry.ORIGIN_VALUES,
                 palette=self._palette,
@@ -760,17 +755,6 @@ class AnimationPanel(QWidget):
             section.add_row(direction_row)
             self._property_controls["direction"] = direction
 
-            speed = NumberField(
-                track.get("speed") if isinstance(track.get("speed"), (int, float))
-                and not isinstance(track.get("speed"), bool) else 0,
-                minimum=0, maximum=5000, step=10, integer=True,
-                suffix="px/s", label="Speed, 0 uses duration", parent=section)
-            speed.changed.connect(self._on_track_speed_changed)
-            speed_row = PropertyRow("Speed", speed, label_width=86)
-            speed_row.set_help_key("border.draw.speed")
-            section.add_row(speed_row)
-            self._property_controls["speed"] = speed
-
             from_field = self._track_number(
                 track.get("from"), 0, section, "From", "Draw start")
             to_field = self._track_number(
@@ -792,16 +776,6 @@ class AnimationPanel(QWidget):
         section.add_row(duration_row)
         self._property_controls["duration_ms"] = duration
 
-        delay = NumberField(
-            track.get("delay_ms"), minimum=0, maximum=5000, step=10,
-            integer=True, suffix="ms", label="Delay", parent=section)
-        delay.changed.connect(
-            lambda value: self._on_track_changed("delay_ms", value))
-        delay_row = PropertyRow("Delay", delay, label_width=86)
-        delay_row.set_help_key("border.draw.delay_ms")
-        section.add_row(delay_row)
-        self._property_controls["delay_ms"] = delay
-
         easing = CompactDropdown(
             [ChoiceOption(value, value.replace("-", " ").title())
              for value in registry.ANIMATION_EASINGS],
@@ -813,11 +787,9 @@ class AnimationPanel(QWidget):
         section.add_row(easing_row)
         self._property_controls["easing"] = easing
 
-        if track_id == "border.draw":
-            note = "Speed overrides duration; 0 uses the duration above."
-        else:
-            note = "This track is saved here; check the renderer note."
-        section.add_widget(InlineMessage(note, "muted"))
+        if track_id != "border.draw":
+            section.add_widget(InlineMessage(
+                "This track is saved here; check the renderer note.", "muted"))
 
         row = QWidget(section)
         layout = QHBoxLayout(row)
@@ -845,17 +817,6 @@ class AnimationPanel(QWidget):
         row.set_help_key(f"border.draw.{label.lower()}")
         section.add_row(row)
         return field
-
-    def _on_track_speed_changed(self, value: Any) -> None:
-        try:
-            speed = float(value)
-        except (TypeError, ValueError):
-            return
-        if speed <= 0:
-            if self._property_track() is not None:
-                self._on_track_changed("speed", None)
-        else:
-            self._on_track_changed("speed", min(5000.0, max(10.0, speed)))
 
     def _on_track_changed(self, key: str, value: Any) -> None:
         if self._loading or self._document is None or not self._property_track_id():

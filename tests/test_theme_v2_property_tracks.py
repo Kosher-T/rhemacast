@@ -47,33 +47,28 @@ def test_border_draw_survives_with_defaults():
     assert track["phase"] == "entry"
     assert track["direction"] == "clockwise"
     assert track["duration_ms"] == 600
-    assert track["delay_ms"] == 0
     assert track["easing"] == "ease-out"
     assert track["from"] == 0
     assert track["to"] == 1
 
 
-def test_border_draw_keeps_direction_speed_and_range():
+def test_border_draw_keeps_direction_and_range():
     tracks, _report = _resolve({
         "border.draw": {
             "phase": "transition_in",
             "direction": "start:left counterclockwise",
-            "speed": 1200,
             "from": 0.25,
             "to": 0.75,
             "duration_ms": 900,
-            "delay_ms": 80,
         },
     })
 
     track = tracks["border.draw"]
     assert track["phase"] == "transition_in"
     assert track["direction"] == "start:left counterclockwise"
-    assert track["speed"] == 1200
     assert track["from"] == 0.25
     assert track["to"] == 0.75
     assert track["duration_ms"] == 900
-    assert track["delay_ms"] == 80
 
 
 def test_border_draw_values_are_clamped_and_direction_falls_back():
@@ -90,7 +85,7 @@ def test_border_draw_values_are_clamped_and_direction_falls_back():
 
     track = tracks["border.draw"]
     assert track["direction"] == "clockwise"
-    assert track["speed"] == 10
+    assert "speed" not in track
     assert track["from"] == 0
     assert track["to"] == 1
     assert track["duration_ms"] == 5000

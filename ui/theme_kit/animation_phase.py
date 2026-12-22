@@ -51,7 +51,7 @@ ORIGINS = (
     "center", "top", "bottom", "left", "right",
     "top left", "top right", "bottom left", "bottom right",
 )
-_OVERRIDE_KEYS = ("duration_ms", "delay_ms", "easing", "origin")
+_OVERRIDE_KEYS = ("duration_ms", "easing", "origin")
 
 
 @dataclass
@@ -66,7 +66,6 @@ class AnimationDefinition:
     type: str
     label: str = ""
     duration_ms: int = 0
-    delay_ms: int = 0
     easing: str = "ease-out"
     origin: str = "center"
     source: str = ""
@@ -82,7 +81,6 @@ class AnimationDefinition:
         data.setdefault("type", self.type)
         if self.duration_ms:
             data.setdefault("duration_ms", self.duration_ms)
-        data.setdefault("delay_ms", self.delay_ms)
         data.setdefault("easing", self.easing)
         data.setdefault("origin", self.origin)
         if self.reveal:
@@ -253,7 +251,6 @@ class AnimationPhaseCard(QFrame):
                  disabled_types: Iterable[tuple[str, str]] = (),
                  disabled_library: Iterable[tuple[str, str]] = (),
                  duration_range: tuple[float, float] = (0, 5000),
-                 delay_range: tuple[float, float] = (0, 5000),
                  easing_presets: Optional[list[str]] = None,
                  origin_options: Iterable[str] = ORIGINS,
                  palette: Iterable[tuple[str, str]] = (),
@@ -274,7 +271,6 @@ class AnimationPhaseCard(QFrame):
         self._off_label = off_label
         self._allow_none = bool(allow_none)
         self._duration_range = duration_range
-        self._delay_range = delay_range
         self._easing_presets = easing_presets
         self._origin_options = list(origin_options)
         self._palette = list(palette)
@@ -374,18 +370,6 @@ class AnimationPhaseCard(QFrame):
             self.duration_row.reset_requested.connect(
                 lambda: self._clear_override("duration_ms"))
             body.addWidget(self.duration_row)
-
-            self.delay = NumberField(
-                self._value("delay_ms"),
-                minimum=delay_range[0], maximum=delay_range[1],
-                integer=True, step=10, coarse_step=100,
-                suffix="ms", label=f"{title} delay")
-            self.delay_row = PropertyRow(
-                "Delay", self.delay, label_width=self._label_width)
-            self.delay_row.set_help_key(f"{self._help_prefix}.delay_ms")
-            self.delay_row.reset_requested.connect(
-                lambda: self._clear_override("delay_ms"))
-            body.addWidget(self.delay_row)
 
             self.easing = EasingPicker(
                 self._value("easing") or "ease-out",
@@ -510,11 +494,6 @@ class AnimationPhaseCard(QFrame):
             self.duration.preview.connect(
                 lambda value: self._write_override("duration_ms", value,
                                                    commit=False))
-            self.delay.changed.connect(
-                lambda value: self._write_override("delay_ms", value))
-            self.delay.preview.connect(
-                lambda value: self._write_override("delay_ms", value,
-                                                  commit=False))
             self.easing.changed.connect(
                 lambda value: self._write_override("easing", value))
             self.easing.preview.connect(
@@ -727,7 +706,6 @@ class AnimationPhaseCard(QFrame):
             self.selector.set_options(self._selector_options(),
                                       value=self._selector_value())
             self.duration.set_value(self._value("duration_ms", 0))
-            self.delay.set_value(self._value("delay_ms", 0))
             self.easing.set_value(self._value("easing") or "ease-out")
             self.origin.set_value(self._value("origin") or "center")
             self._sync_changed()
@@ -742,12 +720,10 @@ class AnimationPhaseCard(QFrame):
         if self._mode == "inline":
             overridden = set(self._inline)
         self.duration_row.set_changed("duration_ms" in overridden)
-        self.delay_row.set_changed("delay_ms" in overridden)
         self.easing_row.set_changed("easing" in overridden)
         self.origin_row.set_changed("origin" in overridden)
         active = self._mode != "none"
-        for row in (self.duration_row, self.delay_row, self.easing_row,
-                    self.origin_row):
+        for row in (self.duration_row, self.easing_row, self.origin_row):
             row.setEnabled(active)
         self.selector_row.setEnabled(True)
         data = self.effective()

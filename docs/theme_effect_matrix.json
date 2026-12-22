@@ -742,15 +742,6 @@
    "verified_by": "harness"
   },
   {
-   "path": "containers.*.animation.entry.delay_ms",
-   "display_js": true,
-   "display_view": true,
-   "designer_control": true,
-   "verdict": "works",
-   "evidence": "display.js:1369-1900 animation engine",
-   "verified_by": "harness"
-  },
-  {
    "path": "containers.*.animation.entry.easing",
    "display_js": true,
    "display_view": true,
@@ -779,15 +770,6 @@
   },
   {
    "path": "containers.*.animation.sustain.duration_ms",
-   "display_js": true,
-   "display_view": true,
-   "designer_control": true,
-   "verdict": "works",
-   "evidence": "display.js:1369-1900 animation engine",
-   "verified_by": "harness"
-  },
-  {
-   "path": "containers.*.animation.sustain.delay_ms",
    "display_js": true,
    "display_view": true,
    "designer_control": true,
@@ -832,15 +814,6 @@
    "verified_by": "harness"
   },
   {
-   "path": "containers.*.animation.out.delay_ms",
-   "display_js": true,
-   "display_view": true,
-   "designer_control": true,
-   "verdict": "works",
-   "evidence": "display.js:1369-1900 animation engine",
-   "verified_by": "harness"
-  },
-  {
    "path": "containers.*.animation.out.easing",
    "display_js": true,
    "display_view": true,
@@ -877,15 +850,6 @@
    "verified_by": "harness"
   },
   {
-   "path": "containers.*.animation.transition.out.delay_ms",
-   "display_js": true,
-   "display_view": true,
-   "designer_control": true,
-   "verdict": "works",
-   "evidence": "display.js:1369-1900 animation engine",
-   "verified_by": "harness"
-  },
-  {
    "path": "containers.*.animation.transition.out.easing",
    "display_js": true,
    "display_view": true,
@@ -914,15 +878,6 @@
   },
   {
    "path": "containers.*.animation.transition.in.duration_ms",
-   "display_js": true,
-   "display_view": true,
-   "designer_control": true,
-   "verdict": "works",
-   "evidence": "display.js:1369-1900 animation engine",
-   "verified_by": "harness"
-  },
-  {
-   "path": "containers.*.animation.transition.in.delay_ms",
    "display_js": true,
    "display_view": true,
    "designer_control": true,
@@ -985,15 +940,6 @@
    "verified_by": "code reading"
   },
   {
-   "path": "containers.*.animation.split.first.entry.delay_ms",
-   "display_js": true,
-   "display_view": true,
-   "designer_control": true,
-   "verdict": "works",
-   "evidence": "display.js:1369-1900 animation engine",
-   "verified_by": "code reading"
-  },
-  {
    "path": "containers.*.animation.split.first.entry.easing",
    "display_js": true,
    "display_view": true,
@@ -1022,15 +968,6 @@
   },
   {
    "path": "containers.*.animation.split.first.sustain.duration_ms",
-   "display_js": true,
-   "display_view": true,
-   "designer_control": true,
-   "verdict": "works",
-   "evidence": "display.js:1369-1900 animation engine",
-   "verified_by": "code reading"
-  },
-  {
-   "path": "containers.*.animation.split.first.sustain.delay_ms",
    "display_js": true,
    "display_view": true,
    "designer_control": true,
@@ -1075,15 +1012,6 @@
    "verified_by": "code reading"
   },
   {
-   "path": "containers.*.animation.split.first.out.delay_ms",
-   "display_js": true,
-   "display_view": true,
-   "designer_control": true,
-   "verdict": "works",
-   "evidence": "display.js:1369-1900 animation engine",
-   "verified_by": "code reading"
-  },
-  {
    "path": "containers.*.animation.split.first.out.easing",
    "display_js": true,
    "display_view": true,
@@ -1112,15 +1040,6 @@
   },
   {
    "path": "containers.*.animation.split.first.transition.out.duration_ms",
-   "display_js": true,
-   "display_view": true,
-   "designer_control": true,
-   "verdict": "works",
-   "evidence": "display.js:1369-1900 animation engine",
-   "verified_by": "code reading"
-  },
-  {
-   "path": "containers.*.animation.split.first.transition.out.delay_ms",
    "display_js": true,
    "display_view": true,
    "designer_control": true,
@@ -1165,15 +1084,6 @@
    "verified_by": "code reading"
   },
   {
-   "path": "containers.*.animation.split.first.transition.in.delay_ms",
-   "display_js": true,
-   "display_view": true,
-   "designer_control": true,
-   "verdict": "works",
-   "evidence": "display.js:1369-1900 animation engine",
-   "verified_by": "code reading"
-  },
-  {
    "path": "containers.*.animation.split.first.transition.in.easing",
    "display_js": true,
    "display_view": true,
@@ -1202,15 +1112,6 @@
   },
   {
    "path": "containers.*.animation.split.rest.entry.duration_ms",
-   "display_js": true,
-   "display_view": true,
-   "designer_control": true,
-   "verdict": "works",
-   "evidence": "display.js:1369-1900 animation engine",
-   "verified_by": "code reading"
-  },
-  {
-   "path": "containers.*.animation.split.rest.entry.delay_ms",
    "display_js": true,
    "display_view": true,
    "designer_control": true,
@@ -1255,15 +1156,6 @@
    "verified_by": "code reading"
   },
   {
-   "path": "containers.*.animation.split.rest.sustain.delay_ms",
-   "display_js": true,
-   "display_view": true,
-   "designer_control": true,
-   "verdict": "works",
-   "evidence": "display.js:1369-1900 animation engine",
-   "verified_by": "code reading"
-  },
-  {
    "path": "containers.*.animation.split.rest.sustain.easing",
    "display_js": true,
    "display_view": true,
@@ -1292,15 +1184,6 @@
   },
   {
    "path": "containers.*.animation.split.rest.out.duration_ms",
-   "display_js": true,
-   "display_view": true,
-   "designer_control": true,
-   "verdict": "works",
-   "evidence": "display.js:1369-1900 animation engine",
-   "verified_by": "code reading"
-  },
-  {
-   "path": "containers.*.animation.split.rest.out.delay_ms",
    "display_js": true,
    "display_view": true,
    "designer_control": true,
@@ -1345,15 +1228,6 @@
    "verified_by": "code reading"
   },
   {
-   "path": "containers.*.animation.split.rest.transition.out.delay_ms",
-   "display_js": true,
-   "display_view": true,
-   "designer_control": true,
-   "verdict": "works",
-   "evidence": "display.js:1369-1900 animation engine",
-   "verified_by": "code reading"
-  },
-  {
    "path": "containers.*.animation.split.rest.transition.out.easing",
    "display_js": true,
    "display_view": true,
@@ -1382,15 +1256,6 @@
   },
   {
    "path": "containers.*.animation.split.rest.transition.in.duration_ms",
-   "display_js": true,
-   "display_view": true,
-   "designer_control": true,
-   "verdict": "works",
-   "evidence": "display.js:1369-1900 animation engine",
-   "verified_by": "code reading"
-  },
-  {
-   "path": "containers.*.animation.split.rest.transition.in.delay_ms",
    "display_js": true,
    "display_view": true,
    "designer_control": true,
@@ -1551,7 +1416,7 @@
    "evidence": "display.js:409-425 body flex/padding",
    "verified_by": "code reading"
   },
-            {
+  {
    "path": "containers.*.blocks.body.animation.entry.use",
    "display_js": true,
    "display_view": true,
@@ -1562,15 +1427,6 @@
   },
   {
    "path": "containers.*.blocks.body.animation.entry.duration_ms",
-   "display_js": true,
-   "display_view": true,
-   "designer_control": true,
-   "verdict": "works",
-   "evidence": "display.js animation phase lookup per block",
-   "verified_by": "harness"
-  },
-  {
-   "path": "containers.*.blocks.body.animation.entry.delay_ms",
    "display_js": true,
    "display_view": true,
    "designer_control": true,
@@ -1615,15 +1471,6 @@
    "verified_by": "harness"
   },
   {
-   "path": "containers.*.blocks.body.animation.sustain.delay_ms",
-   "display_js": true,
-   "display_view": true,
-   "designer_control": true,
-   "verdict": "works",
-   "evidence": "display.js animation phase lookup per block",
-   "verified_by": "harness"
-  },
-  {
    "path": "containers.*.blocks.body.animation.sustain.easing",
    "display_js": true,
    "display_view": true,
@@ -1652,15 +1499,6 @@
   },
   {
    "path": "containers.*.blocks.body.animation.out.duration_ms",
-   "display_js": true,
-   "display_view": true,
-   "designer_control": true,
-   "verdict": "works",
-   "evidence": "display.js animation phase lookup per block",
-   "verified_by": "harness"
-  },
-  {
-   "path": "containers.*.blocks.body.animation.out.delay_ms",
    "display_js": true,
    "display_view": true,
    "designer_control": true,
@@ -1705,15 +1543,6 @@
    "verified_by": "harness"
   },
   {
-   "path": "containers.*.blocks.body.animation.transition.out.delay_ms",
-   "display_js": true,
-   "display_view": true,
-   "designer_control": true,
-   "verdict": "works",
-   "evidence": "display.js animation phase lookup per block",
-   "verified_by": "harness"
-  },
-  {
    "path": "containers.*.blocks.body.animation.transition.out.easing",
    "display_js": true,
    "display_view": true,
@@ -1742,15 +1571,6 @@
   },
   {
    "path": "containers.*.blocks.body.animation.transition.in.duration_ms",
-   "display_js": true,
-   "display_view": true,
-   "designer_control": true,
-   "verdict": "works",
-   "evidence": "display.js animation phase lookup per block",
-   "verified_by": "harness"
-  },
-  {
-   "path": "containers.*.blocks.body.animation.transition.in.delay_ms",
    "display_js": true,
    "display_view": true,
    "designer_control": true,
@@ -1813,15 +1633,6 @@
    "verified_by": "harness"
   },
   {
-   "path": "containers.*.blocks.body.animation.split.first.entry.delay_ms",
-   "display_js": true,
-   "display_view": true,
-   "designer_control": true,
-   "verdict": "works",
-   "evidence": "display.js animation phase lookup per block",
-   "verified_by": "harness"
-  },
-  {
    "path": "containers.*.blocks.body.animation.split.first.entry.easing",
    "display_js": true,
    "display_view": true,
@@ -1850,15 +1661,6 @@
   },
   {
    "path": "containers.*.blocks.body.animation.split.first.sustain.duration_ms",
-   "display_js": true,
-   "display_view": true,
-   "designer_control": true,
-   "verdict": "works",
-   "evidence": "display.js animation phase lookup per block",
-   "verified_by": "harness"
-  },
-  {
-   "path": "containers.*.blocks.body.animation.split.first.sustain.delay_ms",
    "display_js": true,
    "display_view": true,
    "designer_control": true,
@@ -1903,15 +1705,6 @@
    "verified_by": "harness"
   },
   {
-   "path": "containers.*.blocks.body.animation.split.first.out.delay_ms",
-   "display_js": true,
-   "display_view": true,
-   "designer_control": true,
-   "verdict": "works",
-   "evidence": "display.js animation phase lookup per block",
-   "verified_by": "harness"
-  },
-  {
    "path": "containers.*.blocks.body.animation.split.first.out.easing",
    "display_js": true,
    "display_view": true,
@@ -1940,15 +1733,6 @@
   },
   {
    "path": "containers.*.blocks.body.animation.split.first.transition.out.duration_ms",
-   "display_js": true,
-   "display_view": true,
-   "designer_control": true,
-   "verdict": "works",
-   "evidence": "display.js animation phase lookup per block",
-   "verified_by": "harness"
-  },
-  {
-   "path": "containers.*.blocks.body.animation.split.first.transition.out.delay_ms",
    "display_js": true,
    "display_view": true,
    "designer_control": true,
@@ -1993,15 +1777,6 @@
    "verified_by": "harness"
   },
   {
-   "path": "containers.*.blocks.body.animation.split.first.transition.in.delay_ms",
-   "display_js": true,
-   "display_view": true,
-   "designer_control": true,
-   "verdict": "works",
-   "evidence": "display.js animation phase lookup per block",
-   "verified_by": "harness"
-  },
-  {
    "path": "containers.*.blocks.body.animation.split.first.transition.in.easing",
    "display_js": true,
    "display_view": true,
@@ -2030,15 +1805,6 @@
   },
   {
    "path": "containers.*.blocks.body.animation.split.rest.entry.duration_ms",
-   "display_js": true,
-   "display_view": true,
-   "designer_control": true,
-   "verdict": "works",
-   "evidence": "display.js animation phase lookup per block",
-   "verified_by": "harness"
-  },
-  {
-   "path": "containers.*.blocks.body.animation.split.rest.entry.delay_ms",
    "display_js": true,
    "display_view": true,
    "designer_control": true,
@@ -2083,15 +1849,6 @@
    "verified_by": "harness"
   },
   {
-   "path": "containers.*.blocks.body.animation.split.rest.sustain.delay_ms",
-   "display_js": true,
-   "display_view": true,
-   "designer_control": true,
-   "verdict": "works",
-   "evidence": "display.js animation phase lookup per block",
-   "verified_by": "harness"
-  },
-  {
    "path": "containers.*.blocks.body.animation.split.rest.sustain.easing",
    "display_js": true,
    "display_view": true,
@@ -2120,15 +1877,6 @@
   },
   {
    "path": "containers.*.blocks.body.animation.split.rest.out.duration_ms",
-   "display_js": true,
-   "display_view": true,
-   "designer_control": true,
-   "verdict": "works",
-   "evidence": "display.js animation phase lookup per block",
-   "verified_by": "harness"
-  },
-  {
-   "path": "containers.*.blocks.body.animation.split.rest.out.delay_ms",
    "display_js": true,
    "display_view": true,
    "designer_control": true,
@@ -2173,15 +1921,6 @@
    "verified_by": "harness"
   },
   {
-   "path": "containers.*.blocks.body.animation.split.rest.transition.out.delay_ms",
-   "display_js": true,
-   "display_view": true,
-   "designer_control": true,
-   "verdict": "works",
-   "evidence": "display.js animation phase lookup per block",
-   "verified_by": "harness"
-  },
-  {
    "path": "containers.*.blocks.body.animation.split.rest.transition.out.easing",
    "display_js": true,
    "display_view": true,
@@ -2210,15 +1949,6 @@
   },
   {
    "path": "containers.*.blocks.body.animation.split.rest.transition.in.duration_ms",
-   "display_js": true,
-   "display_view": true,
-   "designer_control": true,
-   "verdict": "works",
-   "evidence": "display.js animation phase lookup per block",
-   "verified_by": "harness"
-  },
-  {
-   "path": "containers.*.blocks.body.animation.split.rest.transition.in.delay_ms",
    "display_js": true,
    "display_view": true,
    "designer_control": true,
@@ -3920,15 +3650,6 @@
   },
   {
    "path": "animations.<animation-name>.duration_ms",
-   "display_js": true,
-   "display_view": true,
-   "designer_control": true,
-   "verdict": "works",
-   "evidence": "display.js:1369-1900 animation engine",
-   "verified_by": "harness"
-  },
-  {
-   "path": "animations.<animation-name>.delay_ms",
    "display_js": true,
    "display_view": true,
    "designer_control": true,

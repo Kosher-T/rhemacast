@@ -267,24 +267,17 @@ HELP: dict[str, str] = {
                          "changes, loops, or leaves.",
     "border.draw.direction": "Where the drawn line starts and which way it "
                              "travels around the box.",
-    "border.draw.speed": "How fast the line draws, in pixels per second. 0 uses "
-                         "Duration instead.",
     "border.draw.from": "How much of the border is drawn when it starts. 0 is "
                         "nothing, 1 is complete.",
     "border.draw.to": "How much is drawn at the end. Below 1 leaves part of the "
                       "border missing.",
-    "border.draw.duration_ms": "How long the draw takes, in milliseconds. "
-                               "Ignored when Speed is above 0.",
-    "border.draw.delay_ms": "Wait before the draw starts, in milliseconds.",
+    "border.draw.duration_ms": "How long the draw takes, in milliseconds.",
     "border.draw.easing": "The speed curve of the draw: fast then settling, "
                           "slow then speeding up, even, and so on.",
 
     # ── Phase card rows ──────────────────────────────────────────────────
     "animation_phase.text.duration_ms": "How long the text animation takes, in "
                                         "milliseconds. 0 jumps to the end.",
-    "animation_phase.text.delay_ms": "Wait before it starts, in milliseconds. "
-                                     "Useful when two elements should not "
-                                     "move at once.",
     "animation_phase.text.easing": "The shape of the speed curve. Ease out "
                                    "starts fast and settles; ease in starts "
                                    "slow; linear is even.",
@@ -294,8 +287,6 @@ HELP: dict[str, str] = {
     "animation_phase.border.duration_ms": "How long the border animation "
                                           "takes, in milliseconds. 0 jumps to "
                                           "the end.",
-    "animation_phase.border.delay_ms": "Wait before it starts, in "
-                                      "milliseconds.",
     "animation_phase.border.easing": "The shape of the speed curve. Ease out "
                                      "starts fast and settles; ease in starts "
                                      "slow; linear is even.",

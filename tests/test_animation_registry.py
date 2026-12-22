@@ -121,14 +121,10 @@ def test_duration_bounds_come_from_the_registry(name):
     assert high["duration_ms"] == param.maximum
 
 
-def test_delay_and_cursor_bounds_come_from_the_registry():
+def test_cursor_bounds_come_from_the_registry():
     base = reg.default_definition("typewriter")
-    delay = reg.param_for("typewriter", "delay_ms")
     blink = reg.param_for("typewriter", "cursor.blink_ms")
     hide = reg.param_for("typewriter", "cursor.hide_after_ms")
-
-    low, _ = _embedded({**base, "delay_ms": delay.minimum - 10}, type_name="typewriter")
-    assert low["delay_ms"] == delay.minimum
 
     out, _ = _embedded(
         {**base, "cursor": {**base["cursor"], "blink_ms": blink.maximum + 99,
@@ -214,8 +210,7 @@ def test_form_uses_chips_under_eight_options_and_dropdown_above(qapp):
 
 def test_form_bounds_are_the_registry_bounds(qapp):
     form = _form("typewriter")
-    for key in ("duration_ms", "delay_ms", "cursor.blink_ms",
-                "cursor.hide_after_ms"):
+    for key in ("duration_ms", "cursor.blink_ms", "cursor.hide_after_ms"):
         param = form.param(key)
         assert (param.minimum, param.maximum) == (
             reg.param_for("typewriter", key).minimum,

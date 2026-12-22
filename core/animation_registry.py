@@ -134,12 +134,6 @@ def _duration(default: float, *, group: str = "") -> ParamSpec:
         help="How long the animation runs. 0 = instant.", group=group)
 
 
-def _delay(*, group: str = "") -> ParamSpec:
-    return ParamSpec(
-        "delay_ms", "Delay", "number", 0, 0, 5000, 50, "ms",
-        help="Wait before the animation starts.", group=group)
-
-
 def _easing(default: str, *, group: str = "") -> ParamSpec:
     return ParamSpec(
         "easing", "Easing", "easing", default,
@@ -205,7 +199,6 @@ def _cursor_visible() -> dict:
 def _typewriter_params() -> tuple[ParamSpec, ...]:
     return (
         _duration(900),
-        _delay(),
         _easing("linear"),
         ParamSpec(
             "reveal", "Reveal", "enum", "char",
@@ -232,7 +225,6 @@ def _typewriter_params() -> tuple[ParamSpec, ...]:
 def _custom_params() -> tuple[ParamSpec, ...]:
     return (
         _duration(600),
-        _delay(),
         _easing("ease-out"),
         _origin(),
         ParamSpec(
@@ -258,7 +250,7 @@ for _type, _frames in _PRESET_KEYFRAMES.items():
     _add(AnimationSpec(
         _type, _type.replace("_", " ").title(), "preset",
         _PRESET_HELP[_type],
-        (_duration(600), _delay(), _easing("ease-out"), _origin()),
+        (_duration(600), _easing("ease-out"), _origin()),
         _frames,
     ))
 
@@ -281,7 +273,6 @@ PRESET_TYPES = tuple(
 #: Overrides a slot may carry on top of `{"use": name}`.
 SLOT_PARAMS = {
     "duration_ms": _duration(600),
-    "delay_ms": _delay(),
     "easing": _easing("ease-out"),
 }
 
@@ -308,7 +299,6 @@ def default_definition(animation_type: str) -> dict:
         "type": spec.type,
         "label": spec.label,
         "duration_ms": spec.param("duration_ms").default,
-        "delay_ms": spec.param("delay_ms").default,
         "easing": spec.param("easing").default,
     }
     if spec.category == "preset":
@@ -353,7 +343,6 @@ def runtime_defaults() -> dict:
         "typewriter_duration_ms":
             ANIMATION_SPECS["typewriter"].param("duration_ms").default,
         "overlap_in_offset_ms": OVERLAP_IN_OFFSET_MS,
-        "delay_ms": 0,
         "easing": "ease-out",
         "typewriter_easing": "linear",
         "cursor": cursor_defaults(),

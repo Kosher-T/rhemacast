@@ -95,7 +95,6 @@ definitions**. Local wins.
 | `type` | enum | required | all | `fade_in`, `fade_out`, `fade_up`, `fade_down`, `scale_up`, `scale_down`, `slide_up`, `slide_down`, `typewriter`, `custom`. Unknown types drop the definition. |
 | `label` | string | definition name | all | Max 80. Designer-facing label. |
 | `duration_ms` | integer | `600` | all | 0–5000. Required for authored definitions; omission warns and falls back to 600. Built-in typewriter is 900. |
-| `delay_ms` | integer | `0` | all | 0–5000. |
 | `easing` | enum / string | `ease-out` (`linear` for typewriter) | all | `ease-out`, `ease-in`, `ease-in-out`, `linear`, `spring`, `smooth`, or a `cubic-bezier(a,b,c,d)` string. |
 | `origin` | enum | `center` | presets, custom | `center`, `top`, `bottom`, `left`, `right`, `top left`, `top right`, `bottom left`, `bottom right`. |
 | `keyframes` | array | preset frames | custom only | 2–8 frames. Required for `custom`; presets with keyframes are dropped; typewriter ignores and warns. |
@@ -200,8 +199,8 @@ with a note; an unknown one is kept for a newer renderer.
 `transition` accepts the sub-keys `in` and `out`, both optional. A **slot** is one of:
 
 1. A definition name string: `"fade_up"`.
-2. An object `{ "use": "name", "duration_ms": ..., "delay_ms": ..., "easing": ... }`.
-   Only those four keys are read; the three overrides are optional.
+2. An object `{ "use": "name", "duration_ms": ..., "easing": ... }`.
+   Only those three keys are read; the two overrides are optional.
 3. An inline definition object with a `type` and its definition properties.
 4. `"none"`, `""`, `null`, `{}` or an unknown name to disable that phase.
 
@@ -268,7 +267,6 @@ element and is dropped. Unknown track ids are preserved for newer renderers:
     "border.draw": {
       "phase": "entry",
       "direction": "clockwise",
-      "speed": 900,
       "from": 0,
       "to": 1
     }
@@ -281,15 +279,14 @@ element and is dropped. Unknown track ids are preserved for newer renderers:
 | `properties` | object | absent | Keys are `area.property`, for example `border.draw`. Unknown track ids and unknown keys inside a track are preserved, not dropped. |
 | `properties.<id>.phase` | enum | required | `entry`, `sustain`, `transition_in`, `transition_out`, or `out`. A track without a valid phase is dropped. |
 | `properties.<id>.duration_ms` | integer | `600` | 0–5000. |
-| `properties.<id>.delay_ms` | integer | `0` | 0–5000. |
 | `properties.<id>.easing` | enum | `ease-out` | `ease-out`, `ease-in`, `ease-in-out`, `linear`, `spring`, or `smooth`. |
 
 A track runs only in its named phase: `entry` with the entry slot,
 `transition_in` with `transition.in`, `transition_out` with
 `transition.out`, `sustain` while the element is shown, and `out` on
 clear/hide. The phase duration is the maximum of the slot duration and every
-track's `delay_ms + duration_ms`, so overlap timing and the Designer preview
-wait for the track. Tracks run independently of `split`; a split assignment
+track's `duration_ms`, so overlap timing and the Designer preview wait for
+the track. Tracks run independently of `split`; a split assignment
 still runs its keyframes per unit.
 
 #### `border.draw`
@@ -304,7 +301,6 @@ restored when the draw finishes or is cancelled.
 | Property | Type | Default | Rules |
 |---|---|---|---|
 | `direction` | string | `clockwise` | `clockwise`, `counterclockwise`, or `start:top`, `start:right`, `start:bottom`, `start:left` optionally followed by `clockwise` or `counterclockwise`. |
-| `speed` | number | absent | 10–5000 px per second. When present it overrides `duration_ms`; the rendered duration is `perimeter / speed`, clamped to 0–5000 ms. |
 | `from` | number | `0` | 0–1 draw progress at the start. |
 | `to` | number | `1` | 0–1 draw progress at the end. A `to` below 1 leaves the partial overlay in place until the next phase or payload. |
 
@@ -663,7 +659,7 @@ valid one. The validator remains the authority for the written file.
 | same | % | −100–100 |
 | `position.edge.d` | px | −10000–10000 |
 | same | % | −100–100 |
-| animation duration / delay / speed / offset ms | ms / px per s | 0–5000 (overlay offset 0–2000) |
+| animation duration / offset ms | ms | 0–5000 (overlay offset 0–2000) |
 
 ### 5.2 `border`
 

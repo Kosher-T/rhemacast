@@ -327,3 +327,58 @@ def test_a_duration_drag_previews_the_document_before_release(qapp):
     committed = panel.theme()["containers"][0]["blocks"]["text"]["animation"]["entry"]
     assert committed.get("duration_ms") == in_flight, committed
     panel.close()
+
+
+# ─── item 3: Delay is gone ────────────────────────────────────────────────
+
+def test_the_registry_has_no_delay_parameter():
+    from core import animation_registry as registry
+
+    assert "delay_ms" not in registry.SLOT_PARAMS
+    for spec in registry.ANIMATION_SPECS.values():
+        assert "delay_ms" not in [param.key for param in spec.params], spec.type
+    defaults = registry.runtime_defaults()
+    assert "delay_ms" not in defaults
+
+
+def test_the_normalizer_drops_delay_from_definitions_and_overrides():
+    from core import theme_schema
+
+    theme = {
+        "schema_version": 2,
+        "containers": [{
+            "id": "c1", "blocks": {"text": {"animation": {"entry": {
+                "use": "slow", "delay_ms": 300, "duration_ms": 700}}}},
+        }],
+        "animations": {"slow": {
+            "type": "fade_in", "duration_ms": 500, "delay_ms": 200,
+            "easing": "linear"}},
+    }
+    resolved, report = theme_schema.normalize_theme(theme)
+    slot = resolved["containers"][0]["blocks"]["text"]["animation"]["entry"]
+    assert "delay_ms" not in slot, slot
+    assert slot["duration_ms"] == 700, slot
+    definition = resolved["animations"].get("slow", {})
+    assert "delay_ms" not in definition, definition
+
+
+def test_the_designer_has_no_delay_control(qapp):
+    panel, card = _shown_panel(qapp)
+    assert not hasattr(card, "delay"), "the card delay row is back"
+    assert not hasattr(card, "delay_row"), "the card delay row is back"
+    panel.select_element("border")
+    qapp.processEvents()
+    assert "delay_ms" not in panel._property_controls, \
+        "the border.draw delay field is back"
+
+
+def test_the_shared_animation_data_has_no_delay():
+    import json
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    for rel in ("themes/_shared/animations.json",
+                "docs/theme_schema_examples/shared/animations.json"):
+        data = json.loads((root / rel).read_text())
+        text = json.dumps(data.get("animations", data))
+        assert "delay_ms" not in text, rel

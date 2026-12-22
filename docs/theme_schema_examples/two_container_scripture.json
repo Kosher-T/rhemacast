@@ -98,7 +98,7 @@
       "opacity": 1.0,
       "overflow": "hidden",
       "animation": {
-        "entry": { "use": "verse_rise", "duration_ms": 650, "delay_ms": 140 },
+        "entry": { "use": "verse_rise", "duration_ms": 650 },
         "out": "gentle_out"
       },
       "blocks": {

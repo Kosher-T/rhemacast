@@ -973,7 +973,6 @@ def block_defaults(block_id: str) -> dict:
 
 
 _SLOT_DURATION = SLOT_PARAMS["duration_ms"]
-_SLOT_DELAY = SLOT_PARAMS["delay_ms"]
 _SLOT_EASING = SLOT_PARAMS["easing"]
 
 BUILTIN_ANIMATIONS = default_definitions()
@@ -1075,12 +1074,6 @@ def validate_animation_definition(raw: Any, name: str, *, path: str,
             duration, duration_spec.default, duration_spec.minimum,
             duration_spec.maximum, path=f"{path}.duration_ms",
             report=report, integer=True, label="duration_ms")
-    delay_spec = spec.param("delay_ms")
-    out["delay_ms"] = coerce_number(
-        raw.get("delay_ms", delay_spec.default), delay_spec.default,
-        delay_spec.minimum, delay_spec.maximum,
-        path=f"{path}.delay_ms", report=report, integer=True,
-        label="delay_ms")
     easing_spec = spec.param("easing")
     out["easing"] = _coerce_easing(
         raw.get("easing", easing_spec.default), easing_spec.default,
@@ -1216,16 +1209,11 @@ def _normalize_slot(raw: Any, *, path: str, phase: str,
                 _SLOT_DURATION.minimum, _SLOT_DURATION.maximum,
                 path=f"{path}.duration_ms", report=report, integer=True,
                 label="duration_ms")
-        if "delay_ms" in raw:
-            out["delay_ms"] = coerce_number(
-                raw["delay_ms"], _SLOT_DELAY.default, _SLOT_DELAY.minimum,
-                _SLOT_DELAY.maximum, path=f"{path}.delay_ms",
-                report=report, integer=True, label="delay_ms")
         if "easing" in raw:
             out["easing"] = _coerce_easing(
                 raw["easing"], _SLOT_EASING.default,
                 path=f"{path}.easing", report=report)
-        extra = set(raw) - {"use", "duration_ms", "delay_ms", "easing"}
+        extra = set(raw) - {"use", "duration_ms", "easing"}
         if extra:
             report.note(path, "ignoring unknown slot keys", sorted(extra))
         return out
@@ -1370,10 +1358,6 @@ def _normalize_property_tracks(raw: Any, *, path: str,
             track.get("duration_ms", 600), 600, 0, 5000,
             path=f"{tpath}.duration_ms", report=report, integer=True,
             label="duration_ms")
-        track["delay_ms"] = coerce_number(
-            track.get("delay_ms", 0), 0, 0, 5000,
-            path=f"{tpath}.delay_ms", report=report, integer=True,
-            label="delay_ms")
         track["easing"] = coerce_enum(
             track.get("easing"), EASINGS, "ease-out",
             path=f"{tpath}.easing", report=report)
@@ -1393,12 +1377,7 @@ def _normalize_property_tracks(raw: Any, *, path: str,
             track["to"] = coerce_number(
                 track.get("to", 1), 1, 0, 1,
                 path=f"{tpath}.to", report=report, label="to")
-            if "speed" in track and track["speed"] is not None:
-                track["speed"] = coerce_number(
-                    track["speed"], 0, 10, 5000,
-                    path=f"{tpath}.speed", report=report, label="speed")
-            else:
-                track.pop("speed", None)
+            track.pop("speed", None)
         else:
             report.note(tpath, "unknown property track preserved", track_id)
         out[track_id] = track
