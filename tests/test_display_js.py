@@ -1329,8 +1329,8 @@ console.log(JSON.stringify({ plan, state, animations }));
 
 
 @pytest.mark.parametrize("renderer", RENDERERS)
-def test_motion_sustain_runs_until_stopped(renderer):
-    """Sustain starts one infinite animation and Out cancels it."""
+def test_motion_sustain_runs_only_a_sustain_animation_until_stopped(renderer):
+    """An IN animation is not looped; a sustain role starts one infinite run."""
     body = """
 const theme = {
   schema_version: 2,
@@ -1346,12 +1346,18 @@ el.animate = function (frames, opts) {
   return orig.call(el, frames, opts);
 };
 handlePayload({ action: "display", text: "A", reference: "1:1", theme_data: theme });
+const notSustained = iterations;
+// Test-only: declare the role so the loop machinery itself is exercised.
+RC_ANIM_DEFAULTS.roles.fade_up = "sustain";
+handlePayload({ action: "clear" });
+handlePayload({ action: "display", text: "A", reference: "1:1", theme_data: theme });
 const started = iterations;
 handlePayload({ action: "out" });
 const afterOut = _motionState;
-console.log(JSON.stringify({ started, afterOut }));
+console.log(JSON.stringify({ notSustained, started, afterOut }));
 """
     res = run(renderer, body)
+    assert res["notSustained"] is None
     assert res["started"] == "Infinity"
     assert res["afterOut"] == "out"
 

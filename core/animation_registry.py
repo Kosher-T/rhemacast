@@ -27,10 +27,17 @@ from core.constants import OVERLAP_IN_OFFSET_MS
 __all__ = [
     "ANIMATION_EASINGS", "ANIMATION_SPECS", "ANIMATION_TYPES",
     "AnimationSpec", "PRESET_TYPES", "ParamOption",
-    "ParamSpec", "SLOT_PARAMS", "cursor_defaults", "default_definition",
-    "default_definitions", "js_constants", "param_for", "runtime_defaults",
+    "ParamSpec", "ROLE_IN", "ROLE_OUT", "ROLE_SUSTAIN", "SLOT_PARAMS",
+    "cursor_defaults", "default_definition", "default_definitions",
+    "js_constants", "param_for", "role_fits", "role_for", "runtime_defaults",
     "runtime_defaults_js", "spec_for",
 ]
+
+#: What an animation does to its content: arrive (IN), leave (OUT), or stay
+#: and loop (SUSTAIN). A phase offers only the role that makes sense there.
+ROLE_IN = "in"
+ROLE_OUT = "out"
+ROLE_SUSTAIN = "sustain"
 
 
 # ─── value types ────────────────────────────────────────────────────────────
@@ -94,6 +101,8 @@ class AnimationSpec:
     help: str
     params: tuple[ParamSpec, ...]
     keyframes: tuple[dict, ...] = ()
+    #: ``in``, ``out`` or ``sustain``: what it does to the content.
+    role: str = ROLE_IN
 
     def param(self, key: str) -> ParamSpec:
         for spec in self.params:
@@ -157,6 +166,15 @@ _PRESET_KEYFRAMES: dict[str, tuple[dict, ...]] = {
     "slide_down": (
         {"at": 0, "translate_y": 0}, {"at": 100, "translate_y": "100%"},
     ),
+}
+
+#: The role is declared data, not inferred from the name; a test checks each
+#: one against the animation's first and last frame.
+_PRESET_ROLES = {
+    "fade_in": ROLE_IN, "fade_out": ROLE_OUT,
+    "fade_up": ROLE_IN, "fade_down": ROLE_OUT,
+    "scale_up": ROLE_IN, "scale_down": ROLE_OUT,
+    "slide_up": ROLE_IN, "slide_down": ROLE_OUT,
 }
 
 _PRESET_HELP = {
@@ -234,19 +252,19 @@ for _type, _frames in _PRESET_KEYFRAMES.items():
         _type, _type.replace("_", " ").title(), "preset",
         _PRESET_HELP[_type],
         (_duration(600), _easing("ease-out")),
-        _frames,
+        _frames, role=_PRESET_ROLES[_type],
     ))
 
 _add(AnimationSpec(
     "typewriter", "Typewriter", "typewriter",
     "Reveal the text character by character, with an optional caret.",
-    _typewriter_params(),
+    _typewriter_params(), role=ROLE_IN,
 ))
 
 _add(AnimationSpec(
     "custom", "Custom", "custom",
     "You set your own start, middle and end steps on the timeline.",
-    _custom_params(),
+    _custom_params(), role=ROLE_IN,
 ))
 
 ANIMATION_TYPES = tuple(ANIMATION_SPECS)
@@ -258,6 +276,21 @@ SLOT_PARAMS = {
     "duration_ms": _duration(600),
     "easing": _easing("ease-out"),
 }
+
+
+def role_for(animation_type: str) -> str:
+    """The declared role of one animation, or "" for an unknown type."""
+    spec = ANIMATION_SPECS.get(str(animation_type))
+    return spec.role if spec is not None else ""
+
+
+def role_fits(role: str, phase: str) -> bool:
+    """Whether a role belongs in one phase (entry/in, sustain, out)."""
+    if str(phase) == "sustain":
+        return role == ROLE_SUSTAIN
+    if str(phase) in ("out", "transition_out"):
+        return role == ROLE_OUT
+    return role == ROLE_IN
 
 
 def spec_for(animation_type: str) -> AnimationSpec:
@@ -328,6 +361,7 @@ def runtime_defaults() -> dict:
         "cursor": cursor_defaults(),
         "easings": list(ANIMATION_EASINGS),
         "types": list(ANIMATION_TYPES),
+        "roles": {name: spec.role for name, spec in ANIMATION_SPECS.items()},
     }
 
 

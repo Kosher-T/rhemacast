@@ -407,18 +407,8 @@ def test_schema_deck_steps_defaults_and_round_trips():
     assert any("motion.deck_steps" in w for w in report.warnings)
 
 
-def test_schema_accepts_sustain_slot():
-    theme, report = _theme(containers=[{
-        "id": "main",
-        "animation": {"entry": "fade_in", "sustain": "fade_up"},
-    }])
-    assert not report.errors
-    animation = theme["containers"][0]["animation"]
-    assert animation["sustain"] == {"use": "fade_up"}
-    assert "fade_up" in theme["animations"]
-
-
-def test_schema_sustain_resolves_library_reference():
+def test_schema_drops_a_non_sustain_animation_from_the_sustain_slot():
+    """No animation declares the sustain role yet, so sustain plays nothing."""
     theme, report = _theme(
         animations={"pulse": {"type": "custom", "duration_ms": 900,
                               "keyframes": [{"at": 0, "opacity": 1},
@@ -427,7 +417,6 @@ def test_schema_sustain_resolves_library_reference():
                      "animation": {"sustain": {"use": "pulse"}}}],
     )
     assert not report.errors
-    slot = theme["containers"][0]["animation"]["sustain"]
-    assert slot["type"] == "custom", slot
-    assert slot["duration_ms"] == 900, slot
+    assert "sustain" not in theme["containers"][0]["animation"]
     assert theme["animations"] == {}
+    assert any("does not belong" in note for note in report.notes), report.notes

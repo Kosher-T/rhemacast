@@ -129,7 +129,7 @@ window.__advance = function (ms) {
 };
 window.__starveFrames = function () { _rafs.clear(); };
 
-window.__themeFor = function (def) {
+window.__themeFor = function (animation) {
   return {
     schema_version: 2, kind: "scripture", name: "an3_timing",
     canvas: {width: 1920, height: 1080, fit: "contain",
@@ -141,7 +141,7 @@ window.__themeFor = function (def) {
       blocks: {
         body: {visible: true, valign: "center", gap: 12},
         text: {visible: true, size: 64, color: "#ffffff", line_height: 1.2,
-               text_align: "center", animation: {entry: def}},
+               text_align: "center", animation: animation},
       },
     }],
     animations: {},
@@ -150,17 +150,14 @@ window.__themeFor = function (def) {
 
 window.__play = function (def) {
   handlePayload({action: "clear"}, true);
-  window.__theme = window.__themeFor(def);
+  window.__theme = window.__themeFor({entry: def});
   handlePayload({action: "display", kind: "scripture", text: "Jesus wept.",
                  reference: "John 11:35", content_types: window.__contentTypes,
                  theme_data: window.__theme});
   return document.querySelector("#rc-cont-main .verse-text");
 };
 
-window.__case = function (type, duration, extra) {
-  const def = Object.assign({type: type, duration_ms: duration,
-                             easing: "linear"}, extra || {});
-  const el = window.__play(def);
+function _snapshot(type, duration, el) {
   const anims = el.getAnimations();
   const entry = {label: type + "@" + duration, type: type,
                  duration: duration, count: anims.length, ends: []};
@@ -174,6 +171,26 @@ window.__case = function (type, duration, extra) {
   entry.transform = getComputedStyle(el).transform;
   anims.forEach(function (a) { try { a.cancel(); } catch (e) {} });
   window.__log.push(entry);
+}
+
+window.__case = function (type, duration, extra) {
+  const def = Object.assign({type: type, duration_ms: duration,
+                             easing: "linear"}, extra || {});
+  const el = window.__play(def);
+  _snapshot(type, duration, el);
+};
+
+window.__outCase = function (duration) {
+  handlePayload({action: "clear"}, true);
+  window.__theme = window.__themeFor({
+    out: {type: "fade_out", duration_ms: duration, easing: "linear"},
+  });
+  handlePayload({action: "display", kind: "scripture", text: "Jesus wept.",
+                 reference: "John 11:35", content_types: window.__contentTypes,
+                 theme_data: window.__theme});
+  handlePayload({action: "out"});
+  _snapshot("fade_out", duration,
+            document.querySelector("#rc-cont-main .verse-text"));
 };
 
 window.__splitCase = function (duration) {
@@ -182,7 +199,7 @@ window.__splitCase = function (duration) {
     keyframes: [{at: 0, opacity: 0}, {at: 100, opacity: "base"}],
   };
   handlePayload({action: "clear"}, true);
-  window.__theme = window.__themeFor(def);
+  window.__theme = window.__themeFor({entry: def});
   window.__theme.containers[0].blocks.text.animation.split = {
     by: "word", stagger_ms: 200,
   };
@@ -221,8 +238,9 @@ window.__typewriterCase = function (duration) {
 window.__run = function () {
   try {
     [50, 600, 3000].forEach(function (duration) {
-      ["fade_in", "fade_out", "fade_up", "scale_up", "slide_up"].forEach(
+      ["fade_in", "fade_up", "scale_up", "slide_up"].forEach(
         function (type) { window.__case(type, duration); });
+      window.__outCase(duration);
       window.__case("custom", duration, {
         keyframes: [{at: 0, opacity: 0}, {at: 100, opacity: "base"}]});
       window.__typewriterCase(duration);
@@ -526,3 +544,128 @@ def test_no_builtin_or_shared_animation_source_returns():
     for needle in ("Built-in", "Copy into theme", "Stored in theme animations",
                    "definitions_for", "builtins=", "Inline ·"):
         assert needle not in source, needle
+
+
+# ─── item 6: animations follow direction ─────────────────────────────────
+
+def _first_last(typ):
+    from core import animation_registry as registry
+
+    spec = registry.ANIMATION_SPECS[typ]
+    frames = list(spec.keyframes)
+    if not frames:
+        frames = registry.default_definition(typ)["keyframes"]
+    return frames[0], frames[-1]
+
+
+def test_every_declared_role_matches_its_frames():
+    from core import animation_registry as registry
+
+    roles = {name: spec.role for name, spec in registry.ANIMATION_SPECS.items()}
+    assert set(roles.values()) <= {"in", "out", "sustain"}, roles
+    for typ, role in roles.items():
+        if typ == "typewriter":
+            # The reveal ends with every span visible (proved in the renderer).
+            assert role == "in"
+            continue
+        first, last = _first_last(typ)
+        if role == "in":
+            assert (last.get("opacity", "base") in ("base", 1)
+                    and last.get("translate_y", 0) == 0), (typ, last)
+            assert (first.get("opacity", "base") == 0
+                    or first.get("translate_y", 0) != 0), (typ, first)
+        elif role == "out":
+            assert (first.get("opacity", "base") in ("base", 1)
+                    and first.get("translate_y", 0) == 0), (typ, first)
+            assert (last.get("opacity", "base") == 0
+                    or last.get("translate_y", 0) != 0), (typ, last)
+        else:
+            assert first == last, (typ, first, last)
+
+
+def test_a_phase_offers_only_its_role_and_element(qapp):
+    panel, _card = _shown_panel(qapp)
+    entry = panel.offered_animations("entry")
+    assert "fade_in" in entry and "fade_out" not in entry, entry
+    out = panel.offered_animations("out")
+    assert "fade_out" in out and "fade_in" not in out, out
+    assert "typewriter" not in out, out
+
+    panel.select_element("border")
+    qapp.processEvents()
+    border_entry = panel.offered_animations("entry")
+    assert "fade_in" in border_entry, border_entry
+    assert "fade_up" not in border_entry, border_entry
+
+
+def test_the_normalizer_drops_a_slot_with_the_wrong_role():
+    from core import theme_schema
+
+    theme = {
+        "schema_version": 2,
+        "containers": [{
+            "id": "c1",
+            "blocks": {"text": {"animation": {
+                "entry": "fade_out",
+                "out": {"type": "fade_in", "duration_ms": 400},
+            }}},
+        }],
+    }
+    resolved, report = theme_schema.normalize_theme(theme)
+    animation = resolved["containers"][0]["blocks"]["text"]["animation"]
+    assert "entry" not in animation, animation
+    assert "out" not in animation, animation
+    joined = "\n".join(report.notes)
+    assert "in" in joined and "out" in joined, report.notes
+
+
+def test_the_renderer_ignores_a_stray_wrong_role():
+    from tests.harness.display_page import CHROME, RENDERERS, _drive
+
+    if CHROME is None:
+        pytest.skip("no Chrome installed")
+    driver = r"""
+window.__log = []; window.__errs = [];
+window.__case = function (type, phase, duration) {
+  const def = {type: type, duration_ms: duration, easing: "linear"};
+  const animation = {};
+  animation[phase] = def;
+  window.__theme = {
+    schema_version: 2, kind: "scripture", name: "role",
+    canvas: {width: 1920, height: 1080, fit: "contain",
+             background: "transparent"},
+    containers: [{id: "main", type: "verse", visible: true, layer: 1,
+      width: "100%", height: "100%", position: {anchor: "center"},
+      opacity: 1, blocks: {
+        body: {visible: true, valign: "center", gap: 12},
+        text: {visible: true, size: 64, color: "#ffffff", line_height: 1.2,
+               text_align: "center", animation: animation}}}]};
+  handlePayload({action: "clear"}, true);
+  handlePayload({action: "display", kind: "scripture", text: "Jesus wept.",
+                 reference: "John 11:35", content_types: window.__contentTypes,
+                 theme_data: window.__theme});
+  const el = document.querySelector("#rc-cont-main .verse-text");
+  window.__log.push({label: type + "-" + phase,
+                     animations: el ? el.getAnimations().length : -1});
+};
+window.__run = function () {
+  window.__case("fade_out", "entry", 600);
+  window.__case("fade_in", "out", 600);
+  window.__case("fade_in", "entry", 600);
+  const tag = document.createElement("script");
+  tag.type = "text/plain"; tag.setAttribute("data-rc", "log");
+  tag.textContent = JSON.stringify(window.__log);
+  document.body.appendChild(tag);
+};
+"""
+    import json
+
+    from core import content_types
+
+    driver = ("window.__contentTypes = "
+              + json.dumps(content_types.renderer_registry()) + ";\n" + driver)
+    for renderer in RENDERERS:
+        log = _drive(renderer, driver=driver, budget_ms=15000)
+        assert log["fade_out-entry"]["animations"] == 0, log
+        assert log["fade_in-out"]["animations"] == 0, log
+        assert log["fade_in-entry"]["animations"] >= 1, log

@@ -66,10 +66,14 @@ def test_every_registered_slot_animation_declares_its_elements():
 
 
 def test_typewriter_is_not_offered_on_out_phases():
-    assert not elements.phase_supports("typewriter", "out")
-    assert not elements.phase_supports("typewriter", "transition_out")
-    assert elements.phase_supports("typewriter", "entry")
-    assert elements.phase_supports("fade_in", "out")
+    from core.animation_registry import role_fits, role_for
+
+    assert role_for("typewriter") == "in"
+    assert not role_fits("in", "out")
+    assert not role_fits("in", "transition_out")
+    assert role_fits("in", "entry")
+    # Roles, not elements, decide the phase now.
+    assert not role_fits(role_for("fade_in"), "out")
 
 
 def test_a_throwaway_element_and_animation_come_from_the_registry_only(qapp):
@@ -391,17 +395,23 @@ def _offered_everywhere(panel, phase):
     return values
 
 
-def test_each_of_the_five_phases_offers_exactly_the_registry_list(qapp):
+def test_each_of_the_five_phases_offers_exactly_its_role_and_element(qapp):
+    from core.animation_registry import role_fits, role_for
+    from ui.widgets.theme_designer.animation_panel import PHASE_ROLES
+
     panel = _panel(qapp)
     phases = ("entry", "transition_in", "sustain", "transition_out", "out")
     for element in (elements.TEXT, elements.BORDER):
         _click_chip(qapp, panel, element)
-        expected = set(elements.slot_animations_for(element))
         for phase in phases:
+            expected = {name for name in elements.slot_animations_for(element)
+                        if role_fits(role_for(name), PHASE_ROLES[phase])}
             offered = _offered_everywhere(panel, phase)
             assert offered == expected, (element, phase,
                                          offered ^ expected)
-            assert ("typewriter" in offered) == (element == elements.TEXT)
+            assert ("typewriter" in offered) == (
+                element == elements.TEXT and phase in ("entry",
+                                                       "transition_in"))
     panel.deleteLater()
 
 

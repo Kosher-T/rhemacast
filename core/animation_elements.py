@@ -32,9 +32,9 @@ from typing import Iterable, Optional
 
 __all__ = [
     "ANIMATION_ELEMENTS", "BORDER", "ELEMENTS", "ElementSpec",
-    "PHASE_RESTRICTIONS", "PROPERTY_ANIMATIONS", "PROPERTY_LABELS", "TEXT",
+    "PROPERTY_ANIMATIONS", "PROPERTY_LABELS", "TEXT",
     "all_elements", "animations_for", "declared_property_animations",
-    "declared_slot_animations", "element_ids", "get", "phase_supports",
+    "declared_slot_animations", "element_ids", "get",
     "property_animations_for", "register_animation", "register_element",
     "register_property_animation", "reset_registry", "slot_animations_for",
     "supports", "supports_split",
@@ -119,12 +119,6 @@ PROPERTY_LABELS: dict[str, str] = {
     "border.draw": "Border draw",
 }
 
-#: Animation id -> phases it cannot run in, on top of the element support.
-#: The typewriter reveals text, so it has no meaning in an out phase.
-PHASE_RESTRICTIONS: dict[str, tuple[str, ...]] = {
-    "typewriter": ("transition_out", "out"),
-}
-
 _REGISTRY: dict[str, ElementSpec] = {spec.id: spec for spec in ELEMENTS}
 _ANIMATIONS: dict[str, tuple[str, ...]] = dict(ANIMATION_ELEMENTS)
 _PROPERTIES: dict[str, tuple[str, ...]] = dict(PROPERTY_ANIMATIONS)
@@ -173,10 +167,6 @@ def animations_for(element_id: str) -> tuple[str, ...]:
 def supports(animation: str, element_id: str) -> bool:
     return (element_id in _ANIMATIONS.get(str(animation), ())
             or element_id in _PROPERTIES.get(str(animation), ()))
-
-
-def phase_supports(animation: str, phase: str) -> bool:
-    return str(phase) not in PHASE_RESTRICTIONS.get(str(animation), ())
 
 
 def supports_split(element_id: str) -> bool:

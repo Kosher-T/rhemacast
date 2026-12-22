@@ -42,6 +42,8 @@ from core.animation_registry import (
     SLOT_PARAMS,
     cursor_defaults,
     default_definitions,
+    role_fits,
+    role_for,
 )
 
 SCHEMA_VERSION = 2
@@ -2308,8 +2310,9 @@ def inline_animation_references(raw: Any, *, shared: Optional[dict] = None,
     available.update(local)
     converted = 0
 
-    def convert(slot: Any, path: str = "") -> Any:
+    def convert(slot: Any, path: str = "", phase: str = "") -> Any:
         nonlocal converted
+        out = slot
         if isinstance(slot, str):
             name = slot.strip()
             if not name or name.lower() == "none":
@@ -2322,39 +2325,48 @@ def inline_animation_references(raw: Any, *, shared: Optional[dict] = None,
                     return None
                 return slot
             converted += 1
-            return copy.deepcopy(base)
-        if not isinstance(slot, dict) or "use" not in slot:
-            return slot
-        name = slot.get("use")
-        base = available.get(name)
-        if not isinstance(base, dict):
-            if drop_unknown:
+            out = copy.deepcopy(base)
+        elif isinstance(slot, dict) and "use" in slot:
+            name = slot.get("use")
+            base = available.get(name)
+            if not isinstance(base, dict):
+                if drop_unknown:
+                    if report is not None:
+                        report.warn(path, "unknown animation name", name)
+                    return None
+                return slot
+            out = copy.deepcopy(base)
+            for key in ("duration_ms", "easing"):
+                if key in slot:
+                    out[key] = slot[key]
+            converted += 1
+        if drop_unknown and phase and isinstance(out, dict):
+            typ = out.get("type")
+            role = role_for(str(typ)) if typ else ""
+            if role and not role_fits(role, phase):
                 if report is not None:
-                    report.warn(path, "unknown animation name", name)
+                    report.note(
+                        path, f"{role} animation does not belong in this phase")
                 return None
-            return slot
-        out = copy.deepcopy(base)
-        for key in ("duration_ms", "easing"):
-            if key in slot:
-                out[key] = slot[key]
-        converted += 1
         return out
 
     def walk(anim: Any, path: str = "") -> None:
         if not isinstance(anim, dict):
             return
-        for key in ("entry", "sustain", "out"):
+        for key, phase in (("entry", "entry"), ("sustain", "sustain"),
+                           ("out", "out")):
             if key in anim:
-                value = convert(anim[key], f"{path}.{key}")
+                value = convert(anim[key], f"{path}.{key}", phase)
                 if value is None:
                     anim.pop(key)
                 else:
                     anim[key] = value
         trans = anim.get("transition")
         if isinstance(trans, dict):
-            for key in ("in", "out"):
+            for key, phase in (("in", "in"), ("out", "out")):
                 if key in trans:
-                    value = convert(trans[key], f"{path}.transition.{key}")
+                    value = convert(trans[key], f"{path}.transition.{key}",
+                                    phase)
                     if value is None:
                         trans.pop(key)
                     else:

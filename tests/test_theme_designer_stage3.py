@@ -128,8 +128,12 @@ def test_inline_slot_edits_slot_in_place(qapp):
 
 
 def test_custom_definition_hosts_timeline_and_writes_frames(qapp):
-    panel = _panel(qapp)
-    card = panel.card("transition_out")
+    theme = _theme()
+    theme["containers"][0]["blocks"]["text"]["animation"]["entry"] = {
+        "type": "custom", "duration_ms": 500,
+        "keyframes": [{"at": 0, "opacity": 0}, {"at": 100, "opacity": 1}]}
+    panel = _panel(qapp, theme)
+    card = panel.card("entry")
     card.set_expanded(True)
     timeline = card.findChild(Timeline)
     assert timeline is not None
@@ -142,7 +146,7 @@ def test_custom_definition_hosts_timeline_and_writes_frames(qapp):
          "blur": 0},
     ]
     timeline.changed.emit(frames)
-    slot = panel.theme()["containers"][0]["blocks"]["text"]["animation"]["transition"]["out"]
+    slot = panel.theme()["containers"][0]["blocks"]["text"]["animation"]["entry"]
     assert len(slot["keyframes"]) == 3
 
 

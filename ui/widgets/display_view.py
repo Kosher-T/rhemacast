@@ -3682,6 +3682,12 @@ function _playElementAnimation(el, def, opts) {
     const kind = opts.kind || "text";
     const phase = opts.phase || "in";
     let type = def.type;
+    // A phase only plays the role that makes sense there: an entry never
+    // fades out, an exit never fades in. The registry declares the role.
+    const role = (RC_ANIM_DEFAULTS.roles || {})[type];
+    const wanted = phase === "sustain" ? "sustain"
+        : (phase === "out" ? "out" : "in");
+    if (role && role !== wanted) return null;
 
     if (type === "typewriter") {
         // §4.9.5: legal only on text-bearing blocks, never as an exit, and

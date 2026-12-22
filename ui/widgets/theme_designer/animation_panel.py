@@ -67,6 +67,15 @@ PHASES = (
     ("out", "Exit"),
 )
 
+#: The role each phase offers: what the animation does to the content.
+PHASE_ROLES = {
+    "entry": registry.ROLE_IN,
+    "transition_in": registry.ROLE_IN,
+    "sustain": registry.ROLE_SUSTAIN,
+    "transition_out": registry.ROLE_OUT,
+    "out": registry.ROLE_OUT,
+}
+
 #: The card already edits these on every phase; repeating them in the form was
 #: the Stage 3 real-display duplicate-rows defect. Keyframes belong to Timeline.
 CARD_OWNED_PARAMS = ("duration_ms", "easing", "keyframes")
@@ -459,7 +468,12 @@ class AnimationPanel(QWidget):
             value = (transition.get(
                 "in" if phase == "transition_in" else "out", "none")
                 if isinstance(transition, dict) else "none")
-        return self._playable_slot(self._resolved_slot(value))
+        value = self._resolved_slot(value)
+        typ = self._slot_type(value)
+        if typ and not registry.role_fits(
+                registry.role_for(typ), PHASE_ROLES[phase]):
+            return "none"
+        return self._playable_slot(value)
 
     def _animation_path(self) -> tuple:
         index = max(0, self._container_index())
@@ -637,10 +651,12 @@ class AnimationPanel(QWidget):
         return ""
 
     def _build_phase_cards(self, spec) -> None:
-        types = [name for name in registry.ANIMATION_TYPES
-                 if animation_elements.supports(name, spec.id)]
         duration = registry.SLOT_PARAMS["duration_ms"]
         for phase, title in PHASES:
+            role = PHASE_ROLES[phase]
+            types = [name for name in registry.ANIMATION_TYPES
+                     if animation_elements.supports(name, spec.id)
+                     and registry.role_fits(registry.role_for(name), role)]
             card = AnimationPhaseCard(
                 title, self._slot(phase), phase=phase,
                 types=types,

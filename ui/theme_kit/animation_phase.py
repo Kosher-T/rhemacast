@@ -229,13 +229,6 @@ class AnimationPhaseCard(QFrame):
         self._help_prefix = str(help_prefix)
         self._types = [str(t) for t in types]
         self._disabled_types = dict(disabled_types)
-        # Phase restrictions come from the element registry, not a second
-        # list: the typewriter reveals text, so it has no out phase.
-        for name, blocked in animation_elements.PHASE_RESTRICTIONS.items():
-            if phase in blocked:
-                self._disabled_types.setdefault(
-                    name, f"{name.replace('_', ' ').title()} cannot run on "
-                          "an out phase")
 
         self._mode = "none"
         self._name = ""
