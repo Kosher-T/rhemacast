@@ -1048,18 +1048,132 @@ def _validate_keyframes(raw: Any, *, path: str,
     return frames
 
 
+def _nested_get(raw: dict, key: str) -> Any:
+    node: Any = raw
+    for part in key.split("."):
+        if not isinstance(node, dict) or part not in node:
+            return None
+        node = node[part]
+    return node
+
+
+def _nested_set(target: dict, key: str, value: Any) -> None:
+    parts = key.split(".")
+    node = target
+    for part in parts[:-1]:
+        child = node.get(part)
+        if not isinstance(child, dict):
+            child = {}
+            node[part] = child
+        node = child
+    node[parts[-1]] = value
+
+
+def _validate_param(raw_value: Any, param, path: str,
+                    report: ThemeReport) -> Any:
+    """One custom parameter, by its declared type and bounds."""
+    if param.type == "enum":
+        return coerce_enum(raw_value, param.option_values, param.default,
+                           path=path, report=report)
+    if param.type in ("number", "angle", "length"):
+        integer = bool(param.step and float(param.step).is_integer())
+        return coerce_number(raw_value, param.default, param.minimum,
+                             param.maximum, path=path, report=report,
+                             integer=integer, label=param.key)
+    if param.type == "bool":
+        return coerce_bool(raw_value, bool(param.default), path=path,
+                           report=report)
+    if param.type == "color":
+        if raw_value == "currentColor":
+            return "currentColor"
+        color = sanitize_color(raw_value)
+        if color is None:
+            report.warn(path, "invalid color", raw_value,
+                        param.default or "currentColor")
+            return param.default or "currentColor"
+        return color
+    if param.type == "easing":
+        return _coerce_easing(raw_value, param.default or "ease-out",
+                              path=path, report=report)
+    return clean_text(raw_value, param.max_length or 200, path=path,
+                      report=report, default=param.default or "")
+
+
+def _validate_cursor(raw_cursor: Any, spec, path: str,
+                     report: ThemeReport) -> Any:
+    defaults = {param.key.split(".", 1)[1]: param.default
+                for param in spec.params
+                if param.key.startswith("cursor.")
+                and param.key != "cursor.enabled"}
+    if raw_cursor == "none":
+        return "none"
+    if raw_cursor in ("default", None):
+        return dict(defaults)
+    if not isinstance(raw_cursor, dict):
+        report.warn(f"{path}.cursor", "invalid cursor", raw_cursor, "default")
+        return dict(defaults)
+    out = {}
+    for key, default in defaults.items():
+        param = spec.param(f"cursor.{key}")
+        value = raw_cursor.get(key, default)
+        if param.type == "number":
+            out[key] = coerce_number(
+                value, default, param.minimum, param.maximum,
+                path=f"{path}.cursor.{key}", report=report, integer=True,
+                label=key)
+        elif param.type == "color":
+            if value == "currentColor":
+                out[key] = "currentColor"
+            else:
+                color = sanitize_color(value)
+                if color is None:
+                    report.warn(f"{path}.cursor.{key}", "invalid color",
+                                value, "currentColor")
+                    color = "currentColor"
+                out[key] = color
+        else:
+            out[key] = (clean_text(value, param.max_length or 2,
+                                   path=f"{path}.cursor.{key}",
+                                   report=report, default=default)
+                        or default)
+    return out
+
+
 def validate_animation_definition(raw: Any, name: str, *, path: str,
                                   report: ThemeReport) -> Optional[dict]:
-    """Validate one animation definition; None if it must be dropped."""
+    """Validate one animation definition; None if it must be dropped.
+
+    The motion is data: a slot either names a definition this build has, or
+    carries one inline (``definition``) so a theme with a user animation still
+    opens on a computer without the file.
+    """
     if not isinstance(raw, dict):
         report.warn(path, "animation definition is not an object",
                     type(raw).__name__)
         return None
+    from core.animation_registry import definition_for, spec_from_definition
+
     typ = raw.get("type")
-    if typ not in ANIMATION_SPECS:
+    portable = raw.get("definition") if isinstance(raw.get("definition"),
+                                                   dict) else None
+    spec = ANIMATION_SPECS.get(typ)
+    definition = None
+    if spec is None and portable is not None:
+        from core.animation_definitions import parse_definition
+        parsed, issues = parse_definition(portable, "stored animation")
+        if parsed is None:
+            reason = str(issues[0]) if issues else "invalid definition"
+            report.warn(f"{path}.definition", "invalid stored animation",
+                        reason)
+            return None
+        definition = parsed
+        spec = spec_from_definition(parsed)
+    elif spec is None:
         report.warn(f"{path}.type", "unknown animation type", typ)
         return None
-    spec = ANIMATION_SPECS[typ]
+    else:
+        definition = definition_for(str(typ))
+
     out: dict = {"type": typ}
     out["label"] = clean_text(raw.get("label"), 80, path=f"{path}.label",
                               report=report, default=name)
@@ -1079,72 +1193,44 @@ def validate_animation_definition(raw: Any, name: str, *, path: str,
         raw.get("easing", easing_spec.default), easing_spec.default,
         path=f"{path}.easing", report=report)
 
-    if typ == "custom":
+    keyframe_param = next(
+        (param for param in spec.params if param.type == "keyframes"), None)
+    if keyframe_param is not None:
         frames = _validate_keyframes(raw.get("keyframes"),
                                      path=f"{path}.keyframes",
                                      report=report)
         if frames is None:
             return None
         out["keyframes"] = frames
-        return out
+    elif "keyframes" in raw:
+        # The definition owns the frames; an old stored copy is not used.
+        report.note(f"{path}.keyframes",
+                    "the definition decides the frames; stored keyframes "
+                    "ignored")
 
-    if typ == "typewriter":
-        if "keyframes" in raw:
-            report.warn(f"{path}.keyframes", "typewriter takes no keyframes")
-        reveal = spec.param("reveal")
-        out["reveal"] = coerce_enum(
-            raw.get("reveal", reveal.default), reveal.option_values,
-            reveal.default, path=f"{path}.reveal", report=report)
-        defaults = cursor_defaults()
-        char_spec = spec.param("cursor.char")
-        blink_spec = spec.param("cursor.blink_ms")
-        hide_spec = spec.param("cursor.hide_after_ms")
-        cursor = raw.get("cursor", "default")
-        if cursor == "none":
-            out["cursor"] = "none"
-        elif cursor in ("default", None):
-            out["cursor"] = dict(defaults)
-        elif isinstance(cursor, dict):
-            char = clean_text(cursor.get("char"), char_spec.max_length,
-                              path=f"{path}.cursor.char", report=report,
-                              default=defaults["char"])
-            if not char:
-                char = defaults["char"]
-            color_raw = cursor.get("color", defaults["color"])
-            if color_raw == "currentColor":
-                color = "currentColor"
-            else:
-                color = sanitize_color(color_raw)
-                if color is None:
-                    report.warn(f"{path}.cursor.color", "invalid color",
-                                color_raw, "currentColor")
-                    color = "currentColor"
-            out["cursor"] = {
-                "char": char,
-                "color": color,
-                "blink_ms": coerce_number(
-                    cursor.get("blink_ms", blink_spec.default),
-                    blink_spec.default, blink_spec.minimum,
-                    blink_spec.maximum, path=f"{path}.cursor.blink_ms",
-                    report=report, integer=True, label="blink_ms"),
-                "hide_after_ms": coerce_number(
-                    cursor.get("hide_after_ms", hide_spec.default),
-                    hide_spec.default, hide_spec.minimum,
-                    hide_spec.maximum, path=f"{path}.cursor.hide_after_ms",
-                    report=report, integer=True, label="hide_after_ms"),
-            }
-        else:
-            report.warn(f"{path}.cursor", "invalid cursor", cursor, "default")
-            out["cursor"] = dict(defaults)
-        return out
+    for param in spec.params:
+        if param.key in ("duration_ms", "easing", "keyframes"):
+            continue
+        if param.key.startswith("cursor."):
+            continue
+        value = _nested_get(raw, param.key)
+        if value is None:
+            value = param.default
+        _nested_set(out, param.key,
+                    _validate_param(value, param, f"{path}.{param.key}",
+                                    report))
 
-    # Preset
-    if "keyframes" in raw:
-        report.warn(f"{path}.keyframes",
-                    "only type=custom accepts keyframes", None,
-                    "definition dropped")
-        return None
-    out["keyframes"] = copy.deepcopy(list(spec.keyframes))
+    if spec.cursor:
+        out["cursor"] = _validate_cursor(
+            raw.get("cursor", "default"), spec, path, report)
+
+    if definition is not None and portable is None \
+            and definition.source != "built-in":
+        # A user animation travels with the theme: the file may not exist on
+        # the next computer.
+        out["definition"] = definition.stored_data()
+    elif portable is not None:
+        out["definition"] = copy.deepcopy(portable)
     return out
 
 
@@ -1492,7 +1578,12 @@ def _slot_supported(slot: Any, element: str, report: ThemeReport,
     (:func:`_resolve_animation_refs`); here it passes.
     """
     typ = slot.get("type") if isinstance(slot, dict) else None
-    if not typ or animation_elements.supports(str(typ), element):
+    if not typ:
+        return True
+    if animation_elements.supports(str(typ), element):
+        return True
+    stored = slot.get("definition") if isinstance(slot, dict) else None
+    if isinstance(stored, dict) and element in (stored.get("elements") or []):
         return True
     report.note(path, f"the {element} element cannot run {typ!r}; ignored")
     return False
@@ -2281,6 +2372,16 @@ def _validate_container(raw: Any, index: int, *, theme_kind: str,
     return out
 
 
+def _portable_definition(name: Any) -> Optional[dict]:
+    """A user definition's motion, inlined so the theme travels without it."""
+    from core.animation_registry import definition_for
+
+    definition = definition_for(str(name))
+    if definition is None or definition.source == "built-in":
+        return None
+    return definition.stored_data()
+
+
 def inline_animation_references(raw: Any, *, shared: Optional[dict] = None,
                                 local: Optional[dict] = None,
                                 report: Optional[ThemeReport] = None,
@@ -2327,6 +2428,9 @@ def inline_animation_references(raw: Any, *, shared: Optional[dict] = None,
                 return slot
             converted += 1
             out = copy.deepcopy(base)
+            stored = _portable_definition(name)
+            if stored is not None:
+                out["definition"] = stored
         elif isinstance(slot, dict) and "use" in slot:
             name = slot.get("use")
             base = available.get(name)
@@ -2340,6 +2444,9 @@ def inline_animation_references(raw: Any, *, shared: Optional[dict] = None,
             for key in ("duration_ms", "easing"):
                 if key in slot:
                     out[key] = slot[key]
+            stored = _portable_definition(str(name))
+            if stored is not None:
+                out["definition"] = stored
             converted += 1
         if drop_unknown and phase and isinstance(out, dict):
             typ = out.get("type")

@@ -297,3 +297,148 @@ def test_each_preset_plays_the_same_frames_as_before():
             simplified = [{key: value for key, value in frame.items()
                            if key != "offset"} for frame in frames]
             assert simplified == expected, (renderer, animation_id, simplified)
+
+
+# ─── item 6: user files load, and a theme carries what it uses ────────────
+
+_ROOT = __import__("pathlib").Path(__file__).resolve().parents[1]
+
+
+def _user_fade(tmp_path):
+    raw = _builtin("fade_up")
+    raw["id"] = "user_fade"
+    raw["label"] = "User Fade"
+    _write(tmp_path, "user_fade.json", raw)
+
+
+def _app(tmp_path, code, *, with_folder=True):
+    import subprocess
+    import sys
+
+    env = dict(os.environ)
+    env["PYTHONPATH"] = str(_ROOT)
+    env["QT_QPA_PLATFORM"] = "offscreen"
+    if with_folder:
+        env["RHEMACAST_ANIMATIONS_DIR"] = str(tmp_path)
+    else:
+        env.pop("RHEMACAST_ANIMATIONS_DIR", None)
+    result = subprocess.run([sys.executable, "-c", code], cwd=_ROOT, env=env,
+                            capture_output=True, text=True, timeout=120)
+    assert result.returncode == 0, result.stderr[-2000:]
+    return result.stdout.strip()
+
+
+_PORTABILITY = r"""
+import json
+from core import animation_registry as registry
+from core.theme_schema import normalize_theme
+
+theme = {
+    "schema_version": 2,
+    "containers": [{"id": "main", "type": "verse", "blocks": {
+        "text": {"animation": {"entry": "user_fade"}}}}],
+}
+resolved, report = normalize_theme(theme)
+slot = resolved["containers"][0]["blocks"]["text"]["animation"].get("entry", {})
+print(json.dumps({
+    "offered": "user_fade" in registry.ANIMATION_TYPES,
+    "type": slot.get("type"),
+    "has_definition": isinstance(slot.get("definition"), dict),
+    "tracks": len((slot.get("definition") or {}).get("tracks") or []),
+    "warnings": report.warnings,
+}))
+"""
+
+
+def test_a_user_animation_is_offered_and_travels_with_the_theme(tmp_path):
+    import json
+
+    _user_fade(tmp_path)
+    first = json.loads(_app(tmp_path, _PORTABILITY))
+    assert first["offered"] is True
+    assert first["type"] == "user_fade"
+    assert first["has_definition"] is True
+    assert first["tracks"] >= 2
+    assert first["warnings"] == []
+
+    # The same stored theme on a computer without the file still plays.
+    raw = _builtin("fade_up")
+    raw["id"] = "user_fade"
+    raw["label"] = "User Fade"
+    stored = definitions.parse_definition(raw)[0].stored_data()
+    second_code = _PORTABILITY.replace(
+        '{"entry": "user_fade"}',
+        '{"entry": {"type": "user_fade", "duration_ms": 600,'
+        ' "easing": "ease-out", "definition": json.loads('
+        + repr(json.dumps(stored)) + ')}}')
+    second = json.loads(_app(tmp_path, second_code, with_folder=False))
+    assert second["offered"] is False
+    assert second["type"] == "user_fade"
+    assert second["has_definition"] is True
+    assert second["tracks"] == 2
+    assert second["warnings"] == []
+
+
+def test_a_missing_definition_drops_the_slot_but_keeps_the_file_data(tmp_path):
+    import json
+    from core import theme_schema
+
+    theme = {
+        "schema_version": 2,
+        "containers": [{"id": "main", "type": "verse", "blocks": {
+            "text": {"animation": {"entry": "not_installed"}}}}],
+    }
+    resolved, report = theme_schema.normalize_theme(theme)
+    assert "entry" not in resolved["containers"][0]["blocks"]["text"].get(
+        "animation", {})
+    assert any("unknown animation name" in warning
+               for warning in report.warnings), report.warnings
+    # The designer document is never rewritten by a resolve.
+    assert theme["containers"][0]["blocks"]["text"]["animation"]["entry"] == (
+        "not_installed")
+
+
+def test_a_bad_format_version_is_refused_with_a_reason():
+    raw = _builtin("fade_up")
+    raw["format"] = 2
+    _definition, issues = definitions.parse_definition(raw, "future.json")
+    assert issues
+    assert "format 1" in str(issues[0])
+
+
+def test_a_stored_user_definition_stays_editable_in_the_designer(qapp):
+    from ui.theme_kit import InlineMessage
+    from ui.widgets.theme_designer.param_form import ParamForm
+
+    from tests.test_an3_animation_panel import _shown_panel
+
+    raw = _builtin("typewriter")
+    raw["id"] = "user_type"
+    raw["label"] = "User Type"
+    stored = definitions.parse_definition(raw)[0].stored_data()
+    panel, card = _shown_panel(qapp, {
+        "schema_version": 2, "kind": "scripture", "name": "stored",
+        "containers": [{"id": "c1", "type": "verse", "blocks": {"text": {
+            "animation": {"entry": {
+                "type": "user_type", "duration_ms": 800,
+                "definition": stored}}}}}],
+    })
+    form = card.findChild(ParamForm)
+    assert form is not None
+    notes = [message.text() for message in card.findChildren(InlineMessage)]
+    assert not any("not installed" in text for text in notes), notes
+
+
+def test_a_missing_definition_shows_a_notice_and_plays_nothing(qapp):
+    from ui.theme_kit import InlineMessage
+
+    from tests.test_an3_animation_panel import _shown_panel
+
+    panel, card = _shown_panel(qapp, {
+        "schema_version": 2, "kind": "scripture", "name": "missing",
+        "containers": [{"id": "c1", "type": "verse", "blocks": {"text": {
+            "animation": {"entry": "not_installed"}}}}],
+    })
+    notes = [message.text() for message in card.findChildren(InlineMessage)]
+    assert any("not installed" in text for text in notes), notes
+    assert card.value() in (None, "none", "not_installed")

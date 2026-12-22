@@ -22,6 +22,7 @@ Public API:
 
 from __future__ import annotations
 
+import copy
 import json
 import logging
 import os
@@ -107,6 +108,8 @@ class Definition:
     cursor: Optional[dict] = None
     source: str = "builtin"
     path: str = ""
+    #: The parsed file, so a theme can store the whole definition.
+    raw: dict = field(default_factory=dict)
 
     def param(self, key: str) -> dict:
         return dict(self.params.get(key, {}))
@@ -128,12 +131,26 @@ class Definition:
         """What a slot must carry to play this definition anywhere."""
         return {
             "format": FORMAT_VERSION,
-            "unit": self.unit,
+            "elements": list(self.elements),
+            "unit": copy.deepcopy(self.unit),
             "order": self.order,
             "stagger_ms": self.stagger_ms,
             "tracks": [dict(track) for track in self.tracks],
             "cursor": dict(self.cursor) if self.cursor else None,
         }
+
+    def stored_data(self) -> dict:
+        """The whole definition, so a theme carries it and can edit it."""
+        data = copy.deepcopy(self.raw) if self.raw else {}
+        data.update({
+            "format": FORMAT_VERSION,
+            "id": self.id,
+            "label": self.label,
+            "help": self.help,
+            "role": self.role,
+            "elements": list(self.elements),
+        })
+        return data
 
 
 # ─── reading ───────────────────────────────────────────────────────────────
@@ -624,4 +641,5 @@ def parse_definition(raw: Any, source: str = "definition"
         stagger_ms=stagger, params=params, custom=tuple(custom),
         timing=tuple(timing), cursor=cursor, source=source,
         path=source if source.endswith(".json") else "",
+        raw=copy.deepcopy(raw),
     ), []
