@@ -150,10 +150,12 @@ Some animations can be timed two ways. Declare them:
 ```
 
 `param` is the number the speed mode edits and `count` is what is counted
-(`units`). The first mode is the source of truth by default. Only one mode is
-ever the input; the other value is derived and read-only, so the two can never
-disagree. In speed mode the total is the units divided by the speed, which may
-be longer than the usual 3000 ms Duration cap.
+(`units`). Declare that number in `custom` too (for example a `speed` number)
+if the app should edit it; without it the mode is data only. The first mode is
+the source of truth by default. Only one mode is ever the input; the other
+value is derived and read-only, so the two can never disagree. In speed mode
+the total is the units divided by the speed, which may be longer than the
+usual 3000 ms Duration cap.
 
 ## The cursor part
 
