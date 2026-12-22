@@ -442,3 +442,132 @@ def test_a_missing_definition_shows_a_notice_and_plays_nothing(qapp):
     notes = [message.text() for message in card.findChildren(InlineMessage)]
     assert any("not installed" in text for text in notes), notes
     assert card.value() in (None, "none", "not_installed")
+
+
+# ─── item 7: a user writes it from the docs ──────────────────────────────
+
+FADE_UP_USER = {
+    "format": 1,
+    "id": "fade_up",
+    "label": "Fade Up",
+    "help": "Fades in while rising a little into place.",
+    "role": "in",
+    "elements": ["text"],
+    "unit": "whole",
+    "params": {
+        "duration_ms": {"default": 600},
+        "easing": {"default": "ease-out"},
+    },
+    "tracks": [
+        {"at": 0, "opacity": 0, "translate_y": 20},
+        {"at": 100, "opacity": "base", "translate_y": 0},
+    ],
+}
+
+TYPEWRITER_USER = {
+    "format": 1,
+    "id": "typewriter",
+    "label": "Typewriter",
+    "help": "Reveal the text character by character, with an optional caret.",
+    "role": "in",
+    "elements": ["text"],
+    "unit": {"param": "reveal", "map": {"char": "letter", "word": "word"}},
+    "params": {
+        "duration_ms": {"default": 900},
+        "easing": {"default": "linear"},
+    },
+    "custom": [
+        {"id": "reveal", "label": "Reveal", "type": "enum",
+         "section": "Typewriter", "control": "chips", "default": "char",
+         "options": [{"value": "char", "label": "Character"},
+                     {"value": "word", "label": "Word"}],
+         "help": "Reveal one character or one word at a time."},
+        {"id": "cursor.enabled", "label": "Cursor", "type": "bool",
+         "section": "Cursor", "control": "chips", "default": True,
+         "help": "Show a caret while typing."},
+        {"id": "cursor.char", "label": "Character", "type": "text",
+         "section": "Cursor", "control": "text", "default": "\u258c",
+         "max_length": 2, "visible_if": {"param": "cursor.enabled",
+                                        "equals": True},
+         "help": "Glyph used as the caret."},
+        {"id": "cursor.color", "label": "Color", "type": "color",
+         "section": "Cursor", "control": "color", "default": "currentColor",
+         "visible_if": {"param": "cursor.enabled", "equals": True},
+         "help": "Caret colour; currentColor follows the text."},
+        {"id": "cursor.blink_ms", "label": "Blink", "type": "number",
+         "section": "Cursor", "control": "number", "default": 500,
+         "min": 0, "max": 2000, "step": 50, "unit": "ms",
+         "visible_if": {"param": "cursor.enabled", "equals": True},
+         "help": "Blink period; 0 = steady."},
+        {"id": "cursor.hide_after_ms", "label": "Hide after",
+         "type": "number", "section": "Cursor", "control": "number",
+         "default": 600, "min": 0, "max": 5000, "step": 50, "unit": "ms",
+         "visible_if": {"param": "cursor.enabled", "equals": True},
+         "help": "Keep the caret visible after typing ends."},
+    ],
+    "timing": [
+        {"id": "duration", "label": "By duration"},
+        {"id": "speed", "label": "By speed", "unit": "items/s",
+         "param": "speed", "count": "units"},
+    ],
+    "cursor": {"enabled_param": "cursor.enabled",
+               "char_param": "cursor.char",
+               "color_param": "cursor.color",
+               "blink_param": "cursor.blink_ms",
+               "hide_param": "cursor.hide_after_ms"},
+    "tracks": [{"at": 0, "reveal": 0}, {"at": 100, "reveal": 1}],
+}
+
+
+def test_a_user_writes_the_builtins_from_the_format(tmp_path):
+    _write(tmp_path, "fade_up.json", FADE_UP_USER)
+    _write(tmp_path, "typewriter.json", TYPEWRITER_USER)
+    loaded, issues = definitions.load_definitions(tmp_path)
+    assert issues == [], [str(issue) for issue in issues]
+    for definition_id, raw in (("fade_up", FADE_UP_USER),
+                               ("typewriter", TYPEWRITER_USER)):
+        user = loaded[definition_id]
+        reference = definitions.parse_definition(
+            _builtin(definition_id))[0]
+        assert user.params == reference.params, definition_id
+        assert user.tracks == reference.tracks, definition_id
+        assert user.custom == reference.custom, definition_id
+        assert user.unit == reference.unit, definition_id
+        assert user.cursor == reference.cursor, definition_id
+        assert user.role == reference.role, definition_id
+        assert user.elements == reference.elements, definition_id
+        assert user.timing == reference.timing, definition_id
+        assert user.motion_data() == reference.motion_data(), definition_id
+
+
+LINE_RISE_USER = {
+    "format": 1,
+    "id": "line_rise",
+    "label": "Line Rise",
+    "help": "Each line fades up in turn.",
+    "role": "in",
+    "elements": ["text"],
+    "unit": "line",
+    "stagger_ms": 80,
+    "params": {
+        "duration_ms": {"default": 800},
+        "easing": {"default": "ease-out"},
+    },
+    "tracks": [
+        {"at": 0, "opacity": 0, "translate_y": 12, "reveal": 0},
+        {"at": 100, "opacity": "base", "translate_y": 0, "reveal": 1},
+    ],
+}
+
+
+def test_a_new_animation_is_not_tied_to_the_builtins(tmp_path):
+    _write(tmp_path, "line_rise.json", LINE_RISE_USER)
+    loaded, issues = definitions.load_definitions(tmp_path)
+    assert issues == []
+    line_rise = loaded["line_rise"]
+    assert line_rise.unit_for({}) == "line"
+    assert line_rise.elements == ("text",)
+    assert line_rise.role == "in"
+    assert line_rise.stagger_ms == 80
+    assert line_rise.elements == ("text",)
+    assert "border" not in line_rise.elements
