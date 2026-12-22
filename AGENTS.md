@@ -156,6 +156,11 @@ Shutdown cascade: poison pills pushed through Queue A → B → DB queue.
 
 The real window runs about 2x slower than the offscreen Qt harness. Judge targets with that factor, and report harness numbers as measured, not scaled.
 
+## KOSHER DECIDES
+
+- Keep every open decision in one file, `docs/KOSHER_DECIDES.md`, not scattered across reports. Each item names its context (the feature, file or panel it refers to), the question, the recommendation and, once ruled, Kosher's decision and date. Append; never delete the question.
+- Read the file before a task that touches an area it names, and add new items to it instead of only printing them in the report.
+
 ## Backward compatibility
 
 - The app is not deployed. No backward compatibility is needed unless Kosher says so in the prompt. Delete compatibility code instead of working around it. Rewrite bundled themes, tests/fixtures and data to the new model. SCHEMA_VERSION stays 2.
