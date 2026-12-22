@@ -98,7 +98,9 @@ unit (letter, word, line) and each unit appears in turn as the progress goes
 from 0 to 1. A cursor, if declared, follows the last revealed unit.
 
 The units are `whole` (no split), `line`, `word` and `letter`. For `line`, the
-spans are grouped by the line they actually land on after layout.
+spans are grouped by the line they actually land on after layout, and the lines
+reveal in order. A rewrap in the middle of a run reflows the text but does not
+regroup an animation already running: the groups are fixed when it starts.
 
 ## Your own parameters
 
@@ -136,9 +138,11 @@ in the section you name.
 
 A `keyframes` parameter is edited on the timeline instead of a row.
 
-Colors may be a literal (`#ffd166`, `currentColor`) or an `@token` that names a
-theme color. Token resolution in animations is reserved for a later version;
-a literal always works.
+Colors may be a literal (`#ffd166`, `currentColor`) or an `@token` that names
+a theme color from the shared palette. A token is resolved before the theme is
+validated, so a cursor colour or a colour track follows the palette; an
+unknown token keeps its name with a warning and then falls back to the
+parameter's default.
 
 ## Timing modes
 
@@ -153,12 +157,21 @@ Some animations can be timed two ways. Declare them:
 ```
 
 `param` is the number the speed mode edits and `count` is what is counted
-(`units`). Declare that number in `custom` too (for example a `speed` number)
-if the app should edit it; without it the mode is data only. The first mode is
-the source of truth by default. Only one mode is ever the input; the other
-value is derived and read-only, so the two can never disagree. In speed mode
-the total is the units divided by the speed, which may be longer than the
-usual 3000 ms Duration cap.
+(`units`). `min`, `max`, `step` and `default` describe that number (the
+Typewriter uses 1 to 200 items/s in steps of 1). You do not need to declare it
+in `custom`: the Timing row owns it.
+
+In the Designer, a definition with more than one mode gets a Timing chip row.
+Duration mode edits the Duration and shows the speed as a derived value; Speed
+mode edits the speed and shows the Duration as a derived value. Both derived
+values are for the sample text of the selected container's content type and say
+so ("about 1.4 s for the sample text"), with one quiet line that the real time
+follows the slide's text length. Only one mode is ever the input, so the two
+can never disagree. Switching mode keeps the sample time; switching Reveal in
+speed mode recomputes the speed to keep it.
+
+At play time, speed mode counts the units of the real text: total time is
+units divided by speed. It is not capped by the 3000 ms Duration range.
 
 ## The cursor part
 

@@ -79,7 +79,10 @@ Each item uses this shape (an indented block, so it stays readable as text):
   dropdown, no library in the card), but old themes may still name its
   entries, and item 5 requires converting those instead of dropping them.
   Keep the file until no old theme can reference it, then remove the family.
-- Ruled: open
+- Ruled: 2026-12-22: a scan of every JSON in themes/ and
+  windows_update/themes/ found no reference, so the file, its docs example
+  and the family code were deleted; the two_container example now stores its
+  definitions inline.
 
 ### Border draw has no Speed control
 
@@ -153,3 +156,35 @@ Each item uses this shape (an indented block, so it stays readable as text):
 - Ruled: 2026-12-22: no. A built-in is referenced by type only, so a replacement
   would change every theme using it and make the same theme look different on
   another computer. The file is refused with a message asking for another id.
+
+### A per-line reveal does not regroup after a rewrap
+
+- Where: the reveal primitive, `_revealGroups` in both renderer copies.
+- Question: should a width change while a per-line reveal runs regroup the
+  lines?
+- Recommendation: no for now. The groups are fixed when the animation starts;
+  a rewrap reflows the spans but the reveal keeps its original order and still
+  completes at Duration. Regrouping mid-run would make visible text jump
+  backwards. Reported by the AN5 line test.
+- Ruled: open
+
+### The derived line count is an estimate
+
+- Where: the Timing readout, `_sample_units` in
+  `ui/theme_kit/animation_phase.py`.
+- Question: how exact must "about 1.4 s for the sample text" be for line units?
+- Recommendation: the sample is measured without layout, so lines are counted
+  from explicit breaks plus a 48 character wrap estimate. Letter and word
+  counts are exact. The "about" wording and the quiet note that the real time
+  follows the slide cover the difference.
+- Ruled: open
+
+### Speed mode keeps a sample Duration in the slot
+
+- Where: a slot with `timing_mode: "speed"`, `speed` and `duration_ms`.
+- Question: why store a Duration at all in speed mode?
+- Recommendation: the stored Duration is the last sample-derived value, used
+  by the readout, by switching back to Duration and by previews that cannot
+  measure the text. Playback always recomputes from the real text and speed,
+  so it is never the source of truth.
+- Ruled: open
