@@ -2398,6 +2398,36 @@ def inline_animation_references(raw: Any, *, shared: Optional[dict] = None,
     return data, converted
 
 
+def border_paints(value: Any) -> bool:
+    """Whether a theme border value can paint anything.
+
+    Shared by the normalizer (a container with no border has no Border element
+    to animate) and the Designer (hide the chip). A shared reference is assumed
+    to paint until it resolves.
+    """
+    if value is None:
+        return False
+    if isinstance(value, dict):
+        if "shared" in value:
+            return True
+        widths = []
+        for raw in [value.get("width")] + [
+                (value.get(side) or {}).get("width")
+                for side in ("top", "right", "bottom", "left")
+                if isinstance(value.get(side), dict)]:
+            if isinstance(raw, (int, float)) and not isinstance(raw, bool):
+                widths.append(float(raw))
+        return any(width > 0 for width in widths)
+    text = str(value).strip().lower()
+    if not text or text in ("none", "off"):
+        return False
+    first = text.split()[0]
+    try:
+        return float(first.replace("px", "")) > 0
+    except ValueError:
+        return True
+
+
 def _filter_animation_elements(theme: dict, report: ThemeReport) -> None:
     """Drop a converted slot whose type the element cannot run."""
     def filter_slot(anim: dict, key: str, path: str,
@@ -2444,6 +2474,40 @@ def _filter_animation_elements(theme: dict, report: ThemeReport) -> None:
                          f"containers[{index}].blocks.{block_id}", element)
 
 
+def _filter_absent_elements(theme: dict, report: ThemeReport) -> None:
+    """Drop animations of an element the container does not paint.
+
+    Stored settings stay in the raw file; the resolved theme (what the
+    renderer plays) never carries them. Turning the border on or the text back
+    brings them back on the next resolve.
+    """
+    from core import content_types
+
+    containers = theme.get("containers")
+    if not isinstance(containers, list):
+        return
+    for index, container in enumerate(containers):
+        if not isinstance(container, dict):
+            continue
+        if not border_paints(container.get("border")):
+            if container.pop("animation", None) is not None:
+                report.note(
+                    f"containers[{index}].animation",
+                    "the container draws no border; animation not played")
+        blocks = container.get("blocks")
+        text = blocks.get("text") if isinstance(blocks, dict) else None
+        if not isinstance(text, dict):
+            continue
+        type_value = container.get("type")
+        absent = (content_types.get(type_value) is None
+                  or str(type_value) == content_types.NONE
+                  or text.get("visible") is False)
+        if absent and text.pop("animation", None) is not None:
+            report.note(
+                f"containers[{index}].blocks.text.animation",
+                "the container shows no text; animation not played")
+
+
 def _resolve_animation_refs(theme: dict, local: dict,
                             shared_defs: dict, report: ThemeReport) -> None:
     """Inline every reference, then drop what an element cannot run."""
@@ -2453,6 +2517,7 @@ def _resolve_animation_refs(theme: dict, local: dict,
     theme.clear()
     theme.update(converted)
     _filter_animation_elements(theme, report)
+    _filter_absent_elements(theme, report)
     theme["animations"] = {}
 
 

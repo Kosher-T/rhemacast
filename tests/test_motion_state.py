@@ -413,7 +413,8 @@ def test_schema_drops_a_non_sustain_animation_from_the_sustain_slot():
         animations={"pulse": {"type": "custom", "duration_ms": 900,
                               "keyframes": [{"at": 0, "opacity": 1},
                                             {"at": 100, "opacity": 0.8}]}},
-        containers=[{"id": "main",
+        containers=[{"id": "main", "type": "verse",
+                     "border": "2px solid #ffffff",
                      "animation": {"sustain": {"use": "pulse"}}}],
     )
     assert not report.errors

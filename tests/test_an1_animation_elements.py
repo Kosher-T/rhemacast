@@ -206,14 +206,20 @@ def test_clicking_a_chip_switches_what_the_phase_cards_edit(qapp):
     panel.deleteLater()
 
 
-def test_the_chip_is_kept_when_the_container_changes(qapp):
+def test_the_chip_follows_the_element_the_container_has(qapp):
     panel = _panel(qapp)
     _click_chip(qapp, panel, elements.BORDER)
+    # c2 draws no border: Border is not offered, Text is the only element.
     panel.set_container("c2")
     qapp.processEvents()
-    assert panel.element() == elements.BORDER
+    assert panel.element() == elements.TEXT
+    assert panel._target_row.isHidden()
+    # Back on c1 both exist again; the last choice (Text) stays selected.
     panel.set_container("c1")
     qapp.processEvents()
+    assert panel.element() == elements.TEXT
+    assert not panel._target_row.isHidden()
+    _click_chip(qapp, panel, elements.BORDER)
     assert panel.element() == elements.BORDER
     panel.deleteLater()
 
@@ -234,26 +240,21 @@ def test_play_button_previews_the_selected_element(qapp):
     QTest.mouseClick(card.replay_button, Qt.MouseButton.LeftButton,
                      pos=card.replay_button.rect().center())
     qapp.processEvents()
-    assert seen == [("entry", elements.BORDER)]
+    assert seen == [("entry", elements.BORDER, "c1")]
     panel.deleteLater()
 
 
-def test_an_element_that_draws_nothing_says_so_quietly(qapp):
-    from ui.theme_kit import InlineMessage
-
+def test_an_element_that_draws_nothing_is_not_offered(qapp):
     panel = _panel(qapp)
-    _click_chip(qapp, panel, elements.BORDER)
-    # Container c1 has a real border.
-    notes = [note.text() for note in panel.findChildren(InlineMessage)
-             if note.isVisibleTo(panel)]
-    assert elements.get(elements.BORDER).empty_note not in notes
+    # Container c1 has a real border: both elements exist.
+    assert {chip.option().value for chip in panel.element_chips()._chips} == {
+        elements.TEXT, elements.BORDER}
     panel.set_container("c2")
     qapp.processEvents()
-    notes = [note.text() for note in panel.findChildren(InlineMessage)
-             if note.isVisibleTo(panel)]
-    assert elements.get(elements.BORDER).empty_note in notes
-    # Still selectable.
-    assert panel.element_chips().value() == elements.BORDER
+    # c2 draws no border, so Border is not offered and the chooser is gone.
+    assert {chip.option().value for chip in panel.element_chips()._chips} == {
+        elements.TEXT}
+    assert panel._target_row.isHidden()
     panel.deleteLater()
 
 
@@ -288,7 +289,9 @@ def _base_theme(**container):
     data = {
         "schema_version": 2,
         "name": "an1",
-        "containers": [{"id": "c1", "type": "verse", "blocks": {"text": {}}}],
+        "containers": [{"id": "c1", "type": "verse",
+                        "border": "2px solid #ffffff",
+                        "blocks": {"text": {}}}],
     }
     data["containers"][0].update(container)
     return data
@@ -428,14 +431,15 @@ def test_a_border_offers_its_draw_track_and_text_does_not(qapp):
     panel.deleteLater()
 
 
-def test_a_container_with_no_text_says_so(qapp):
+def test_a_container_with_no_text_offers_no_text(qapp):
     from ui.theme_kit import InlineMessage
 
     panel = _panel(qapp, {
         "schema_version": 2,
         "containers": [{"id": "c1", "type": "none", "blocks": {"text": {}}}],
     })
+    assert {chip.option().value for chip in panel.element_chips()._chips} == set()
     notes = [note.text() for note in panel.findChildren(InlineMessage)
              if note.isVisibleTo(panel)]
-    assert elements.get(elements.TEXT).empty_note in notes
+    assert "Nothing to animate in this container." in notes, notes
     panel.deleteLater()

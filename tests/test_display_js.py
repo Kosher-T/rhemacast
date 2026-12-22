@@ -1087,7 +1087,7 @@ def test_motion_transition_pair_actually_animates(renderer):
     body = _MOTION_THEME + """
 const slow = {
   schema_version: 2,
-  containers: [{ id: "main", animation: {
+  containers: [{ id: "main", border: "2px solid #ffffff", animation: {
     entry: "fade_in", out: "fade_out",
     transition: { in: "fade_in", out: "fade_out" } } }],
   animations: {
@@ -1157,7 +1157,8 @@ def test_no_transition_slots_plays_nothing_for_scripture_pairing(renderer):
     body = _MOTION_THEME + """
 const t = {
   schema_version: 2,
-  containers: [{ id: "main", type: "verse", animation: { entry: "fade_in", out: "fade_out" } }],
+  containers: [{ id: "main", type: "verse", border: "2px solid #ffffff",
+                  animation: { entry: "fade_in", out: "fade_out" } }],
   animations: {
     fade_in: { type: "fade_in", duration_ms: 100, easing: "linear" },
     fade_out: { type: "fade_out", duration_ms: 100, easing: "linear" }
@@ -1197,7 +1198,8 @@ def test_no_transition_slots_still_plays_out_then_in_for_a_slide(renderer):
     body = _MOTION_THEME + """
 const t = {
   schema_version: 2,
-  containers: [{ id: "main", type: "verse", animation: { entry: "fade_in", out: "fade_out" } }],
+  containers: [{ id: "main", type: "verse", border: "2px solid #ffffff",
+                  animation: { entry: "fade_in", out: "fade_out" } }],
   animations: {
     fade_in: { type: "fade_in", duration_ms: 100, easing: "linear" },
     fade_out: { type: "fade_out", duration_ms: 100, easing: "linear" }
@@ -1334,7 +1336,8 @@ def test_motion_sustain_runs_only_a_sustain_animation_until_stopped(renderer):
     body = """
 const theme = {
   schema_version: 2,
-  containers: [{ id: "main", animation: { sustain: "fade_up" } }],
+  containers: [{ id: "main", border: "2px solid #ffffff",
+                  animation: { sustain: "fade_up" } }],
   animations: { fade_up: { type: "fade_up", duration_ms: 200,
                            easing: "ease-out" } }
 };

@@ -4087,7 +4087,25 @@ function _blockElement(rootEl, name) {
 
 function _elementTarget(rootEl, spec) {
     if (!spec) return null;
-    if (spec.target === "border") return _borderLayer(rootEl) || rootEl;
+    if (spec.target === "border") {
+        const layer = _borderLayer(rootEl);
+        // A legacy page without a border layer keeps the old target; the real
+        // renderer always creates one.
+        if (!layer) return rootEl;
+        // No painted border, no Border element: a stored animation stays in
+        // the file but is not played.
+        try {
+            const cs = getComputedStyle(layer);
+            const widths = ["Top", "Right", "Bottom", "Left"].map(
+                side => cs["border" + side + "Width"]);
+            // A stub without computed styles says nothing: keep the layer.
+            if (widths.some(value => value != null && value !== "")
+                    && !widths.some(value => (parseFloat(value) || 0) > 0)) {
+                return null;
+            }
+        } catch (e) { return layer; }
+        return layer;
+    }
     if (spec.target === "text") {
         return _blockElement(rootEl, spec.block || "text");
     }

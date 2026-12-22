@@ -151,7 +151,7 @@ def _theme() -> dict:
         "name": "m1",
         "unknown_top": {"keep": True},
         "containers": [{
-            "id": "c1",
+            "id": "c1", "type": "verse", "border": "2px solid #ffffff",
             "blocks": {"text": {"animation": {
                 "entry": "fade_up",
                 "out": {"type": "fade_in", "duration_ms": 400},
@@ -240,7 +240,7 @@ def _animated_document() -> dict:
         "canvas": {"width": 1920, "height": 1080},
         "animations": {"fade_up": {"type": "fade_up", "duration_ms": 700}},
         "containers": [{
-            "id": "main",
+            "id": "main", "type": "verse", "border": "2px solid #ffffff",
             "layer": 0,
             "blocks": {"text": {
                 "size": "44px",

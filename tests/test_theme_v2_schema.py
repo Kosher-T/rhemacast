@@ -482,7 +482,8 @@ def _split_theme(split=None):
     }
     return {
         "schema_version": 2,
-        "containers": [{"id": "main", "blocks": {
+        "containers": [{"id": "main", "type": "verse",
+                        "border": "2px solid #ffffff", "blocks": {
             "text": {"animation": animation},
         }}],
     }

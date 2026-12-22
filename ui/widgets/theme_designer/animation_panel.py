@@ -126,31 +126,6 @@ MOTION_VALUES = {key: tuple(value for value, _label in options)
                  for key, _label, options in MOTION_ROWS}
 
 
-def _border_paints(value: Any) -> bool:
-    """Whether a theme border value can paint anything (the chip's note)."""
-    if value is None:
-        return False
-    if isinstance(value, dict):
-        if "shared" in value:
-            return True  # resolved elsewhere; assume it paints
-        widths = []
-        for raw in [value.get("width")] + [
-                (value.get(side) or {}).get("width")
-                for side in ("top", "right", "bottom", "left")
-                if isinstance(value.get(side), dict)]:
-            if isinstance(raw, (int, float)) and not isinstance(raw, bool):
-                widths.append(float(raw))
-        return any(width > 0 for width in widths)
-    text = str(value).strip().lower()
-    if not text or text in ("none", "off"):
-        return False
-    first = text.split()[0]
-    try:
-        return float(first.replace("px", "")) > 0
-    except ValueError:
-        return True
-
-
 def _palette() -> list[tuple[str, str]]:
     family = load_family("palettes") or {}
     colors = family.get("colors") if isinstance(family, dict) else {}
@@ -295,6 +270,26 @@ class AnimationPanel(QWidget):
             if "animation" in path:
                 self._refresh_from_document()
                 return
+            if path[:1] == ("containers",) and any(
+                    key in path for key in ("border", "type", "visible")):
+                self._refresh_element_shape()
+                return
+
+    def _refresh_element_shape(self) -> None:
+        """Rebuild only when a container edit changes which elements exist."""
+        before = [spec.id for spec in self._present_elements()]
+        self._theme = (self._document.snapshot()
+                       if self._document is not None else self._theme)
+        self._available = available_animations(self._theme)
+        after = [spec.id for spec in self._present_elements()]
+        if before == after:
+            return
+        ids = [str(c.get("id", "")) for c in self._theme.get("containers") or []
+               if isinstance(c, dict)]
+        if self._container_id not in ids:
+            self._container_id = ids[0] if ids else ""
+        self._sync_picker()
+        self._rebuild()
 
     def _on_document_replaced(self, source) -> None:
         if self._loading:
@@ -628,7 +623,9 @@ class AnimationPanel(QWidget):
 
     def _write_slot(self, phase: str, value: Any) -> None:
         document = self._document
-        if document is None or self._container() is None:
+        spec = animation_elements.get(self._element)
+        if (document is None or self._container() is None
+                or spec is None or not self._element_exists(spec)):
             return
         edits, _animation = self._slot_edits(phase, value)
         document.set_many(edits, source=self)
@@ -637,7 +634,9 @@ class AnimationPanel(QWidget):
     def _preview_slot(self, phase: str, value: Any) -> None:
         """Publish an in-flight slot value so the preview paints next frame."""
         document = self._document
-        if document is None or self._container() is None:
+        spec = animation_elements.get(self._element)
+        if (document is None or self._container() is None
+                or spec is None or not self._element_exists(spec)):
             return
         edits, _animation = self._slot_edits(phase, value)
         # The cleanup write (removing an empty parent) is a commit concern;
@@ -647,19 +646,47 @@ class AnimationPanel(QWidget):
         document.preview_many(edits, source=self)
         self._theme = document.snapshot()
 
+    def _element_exists(self, spec) -> bool:
+        """Whether this container paints anything for that element."""
+        container = self._container()
+        if container is None:
+            return True  # no v2 container: the read-only view stays whole
+        if spec.id == animation_elements.TEXT:
+            from core import content_types
+            type_value = container.get("type")
+            if (content_types.get(type_value) is None
+                    or str(type_value) == content_types.NONE):
+                return False
+            blocks = container.get("blocks")
+            text = blocks.get("text") if isinstance(blocks, dict) else None
+            return not (isinstance(text, dict)
+                        and text.get("visible") is False)
+        if spec.id == animation_elements.BORDER:
+            return schema.border_paints(container.get("border"))
+        return True
+
+    def _present_elements(self) -> list:
+        return [spec for spec in animation_elements.all_elements()
+                if self._element_exists(spec)]
+
     def _element_options(self) -> list[ChoiceOption]:
         return [ChoiceOption(spec.id, spec.label)
-                for spec in animation_elements.all_elements()]
+                for spec in self._present_elements()]
 
     def _sync_target(self) -> None:
-        ids = animation_elements.element_ids()
-        if self._element not in ids:
-            self._element = ids[0] if ids else ""
+        present = self._present_elements()
+        ids = [spec.id for spec in present]
+        if ids and self._element not in ids:
+            self._element = ids[0]
+        # With nothing present the last element stays named (a replay still
+        # identifies it) but no slot is written: the write guards check it.
         self._element_chips.set_options(
             self._element_options(), value=self._element)
-        enabled = self._container() is not None
+        enabled = self._container() is not None and bool(present)
         self._element_chips.setEnabled(enabled)
         self._target_row.setEnabled(enabled)
+        # One element is no choice: hide the chooser and show its animations.
+        self._target_row.setVisible(len(present) > 1)
 
     def _on_element_changed(self, value: Any) -> None:
         element_id = str(value or "")
@@ -678,6 +705,7 @@ class AnimationPanel(QWidget):
 
     # ── build ───────────────────────────────────────────────────────────────
     def _rebuild(self) -> None:
+        present = self._present_elements()
         while self._layout.count():
             item = self._layout.takeAt(0)
             widget = item.widget()
@@ -705,10 +733,15 @@ class AnimationPanel(QWidget):
                 "muted"))
             self._layout.addStretch(1)
             return
-        self._target_row.setVisible(True)
+        self._target_row.setVisible(len(present) > 1)
         # Motion is the container's choreography, not an element animation:
         # it stays first and editable whatever the chips select.
         self._layout.addWidget(self._build_motion_section())
+        if not present:
+            self._layout.addWidget(InlineMessage(
+                "Nothing to animate in this container.", "muted"))
+            self._layout.addStretch(1)
+            return
         if self._unmapped_block:
             self._layout.addWidget(InlineMessage(
                 f"{self._unmapped_block.title()} has no animation element.",
@@ -748,7 +781,7 @@ class AnimationPanel(QWidget):
             if isinstance(text, dict) and text.get("visible") is False:
                 return spec.empty_note
         elif spec.id == animation_elements.BORDER:
-            if not _border_paints(container.get("border")):
+            if not schema.border_paints(container.get("border")):
                 return spec.empty_note
         return ""
 

@@ -45,7 +45,7 @@ def _theme() -> dict:
             },
         },
         "containers": [{
-            "id": "c1",
+            "id": "c1", "type": "verse", "border": "2px solid #ffffff",
             "rect": {"x": 0.1, "y": 0.2, "w": 0.8, "h": 0.6},
             "animation": {"properties": {"border.draw": {
                 "phase": "entry", "duration_ms": 500}}},

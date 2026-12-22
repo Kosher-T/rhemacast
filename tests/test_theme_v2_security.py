@@ -229,7 +229,9 @@ def test_keyframe_css_values_cannot_smuggle_functions():
                 {"at": 100, "translate_x": 0, "blur": 0},
             ],
         }},
-        "containers": [{"id": "main", "animation": {"entry": "bad"}}],
+        "containers": [{"id": "main", "type": "verse",
+                        "border": "2px solid #ffffff",
+                        "animation": {"entry": "bad"}}],
     }, name="evil")
     frames = resolved["containers"][0]["animation"]["entry"]["keyframes"]
     assert frames[0]["translate_x"] == 0
@@ -244,7 +246,7 @@ def test_typewriter_cursor_char_is_capped_and_color_is_validated():
             "type": "typewriter", "duration_ms": 900,
             "cursor": {"char": "<script>", "color": "url(x)"},
         }},
-        "containers": [{"id": "main",
+        "containers": [{"id": "main", "type": "verse",
                         "blocks": {"text": {"animation": {"entry": "ty"}}}}],
     }, name="evil")
     cursor = resolved["containers"][0]["blocks"]["text"]["animation"]["entry"]["cursor"]
@@ -272,7 +274,9 @@ def test_easing_cannot_carry_css():
         "schema_version": 2,
         "animations": {"bad": {"type": "fade_in", "duration_ms": 300,
                                "easing": "ease-out; background: url(x)"}},
-        "containers": [{"id": "main", "animation": {"entry": "bad"}}],
+        "containers": [{"id": "main", "type": "verse",
+                        "border": "2px solid #ffffff",
+                        "animation": {"entry": "bad"}}],
     }, name="evil")
     assert (resolved["containers"][0]["animation"]["entry"]["easing"]
             == "ease-out")

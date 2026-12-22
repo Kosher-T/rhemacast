@@ -25,7 +25,7 @@ def _theme() -> dict:
             "wipe": {"type": "wipe", "duration_ms": 200},
         },
         "containers": [{
-            "id": "main",
+            "id": "main", "type": "verse", "border": "2px solid #ffffff",
             "animation": {
                 "entry": "fade_up",
                 "transition": {"in": "wipe", "out": "fade_out"},
@@ -51,7 +51,7 @@ class FakePreview:
     def show_sample(self, sample_id, theme):
         self.calls.append(("sample", sample_id))
 
-    def replay_phase(self, phase, element=None):
+    def replay_phase(self, phase, element=None, container=None):
         self.calls.append(("replay", phase, element))
 
 

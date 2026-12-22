@@ -572,7 +572,7 @@ def test_theme_using_a_shared_animation_embeds_its_definition(shared):
     resolved, report = _resolve({
         "schema_version": 2,
         "containers": [{
-            "id": "main",
+            "id": "main", "type": "verse", "border": "2px solid #ffffff",
             "animation": {"entry": "verse_rise"},
             "blocks": {"text": {"animation": {"entry": "lyric_typewriter"}}},
         }],
@@ -621,7 +621,7 @@ def test_a_dropped_shared_animation_disables_the_slot(shared):
     resolved, report = _resolve({
         "schema_version": 2,
         "containers": [{
-            "id": "main",
+            "id": "main", "type": "verse", "border": "2px solid #ffffff",
             "animation": {"entry": "verse_rise", "out": "verse_rise"},
         }],
     })
@@ -639,7 +639,7 @@ def test_theme_local_animations_shadow_shared_and_builtin(shared):
             "fade_in": {"type": "scale_up", "duration_ms": 250},
         },
         "containers": [{
-            "id": "main",
+            "id": "main", "type": "verse", "border": "2px solid #ffffff",
             "animation": {"entry": "verse_rise",
                           "transition": {"in": "fade_in"}},
         }],
@@ -660,7 +660,9 @@ def test_a_shared_animation_shadows_a_builtin(shared):
     }}, mtime=os.path.getmtime(shared.root / "animations.json") + 30)
     resolved, report = _resolve({
         "schema_version": 2,
-        "containers": [{"id": "main", "animation": {"entry": "fade_in"}}],
+        "containers": [{"id": "main", "type": "verse",
+                        "border": "2px solid #ffffff",
+                        "animation": {"entry": "fade_in"}}],
     })
     assert report.warnings == []
     entry = resolved["containers"][0]["animation"]["entry"]

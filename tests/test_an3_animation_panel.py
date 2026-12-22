@@ -307,7 +307,9 @@ def _shown_panel(qapp, theme=None):
     panel = AnimationPanel()
     panel.load_theme(theme or {
         "schema_version": 2, "kind": "scripture", "name": "an3",
-        "containers": [{"id": "c1", "blocks": {"text": {}}}],
+        "containers": [{"id": "c1", "type": "verse",
+                        "border": "2px solid #ffffff",
+                        "blocks": {"text": {}}}],
     })
     panel.resize(420, 900)
     panel.show()
@@ -365,7 +367,8 @@ def test_the_normalizer_drops_delay_from_definitions_and_overrides():
     theme = {
         "schema_version": 2,
         "containers": [{
-            "id": "c1", "blocks": {"text": {"animation": {"entry": {
+            "id": "c1", "type": "verse",
+            "blocks": {"text": {"animation": {"entry": {
                 "use": "slow", "delay_ms": 300, "duration_ms": 700}}}},
         }],
         "animations": {"slow": {
@@ -418,7 +421,8 @@ def test_the_normalizer_drops_origin_and_keeps_centre_as_the_default():
     theme = {
         "schema_version": 2,
         "containers": [{
-            "id": "c1", "blocks": {"text": {"animation": {"entry": {
+            "id": "c1", "type": "verse",
+            "blocks": {"text": {"animation": {"entry": {
                 "type": "scale_up", "duration_ms": 500,
                 "origin": "top left"}}}},
         }],
@@ -457,8 +461,9 @@ def test_a_local_named_animation_becomes_an_inline_copy():
 
     theme = {
         "schema_version": 2,
-        "containers": [{"id": "c1", "blocks": {"text": {"animation": {
-            "entry": {"use": "slow", "duration_ms": 700}}}}}],
+        "containers": [{"id": "c1", "type": "verse",
+                        "blocks": {"text": {"animation": {
+                            "entry": {"use": "slow", "duration_ms": 700}}}}}],
         "animations": {"slow": {"type": "fade_in", "duration_ms": 500,
                                 "easing": "linear"}},
     }
@@ -473,7 +478,8 @@ def test_a_builtin_reference_becomes_an_inline_copy():
     from core import theme_schema
 
     theme = {"schema_version": 2, "containers": [{
-        "id": "c1", "blocks": {"text": {"animation": {"entry": "fade_up"}}}}]}
+        "id": "c1", "type": "verse",
+        "blocks": {"text": {"animation": {"entry": "fade_up"}}}}]}
     resolved, _report = theme_schema.normalize_theme(theme)
     slot = _entry_slot(resolved)
     assert slot["type"] == "fade_up", slot
@@ -485,7 +491,8 @@ def test_a_shared_reference_becomes_an_inline_copy():
     from core import theme_schema
 
     raw = {"schema_version": 2, "containers": [{
-        "id": "c1", "blocks": {"text": {"animation": {"entry": "verse_rise"}}}}]}
+        "id": "c1", "type": "verse",
+        "blocks": {"text": {"animation": {"entry": "verse_rise"}}}}]}
     shared = {"verse_rise": {"type": "fade_up", "duration_ms": 750,
                              "easing": "smooth"}}
     converted, count = theme_schema.inline_animation_references(
@@ -502,8 +509,9 @@ def test_the_panel_shows_an_old_reference_as_an_editable_copy(qapp):
 
     panel, card = _shown_panel(qapp, {
         "schema_version": 2, "kind": "scripture", "name": "old",
-        "containers": [{"id": "c1", "blocks": {"text": {"animation": {
-            "entry": "typewriter"}}}}],
+        "containers": [{"id": "c1", "type": "verse",
+                        "blocks": {"text": {"animation": {
+                            "entry": "typewriter"}}}}],
     })
     value = card.value()
     assert value["type"] == "typewriter", value
@@ -604,7 +612,7 @@ def test_the_normalizer_drops_a_slot_with_the_wrong_role():
     theme = {
         "schema_version": 2,
         "containers": [{
-            "id": "c1",
+            "id": "c1", "type": "verse",
             "blocks": {"text": {"animation": {
                 "entry": "fade_out",
                 "out": {"type": "fade_in", "duration_ms": 400},
@@ -677,9 +685,9 @@ def _two_container_theme() -> dict:
     return {
         "schema_version": 2, "kind": "scripture", "name": "two",
         "containers": [
-            {"id": "c1", "label": "Verse", "layer": 1,
+            {"id": "c1", "label": "Verse", "type": "verse", "layer": 1,
              "blocks": {"text": {}}},
-            {"id": "c2", "label": "Reference", "layer": 2,
+            {"id": "c2", "label": "Reference", "type": "verse", "layer": 2,
              "blocks": {"text": {}}},
         ],
     }
@@ -785,3 +793,74 @@ window.__run = function () {
         log = _drive(renderer, driver=driver, budget_ms=15000)
         assert log["counts"]["c1"] == 0, log
         assert log["counts"]["c2"] >= 1, log
+
+
+# ─── item 8: only elements that exist ─────────────────────────────────────
+
+def _chip_ids(panel):
+    return [chip.option().value for chip in panel.element_chips()._chips]
+
+
+def _element_theme(*, type_value="verse", border="none", text_visible=True,
+                   text_animation=None) -> dict:
+    text = {"visible": text_visible}
+    if text_animation is not None:
+        text["animation"] = text_animation
+    return {
+        "schema_version": 2, "kind": "scripture", "name": "elements",
+        "containers": [{"id": "c1", "label": "Verse", "type": type_value,
+                        "border": border, "blocks": {"text": text}}],
+    }
+
+
+def test_the_border_chip_hides_when_no_border_is_drawn(qapp):
+    panel, _card = _shown_panel(qapp, _element_theme(border="none"))
+    assert "border" not in _chip_ids(panel)
+    assert "text" in _chip_ids(panel)
+    # One element only: no chooser at all.
+    assert panel._target_row.isHidden()
+
+
+def test_the_text_chip_hides_when_the_type_is_none(qapp):
+    panel, _card = _shown_panel(
+        qapp, _element_theme(type_value="none", border="2px solid #ffffff"))
+    assert "text" not in _chip_ids(panel)
+    assert "border" in _chip_ids(panel)
+    assert panel._target_row.isHidden()
+
+
+def test_nothing_to_animate_shows_one_short_line(qapp):
+    from ui.theme_kit import InlineMessage
+    from ui.widgets.theme_designer.animation_panel import AnimationPanel
+
+    panel = AnimationPanel()
+    panel.load_theme(_element_theme(type_value="none", border="none"))
+    panel.resize(420, 900)
+    panel.show()
+    qapp.processEvents()
+    assert panel._target_row.isHidden()
+    lines = [m.text() for m in panel.findChildren(InlineMessage)]
+    assert "Nothing to animate in this container." in lines, lines
+
+
+def test_a_hidden_element_keeps_its_stored_settings_but_does_not_play(qapp):
+    from core import theme_schema
+
+    stored = {"entry": {"type": "fade_in", "duration_ms": 500}}
+    panel, _card = _shown_panel(qapp, _element_theme(
+        type_value="none", border="2px solid #ffffff",
+        text_animation=stored))
+    kept = panel.theme()["containers"][0]["blocks"]["text"]["animation"]
+    assert kept == stored, kept
+    resolved, _report = theme_schema.normalize_theme(panel.theme())
+    assert "animation" not in resolved["containers"][0]["blocks"]["text"]
+
+
+def test_turning_the_border_on_brings_the_chip_back(qapp):
+    panel, _card = _shown_panel(qapp, _element_theme(border="none"))
+    assert "border" not in _chip_ids(panel)
+    # The border comes from another panel (the left editor), not this one.
+    panel._document.set(("containers", 0, "border"), "2px solid #ffffff")
+    qapp.processEvents()
+    assert "border" in _chip_ids(panel)
+    assert not panel._target_row.isHidden()
