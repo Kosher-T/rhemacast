@@ -15,9 +15,12 @@ Put `*.json` files in a folder named `animations` beside the `themes` folder
 can point somewhere else with the `RHEMACAST_ANIMATIONS_DIR` environment
 variable.
 
-Name the file after the animation: `fade_up.json` holds the animation whose
-`id` is `fade_up`. You may replace a built-in by using its `id`; your file
-wins.
+Name the file after the animation: `my_fade.json` holds the animation whose
+`id` is `my_fade`. A user id may not be a built-in id: `fade_up` belongs to the
+app, and replacing it would silently change every theme that uses it. Prefix
+with your name or your theme's name instead (`kosher_fade`, `sunday_rise`).
+If two of your files use the same id, both are skipped and the message names
+both files.
 
 A file with a mistake is skipped, and the app keeps running with the other
 animations. The reason is written in the log with the file name, the field and

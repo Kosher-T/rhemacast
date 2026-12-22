@@ -212,6 +212,8 @@ def load_definitions(directory: Optional[Path] = None
         files = sorted(root.glob("*.json"))
     except OSError:
         files = []
+    builtin_ids = set(loaded)
+    parsed_files: list[tuple[Path, Definition]] = []
     for path in files:
         try:
             raw = json.loads(path.read_text(encoding="utf-8"))
@@ -220,16 +222,32 @@ def load_definitions(directory: Optional[Path] = None
             continue
         parsed, problems = parse_definition(raw, str(path))
         found.extend(problems)
-        if parsed is None:
+        if parsed is not None:
+            parsed_files.append((path, parsed))
+
+    by_id: dict[str, list[tuple[Path, Definition]]] = {}
+    for path, parsed in parsed_files:
+        by_id.setdefault(parsed.id, []).append((path, parsed))
+    for definition_id, entries in by_id.items():
+        if definition_id in builtin_ids:
+            # Built-ins are referenced by type, so replacing one would change
+            # every theme using it and make the same theme look different on
+            # another computer.
+            for path, _parsed in entries:
+                found.append(Issue(
+                    str(path), "id",
+                    f"{definition_id} belongs to a built-in, choose another "
+                    "id (for example yourname_" + definition_id + ")"))
             continue
-        if parsed.id in loaded and loaded[parsed.id].source == "user":
-            found.append(Issue(str(path), "id",
-                               f"{parsed.id} is already defined by another file"))
+        if len(entries) > 1:
+            names = ", ".join(str(path) for path, _parsed in entries)
+            for path, _parsed in entries:
+                found.append(Issue(
+                    str(path), "id",
+                    f"{definition_id} is defined by more than one file: "
+                    f"{names}"))
             continue
-        if parsed.id in loaded:
-            # A user file replaces the built-in of the same id on purpose.
-            logger.info("User animation %s replaces the built-in", parsed.id)
-        loaded[parsed.id] = parsed
+        loaded[definition_id] = entries[0][1]
     return loaded, found
 
 

@@ -150,4 +150,6 @@ Each item uses this shape (an indented block, so it stays readable as text):
 - Question: may a user file override `fade_up`?
 - Recommendation: yes, the user file wins, with a log line. It is the only way
   to tune a built-in without a second id, and the file is easy to delete.
-- Ruled: open
+- Ruled: 2026-12-22: no. A built-in is referenced by type only, so a replacement
+  would change every theme using it and make the same theme look different on
+  another computer. The file is refused with a message asking for another id.

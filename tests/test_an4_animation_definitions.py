@@ -171,13 +171,26 @@ def test_user_files_load_and_a_bad_file_is_skipped(tmp_path, monkeypatch):
                for message in messages), messages
 
 
-def test_a_user_file_replaces_the_builtin_of_the_same_id(tmp_path):
+def test_a_user_file_cannot_replace_a_builtin(tmp_path):
     raw = _builtin("fade_up")
     raw["label"] = "My Fade Up"
-    _write(tmp_path, "fade_up.json", raw)
+    path = _write(tmp_path, "fade_up.json", raw)
     loaded, issues = definitions.load_definitions(tmp_path)
-    assert issues == []
-    assert loaded["fade_up"].label == "My Fade Up"
+    assert loaded["fade_up"].label == "Fade Up"
+    assert any(str(path) in str(issue) and "built-in" in str(issue)
+               for issue in issues), [str(i) for i in issues]
+
+
+def test_two_user_files_with_one_id_are_both_skipped(tmp_path):
+    raw = _builtin("fade_up")
+    raw["id"] = "my_fade"
+    first = _write(tmp_path, "a.json", raw)
+    second = _write(tmp_path, "b.json", raw)
+    loaded, issues = definitions.load_definitions(tmp_path)
+    assert "my_fade" not in loaded
+    messages = [str(issue) for issue in issues]
+    assert any(str(first) in message and str(second) in message
+               for message in messages), messages
 
 
 def test_the_user_folder_is_the_documented_one(monkeypatch):
@@ -520,15 +533,19 @@ TYPEWRITER_USER = {
 
 
 def test_a_user_writes_the_builtins_from_the_format(tmp_path):
-    _write(tmp_path, "fade_up.json", FADE_UP_USER)
-    _write(tmp_path, "typewriter.json", TYPEWRITER_USER)
+    # A user id may not shadow a built-in (AN5 item 3), so the copies are
+    # named after their author; everything else must match exactly.
+    fade = dict(FADE_UP_USER, id="mine_fade_up")
+    typing = dict(TYPEWRITER_USER, id="mine_typewriter")
+    _write(tmp_path, "fade_up.json", fade)
+    _write(tmp_path, "typewriter.json", typing)
     loaded, issues = definitions.load_definitions(tmp_path)
     assert issues == [], [str(issue) for issue in issues]
-    for definition_id, raw in (("fade_up", FADE_UP_USER),
-                               ("typewriter", TYPEWRITER_USER)):
+    for definition_id, raw in (("mine_fade_up", FADE_UP_USER),
+                               ("mine_typewriter", TYPEWRITER_USER)):
         user = loaded[definition_id]
         reference = definitions.parse_definition(
-            _builtin(definition_id))[0]
+            _builtin(raw["id"]))[0]
         assert user.params == reference.params, definition_id
         assert user.tracks == reference.tracks, definition_id
         assert user.custom == reference.custom, definition_id
