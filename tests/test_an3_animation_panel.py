@@ -975,3 +975,25 @@ def test_the_duration_box_is_disabled_with_no_animation(qapp):
     panel, card = _shown_panel(qapp)
     assert not card.duration.isEnabled()
     assert not card.duration_row.isEnabled()
+
+
+# ─── item 10: one Reveal ──────────────────────────────────────────────────
+
+def test_typewriter_has_one_reveal_control(qapp):
+    from ui.widgets.theme_designer.param_form import ParamForm
+
+    panel, card = _shown_panel(qapp, {
+        "schema_version": 2, "kind": "scripture", "name": "tw",
+        "containers": [{"id": "c1", "type": "verse", "border": "2px solid #fff",
+                        "blocks": {"text": {}}}],
+    })
+    card.selector.set_value(("inline", "typewriter"), emit=True)
+    qapp.processEvents()
+    card = panel.card("entry")
+    assert not hasattr(card, "tw_reveal"), "the second Reveal is back"
+    form = card.findChild(ParamForm)
+    assert form is not None
+    control = form.control_for("reveal")
+    assert control is not None
+    values = [option.value for option in control._options]
+    assert values == ["char", "word"], values

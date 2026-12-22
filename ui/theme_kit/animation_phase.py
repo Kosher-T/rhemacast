@@ -331,17 +331,6 @@ class AnimationPhaseCard(QFrame):
             tw.addWidget(InlineMessage("Typewriter", role="info"))
             self.tw_readonly = InlineMessage("", role="muted")
             tw.addWidget(self.tw_readonly)
-            self.tw_reveal = ChipSelect(
-                [ChoiceOption("default", "Default", muted=True),
-                 ChoiceOption("char", "Char"), ChoiceOption("word", "Word")],
-                "default", parent=self.typewriter_host)
-            self.tw_reveal.changed.connect(
-                lambda value: self._write_typewriter(
-                    "reveal", None if value == "default" else value))
-            reveal_row = PropertyRow("Reveal", self.tw_reveal,
-                                     label_width=self._label_width)
-            reveal_row.set_help_key("animation_param.typewriter.reveal")
-            tw.addWidget(reveal_row)
             self.tw_cursor = ChipSelect(
                 [ChoiceOption("default", "Default", muted=True),
                  ChoiceOption("none", "None"), ChoiceOption("custom", "Custom")],
@@ -811,12 +800,9 @@ class AnimationPhaseCard(QFrame):
         self.tw_convert.setVisible(not editable)
         self.tw_readonly.setText(
             "Defined by the animation. Edit as inline to change it.")
-        for widget in (self.tw_reveal, self.tw_cursor, self.tw_char,
+        for widget in (self.tw_cursor, self.tw_char,
                        self.tw_color, self.tw_blink, self.tw_hide):
             widget.setEnabled(editable)
-        reveal = data.get("reveal", "default")
-        self.tw_reveal.set_value(reveal if reveal in ("char", "word")
-                                 else "default")
         self.tw_cursor.set_value(self._cursor_mode())
         custom_visible = editable and self._cursor_mode() == "custom"
         for row, widget in ((self.tw_char_row, self.tw_char),

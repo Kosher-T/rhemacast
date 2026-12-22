@@ -33,3 +33,15 @@ Each item uses this shape (an indented block, so it stays readable as text):
   minimum is 50 ms because 0 ms is the same as None (the renderer plays
   nothing for duration <= 0), so a 0 would be a control with no effect.
 - Ruled: open
+
+### Typewriter cursor controls appear twice
+
+- Where: Animations tab, Typewriter card (`ui/theme_kit/animation_phase.py`)
+  and the embedded `ParamForm` built from `core/animation_registry.py`.
+- Question: which cursor copy should stay?
+- Recommendation: keep the registry-driven Cursor section (toggle plus
+  Character, Color, Blink, Hide) and remove the card's Cursor chip
+  (Default / None / Custom) and its Char, Color, Blink and Hide rows. The
+  registry is the single source and the chip only adds a mode switch. AN3
+  removed only the duplicate Reveal, as instructed.
+- Ruled: open
