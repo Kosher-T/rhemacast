@@ -128,6 +128,10 @@ def _rows(widget) -> list:
     for row in widget.findChildren(PropertyRow):
         if row.parent() is None:
             continue
+        if not row.isVisibleTo(widget):
+            # A row hidden by another setting needs no help: the operator
+            # cannot hover it.
+            continue
         key = row.help_key()
         if any(key == prefix or key.startswith(prefix + ".")
                for prefix in EFFECTS_PREFIXES):

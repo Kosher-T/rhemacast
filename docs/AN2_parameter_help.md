@@ -35,14 +35,36 @@ through `_label_tooltip`. Fixing the fallback fixes it. The Position
 The Effects section is the one place that keeps its pre-AN2 label tips on
 purpose (`PropertyRow.set_echo_label_tooltip`), so nothing in it changed.
 
+### Completeness rules
+
+`parameter_help.help_problems(key, label)` is the gate
+(`tests/test_an2_parameter_help.py::test_every_visible_parameter_row_has_good_help`):
+
+- the help exists and is not empty;
+- it is not just the label (no help whose words are all label words);
+- the main help is at most 400 characters and each option line 160;
+- it has no em dash;
+- it uses no word from the short jargon list (`nominal`, `referent`,
+  `payload`, `viewport`, `normalize`, `schema`, `keyframe`, `dom`, `waapi`,
+  `faiss`, `bm25`, `css`, `json`, `sqlite`).
+
+Registry entries are checked too: every content type, element and animation
+must carry a non-empty help, and a throwaway one registered without help fails
+`parameter_help.registry_help_problems()`.
+
 ## The parameters
 
 Every `PropertyRow` in the real Theme Designer panels was collected by
-`tests/test_an2_parameter_help.py` (left panel on all pages, the Stage text
-panel, and the Animations panel with both Animate chips). That is **117
-distinct parameter keys**. A key is a theme path without the container index,
-so the same parameter on two containers is one entry. Rows that repeat across
-panes (Visible, Opacity, Size, Color) share one help text.
+`tools/parameter_help_doc.py` (left panel on all pages, the Stage text panel,
+and the Animations panel with both Animate chips). That is **117 distinct
+parameter keys**, of which **90 are visible** in the representative theme and
+therefore part of the completeness gate. A key is a theme path without the
+container index, so the same parameter on two containers is one entry. Rows
+that repeat across panes (Visible, Opacity, Size, Color) share one help text.
+
+A row hidden by another setting (the Slot row unless the type is Custom, Pad px
+while sharing is off) needs no help: the operator cannot hover it. The
+collector skips it, and the generated doc lists visible rows.
 
 ### Choice parameters
 

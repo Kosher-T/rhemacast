@@ -22,9 +22,27 @@ it:
 
 from __future__ import annotations
 
+import re
 from typing import Optional
 
-__all__ = ["HELP", "OPTIONS", "lookup", "option", "options", "tooltip"]
+__all__ = [
+    "HELP", "JARGON", "MAX_HELP_CHARS", "MAX_OPTION_CHARS", "OPTIONS",
+    "help_problems", "lookup", "option", "options", "registry_help_problems",
+    "tooltip",
+]
+
+#: Longest main help and option line, in characters.
+MAX_HELP_CHARS = 400
+MAX_OPTION_CHARS = 160
+
+#: Words the help must not use: internal or technical names a church operator
+#: does not meet anywhere in the UI. (UI terms such as Slot or Easing are not
+#: here: they are what the operator reads on the row.)
+JARGON = (
+    "bm25", "css", "dom", "faiss", "json", "keyframe", "keyframes",
+    "nominal", "normalize", "payload", "referent", "schema", "sqlite",
+    "viewport", "waapi",
+)
 
 #: Parameter key -> one to three plain sentences.
 HELP: dict[str, str] = {
@@ -443,6 +461,59 @@ def _generated(key: str) -> str:
                 lines.append(f"{spec.label}: {spec.help}")
             return "\n".join(lines)
     return ""
+
+
+def _words(text: str) -> set[str]:
+    return set(re.findall(r"[a-z0-9]+", str(text).lower()))
+
+
+def help_problems(key: str, label: str) -> list[str]:
+    """Everything wrong with one parameter's help, as short strings.
+
+    Rules: it exists, it is not just the label, it is not too long, it has no
+    em dash, and it avoids the jargon list. Option lines have their own cap.
+    """
+    text = lookup(key).strip()
+    if not text:
+        return ["no help"]
+    problems = []
+    if "\u2014" in text:
+        problems.append("em dash")
+    lines = text.splitlines()
+    main = lines[0].strip()
+    if not main:
+        problems.append("no main help")
+    elif _words(main) <= _words(label):
+        problems.append("repeats only the label")
+    if len(main) > MAX_HELP_CHARS:
+        problems.append(f"main help is {len(main)} characters")
+    for line in lines[1:]:
+        if len(line) > MAX_OPTION_CHARS:
+            problems.append(f"option line is {len(line)} characters")
+    words = _words(text)
+    for word in JARGON:
+        if word in words:
+            problems.append(f"jargon: {word}")
+    return problems
+
+
+def registry_help_problems() -> list[str]:
+    """Registry entries that would appear with no help."""
+    from core import animation_registry
+    from core import content_types
+    from core import animation_elements
+
+    problems = []
+    for spec in content_types.all_types():
+        if not spec.help.strip():
+            problems.append(f"content type {spec.id} has no help")
+    for spec in animation_elements.all_elements():
+        if not spec.help.strip():
+            problems.append(f"element {spec.id} has no help")
+    for name, spec in animation_registry.ANIMATION_SPECS.items():
+        if not spec.help.strip():
+            problems.append(f"animation {name} has no help")
+    return problems
 
 
 def lookup(key: str) -> str:

@@ -30,12 +30,20 @@ def qapp():
     return _QAPP
 
 
-def test_every_parameter_row_has_help(qapp):
+def test_every_visible_parameter_row_has_good_help(qapp):
+    """The catalog completeness gate for every visible row (Effects out).
+
+    Fails on a row with no key, empty help, help that only repeats the label,
+    help over the length cap, an em dash, or a word from the jargon list.
+    """
     rows = collect(qapp)
     assert rows, "the inventory found no rows"
-    missing = sorted({f"{row.label()} ({row.help_key() or 'no key'})"
-                      for row in rows if not row.help_key()})
-    assert missing == [], missing
+    no_key = sorted(f"{row.label()}" for row in rows if not row.help_key())
+    assert no_key == [], no_key
+    bad = {row.help_key(): parameter_help.help_problems(
+        row.help_key(), row.label()) for row in rows}
+    bad = {key: problems for key, problems in bad.items() if problems}
+    assert bad == {}, bad
 
 
 def test_every_help_key_resolves(qapp):
@@ -90,3 +98,60 @@ def test_effects_section_keeps_its_old_tooltip(qapp):
     assert shadow is not None
     assert shadow._label_tooltip() == "Shadow"
     editor.deleteLater()
+
+
+# ─── registries bring their own help ───────────────────────────────────────
+
+def test_a_throwaway_content_type_shows_its_help(qapp):
+    from core import content_types
+
+    content_types.register(content_types.ContentType(
+        "probe", "Probe", (), None, help="Shows a probe for the test."))
+    try:
+        tip = parameter_help.tooltip("containers.type")
+        assert "Probe: Shows a probe for the test." in tip, tip
+    finally:
+        content_types.unregister("probe")
+
+
+def test_a_content_type_without_help_fails_completeness(qapp):
+    from core import content_types
+
+    content_types.register(content_types.ContentType(
+        "blank", "Blank", (), None))
+    try:
+        problems = parameter_help.registry_help_problems()
+        assert any("blank" in problem for problem in problems), problems
+    finally:
+        content_types.unregister("blank")
+
+
+def test_a_throwaway_element_and_animation_show_their_help(qapp):
+    from core import animation_elements, animation_registry
+
+    animation_elements.register_element(animation_elements.ElementSpec(
+        "probe", "Probe", target="text", help="Moves the probe."))
+    animation_registry.ANIMATION_SPECS["spin"] = animation_registry.AnimationSpec(
+        "spin", "Spin", "preset", "Turns the probe around.",
+        (animation_registry.SLOT_PARAMS["duration_ms"],))
+    animation_elements.register_animation("spin", ("probe",))
+    try:
+        assert "Probe: Moves the probe." in parameter_help.tooltip("animate")
+        tip = parameter_help.tooltip("animation_phase.probe.animation")
+        assert "Spin: Turns the probe around." in tip, tip
+    finally:
+        animation_registry.ANIMATION_SPECS.pop("spin")
+        animation_elements.reset_registry()
+
+
+def test_an_animation_without_help_fails_completeness(qapp):
+    from core import animation_registry
+
+    animation_registry.ANIMATION_SPECS["mute"] = animation_registry.AnimationSpec(
+        "mute", "Mute", "preset", "",
+        (animation_registry.SLOT_PARAMS["duration_ms"],))
+    try:
+        problems = parameter_help.registry_help_problems()
+        assert any("mute" in problem for problem in problems), problems
+    finally:
+        animation_registry.ANIMATION_SPECS.pop("mute")

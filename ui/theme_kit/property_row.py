@@ -234,7 +234,7 @@ class PropertyRow(QFrame):
             f"font-weight: {tokens.WEIGHT_MEDIUM};"
             "background: transparent;")
         attach_tooltip(self._label, lambda: self._label_tooltip(),
-                       avoid=lambda: self,
+                       avoid=self,
                        order=("left", "right", "above", "below"))
         self._label_layout.addWidget(self._label, 1)
 

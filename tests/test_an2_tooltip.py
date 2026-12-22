@@ -167,3 +167,120 @@ def test_tooltip_hides_when_focus_moves(qapp, tooltip):
     qapp.processEvents()
     assert not tooltip._popup.isVisible()
     host.close()
+
+
+# ─── real labels in real panes ─────────────────────────────────────────────
+
+def _shown_editor(qapp, *, text_only=False, page=None):
+    from tools.parameter_help_doc import _theme
+    from ui.widgets.theme_designer.document import ThemeDocument
+    from ui.widgets.theme_designer.property_editor import ThemePropertyEditor
+
+    editor = ThemePropertyEditor(text_only=text_only)
+    editor.bind_document(ThemeDocument(_theme()))
+    editor.set_selected_container("verse")
+    if page is not None:
+        editor._pages.set_value(page, emit=True)
+    editor.resize(320, 900)
+    editor.show()
+    qapp.processEvents()
+    return editor
+
+
+def _row_with_key(host, key):
+    from ui.theme_kit import PropertyRow
+
+    for row in host.findChildren(PropertyRow):
+        if row.help_key() == key and row.isVisibleTo(host):
+            return row
+    raise AssertionError(f"no visible row for {key}")
+
+
+def _shown_animation_panel(qapp):
+    from ui.widgets.theme_designer.animation_panel import AnimationPanel
+
+    panel = AnimationPanel()
+    panel.load_theme({
+        "schema_version": 2,
+        "containers": [{"id": "c1", "type": "verse", "border": "2px solid #fff",
+                        "blocks": {"text": {}}}],
+    })
+    panel.resize(300, 900)
+    panel.show()
+    qapp.processEvents()
+    return panel
+
+
+@pytest.mark.parametrize("pane,key,text_only,page", [
+    ("container", "containers.width", False, "container"),
+    ("text", "blocks.text.size", True, None),
+])
+def test_hovering_a_real_label_shows_the_catalog_help(
+        qapp, tooltip, pane, key, text_only, page):
+    from ui.theme_kit import parameter_help
+
+    host = _shown_editor(qapp, text_only=text_only, page=page)
+    row = _row_with_key(host, key)
+    _hover(qapp, row._label)
+    QTest.qWait(450)
+    assert tooltip._popup.isVisible(), pane
+    assert tooltip._popup._label.text() == parameter_help.tooltip(key), pane
+    host.close()
+
+
+def test_hovering_the_motion_label_shows_its_help(qapp, tooltip):
+    from ui.theme_kit import parameter_help
+
+    panel = _shown_animation_panel(qapp)
+    row = _row_with_key(panel, "motion.in_out")
+    _hover(qapp, row._label)
+    QTest.qWait(450)
+    assert tooltip._popup.isVisible()
+    shown = tooltip._popup._label.text()
+    assert shown == parameter_help.tooltip("motion.in_out")
+    assert shown.startswith("How the old and new slide")
+    panel.close()
+
+
+def test_a_hidden_row_needs_no_help(qapp):
+    """Rows hidden by another setting are not part of the completeness set."""
+    from tools.parameter_help_doc import collect
+
+    keys = {row.help_key() for row in collect(qapp)}
+    # The Slot row is hidden unless the container type is Custom.
+    assert "containers.slot" not in keys
+
+
+# ─── placement and following ──────────────────────────────────────────────
+
+def test_tip_does_not_cover_the_rows_own_control(qapp, tooltip):
+    from PyQt6.QtCore import QPoint, QRect
+
+    from ui.theme_kit import NumberField
+
+    row = PropertyRow("Speed", NumberField(100), full_width=True)
+    row.set_help_key("border.draw.speed")
+    row.resize(300, 70)
+    row.show()
+    qapp.processEvents()
+    _hover(qapp, row._label)
+    QTest.qWait(450)
+    assert tooltip._popup.isVisible()
+    control = row.control()
+    control_rect = QRect(control.mapToGlobal(QPoint(0, 0)), control.size())
+    tip = tooltip._popup.geometry()
+    assert not tip.intersects(control_rect), (tip, control_rect)
+    row.close()
+
+
+def test_tip_follows_its_row_when_it_moves(qapp, tooltip):
+    row = _shown_row(qapp)
+    _hover(qapp, row._label)
+    QTest.qWait(450)
+    assert tooltip._popup.isVisible()
+    before = tooltip._popup.geometry()
+    row.move(row.x() + 60, row.y() + 40)
+    qapp.processEvents()
+    after = tooltip._popup.geometry()
+    assert after.topLeft() != before.topLeft(), (before, after)
+    row.close()

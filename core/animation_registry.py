@@ -238,7 +238,8 @@ def _custom_params() -> tuple[ParamSpec, ...]:
         ParamSpec(
             "keyframes", "Keyframes", "keyframes", (),
             advanced=True,
-            help="Edited on the timeline (Stage 3)."),
+            help="The start, middle and end steps, edited on the timeline "
+                 "below."),
     )
 
 
@@ -269,7 +270,7 @@ _add(AnimationSpec(
 
 _add(AnimationSpec(
     "custom", "Custom", "custom",
-    "Author your own keyframes.",
+    "You set your own start, middle and end steps on the timeline.",
     _custom_params(),
 ))
 

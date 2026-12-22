@@ -331,7 +331,9 @@ class TooltipManager(QObject):
         self._text: Callable[[], str] | str = ""
         self._more: str = ""
         self._avoid: object = None
+        self._avoid_widget: Optional[QWidget] = None
         self._order: Optional[tuple] = None
+        self._placed_at: Optional[tuple] = None
         app = QApplication.instance()
         if app is not None:
             # Any click hides the tip, wherever it lands (a control, a chip,
@@ -347,6 +349,10 @@ class TooltipManager(QObject):
         widget.setProperty("_rc_kit_tooltip_avoid", avoid)
         widget.setProperty("_rc_kit_tooltip_order", order)
         widget.installEventFilter(self)
+        if isinstance(avoid, QWidget):
+            # The row moves (scroll, layout), not always the label: follow it.
+            avoid.setProperty("_rc_kit_tooltip_owner", widget)
+            avoid.installEventFilter(self)
 
     @staticmethod
     def _resolve(value: Callable[[], str] | str) -> str:
@@ -378,9 +384,15 @@ class TooltipManager(QObject):
         if not text:
             return
         self._popup.set_text(text, self._more)
-        self._popup.follow(widget)
-        # Never over what it describes: a dense form passes its row as the
-        # avoid rect and asks for the sides first.
+        self._place(widget)
+        self._popup.raise_()
+
+    def _place(self, widget: QWidget) -> None:
+        """Place the tip beside its row, never over it, and keep it on screen.
+
+        Called again when the row moves or resizes while the tip is visible,
+        so a scrolled or re-laid-out form never leaves the tip behind.
+        """
         avoid = None
         target = self._avoid() if callable(self._avoid) else self._avoid
         try:
@@ -389,12 +401,22 @@ class TooltipManager(QObject):
                               target.size())
         except RuntimeError:
             avoid = None
+        # A Move storm (scroll, drag) re-places only when the geometry really
+        # changed; show_for re-measures the surface.
+        here = (widget.mapToGlobal(QPoint(0, 0)).x(),
+                widget.mapToGlobal(QPoint(0, 0)).y(),
+                widget.width(), widget.height(),
+                avoid.x() if avoid else None, avoid.y() if avoid else None)
+        if here == self._placed_at and not self._popup.isHidden():
+            return
+        self._placed_at = here
+        self._popup.follow(widget)
         self._popup.show_for(widget, width=300, max_height=240,
                              avoid=avoid, order=self._order)
-        self._popup.raise_()
 
     def hide(self) -> None:
         self._timer.stop()
+        self._placed_at = None
         try:
             self._popup.hide()
         except RuntimeError:
@@ -424,6 +446,13 @@ class TooltipManager(QObject):
         if (kind == QEvent.Type.MouseButtonPress
                 and not self._popup.isHidden()):
             self.hide()
+        if kind in (QEvent.Type.Move, QEvent.Type.Resize) \
+                and not self._popup.isHidden():
+            owner = obj.property("_rc_kit_tooltip_owner")
+            if owner is not None and obj is self._avoid_widget:
+                self._place(owner)
+            elif obj is self._widget:
+                self._place(obj)
         if self._dragging() and kind in (QEvent.Type.Enter,
                                         QEvent.Type.HoverEnter,
                                         QEvent.Type.ToolTip):
@@ -441,6 +470,8 @@ class TooltipManager(QObject):
             self._text = text
             self._more = str(obj.property("_rc_kit_tooltip_more") or "")
             self._avoid = obj.property("_rc_kit_tooltip_avoid")
+            self._avoid_widget = (self._avoid if isinstance(self._avoid, QWidget)
+                                  else None)
             self._order = obj.property("_rc_kit_tooltip_order")
             if str(self._resolve(text)).strip():
                 self._timer.start()
