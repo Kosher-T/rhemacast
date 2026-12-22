@@ -45,10 +45,9 @@ from ui.theme_kit.property_row import PropertyRow
 from ui.theme_kit.small import IconButton, InlineMessage
 from ui.theme_kit.switch import Switch
 
-#: Inline definition types from the registry. The caller may narrow this.
-#: fade_out stays out, as before: it is the out counterpart of fade_in.
-INLINE_TYPES = tuple(
-    name for name in animation_registry.ANIMATION_TYPES if name != "fade_out")
+#: Every animation type, in registry order. The caller narrows it by element
+#: and role; the card keeps no list of its own.
+INLINE_TYPES = tuple(animation_registry.ANIMATION_TYPES)
 _OVERRIDE_KEYS = ("duration_ms", "easing")
 
 
@@ -79,8 +78,8 @@ def resolve_slot(value: Any,
     if mode == "overrides":
         name = str(value.get("use"))
         definition = definitions.get(name)
-        data = (definition.as_dict() if definition
-                else {"type": "fade_in", "name": name})
+        # An unknown name has no definition: no animation, never a made-up fade.
+        data = definition.as_dict() if definition else {}
         for key in _OVERRIDE_KEYS:
             if key in value:
                 data[key] = value[key]

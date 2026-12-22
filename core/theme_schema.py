@@ -1348,7 +1348,9 @@ def _normalize_property_tracks(raw: Any, *, path: str,
         track = copy.deepcopy(raw_track)
         track["phase"] = phase
         track["duration_ms"] = coerce_number(
-            track.get("duration_ms", 600), 600, 0, 5000,
+            track.get("duration_ms", _SLOT_DURATION.default),
+            _SLOT_DURATION.default, _SLOT_DURATION.minimum,
+            _SLOT_DURATION.maximum,
             path=f"{tpath}.duration_ms", report=report, integer=True,
             label="duration_ms")
         track["easing"] = coerce_enum(

@@ -40,19 +40,25 @@ def _cleanup():
     _FORMS.clear()
 
 
+def _phase(type_name):
+    """The phase a type belongs in: an OUT animation is tested as an exit."""
+    return "out" if reg.role_for(type_name) == reg.ROLE_OUT else "entry"
+
+
 def _resolve(definition, *, type_name):
     raw = {
         "schema_version": 2,
         "animations": {type_name: definition},
-        "containers": [{"id": "main", "blocks": {
-            "text": {"animation": {"entry": type_name}}}}],
+        "containers": [{"id": "main", "type": "verse", "blocks": {
+            "text": {"animation": {_phase(type_name): type_name}}}}],
     }
     return normalize_theme(copy.deepcopy(raw))
 
 
 def _embedded(definition, *, type_name):
     resolved, report = _resolve(definition, type_name=type_name)
-    return resolved["animations"].get(type_name), report
+    return (resolved["containers"][0]["blocks"]["text"]["animation"].get(
+        _phase(type_name)), report)
 
 
 def _form(name):
@@ -169,7 +175,8 @@ def test_slot_overrides_use_the_slot_parameter_bounds():
     duration = reg.SLOT_PARAMS["duration_ms"]
     raw = {
         "schema_version": 2,
-        "containers": [{"id": "main", "blocks": {"text": {
+        "containers": [{"id": "main", "type": "verse",
+                        "blocks": {"text": {
             "animation": {"entry": {"use": "fade_in",
                                     "duration_ms": 99999}}}}}],
     }

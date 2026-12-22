@@ -997,3 +997,75 @@ def test_typewriter_has_one_reveal_control(qapp):
     assert control is not None
     values = [option.value for option in control._options]
     assert values == ["char", "word"], values
+
+
+# ─── item 11: guards ─────────────────────────────────────────────────────
+
+def test_no_hardcoded_animation_list_returns():
+    import inspect
+
+    from core import animation_registry as registry
+    from ui.theme_kit import animation_phase, split_editor
+    from ui.widgets.theme_designer import animation_panel
+
+    # One list: the registry's order, with no type dropped by hand.
+    assert animation_phase.INLINE_TYPES == tuple(registry.ANIMATION_TYPES)
+    source = (inspect.getsource(animation_phase)
+              + inspect.getsource(split_editor)
+              + inspect.getsource(animation_panel))
+    # typewriter and custom have dedicated editors; the eight presets must
+    # not be named anywhere in the UI code.
+    for name in registry.PRESET_TYPES:
+        assert f'"{name}"' not in source, name
+
+
+def test_the_renderer_ignores_a_stray_delay_and_origin():
+    from tests.harness.display_page import CHROME, RENDERERS, _drive
+
+    if CHROME is None:
+        pytest.skip("no Chrome installed")
+    driver = r"""
+window.__log = [];
+window.__run = function () {
+  const animation = {entry: {type: "fade_in", duration_ms: 600,
+                             delay_ms: 250, origin: "top left",
+                             easing: "linear"}};
+  window.__theme = {
+    schema_version: 2, kind: "scripture", name: "stray",
+    canvas: {width: 1920, height: 1080, fit: "contain",
+             background: "transparent"},
+    containers: [{id: "main", type: "verse", visible: true, layer: 1,
+      width: "100%", height: "100%", position: {anchor: "center"},
+      opacity: 1, blocks: {
+        body: {visible: true, valign: "center", gap: 12},
+        text: {visible: true, size: 64, color: "#ffffff", line_height: 1.2,
+               text_align: "center", animation: animation}}}]};
+  handlePayload({action: "display", kind: "scripture", text: "Jesus wept.",
+                 reference: "John 11:35",
+                 content_types: window.__contentTypes,
+                 theme_data: window.__theme});
+  const el = document.querySelector("#rc-cont-main .verse-text");
+  const anims = el.getAnimations();
+  window.__log.push({label: "timing", ends: anims.map(a => {
+    const t = a.effect.getComputedTiming();
+    return {duration: t.duration, endTime: t.endTime,
+            delay: a.effect.getTiming().delay};
+  }), transformOrigin: getComputedStyle(el).transformOrigin});
+  const tag = document.createElement("script");
+  tag.type = "text/plain"; tag.setAttribute("data-rc", "log");
+  tag.textContent = JSON.stringify(window.__log);
+  document.body.appendChild(tag);
+};
+"""
+    import json
+
+    from core import content_types
+
+    driver = ("window.__contentTypes = "
+              + json.dumps(content_types.renderer_registry()) + ";\n" + driver)
+    for renderer in RENDERERS:
+        log = _drive(renderer, driver=driver, budget_ms=15000)
+        for end in log["timing"]["ends"]:
+            assert end["delay"] == 0, end
+            assert abs(end["duration"] - 600) <= 1, end
+            assert abs(end["endTime"] - 600) <= 1, end

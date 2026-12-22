@@ -16,6 +16,7 @@ from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
 
 from ui import tokens
+from core.animation_registry import role_fits, role_for
 from ui.theme_kit.animation_phase import (
     INLINE_TYPES, AnimationPhaseCard,
 )
@@ -142,10 +143,13 @@ class SplitEditor(QWidget):
         for unit, label in (("first", unit_labels[0]),
                             ("rest", unit_labels[1])):
             body.addWidget(InlineMessage(label, role="info"))
+            # Both split phases are in phases: offer IN animations only.
+            in_types = [name for name in self._types
+                        if role_fits(role_for(name), "in")]
             for phase, phase_label in self._phases:
                 card = AnimationPhaseCard(
                     phase_label, None, phase=phase,
-                    types=self._types,
+                    types=in_types,
                     palette=self._palette,
                     off_value=None, off_label="Inherit",
                     typewriter=True, light=True, expanded=False,
