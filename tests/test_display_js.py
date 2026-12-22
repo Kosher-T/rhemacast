@@ -1468,7 +1468,7 @@ def test_animation_resolution_has_no_fade_fallback(renderer):
     in core/theme_schema.py.
     """
     src = _script_text(renderer)
-    for name in ("_resolveSlotDef", "_playTypewriter",
+    for name in ("_resolveSlotDef", "_playReveal",
                  "_collectTransitionIn", "_collectTransitionOut"):
         body = _extract_fn(src, name)
         assert "fade_in" not in body, (renderer, name)
@@ -1508,10 +1508,10 @@ def test_v2_typewriter_segments_keep_whitespace_with_preceding(renderer):
     segment so a line break appears with the word before it."""
     body = """
 console.log(JSON.stringify({
-  chars: _typewriterSegments("Hi ya", "char"),
-  empty: _typewriterSegments("", "char"),
-  emoji: _typewriterSegments("A\\u{1F44D}\\u{1F3FD}B", "char"),
-  words: _typewriterSegments("Alpha beta  gamma", "word")
+  chars: _revealSegments("Hi ya", "char"),
+  empty: _revealSegments("", "char"),
+  emoji: _revealSegments("A\\u{1F44D}\\u{1F3FD}B", "char"),
+  words: _revealSegments("Alpha beta  gamma", "word")
 }));
 """
     res = run(renderer, body)
@@ -1582,7 +1582,7 @@ console.log(JSON.stringify({
   transitionOut: _collectTransitionOut(theme, changed),
   exit: _collectExit(theme),
   played: _playElementAnimation(el, theme.animations.rise, { kind: "text" }),
-  typed: _playTypewriter(el, { type: "typewriter", duration_ms: 500 })
+  typed: _playReveal(el, { type: "typewriter", duration_ms: 500 })
 }));
 """
     res = run(renderer, body)

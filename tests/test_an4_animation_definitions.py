@@ -192,3 +192,108 @@ def test_nothing_in_a_definition_is_executed():
               open(definitions.__file__, encoding="utf-8").read())
     for dangerous in ("eval(", "exec(", "__import__"):
         assert dangerous not in source, dangerous
+
+
+# ─── item 4: the built-ins are data, the code has no names ────────────────
+
+def test_the_renderer_and_the_ui_do_not_name_an_animation():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    # "custom" is also the name of a text slot, so it is not a unique word;
+    # the custom animation keeps its dedicated timeline editor.
+    names = set(definitions.definitions()) - {"custom"}
+    files = ("display/display.js", "ui/theme_kit/animation_phase.py",
+             "ui/widgets/theme_designer/animation_panel.py",
+             "ui/theme_kit/split_editor.py")
+    for rel in files:
+        source = (root / rel).read_text(encoding="utf-8")
+        if rel == "display/display.js":
+            # The v1 raw-payload fallback keeps its own CSS table (AN3, A0).
+            start = source.index("const ANIM_KEYFRAMES = {")
+            end = source.index("};", start) + 2
+            source = source[:start] + source[end:]
+        for name in names:
+            assert f'"{name}"' not in source, (rel, name)
+            assert f"{name}:" not in source, (rel, name)
+
+
+def test_the_registry_is_generated_from_the_definitions():
+    from core import animation_registry as registry
+
+    loaded, _issues = definitions.load_definitions()
+    assert set(registry.ANIMATION_SPECS) == set(loaded)
+    for animation_id, definition in loaded.items():
+        spec = registry.ANIMATION_SPECS[animation_id]
+        assert spec.label == definition.label
+        assert spec.help == definition.help
+        assert spec.role == definition.role
+        assert spec.cursor == definition.cursor
+        assert [param.key for param in spec.params] == (
+            ["duration_ms", "easing"]
+            + [param["id"] for param in definition.custom])
+
+
+def test_the_renderer_gets_the_definitions_as_data():
+    from core import animation_registry as registry
+
+    shipped = registry.renderer_definitions()
+    assert set(shipped) == set(registry.ANIMATION_SPECS)
+    for animation_id, motion in shipped.items():
+        assert motion["tracks"], animation_id
+        assert "format" in motion
+
+
+# ─── item 4: frame parity with the old per-name table ────────────────────
+
+FRAMES_DRIVER = r"""
+window.__log = [];
+window.__run = function () {
+  const el = document.getElementById("verse-text");
+  Object.keys(RC_ANIM_DEFAULTS.definitions).forEach(function (type) {
+    window.__log.push({label: type, frames:
+      _framesForDefinition({type: type, duration_ms: 600}, el)});
+  });
+  const tag = document.createElement("script");
+  tag.type = "text/plain";
+  tag.setAttribute("data-rc", "log");
+  tag.textContent = JSON.stringify(window.__log);
+  document.body.appendChild(tag);
+};
+"""
+
+#: The frames the pre-AN4 per-name table produced, as data.
+EXPECTED_FRAMES = {
+    "fade_in": [{"opacity": 0}, {"opacity": 1}],
+    "fade_out": [{"opacity": 1}, {"opacity": 0}],
+    "fade_up": [{"opacity": 0, "transform": "translate(0px, 20px)"},
+                {"opacity": 1, "transform": "translate(0px, 0px)"}],
+    "fade_down": [{"opacity": 1, "transform": "translate(0px, 0px)"},
+                  {"opacity": 0, "transform": "translate(0px, 20px)"}],
+    "scale_up": [{"opacity": 0, "transform": "scale(0.85)"},
+                 {"opacity": 1, "transform": "scale(1)"}],
+    "scale_down": [{"opacity": 1, "transform": "scale(1)"},
+                   {"opacity": 0, "transform": "scale(0.85)"}],
+    "slide_up": [{"transform": "translate(0px, 100%)"},
+                 {"transform": "translate(0px, 0px)"}],
+    "slide_down": [{"transform": "translate(0px, 0px)"},
+                   {"transform": "translate(0px, 100%)"}],
+    "typewriter": None,  # the reveal player, proved by the AN3 timing test
+    "custom": None,      # authored on the timeline
+}
+
+
+def test_each_preset_plays_the_same_frames_as_before():
+    from tests.harness.display_page import CHROME, RENDERERS, _drive
+
+    if CHROME is None:
+        pytest.skip("no Chrome installed")
+    for renderer in RENDERERS:
+        log = _drive(renderer, driver=FRAMES_DRIVER, budget_ms=15000)
+        for animation_id, expected in EXPECTED_FRAMES.items():
+            if expected is None:
+                continue
+            frames = log[animation_id]["frames"]
+            simplified = [{key: value for key, value in frame.items()
+                           if key != "offset"} for frame in frames]
+            assert simplified == expected, (renderer, animation_id, simplified)

@@ -71,10 +71,11 @@ def _form(name):
 
 # ─── registry shape ─────────────────────────────────────────────────────────
 
-def test_registry_covers_every_builtin_plus_custom():
-    assert set(reg.ANIMATION_TYPES) == set(BUILTIN_ANIMATIONS) | {"custom"}
-    assert set(reg.PRESET_TYPES) == set(BUILTIN_ANIMATIONS) - {"typewriter"}
-    assert len(reg.PRESET_TYPES) == 8
+def test_registry_covers_every_definition():
+    from core import animation_definitions
+
+    assert set(reg.ANIMATION_TYPES) == set(animation_definitions.definitions())
+    assert len(reg.ANIMATION_TYPES) == 10
 
 
 def test_every_parameter_is_well_formed():
@@ -106,9 +107,9 @@ def test_every_default_passes_validation(name):
     assert report.warnings == [], (name, report.warnings)
     spec = reg.ANIMATION_SPECS[name]
     expected = dict(definition)
-    if spec.category == "preset":
-        # Presets are defined by their type; validation supplies the frames.
-        assert "keyframes" not in definition
+    if "keyframes" not in definition and not any(
+            "reveal" in track for track in spec.keyframes):
+        # Validation supplies the frames from the definition's tracks.
         expected["keyframes"] = copy.deepcopy(list(spec.keyframes))
     assert resolved == expected, name
 
@@ -267,7 +268,7 @@ def test_display_loads_generated_defaults_before_the_engine():
 def test_renderers_use_the_registry_defaults():
     for path in ("display/display.js", "ui/widgets/display_view.py"):
         source = (ROOT / path).read_text()
-        assert "RC_ANIM_DEFAULTS.typewriter_duration_ms" in source, path
+        assert "RC_ANIM_DEFAULTS.reveal_duration_ms" in source, path
         assert re.search(r"def\.duration_ms : 900", source) is None, path
         assert re.search(r"durationMs \|\| 600", source) is None, path
 

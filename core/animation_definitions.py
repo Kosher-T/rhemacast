@@ -70,8 +70,9 @@ _PARAM_KEYS = {
 }
 _COMMON_KEYS = {"default", "min", "max", "step", "label"}
 _TIMING_KEYS = {"id", "label", "param", "count", "unit"}
-_CURSOR_KEYS = {"enabled_param", "char_param", "color_param", "blink_param",
-                "hide_param"}
+#: Fixed order so a generated file is byte-identical between runs.
+_CURSOR_KEYS = ("enabled_param", "char_param", "color_param", "blink_param",
+                "hide_param")
 
 
 @dataclass(frozen=True)
@@ -605,7 +606,7 @@ def parse_definition(raw: Any, source: str = "definition"
         if not isinstance(item, dict):
             problems.add("cursor", "must be an object")
         else:
-            unknown = set(item) - _CURSOR_KEYS
+            unknown = set(item) - set(_CURSOR_KEYS)
             if unknown:
                 problems.add("cursor",
                              f"unknown keys: {', '.join(sorted(unknown))}")

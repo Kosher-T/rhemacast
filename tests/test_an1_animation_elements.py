@@ -54,9 +54,11 @@ def test_text_offers_typewriter_and_border_does_not():
     # A border is a line: drawing it is the one animation that is its own.
     assert "border.draw" in border
     assert "border.draw" not in text
-    # Every preset can move text.
-    for name in registry.PRESET_TYPES:
-        assert name in text, name
+    # Every definition that declares text can move it.
+    from core import animation_definitions
+    for definition in animation_definitions.definitions().values():
+        if "text" in definition.elements:
+            assert definition.id in text, definition.id
 
 
 def test_every_registered_slot_animation_declares_its_elements():
@@ -106,11 +108,12 @@ def test_a_throwaway_element_and_animation_come_from_the_registry_only(qapp):
 _REGISTRY_FILES = {
     ROOT / "core" / "animation_elements.py",
     ROOT / "core" / "animation_registry.py",
+    # The declarative definitions are the registry's data (AN4).
+    ROOT / "core" / "animation_builtins.py",
+    ROOT / "core" / "animation_definitions.py",
 }
 #: Files that predate the registry and are not part of the animation model.
-_DEAD_FILES = {
-    ROOT / "ui" / "widgets" / "theme_animations_panel.py",
-}
+_DEAD_FILES: set = set()
 
 
 def _literal_names(node):
