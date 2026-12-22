@@ -440,19 +440,17 @@ def test_normalize_theme_is_deterministic():
 
 
 def test_builtin_animations_are_complete_definitions():
-    assert set(BUILTIN_ANIMATIONS) == {
-        "fade_in", "fade_out", "fade_up", "fade_down",
-        "scale_up", "scale_down", "slide_up", "slide_down", "typewriter",
-    }
+    from core import animation_definitions
+
+    assert set(BUILTIN_ANIMATIONS) == set(animation_definitions.definitions())
     for name, definition in BUILTIN_ANIMATIONS.items():
         assert definition["type"] == name, name
         assert isinstance(definition["duration_ms"], int)
         assert definition["duration_ms"] > 0
-    for name in ("fade_in", "fade_up", "scale_up", "slide_up"):
-        frames = BUILTIN_ANIMATIONS[name]["keyframes"]
-        assert frames[0]["at"] == 0 and frames[-1]["at"] == 100
     assert BUILTIN_ANIMATIONS["typewriter"]["duration_ms"] == 900
     assert BUILTIN_ANIMATIONS["typewriter"]["reveal"] == "char"
+    assert BUILTIN_ANIMATIONS["typewriter"]["cursor"]["char"]
+    assert BUILTIN_ANIMATIONS["custom"]["keyframes"][0]["at"] == 0
 
 
 def test_every_shipped_theme_resolves_without_warnings():

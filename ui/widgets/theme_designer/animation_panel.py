@@ -544,8 +544,19 @@ class AnimationPanel(QWidget):
         """Treat an animation the selected element cannot run as none."""
         typ = self._slot_type(value)
         if typ and not animation_elements.supports(typ, self._element):
-            return "none"
+            stored = value.get("definition") if isinstance(value, dict) else None
+            if not (isinstance(stored, dict)
+                    and self._element in (stored.get("elements") or [])):
+                return "none"
         return value
+
+    def _raw_slot(self, phase: str) -> Any:
+        animation = self._target_animation() or {}
+        if phase in ("entry", "sustain", "out"):
+            return animation.get(phase)
+        transition = animation.get("transition")
+        return (transition.get("in" if phase == "transition_in" else "out")
+                if isinstance(transition, dict) else None)
 
     def _slot(self, phase: str) -> Any:
         animation = self._target_animation() or {}
@@ -558,8 +569,12 @@ class AnimationPanel(QWidget):
                 if isinstance(transition, dict) else "none")
         value = self._resolved_slot(value)
         typ = self._slot_type(value)
-        if typ and not registry.role_fits(
-                registry.role_for(typ), PHASE_ROLES[phase]):
+        role = registry.role_for(typ)
+        if not role and isinstance(value, dict) \
+                and isinstance(value.get("definition"), dict):
+            # A definition stored in the theme declares its own role.
+            role = str(value["definition"].get("role") or "")
+        if role and not registry.role_fits(role, PHASE_ROLES[phase]):
             return "none"
         return self._playable_slot(value)
 
@@ -1200,10 +1215,20 @@ class AnimationPanel(QWidget):
 
     # ── editors ─────────────────────────────────────────────────────────────
     def _editor_target(self, phase: str) -> tuple[str, Optional[dict]]:
-        """The animation type and the inline definition it edits."""
+        """The animation type and the inline definition it edits.
+
+        A stored animation this build does not have is still reported (the
+        editor shows a notice), but a slot the element cannot run is not.
+        """
         slot = self._slot(phase)
         if isinstance(slot, dict) and "type" in slot:
             return str(slot["type"]), slot
+        raw = self._raw_slot(phase)
+        if isinstance(raw, str) and raw not in ("", "none"):
+            return raw, None
+        if isinstance(raw, dict) and raw.get("type") \
+                and not isinstance(raw.get("definition"), dict):
+            return str(raw["type"]), raw
         return "", None
 
     def _refresh_editor(self, phase: str) -> None:
@@ -1218,6 +1243,17 @@ class AnimationPanel(QWidget):
             return
         card.set_editor_widget(self._make_editor(phase, card))
 
+    def _spec_for(self, typ: str, target: Any):
+        """The registry spec, or one built from a definition stored inline."""
+        spec = registry.ANIMATION_SPECS.get(typ)
+        if spec is None and isinstance(target, dict) \
+                and isinstance(target.get("definition"), dict):
+            try:
+                spec = registry.spec_from_definition(target["definition"])
+            except ValueError:
+                spec = None
+        return spec
+
     def _make_editor(self, phase: str, card: QWidget) -> Optional[QWidget]:
         typ, target = self._editor_target(phase)
         if not typ:
@@ -1226,9 +1262,16 @@ class AnimationPanel(QWidget):
         layout = QVBoxLayout(editor)
         layout.setContentsMargins(0, 2, 0, 0)
         layout.setSpacing(6)
-        editable = self._editable_params(typ)
+        spec = self._spec_for(typ, target)
+        if spec is None:
+            layout.addWidget(InlineMessage(
+                "This animation is not installed, so it does not play.",
+                "warning"))
+            return editor
+        editable = [param for param in spec.params
+                    if param.key not in CARD_OWNED_PARAMS]
         if editable:
-            form = ParamForm(typ, target, palette=self._palette,
+            form = ParamForm(spec, target, palette=self._palette,
                              exclude=CARD_OWNED_PARAMS, parent=editor)
             form.changed.connect(
                 lambda values, p=phase: self._on_params_changed(p, values))

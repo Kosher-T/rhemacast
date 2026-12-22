@@ -38,6 +38,7 @@ __all__ = [
     "ParamSpec", "ROLE_IN", "ROLE_OUT", "ROLE_SUSTAIN", "SLOT_PARAMS",
     "UNITS", "cursor_defaults", "default_definition", "default_definitions",
     "definition_for", "js_constants", "param_for", "renderer_definitions",
+    "spec_from_definition",
     "role_fits", "role_for", "runtime_defaults", "runtime_defaults_js",
     "spec_for",
 ]
@@ -166,10 +167,10 @@ def _custom_spec(raw: dict) -> ParamSpec:
 def _common_spec(key: str, definition: _definitions.Definition) -> ParamSpec:
     tuned = definition.param(key)
     if key == "duration_ms":
-        default = tuned.get("default", 600)
-        low = tuned.get("min", 0)
-        high = tuned.get("max", ANIMATION_DURATION_MAX_MS)
-        step = tuned.get("step", ANIMATION_DURATION_STEP_MS)
+        default = int(tuned.get("default", 600))
+        low = int(tuned.get("min", 0))
+        high = int(tuned.get("max", ANIMATION_DURATION_MAX_MS))
+        step = int(tuned.get("step", ANIMATION_DURATION_STEP_MS))
         return ParamSpec(
             "duration_ms", tuned.get("label", "Duration"), "number",
             default, low, high, step, "ms",
@@ -213,6 +214,18 @@ SLOT_PARAMS = {
 
 def definition_for(animation_id: str) -> Optional[_definitions.Definition]:
     return _definitions.definition_for(animation_id)
+
+
+def spec_from_definition(definition: Any) -> AnimationSpec:
+    """The ParamSpec view of one definition object (user or stored)."""
+    if not isinstance(definition, _definitions.Definition):
+        parsed, issues = _definitions.parse_definition(
+            definition, "definition")
+        if parsed is None:
+            raise ValueError(str(issues[0]) if issues else
+                             "invalid animation definition")
+        definition = parsed
+    return _animation_spec(definition)
 
 
 def spec_for(animation_type: str) -> AnimationSpec:

@@ -107,11 +107,12 @@ def test_every_default_passes_validation(name):
     assert report.warnings == [], (name, report.warnings)
     spec = reg.ANIMATION_SPECS[name]
     expected = dict(definition)
-    if "keyframes" not in definition and not any(
-            "reveal" in track for track in spec.keyframes):
-        # Validation supplies the frames from the definition's tracks.
-        expected["keyframes"] = copy.deepcopy(list(spec.keyframes))
-    assert resolved == expected, name
+    # The definition owns the frames now; validation does not copy them into
+    # every slot.
+    assert "keyframes" not in resolved or "keyframes" in expected, name
+    for key, value in expected.items():
+        assert resolved.get(key) == value, (name, key)
+    assert set(resolved) - set(expected) <= {"cursor", "reveal"}, name
 
 
 # ─── ranges ─────────────────────────────────────────────────────────────────

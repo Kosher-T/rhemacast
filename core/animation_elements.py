@@ -165,8 +165,17 @@ def animations_for(element_id: str) -> tuple[str, ...]:
 
 
 def supports(animation: str, element_id: str) -> bool:
-    return (element_id in _ANIMATIONS.get(str(animation), ())
-            or element_id in _PROPERTIES.get(str(animation), ()))
+    if (element_id in _ANIMATIONS.get(str(animation), ())
+            or element_id in _PROPERTIES.get(str(animation), ())):
+        return True
+    # A user definition declares its own elements; it is not in the static
+    # map above.
+    try:
+        from core.animation_definitions import definition_for
+        definition = definition_for(str(animation))
+    except Exception:  # a broken user file never breaks element lookup
+        return False
+    return bool(definition and element_id in definition.elements)
 
 
 def supports_split(element_id: str) -> bool:
