@@ -304,6 +304,12 @@ def _resolve_fields(container: dict, *, palette: dict, borders: dict,
             container[key] = expand_colors(container[key], palette,
                                            path=f"{path}.{key}",
                                            report=report)
+    # Animations accept @tokens like any other colour field: a cursor colour or
+    # a colour track must follow the palette, not store a dead name.
+    if "animation" in container:
+        container["animation"] = expand_colors(
+            container["animation"], palette, path=f"{path}.animation",
+            report=report)
     for block_id, block in (container.get("blocks") or {}).items():
         if not isinstance(block, dict):
             continue
@@ -312,6 +318,10 @@ def _resolve_fields(container: dict, *, palette: dict, borders: dict,
             block["color"] = expand_colors(block["color"], palette,
                                            path=f"{block_path}.color",
                                            report=report)
+        if "animation" in block:
+            block["animation"] = expand_colors(
+                block["animation"], palette,
+                path=f"{block_path}.animation", report=report)
 
 
 def resolve_shared(theme: dict, *, report: Optional[ThemeReport] = None,

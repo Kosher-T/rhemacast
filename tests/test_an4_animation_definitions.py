@@ -588,3 +588,31 @@ def test_a_new_animation_is_not_tied_to_the_builtins(tmp_path):
     assert line_rise.stagger_ms == 80
     assert line_rise.elements == ("text",)
     assert "border" not in line_rise.elements
+
+
+def test_a_token_color_reaches_the_resolved_slot(tmp_path, monkeypatch):
+    import json
+
+    from core import theme_shared
+    from core.theme_schema import normalize_theme
+
+    shared = tmp_path / "_shared"
+    shared.mkdir()
+    (shared / "palettes.json").write_text(json.dumps({
+        "schema_version": 2, "colors": {"gold": "#D4AF37"}}))
+    monkeypatch.setattr(theme_shared, "SHARED_DIR", shared)
+    theme_shared.clear_cache()
+    try:
+        theme = {
+            "schema_version": 2,
+            "containers": [{"id": "main", "type": "verse", "blocks": {
+                "text": {"animation": {"entry": {
+                    "type": "typewriter", "duration_ms": 600,
+                    "cursor": {"char": "|", "color": "@gold"}}}}}}],
+        }
+        resolved, report = normalize_theme(theme)
+        slot = resolved["containers"][0]["blocks"]["text"]["animation"]["entry"]
+        assert slot["cursor"]["color"] == "#D4AF37", slot
+        assert report.warnings == [], report.warnings
+    finally:
+        theme_shared.clear_cache()

@@ -368,6 +368,35 @@ def test_at_colors_expand_on_paints_and_block_colors(shared):
     assert theme["containers"][0]["blocks"]["text"]["color"] == "#ffffff"
 
 
+def test_at_colors_expand_inside_animation_colors(shared):
+    report = ThemeReport()
+    theme = {"containers": [{
+        "id": "main",
+        "animation": {"properties": {"border.draw": {
+            "phase": "entry", "duration_ms": 400}}},
+        "blocks": {"text": {"animation": {"entry": {
+            "type": "typewriter", "duration_ms": 600,
+            "cursor": {"char": "|", "color": "@gold"}}}}},
+    }]}
+    resolve_shared(theme, report=report)
+    cursor = (theme["containers"][0]["blocks"]["text"]["animation"]["entry"]
+              ["cursor"])
+    assert cursor["color"] == "#D4AF37"
+    assert report.warnings == [], report.warnings
+
+
+def test_an_unknown_animation_token_warns_and_keeps_the_literal(shared):
+    report = ThemeReport()
+    theme = {"containers": [{"blocks": {"text": {"animation": {"entry": {
+        "type": "typewriter", "duration_ms": 600,
+        "cursor": {"char": "|", "color": "@nowhere"}}}}}}]}
+    resolve_shared(theme, report=report)
+    cursor = (theme["containers"][0]["blocks"]["text"]["animation"]["entry"]
+              ["cursor"])
+    assert cursor["color"] == "@nowhere"
+    assert "unknown shared color" in _joined(report)
+
+
 def test_at_colors_expand_inside_a_structured_border(shared):
     report = ThemeReport()
     theme = {"containers": [{"border": {
