@@ -244,12 +244,14 @@ HELP: dict[str, str] = {
                                "in pixels.",
 
     # ── Motion (the container's choreography) ────────────────────────────
-    "motion.in_out": "How the old and new slide share the screen when they are "
-                     "not both scripture: one after the other, or "
-                     "overlapping.",
-    "motion.transition": "The same choice for a scripture to scripture change, "
-                         "where the old verse and the new verse are both "
-                         "scripture.",
+    "motion.in_out": "How two slides that are not both Bible verses swap: a "
+                     "verse slide and a deck slide, or deck slides from two "
+                     "different decks (and from one deck unless Deck steps "
+                     "is Instant). Sequential plays them one after the "
+                     "other; Overlap shows both for a moment.",
+    "motion.transition": "How two Bible verse slides swap: the old verse "
+                         "slide leaves and the new one arrives. Every other "
+                         "slide change uses In / out.",
     "motion.deck_steps": "Moving between slides of the same deck: play the full "
                          "exit then entry, or swap instantly.",
     "motion.sustain_when_cloaked": "What a looping Sustain animation does while "
@@ -365,9 +367,9 @@ OPTIONS: dict[str, dict[str, str]] = {
                    "comes in, so both show for a moment.",
     },
     "motion.transition": {
-        "sequential": "Sequential: the old verse leaves completely, then the "
+        "sequential": "Sequential: the old slide leaves completely, then the "
                       "new one comes in.",
-        "overlap": "Overlap: the old verse starts leaving while the new one "
+        "overlap": "Overlap: the old slide starts leaving while the new one "
                    "comes in, so both show for a moment.",
     },
     "motion.deck_steps": {

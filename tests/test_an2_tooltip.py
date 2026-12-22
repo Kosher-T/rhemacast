@@ -238,7 +238,7 @@ def test_hovering_the_motion_label_shows_its_help(qapp, tooltip):
     assert tooltip._popup.isVisible()
     shown = tooltip._popup._label.text()
     assert shown == parameter_help.tooltip("motion.in_out")
-    assert shown.startswith("How the old and new slide")
+    assert shown.startswith("How two slides that are not both Bible verses")
     panel.close()
 
 
