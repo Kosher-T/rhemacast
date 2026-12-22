@@ -124,7 +124,7 @@ def test_phase_card_replay_routes_to_manager(qapp):
     seen = []
     panel.replay_requested.connect(seen.append)
     panel.card("entry").replay.emit("fade_up")
-    assert seen == [("entry", "text")]
+    assert seen == [("entry", "text", "main")]
     panel.deleteLater()
 
 

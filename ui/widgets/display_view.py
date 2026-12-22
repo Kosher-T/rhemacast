@@ -4064,9 +4064,10 @@ function _elementSupports(id, animation) {
     return spec.animations.indexOf(animation) !== -1;
 }
 
-// The Designer replays one element at a time: set for the synchronous part
-// of previewReplay and cleared on the next task.
+// The Designer replays one element of one container at a time: set for the
+// synchronous part of previewReplay and cleared on the next task.
 let _previewElement = null;
+let _previewContainer = null;
 
 function _elementRelevant(id, changed) {
     if (!changed) return false;
@@ -4118,13 +4119,20 @@ function _animationTargets(theme) {
             const anim = _elementAnimation(c, blocks, spec);
             if (!anim) return;
             const target = _elementTarget(el, spec);
-            if (target) out.push({ el: target, kind: spec.id, anim: anim });
+            if (target) {
+                out.push({ el: target, kind: spec.id, anim: anim,
+                           containerId: String(c.id || "") });
+            }
         });
     });
+    let targets = out;
     if (_previewElement) {
-        return out.filter(t => t.kind === _previewElement);
+        targets = targets.filter(t => t.kind === _previewElement);
     }
-    return out;
+    if (_previewContainer) {
+        targets = targets.filter(t => t.containerId === _previewContainer);
+    }
+    return targets;
 }
 
 function _collectTransitionOut(theme, changed) {
@@ -6043,12 +6051,16 @@ function _collectTransitionIn(theme, changed) {
     return plan;
 }
 
-function previewReplay(phase, current, alternate, element) {
+function previewReplay(phase, current, alternate, element, containerId) {
     if (!current || !current.theme_data) return previewState();
     // Targets are collected synchronously below; the filter clears before
-    // any later render so only the requested element replays.
+    // any later render so only the requested element and container replay.
     _previewElement = element || null;
-    setTimeout(function () { _previewElement = null; }, 0);
+    _previewContainer = containerId || null;
+    setTimeout(function () {
+        _previewElement = null;
+        _previewContainer = null;
+    }, 0);
     const theme = current.theme_data;
     const all = { any: true, text: true, reference: true, translation: true, title: true };
     const alternateTheme = (alternate && alternate.theme_data) || theme;
@@ -6366,13 +6378,14 @@ class DisplayView(QWebEngineView):
         self.page().runJavaScript(js)
 
     def replay_preview(self, phase: str, current: dict, alternate: dict,
-                       element: str | None = None):
-        """Replay one Designer phase, optionally for one element only."""
+                       element: str | None = None,
+                       container: str | None = None):
+        """Replay one Designer phase, optionally for one element and container."""
         if not self._page_ready:
             return
         js = ("previewReplay(" + json.dumps(phase) + ","
               + json.dumps(current) + "," + json.dumps(alternate) + ","
-              + json.dumps(element) + ")")
+              + json.dumps(element) + "," + json.dumps(container) + ")")
         self.page().runJavaScript(js)
 
     def preview_animation_state(self, callback):

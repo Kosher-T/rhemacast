@@ -28,9 +28,9 @@ from core.constants import (
 from core.motion_state import DEFAULT_MOTION
 from core.theme_shared import load_family
 from ui.theme_kit import (
-    AnimationPhaseCard, ChoiceOption, ChipSelect, CompactDropdown, IconButton,
-    InlineMessage, NumberField, PropertyRow, PropertySection, SplitEditor,
-    Timeline,
+    AnimationPhaseCard, ChoiceOption, ChipSelect, CompactDropdown,
+    ContainerBox, ContainerStrip, IconButton, InlineMessage, NumberField,
+    PropertyRow, PropertySection, SplitEditor, Timeline,
 )
 from ui.widgets.theme_designer.document import ThemeDocument
 from ui.widgets.theme_designer.param_form import ParamForm
@@ -164,8 +164,12 @@ class AnimationPanel(QWidget):
     """Phase cards for the selected container or block target."""
 
     theme_changed = pyqtSignal(dict)
-    #: ``(phase, element_id)``: the card's play button previews one element.
+    #: ``(phase, element_id, container_id)``: the card's play button previews
+    #: one element of one container.
     replay_requested = pyqtSignal(object)
+    #: The picker chose a container; the tab owns the selection and applies it
+    #: to the Stage, the sidebar and this panel.
+    container_selected = pyqtSignal(str)
     #: Request only: the tab keeps the single selection and tells the left
     #: Blocks section to follow this target.
     block_selected = pyqtSignal(str)
@@ -178,6 +182,9 @@ class AnimationPanel(QWidget):
         self._cards: dict[str, AnimationPhaseCard] = {}
         self._palette = _palette()
         self._container_id = ""
+        #: A group is selected, not a container: the panel says so and offers
+        #: the picker without animating the group.
+        self._group_id = ""
         #: The one selected element (Text by default, kept across containers
         #: and tab visits). A block selected on the left that has no element
         #: is reported, not followed.
@@ -197,6 +204,19 @@ class AnimationPanel(QWidget):
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
+        # The same picker and the same selection as the container parameters
+        # in the middle pane: one choice, shown twice.
+        self._picker_caption = InlineMessage("", "muted")
+        root.addWidget(self._picker_caption)
+        self._container_strip = ContainerStrip(max_visible_rows=3, parent=self)
+        self._container_strip.add_button.hide()
+        self._container_strip.duplicate_button.hide()
+        self._container_strip.delete_button.hide()
+        self._container_strip.selected.connect(self._on_picker_selected)
+        self._container_strip.visibility_toggled.connect(
+            self._on_picker_visibility)
+        self._container_strip.reordered.connect(self._on_picker_reordered)
+        root.addWidget(self._container_strip)
         self._element_chips = ChipSelect(
             self._element_options(), self._element, parent=self)
         self._element_chips.set_accessible_label("Animate")
@@ -255,6 +275,9 @@ class AnimationPanel(QWidget):
                if isinstance(c, dict)] if isinstance(containers, list) else []
         if self._container_id not in ids:
             self._container_id = ids[0] if ids else ""
+        if self._group_id and self._group_id not in ids:
+            self._group_id = ""
+        self._sync_picker()
         self._rebuild()
 
     def _on_document_changed(self, paths, source) -> None:
@@ -348,9 +371,16 @@ class AnimationPanel(QWidget):
                if isinstance(c, dict)] if isinstance(containers, list) else []
         if container_id not in ids:
             container_id = ids[0] if ids else ""
-        if container_id == self._container_id:
+        group_changed = bool(self._group_id)
+        self._group_id = ""
+        if container_id == self._container_id and not group_changed:
+            self._sync_picker()
             return
         self._container_id = container_id
+        self._sync_picker()
+        if group_changed:
+            self._rebuild()
+            return
         spec = animation_elements.get(self._element)
         note = self._empty_note(spec) if spec is not None else ""
         if note != self._shown_empty_note:
@@ -369,6 +399,68 @@ class AnimationPanel(QWidget):
             self._sync_property_section()
             return
         self._rebuild()
+
+    def set_group(self, trunk_id: str) -> None:
+        """A group is selected: say so and offer the picker, change no group."""
+        trunk = str(trunk_id or "")
+        if not trunk or trunk == self._group_id:
+            return
+        self._group_id = trunk
+        self._sync_picker()
+        self._rebuild()
+
+    def container_strip(self) -> ContainerStrip:
+        """The picker shared with the middle pane's container parameters."""
+        return self._container_strip
+
+    def _container_label(self, container_id: str) -> str:
+        for container in self._theme.get("containers") or []:
+            if isinstance(container, dict) and str(container.get("id")) == container_id:
+                return str(container.get("label") or container_id)
+        return container_id
+
+    def _sync_picker(self) -> None:
+        containers = self._theme.get("containers")
+        containers = containers if isinstance(containers, list) else []
+        boxes = []
+        for container in containers:
+            if not isinstance(container, dict):
+                continue
+            cid = str(container.get("id", ""))
+            boxes.append(ContainerBox(
+                id=cid, label=str(container.get("label") or ""),
+                layer=int(container.get("layer") or 0),
+                visible=bool(container.get("visible", True))))
+        boxes.sort(key=lambda box: (box.layer, box.id), reverse=True)
+        self._container_strip.set_boxes(boxes, self._container_id)
+        if self._group_id:
+            self._picker_caption.setText(
+                "Animations apply to containers, not groups. Pick a container:")
+        elif self._container_id:
+            self._picker_caption.setText(
+                f"Animations for {self._container_label(self._container_id)}")
+        else:
+            self._picker_caption.setText("This theme has no container.")
+
+    def _on_picker_selected(self, container_id: str) -> None:
+        self.container_selected.emit(str(container_id))
+
+    def _on_picker_visibility(self, container_id: str, visible: bool) -> None:
+        document = self._document
+        if document is None:
+            return
+        index = next((i for i, c in enumerate(self._theme.get("containers") or [])
+                      if isinstance(c, dict)
+                      and str(c.get("id")) == container_id), -1)
+        if index < 0:
+            return
+        document.set(("containers", index, "visible"), bool(visible),
+                     source=self)
+
+    def _on_picker_reordered(self, ids: list) -> None:
+        document = self._document
+        if document is not None:
+            document.reorder_containers(list(ids), source=self)
 
     def set_block(self, block: str) -> None:
         """Follow the tab's block selection without emitting it back.
@@ -604,6 +696,16 @@ class AnimationPanel(QWidget):
         self._sync_target()
         spec = animation_elements.get(self._element)
         self._shown_empty_note = self._empty_note(spec) if spec is not None else ""
+        if self._group_id:
+            # A group has no animation of its own: the picker above is the way
+            # out, and nothing here edits the group.
+            self._target_row.setVisible(False)
+            self._layout.addWidget(InlineMessage(
+                "A group has no animation. Pick one of its containers above.",
+                "muted"))
+            self._layout.addStretch(1)
+            return
+        self._target_row.setVisible(True)
         # Motion is the container's choreography, not an element animation:
         # it stays first and editable whatever the chips select.
         self._layout.addWidget(self._build_motion_section())
@@ -673,7 +775,7 @@ class AnimationPanel(QWidget):
                 lambda value, p=phase: self._preview_slot(p, value))
             card.replay.connect(
                 lambda _v, p=phase: self.replay_requested.emit(
-                    (p, self._element)))
+                    (p, self._element, self._container_id)))
             self._layout.addWidget(card)
             self._cards[phase] = card
             self._refresh_editor(phase)

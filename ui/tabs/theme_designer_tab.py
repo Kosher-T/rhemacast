@@ -444,6 +444,8 @@ class ThemeDesignerTab(QWidget):
             self._preview_manager.request_replay)
         self._animations_panel.block_selected.connect(
             self._on_animation_block_selected)
+        self._animations_panel.container_selected.connect(
+            self._on_container_selected)
 
         # ── Load default theme ──
         # The catalog is the one in-memory store the selector reads, keyed by
@@ -1056,8 +1058,9 @@ class ThemeDesignerTab(QWidget):
             panel._pages.set_value("group")
             panel._on_page("group")
         # Selecting another group must not rebuild the page: set_selected_group
-        # already repointed the bound rows.
-        self._animations_panel.set_container(trunk_id)
+        # already repointed the bound rows. The animations panel says that
+        # groups are not animated and offers its container picker.
+        self._animations_panel.set_group(trunk_id)
 
     def _on_block_selected(self, block: str) -> None:
         """Left Blocks tab chose an element; the panel follows it."""

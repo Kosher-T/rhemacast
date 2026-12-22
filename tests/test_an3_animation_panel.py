@@ -669,3 +669,119 @@ window.__run = function () {
         assert log["fade_out-entry"]["animations"] == 0, log
         assert log["fade_in-out"]["animations"] == 0, log
         assert log["fade_in-entry"]["animations"] >= 1, log
+
+
+# ─── item 7: one container selection ──────────────────────────────────────
+
+def _two_container_theme() -> dict:
+    return {
+        "schema_version": 2, "kind": "scripture", "name": "two",
+        "containers": [
+            {"id": "c1", "label": "Verse", "layer": 1,
+             "blocks": {"text": {}}},
+            {"id": "c2", "label": "Reference", "layer": 2,
+             "blocks": {"text": {}}},
+        ],
+    }
+
+
+def test_the_picker_shows_and_selects_containers(qapp):
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtTest import QTest
+
+    panel, _card = _shown_panel(qapp, _two_container_theme())
+    strip = panel.container_strip()
+    assert strip.selected_id() == "c1"
+    assert "Verse" in panel._picker_caption.text()
+    picked: list[str] = []
+    panel.container_selected.connect(picked.append)
+    row = next(row for row in strip.body.rows if row.box().id == "c2")
+    QTest.mouseClick(row, Qt.MouseButton.LeftButton)
+    qapp.processEvents()
+    assert picked == ["c2"], picked
+    panel.set_container("c2")
+    qapp.processEvents()
+    assert strip.selected_id() == "c2"
+    assert "Reference" in panel._picker_caption.text()
+
+
+def test_a_group_selection_changes_no_group_and_offers_the_picker(qapp):
+    panel, _card = _shown_panel(qapp, _two_container_theme())
+    before = panel.theme()
+    panel.set_group("c1")
+    qapp.processEvents()
+    assert "containers, not groups" in panel._picker_caption.text()
+    assert panel._target_row.isHidden()
+    assert panel.theme() == before
+    assert panel.container_strip().isVisible()
+
+
+def test_replay_names_the_selected_container(qapp):
+    panel, card = _shown_panel(qapp, _two_container_theme())
+    panel.set_container("c2")
+    card = panel.card("entry")
+    card.set_value({"type": "fade_in", "duration_ms": 600})
+    card.changed.emit(card.value())
+    qapp.processEvents()
+    seen: list = []
+    panel.replay_requested.connect(seen.append)
+    panel.card("entry")._on_replay()
+    assert seen == [("entry", "text", "c2")], seen
+
+
+def test_replay_previews_only_the_selected_container():
+    from tests.harness.display_page import CHROME, RENDERERS, _drive
+
+    if CHROME is None:
+        pytest.skip("no Chrome installed")
+    driver = r"""
+window.__log = [];
+const animation = {entry: {type: "fade_in", duration_ms: 600,
+                           easing: "linear"}};
+window.__theme = {
+  schema_version: 2, kind: "scripture", name: "replay",
+  canvas: {width: 1920, height: 1080, fit: "contain",
+           background: "transparent"},
+  containers: [
+    {id: "c1", type: "verse", visible: true, layer: 1, width: "100%",
+     height: "100%", position: {anchor: "center"}, opacity: 1,
+     blocks: {body: {visible: true}, text: {visible: true, size: 64,
+       color: "#fff", animation: animation}}},
+    {id: "c2", type: "verse", visible: true, layer: 2, width: "100%",
+     height: "100%", position: {anchor: "center"}, opacity: 1,
+     blocks: {body: {visible: true}, text: {visible: true, size: 64,
+       color: "#fff", animation: animation}}}
+  ]};
+window.__run = function () {
+  try {
+  handlePayload({action: "display", kind: "scripture", text: "Jesus wept.",
+                 reference: "John 11:35",
+                 content_types: window.__contentTypes,
+                 theme_data: window.__theme});
+  handlePayload({action: "clear"}, true);
+  previewReplay("entry", {action: "display", kind: "scripture",
+                          text: "Jesus wept.", reference: "John 11:35",
+                          content_types: window.__contentTypes,
+                          theme_data: window.__theme},
+                null, "text", "c2");
+  const count = id => document.getElementById(id)
+    .querySelector(".verse-text").getAnimations().length;
+  window.__log.push({label: "counts", c1: count("rc-cont-c1"),
+                     c2: count("rc-cont-c2")});
+  } catch (e) { window.__log.push({label: "error", text: String(e)}); }
+  const tag = document.createElement("script");
+  tag.type = "text/plain"; tag.setAttribute("data-rc", "log");
+  tag.textContent = JSON.stringify(window.__log);
+  document.body.appendChild(tag);
+};
+"""
+    import json
+
+    from core import content_types
+
+    driver = ("window.__contentTypes = "
+              + json.dumps(content_types.renderer_registry()) + ";\n" + driver)
+    for renderer in RENDERERS:
+        log = _drive(renderer, driver=driver, budget_ms=15000)
+        assert log["counts"]["c1"] == 0, log
+        assert log["counts"]["c2"] >= 1, log

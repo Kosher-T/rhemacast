@@ -209,16 +209,18 @@ class ThemePreview(QWidget):
         self._verse_key = verse_key
         self._view.display_verse(self._payload(verse_key))
 
-    def replay_phase(self, phase: str, element: str | None = None):
+    def replay_phase(self, phase: str, element: str | None = None,
+                     container: str | None = None):
         """Ask the page to replay one Designer animation phase.
 
-        ``element`` narrows the replay to that element's targets (the phase
-        card's play button); None replays every target.
+        ``element`` narrows the replay to that element's targets and
+        ``container`` to that one container (the phase card's play button);
+        None replays every target.
         """
         alternate = "shortest" if self._verse_key != "shortest" else "medium"
         self._view.replay_preview(
             phase, self._payload(self._verse_key), self._payload(alternate),
-            element=element)
+            element=element, container=container)
 
     def animation_state(self, callback):
         """Read the page-side animation state (tests and diagnostics)."""

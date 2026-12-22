@@ -135,7 +135,10 @@ class PreviewManager(QObject):
         self._sample_id: Optional[str] = None
         self._pending_phase: Optional[str] = None
         self._pending_element: Optional[str] = None
+        self._pending_container: Optional[str] = None
         self._last_phase: Optional[str] = None
+        self._last_element: Optional[str] = None
+        self._last_container: Optional[str] = None
         self._focus_inside = False
         self._visible = True
         self._active = True
@@ -225,17 +228,22 @@ class PreviewManager(QObject):
     def request_replay(self, request) -> None:
         """Phase-card replay entry point; uses the same debounce as edits.
 
-        ``request`` is a phase name or ``(phase, element_id)``. The element
-        narrows the replay to that element's targets.
+        ``request`` is a phase name, ``(phase, element_id)`` or
+        ``(phase, element_id, container_id)``. The element narrows the replay
+        to that element's targets and the container to that one container.
         """
-        if isinstance(request, (tuple, list)) and len(request) == 2:
+        if isinstance(request, (tuple, list)) and len(request) == 3:
+            phase, element, container = request
+        elif isinstance(request, (tuple, list)) and len(request) == 2:
             phase, element = request
+            container = None
         else:
-            phase, element = request, None
+            phase, element, container = request, None, None
         if not self._running or phase not in _PHASE_PRIORITY:
             return
         self._pending_phase = phase
         self._pending_element = element
+        self._pending_container = container
         self._loop.stop()
         self._debounce.start()
 
@@ -305,21 +313,31 @@ class PreviewManager(QObject):
             return
         phase = self._pending_phase or self._last_phase
         element = self._pending_element if self._pending_phase else None
+        container = self._pending_container if self._pending_phase else None
         self._pending_phase = None
         self._pending_element = None
+        self._pending_container = None
         if phase is None:
             return
         if hasattr(self._preview, "replay_phase"):
             try:
-                self._preview.replay_phase(phase, element=element)
+                self._preview.replay_phase(
+                    phase, element=element, container=container)
             except TypeError:
-                # Lightweight preview stubs predate the element keyword.
+                # Lightweight preview stubs predate the keyword.
                 self._preview.replay_phase(phase)
         self._last_phase = phase
+        self._last_element = element
+        self._last_container = container
         self._refresh_loop()
 
     def _loop_tick(self) -> None:
         if not self._can_loop():
             self._loop.stop()
             return
-        self._preview.replay_phase(self._last_phase)
+        try:
+            self._preview.replay_phase(
+                self._last_phase, element=self._last_element,
+                container=self._last_container)
+        except TypeError:
+            self._preview.replay_phase(self._last_phase)
