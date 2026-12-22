@@ -99,3 +99,55 @@ Each item uses this shape (an indented block, so it stays readable as text):
   own renderer path; the prompt's own example of a role gap. The Exit card
   simply does not offer typewriter, which is the honest state.
 - Ruled: open
+
+### Timing modes have data but no UI yet
+
+- Where: Animations tab phase cards (`ui/theme_kit/animation_phase.py`), the
+  `timing` field in `core/animation_definitions.py`, and the Typewriter
+  definition.
+- Question: where does the derived readout get its unit count before playback?
+- Recommendation: the panel needs the current preview sample's text to count
+  units (letters, words or lines) and show an exact derived Duration. Until
+  that content is wired in, no mode chip is shown, because a speed field with
+  a guessed duration would be a control that lies. The format and the parser
+  already accept the modes and the guide documents them.
+- Ruled: open
+
+### The custom animation keeps a dedicated timeline editor
+
+- Where: `ui/theme_kit/animation_phase.py` and
+  `ui/widgets/theme_designer/animation_panel.py`.
+- Question: is a name-based special case for `custom` acceptable?
+- Recommendation: yes for now. Its keyframe editor is a general widget driven
+  by a `keyframes` parameter, but the card still asks for it by type. A future
+  pass can key it off "this definition has a keyframes parameter" alone.
+- Ruled: open
+
+### Property tracks are not user definitions
+
+- Where: `PROPERTY_ANIMATORS` in both renderer copies and the Border draw
+  section.
+- Question: can a user add a new property track (for example a colour sweep)?
+- Recommendation: not by a data file. A property track is a new primitive, and
+  new primitives are app development by design: one renderer function and one
+  validator line. The guide says so. Revisit if users need composition without
+  a code change.
+- Ruled: open
+
+### A theme stores a user animation inside the slot
+
+- Where: `core/theme_schema.validate_animation_definition` and
+  `Definition.stored_data`.
+- Question: store the definition in the theme, or reference the file?
+- Recommendation: store it inline. A file on one computer is not part of the
+  theme, and the theme must open and play on another computer. The cost is a
+  larger slot, paid only by user animations, never by built-ins.
+- Ruled: open
+
+### A user file may replace a built-in by id
+
+- Where: `core/animation_definitions.load_definitions`.
+- Question: may a user file override `fade_up`?
+- Recommendation: yes, the user file wins, with a log line. It is the only way
+  to tune a built-in without a second id, and the file is easy to delete.
+- Ruled: open

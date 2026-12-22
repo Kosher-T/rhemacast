@@ -1337,8 +1337,8 @@ def test_motion_sustain_runs_only_a_sustain_animation_until_stopped(renderer):
 const theme = {
   schema_version: 2,
   containers: [{ id: "main", border: "2px solid #ffffff",
-                  animation: { sustain: "fade_up" } }],
-  animations: { fade_up: { type: "fade_up", duration_ms: 200,
+                  animation: { sustain: "fade_in" } }],
+  animations: { fade_in: { type: "fade_in", duration_ms: 200,
                            easing: "ease-out" } }
 };
 const el = document.getElementById("rc-cont-main");
@@ -1351,7 +1351,7 @@ el.animate = function (frames, opts) {
 handlePayload({ action: "display", text: "A", reference: "1:1", theme_data: theme });
 const notSustained = iterations;
 // Test-only: declare the role so the loop machinery itself is exercised.
-RC_ANIM_DEFAULTS.roles.fade_up = "sustain";
+RC_ANIM_DEFAULTS.roles.fade_in = "sustain";
 handlePayload({ action: "clear" });
 handlePayload({ action: "display", text: "A", reference: "1:1", theme_data: theme });
 const started = iterations;
