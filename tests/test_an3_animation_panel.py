@@ -61,6 +61,17 @@ def test_the_phase_header_has_no_timing_bar(qapp):
     assert _accent_pixels(header) == 0
 
 
+def test_there_is_no_shared_animation_library():
+    """The shared animations file and its family are gone (AN5 item 5)."""
+    from pathlib import Path
+
+    from core import theme_shared
+
+    assert "animations" not in theme_shared.FAMILIES
+    root = Path(__file__).resolve().parents[1]
+    assert not (root / "themes/_shared/animations.json").exists()
+
+
 # ─── item 2: Duration is the whole run, deterministically ─────────────────
 
 TIMING_DRIVER = r"""
@@ -393,20 +404,6 @@ def test_the_designer_has_no_delay_control(qapp):
         "the border.draw delay field is back"
 
 
-def test_the_shared_animation_data_has_no_delay():
-    import json
-    from pathlib import Path
-
-    root = Path(__file__).resolve().parents[1]
-    for rel in ("themes/_shared/animations.json",
-                "docs/theme_schema_examples/shared/animations.json"):
-        data = json.loads((root / rel).read_text())
-        text = json.dumps(data.get("animations", data))
-        assert "delay_ms" not in text, rel
-
-
-# ─── item 4: Origin is gone ───────────────────────────────────────────────
-
 def test_the_registry_has_no_origin_parameter():
     from core import animation_registry as registry
 
@@ -437,20 +434,6 @@ def test_the_designer_has_no_origin_control(qapp):
     assert not hasattr(card, "origin"), "the card origin chips are back"
     assert not hasattr(card, "origin_row"), "the card origin chips are back"
 
-
-def test_the_shared_animation_data_has_no_origin():
-    import json
-    from pathlib import Path
-
-    root = Path(__file__).resolve().parents[1]
-    for rel in ("themes/_shared/animations.json",
-                "docs/theme_schema_examples/shared/animations.json"):
-        data = json.loads((root / rel).read_text())
-        text = json.dumps(data.get("animations", data))
-        assert "origin" not in text, rel
-
-
-# ─── item 5: every animation is an editable copy in the theme ─────────────
 
 def _entry_slot(theme):
     return theme["containers"][0]["blocks"]["text"]["animation"]["entry"]
@@ -485,23 +468,6 @@ def test_a_builtin_reference_becomes_an_inline_copy():
     assert slot["type"] == "fade_up", slot
     assert slot["duration_ms"] == 600, slot
     assert resolved["animations"] == {}, resolved["animations"]
-
-
-def test_a_shared_reference_becomes_an_inline_copy():
-    from core import theme_schema
-
-    raw = {"schema_version": 2, "containers": [{
-        "id": "c1", "type": "verse",
-        "blocks": {"text": {"animation": {"entry": "verse_rise"}}}}]}
-    shared = {"verse_rise": {"type": "fade_up", "duration_ms": 750,
-                             "easing": "smooth"}}
-    converted, count = theme_schema.inline_animation_references(
-        raw, shared=shared)
-    assert count == 1
-    slot = _entry_slot(converted)
-    assert slot == {"type": "fade_up", "duration_ms": 750,
-                    "easing": "smooth"}, slot
-    assert "animations" not in converted
 
 
 def test_the_panel_shows_an_old_reference_as_an_editable_copy(qapp):

@@ -31,8 +31,17 @@
       "opacity": 1.0,
       "overflow": "hidden",
       "animation": {
-        "entry": { "use": "verse_rise", "duration_ms": 650 },
-        "out": "gentle_out"
+        "entry": { "type": "custom", "duration_ms": 650, "easing": "ease-out",
+                   "keyframes": [
+                     { "at": 0, "opacity": 0, "translate_y": 36, "scale": 0.98, "blur": 6 },
+                     { "at": 70, "opacity": 0.85, "translate_y": 6, "scale": 1.0, "blur": 0 },
+                     { "at": 100, "opacity": "base", "translate_y": 0, "scale": 1, "blur": 0 }
+                   ] },
+        "out": { "type": "custom", "duration_ms": 400, "easing": "ease-in",
+                 "keyframes": [
+                   { "at": 0, "opacity": "base", "translate_y": 0, "blur": 0 },
+                   { "at": 100, "opacity": 0, "translate_y": 12, "blur": 4 }
+                 ] }
       },
       "blocks": {
         "body": {
@@ -98,8 +107,17 @@
       "opacity": 1.0,
       "overflow": "hidden",
       "animation": {
-        "entry": { "use": "verse_rise", "duration_ms": 650 },
-        "out": "gentle_out"
+        "entry": { "type": "custom", "duration_ms": 650, "easing": "ease-out",
+                   "keyframes": [
+                     { "at": 0, "opacity": 0, "translate_y": 36, "scale": 0.98, "blur": 6 },
+                     { "at": 70, "opacity": 0.85, "translate_y": 6, "scale": 1.0, "blur": 0 },
+                     { "at": 100, "opacity": "base", "translate_y": 0, "scale": 1, "blur": 0 }
+                   ] },
+        "out": { "type": "custom", "duration_ms": 400, "easing": "ease-in",
+                 "keyframes": [
+                   { "at": 0, "opacity": "base", "translate_y": 0, "blur": 0 },
+                   { "at": 100, "opacity": 0, "translate_y": 12, "blur": 4 }
+                 ] }
       },
       "blocks": {
         "body": {

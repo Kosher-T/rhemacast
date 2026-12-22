@@ -2,16 +2,15 @@
 tests/test_theme_v2_shared.py
 
 Shared-definition gate for docs/theme_schema_v2.md §5:
-- `themes/_shared/{borders,shadows,palettes,animations}.json` load through the
-  same validators as inline values, one family per file, mtime-cached;
+- `themes/_shared/{borders,shadows,palettes}.json` load through the same
+  validators as inline values, one family per file, mtime-cached;
 - a malformed file or entry degrades to empty/dropped without raising;
 - palette entries may chain `@name` references (depth 4 + cycle detection);
 - `{ "shared": name }` looks in the field's own family first, then the other
   family only when unambiguous;
 - `@name` expands in colors, structured border/shadow colors, paints, and
   `text_outline`, never inside shadow/gradient strings;
-- theme-local animations shadow shared ones, which shadow the built-in
-  registry, and `_shared` never appears as a theme or a theme kind.
+- `_shared` never appears as a theme or a theme kind.
 
 Every test writes its own shared directory and monkeypatches `SHARED_DIR`, so
 nothing here depends on the real `themes/_shared/` existing.
@@ -60,26 +59,6 @@ DEFAULT_FAMILIES = {
                      "color": "rgba(0,0,0,0.55)"},
             "ring": {"x": 0, "y": 0, "blur": 0, "spread": 1,
                      "color": "rgba(255,255,255,0.08)", "inset": True},
-        },
-    },
-    "animations": {
-        "schema_version": 2,
-        "animations": {
-            "verse_rise": {
-                "type": "custom", "label": "Verse rise", "duration_ms": 700,
-                "easing": "ease-out",
-                "keyframes": [
-                    {"at": 0, "opacity": 0, "translate_y": 36},
-                    {"at": 70, "opacity": 0.85, "translate_y": 6, "blur": 0},
-                    {"at": 100, "opacity": "base", "translate_y": 0, "blur": 0},
-                ],
-            },
-            "lyric_typewriter": {
-                "type": "typewriter", "label": "Lyric typewriter",
-                "duration_ms": 1400, "easing": "linear", "reveal": "char",
-                "cursor": {"char": "\u258c", "color": "@gold",
-                           "blink_ms": 500, "hide_after_ms": 600},
-            },
         },
     },
 }
@@ -142,7 +121,7 @@ def test_missing_shared_directory_yields_empty_families(tmp_path, monkeypatch):
     monkeypatch.setattr(theme_shared, "SHARED_DIR", empty)
     clear_cache()
     report = ThemeReport()
-    for family in ("borders", "shadows", "palettes", "animations"):
+    for family in ("borders", "shadows", "palettes"):
         assert load_family(family, report=report) == {}
     # A missing support directory is normal, not a theme error.
     assert report.warnings == []
@@ -153,7 +132,6 @@ def test_each_family_reads_its_documented_key(shared):
     assert load_family("palettes")["gold"] == "#D4AF37"
     assert load_family("borders")["hairline"]["width"] == 1
     assert load_family("shadows")["soft"]["blur"] == 48
-    assert load_family("animations")["verse_rise"]["duration_ms"] == 700
 
 
 def test_palettes_use_the_colors_key_not_the_family_name(tmp_path, monkeypatch):
@@ -271,64 +249,6 @@ def test_shadow_entry_cannot_reference_another_shared_entry(shared):
     report = ThemeReport()
     assert set(load_family("shadows", report=report)) == {"s"}
     assert "shared shadow cannot reference another" in _joined(report)
-
-
-def test_invalid_animation_entries_are_dropped(shared):
-    shared.write("animations", {"schema_version": 2, "animations": {
-        "ok": {"type": "fade_in", "duration_ms": 300},
-        "bad_type": {"type": "explode", "duration_ms": 300},
-        "not_object": "fade_in",
-    }})
-    report = ThemeReport()
-    loaded = load_family("animations", report=report)
-    assert set(loaded) == {"ok"}
-    joined = _joined(report)
-    assert "unknown animation type" in joined
-    assert "not an object" in joined
-
-
-def test_animation_missing_duration_warns_and_defaults_to_600(shared):
-    shared.write("animations", {"schema_version": 2, "animations": {
-        "pop": {"type": "fade_in"},
-    }})
-    report = ThemeReport()
-    loaded = load_family("animations", report=report)
-    assert loaded["pop"]["duration_ms"] == 600
-    assert "duration is required" in _joined(report)
-
-
-def test_preset_animation_with_keyframes_keeps_the_definition(shared):
-    # The definition owns a preset's frames; a stored copy is not used.
-    shared.write("animations", {"schema_version": 2, "animations": {
-        "preset_with_frames": {
-            "type": "fade_in", "duration_ms": 300,
-            "keyframes": [{"at": 0, "scale": 0.5}, {"at": 100, "scale": 1}],
-        },
-    }})
-    from core.theme_shared import clear_cache
-    clear_cache()
-    report = ThemeReport()
-    loaded = load_family("animations", report=report)
-    assert "preset_with_frames" in loaded
-    assert "keyframes" not in loaded["preset_with_frames"]
-    assert any("the definition decides the frames" in note
-               for note in report.notes), report.notes
-
-
-def test_typewriter_entry_keeps_cursor_defaults(shared):
-    shared.write("animations", {"schema_version": 2, "animations": {
-        "ty": {"type": "typewriter", "duration_ms": 800},
-    }})
-    definition = load_family("animations")["ty"]
-    assert definition["easing"] == "linear"
-    assert definition["reveal"] == "char"
-    assert definition["cursor"] == {
-        "char": "\u258c", "color": "currentColor",
-        "blink_ms": 500, "hide_after_ms": 600,
-    }
-
-
-# ─── Caching ────────────────────────────────────────────────────────────────
 
 
 def test_cache_returns_the_same_object_until_the_mtime_changes(shared):
@@ -527,35 +447,6 @@ def test_an_unknown_palette_name_warns_and_keeps_the_literal(shared):
     assert "unknown shared color" in _joined(report)
 
 
-def test_shared_animations_expand_palette_colors_without_double_expanding(shared):
-    first = load_family("animations")
-    assert first["lyric_typewriter"]["cursor"]["color"] == "#D4AF37"
-
-    theme = {"containers": [{"animation": {"entry": "lyric_typewriter"}}]}
-    shared_defs = resolve_shared(theme, report=ThemeReport())
-    assert shared_defs["lyric_typewriter"]["cursor"]["color"] == "#D4AF37"
-
-    # The cached family is the canonical (expanded) form; resolving must not
-    # mutate it or expand an already-expanded value twice.
-    again = load_family("animations")
-    assert again is first
-    assert again["lyric_typewriter"]["cursor"]["color"] == "#D4AF37"
-
-
-def test_resolve_shared_returns_an_empty_library_when_no_files_exist(
-        tmp_path, monkeypatch):
-    empty = tmp_path / "nowhere"
-    empty.mkdir()
-    monkeypatch.setattr(theme_shared, "SHARED_DIR", empty)
-    clear_cache()
-    theme = {"containers": [{"border": "none"}]}
-    assert resolve_shared(theme, report=ThemeReport()) == {}
-    clear_cache()
-
-
-# ─── End-to-end through normalize_theme ─────────────────────────────────────
-
-
 def test_theme_using_a_shared_border_and_shadow_resolves_cleanly(shared):
     resolved, report = _resolve({
         "schema_version": 2,
@@ -570,27 +461,6 @@ def test_theme_using_a_shared_border_and_shadow_resolves_cleanly(shared):
     assert container["border"]["width"] == 2
     assert container["box_shadow"]["blur"] == 48
     assert report.warnings == []
-
-
-def test_theme_using_a_shared_animation_embeds_its_definition(shared):
-    resolved, report = _resolve({
-        "schema_version": 2,
-        "containers": [{
-            "id": "main", "type": "verse", "border": "2px solid #ffffff",
-            "animation": {"entry": "verse_rise"},
-            "blocks": {"text": {"animation": {"entry": "lyric_typewriter"}}},
-        }],
-    })
-    assert report.warnings == []
-    verse_rise = resolved["containers"][0]["animation"]["entry"]
-    assert verse_rise["type"] == "custom"
-    assert verse_rise["duration_ms"] == 700
-    assert [frame["at"] for frame in verse_rise["keyframes"]] == [0, 70, 100]
-    typewriter = resolved["containers"][0]["blocks"]["text"]["animation"]["entry"]
-    assert typewriter["type"] == "typewriter"
-    assert typewriter["cursor"]["color"] == "#D4AF37"
-    # Nothing is left in a library: every slot carries its own definition.
-    assert resolved["animations"] == {}
 
 
 def test_unknown_shared_border_falls_back_to_none(shared):
@@ -616,62 +486,6 @@ def test_a_malformed_shared_file_does_not_break_the_theme(shared):
     assert [c["id"] for c in resolved["containers"]] == ["main"]
     assert resolved["containers"][0]["border"] == "none"
     assert "unknown shared border name" in _joined(report)
-
-
-def test_a_dropped_shared_animation_disables_the_slot(shared):
-    shared.write("animations", {"schema_version": 2, "animations": {
-        "verse_rise": {"type": "nope", "duration_ms": 400},
-    }}, mtime=os.path.getmtime(shared.root / "animations.json") + 30)
-    resolved, report = _resolve({
-        "schema_version": 2,
-        "containers": [{
-            "id": "main", "type": "verse", "border": "2px solid #ffffff",
-            "animation": {"entry": "verse_rise", "out": "verse_rise"},
-        }],
-    })
-    animation = resolved["containers"][0]["animation"]
-    assert "entry" not in animation
-    assert "out" not in animation
-    assert "unknown animation name" in _joined(report)
-
-
-def test_theme_local_animations_shadow_shared_and_builtin(shared):
-    resolved, report = _resolve({
-        "schema_version": 2,
-        "animations": {
-            "verse_rise": {"type": "fade_in", "duration_ms": 200},
-            "fade_in": {"type": "scale_up", "duration_ms": 250},
-        },
-        "containers": [{
-            "id": "main", "type": "verse", "border": "2px solid #ffffff",
-            "animation": {"entry": "verse_rise",
-                          "transition": {"in": "fade_in"}},
-        }],
-    })
-    assert report.warnings == []
-    entry = resolved["containers"][0]["animation"]["entry"]
-    assert entry["type"] == "fade_in"
-    assert entry["duration_ms"] == 200
-    incoming = resolved["containers"][0]["animation"]["transition"]["in"]
-    assert incoming["type"] == "scale_up"
-    assert incoming["duration_ms"] == 250
-    assert resolved["animations"] == {}
-
-
-def test_a_shared_animation_shadows_a_builtin(shared):
-    shared.write("animations", {"schema_version": 2, "animations": {
-        "fade_in": {"type": "scale_up", "duration_ms": 320},
-    }}, mtime=os.path.getmtime(shared.root / "animations.json") + 30)
-    resolved, report = _resolve({
-        "schema_version": 2,
-        "containers": [{"id": "main", "type": "verse",
-                        "border": "2px solid #ffffff",
-                        "animation": {"entry": "fade_in"}}],
-    })
-    assert report.warnings == []
-    entry = resolved["containers"][0]["animation"]["entry"]
-    assert entry["type"] == "scale_up"
-    assert entry["duration_ms"] == 320
 
 
 def test_an_unreferenced_builtin_is_not_shipped(shared):

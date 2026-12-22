@@ -2382,8 +2382,7 @@ def _portable_definition(name: Any) -> Optional[dict]:
     return definition.stored_data()
 
 
-def inline_animation_references(raw: Any, *, shared: Optional[dict] = None,
-                                local: Optional[dict] = None,
+def inline_animation_references(raw: Any, *, local: Optional[dict] = None,
                                 report: Optional[ThemeReport] = None,
                                 drop_unknown: bool = False
                                 ) -> tuple[dict, int]:
@@ -2400,15 +2399,8 @@ def inline_animation_references(raw: Any, *, shared: Optional[dict] = None,
     if local is None:
         local = data.get("animations")
     local = local if isinstance(local, dict) else {}
-    if shared is None:
-        try:
-            from core.theme_shared import load_family
-            shared = load_family("animations")
-        except Exception:  # shared files must never break a theme
-            shared = {}
     available: dict = {}
     available.update(BUILTIN_ANIMATIONS)
-    available.update(shared if isinstance(shared, dict) else {})
     available.update(local)
     converted = 0
 
@@ -2617,11 +2609,10 @@ def _filter_absent_elements(theme: dict, report: ThemeReport) -> None:
 
 
 def _resolve_animation_refs(theme: dict, local: dict,
-                            shared_defs: dict, report: ThemeReport) -> None:
+                            report: ThemeReport) -> None:
     """Inline every reference, then drop what an element cannot run."""
     converted, _count = inline_animation_references(
-        theme, shared=shared_defs, local=local, report=report,
-        drop_unknown=True)
+        theme, local=local, report=report, drop_unknown=True)
     theme.clear()
     theme.update(converted)
     _filter_animation_elements(theme, report)
@@ -2867,21 +2858,19 @@ def normalize_theme(raw: Any, kind: Optional[str] = None,
         from core.theme_migrate import migrate_v1_to_v2
         data = migrate_v1_to_v2(data, kind=kind, report=report)
 
-    shared_defs: dict = {}
     try:
         from core.theme_shared import resolve_shared
-        shared_defs = resolve_shared(data, report=report)
+        resolve_shared(data, report=report)
     except Exception as exc:  # shared files must never break a theme
         logger.error("Shared theme resolution failed: %s", exc)
         report.warn("_shared", "shared file resolution failed", str(exc), "none")
-        shared_defs = {}
 
     resolved = _validate_top(data, kind=kind, name=report.theme,
                              report=report)
     if not resolved:
         return _safe_copy(), report
     local = resolved.pop("_local_animations", {})
-    _resolve_animation_refs(resolved, local, shared_defs, report)
+    _resolve_animation_refs(resolved, local, report)
     return resolved, report
 
 

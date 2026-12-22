@@ -49,10 +49,6 @@ def available_animations(theme: dict) -> dict:
     """
     available: dict = {}
     available.update(registry.default_definitions())
-    shared = load_family("animations") or {}
-    if isinstance(shared, dict):
-        available.update({name: raw for name, raw in shared.items()
-                          if isinstance(raw, dict)})
     local = theme.get("animations") if isinstance(theme, dict) else None
     if isinstance(local, dict):
         available.update({name: raw for name, raw in local.items()

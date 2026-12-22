@@ -1,7 +1,7 @@
 """
 core/theme_shared.py
 
-Shared theme definitions: `themes/_shared/{borders,shadows,palettes,animations}.json`.
+Shared theme definitions: `themes/_shared/{borders,shadows,palettes}.json`.
 
 The lister skips every path with a `_`-prefixed segment, so these files are
 never offered as themes. They are loaded here, validated with the same rules
@@ -35,13 +35,12 @@ logger = logging.getLogger(__name__)
 
 SHARED_DIR = Path(__file__).resolve().parent.parent / "themes" / "_shared"
 
-FAMILIES = ("borders", "shadows", "palettes", "animations")
+FAMILIES = ("borders", "shadows", "palettes")
 # Family -> the key that holds its entries in the file.
 _FAMILY_KEY = {
     "borders": "borders",
     "shadows": "shadows",
     "palettes": "colors",
-    "animations": "animations",
 }
 
 _AT_NAME_RE = re.compile(r"^@([A-Za-z_][A-Za-z0-9_-]{0,63})$")
@@ -50,7 +49,7 @@ _AT_OUTLINE_RE = re.compile(
 
 # family -> (file mtime, palette mtime, entries). Palette entries are expanded
 # into every other family before validation, so a palette edit must invalidate
-# borders/shadows/animations too — hence the second mtime.
+# borders/shadows too, hence the second mtime.
 _cache: dict[str, tuple[float, float, dict]] = {}
 
 
@@ -117,13 +116,6 @@ def _validate_entries(family: str, entries: dict, *,
             if isinstance(validated, dict) and set(validated) == {"shared"}:
                 report.warn(entry_path, "shared shadow cannot reference another",
                             validated, "dropped")
-                continue
-            out[name] = validated
-        elif family == "animations":
-            validated = validate_animation_definition(raw, name,
-                                                      path=entry_path,
-                                                      report=report)
-            if validated is None:
                 continue
             out[name] = validated
     return out
@@ -323,22 +315,19 @@ def _resolve_fields(container: dict, *, palette: dict, borders: dict,
 
 
 def resolve_shared(theme: dict, *, report: Optional[ThemeReport] = None,
-                   base_dir: Optional[Path] = None) -> dict:
-    """Expand shared references in `theme` in place; return shared animations.
+                   base_dir: Optional[Path] = None) -> None:
+    """Expand shared references in `theme` in place.
 
     The caller passes a working copy (normalize_theme deep-copies first), so
-    mutating it is safe. The returned map is the validated `_shared` animation
-    library used for slot name resolution.
+    mutating it is safe. There is no shared animation library any more: an
+    animation's definition travels inside the slot (AN4).
     """
     report = report if report is not None else ThemeReport()
     palette = load_family("palettes", report=report, base_dir=base_dir)
     borders = load_family("borders", report=report, base_dir=base_dir)
     shadows = load_family("shadows", report=report, base_dir=base_dir)
-    animations = load_family("animations", report=report, base_dir=base_dir)
 
     if palette:
-        animations = expand_colors(animations, palette, path="animations",
-                                   report=report)
         theme["animations"] = expand_colors(
             theme.get("animations"), palette, path="animations", report=report)
         canvas = theme.get("canvas")
@@ -354,5 +343,3 @@ def resolve_shared(theme: dict, *, report: Optional[ThemeReport] = None,
                 _resolve_fields(container, palette=palette, borders=borders,
                                 shadows=shadows, path=f"containers[{index}]",
                                 report=report)
-
-    return animations
