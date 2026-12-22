@@ -3667,15 +3667,6 @@
    "verified_by": "harness"
   },
   {
-   "path": "animations.<animation-name>.origin",
-   "display_js": true,
-   "display_view": true,
-   "designer_control": true,
-   "verdict": "works",
-   "evidence": "display.js:1369-1900 animation engine",
-   "verified_by": "code reading"
-  },
-  {
    "path": "animations.<animation-name>.keyframes.[frame]",
    "display_js": true,
    "display_view": true,

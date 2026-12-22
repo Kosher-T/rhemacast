@@ -165,15 +165,6 @@ def test_invalid_enums_fall_back_to_registry_defaults():
     assert out["easing"] == reg.param_for("typewriter", "easing").default
 
 
-def test_origin_options_match_the_registry():
-    origin = reg.param_for("fade_in", "origin")
-    for value in origin.option_values:
-        out, _ = _embedded(
-            {**reg.default_definition("fade_in"), "origin": value},
-            type_name="fade_in")
-        assert out["origin"] == value
-
-
 def test_slot_overrides_use_the_slot_parameter_bounds():
     duration = reg.SLOT_PARAMS["duration_ms"]
     raw = {
@@ -203,9 +194,6 @@ def test_form_uses_chips_under_eight_options_and_dropdown_above(qapp):
     form = _form("typewriter")
     assert isinstance(form.control_for("reveal"), ChipSelect)
     assert isinstance(form.control_for("cursor.enabled"), ChipSelect) is False
-
-    origin = _form("custom").control_for("origin")
-    assert isinstance(origin, CompactDropdown)
 
 
 def test_form_bounds_are_the_registry_bounds(qapp):

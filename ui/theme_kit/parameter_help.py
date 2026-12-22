@@ -281,18 +281,12 @@ HELP: dict[str, str] = {
     "animation_phase.text.easing": "The shape of the speed curve. Ease out "
                                    "starts fast and settles; ease in starts "
                                    "slow; linear is even.",
-    "animation_phase.text.origin": "The point the scale and rotation grow "
-                                   "from. Top left grows down and right; "
-                                   "centre grows from the middle.",
     "animation_phase.border.duration_ms": "How long the border animation "
                                           "takes, in milliseconds. 0 jumps to "
                                           "the end.",
     "animation_phase.border.easing": "The shape of the speed curve. Ease out "
                                      "starts fast and settles; ease in starts "
                                      "slow; linear is even.",
-    "animation_phase.border.origin": "The point the border scales from. Top "
-                                     "left grows down and right; centre grows "
-                                     "from the middle.",
 
     # ── Typewriter parameters ────────────────────────────────────────────
     "animation_param.typewriter.reveal": "What appears one piece at a time: "

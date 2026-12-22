@@ -88,7 +88,6 @@ def test_five_registry_driven_phase_cards(qapp):
     spec = registry.SLOT_PARAMS["duration_ms"]
     assert entry._duration_range == (spec.minimum, spec.maximum)
     assert entry._easing_presets == list(registry.ANIMATION_EASINGS)
-    assert tuple(entry._origin_options) == tuple(registry.ORIGIN_VALUES)
 
 
 def test_named_theme_definition_edits_preserve_unknown_keys(qapp):

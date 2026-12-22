@@ -3715,7 +3715,6 @@ function _playElementAnimation(el, def, opts) {
     } catch (e) {
         return null;
     }
-    if (def.origin) el.style.transformOrigin = def.origin;
     _trackAnimation(el, anim, phase === "out");
     return anim;
 }

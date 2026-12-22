@@ -382,3 +382,47 @@ def test_the_shared_animation_data_has_no_delay():
         data = json.loads((root / rel).read_text())
         text = json.dumps(data.get("animations", data))
         assert "delay_ms" not in text, rel
+
+
+# ─── item 4: Origin is gone ───────────────────────────────────────────────
+
+def test_the_registry_has_no_origin_parameter():
+    from core import animation_registry as registry
+
+    for spec in registry.ANIMATION_SPECS.values():
+        assert "origin" not in [param.key for param in spec.params], spec.type
+    assert not hasattr(registry, "ORIGIN_VALUES")
+
+
+def test_the_normalizer_drops_origin_and_keeps_centre_as_the_default():
+    from core import theme_schema
+
+    theme = {
+        "schema_version": 2,
+        "containers": [{
+            "id": "c1", "blocks": {"text": {"animation": {"entry": {
+                "type": "scale_up", "duration_ms": 500,
+                "origin": "top left"}}}},
+        }],
+    }
+    resolved, _report = theme_schema.normalize_theme(theme)
+    slot = resolved["containers"][0]["blocks"]["text"]["animation"]["entry"]
+    assert "origin" not in slot, slot
+
+
+def test_the_designer_has_no_origin_control(qapp):
+    panel, card = _shown_panel(qapp)
+    assert not hasattr(card, "origin"), "the card origin chips are back"
+    assert not hasattr(card, "origin_row"), "the card origin chips are back"
+
+
+def test_the_shared_animation_data_has_no_origin():
+    import json
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    for rel in ("themes/_shared/animations.json",
+                "docs/theme_schema_examples/shared/animations.json"):
+        data = json.loads((root / rel).read_text())
+        text = json.dumps(data.get("animations", data))
+        assert "origin" not in text, rel

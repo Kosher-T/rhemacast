@@ -541,7 +541,6 @@
    "label": "(string, max 80 chars, default: \"animation name\")",
    "duration_ms": "(integer, 0 to 5000 ms, step 50; required; default 600, 900 for typewriter)",
    "easing": "(one of: ease-out | ease-in | ease-in-out | linear | spring | smooth, or a cubic-bezier(x1,y1,x2,y2) string; default ease-out, linear for typewriter)",
-   "origin": "(one of: center | top | bottom | left | right | top left | top right | bottom left | bottom right; presets and custom only; rejected for typewriter; default center)",
    "keyframes": {
     "[frame]": "(array of 2 to 8 frames; custom only; each frame is an object; rejected for presets and typewriter)",
     "at": "(number, 0 to 100, must strictly increase; first frame 0, last frame 100)",

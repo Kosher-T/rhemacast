@@ -77,7 +77,7 @@ PHASES = (
 
 #: The card already edits these on every phase; repeating them in the form was
 #: the Stage 3 real-display duplicate-rows defect. Keyframes belong to Timeline.
-CARD_OWNED_PARAMS = ("duration_ms", "easing", "origin", "keyframes")
+CARD_OWNED_PARAMS = ("duration_ms", "easing", "keyframes")
 
 TRACK_PHASE_VALUES = tuple(value for value, _label in PHASES)
 PROPERTY_PHASES = PHASES
@@ -170,7 +170,6 @@ def _definition(name: str, raw: dict, source: str) -> Optional[AnimationDefiniti
         label=str(raw.get("label") or spec.label),
         duration_ms=int(raw.get("duration_ms") or param("duration_ms").default),
         easing=str(raw.get("easing") or param("easing").default),
-        origin=str(raw.get("origin") or "center"),
         reveal=str(raw.get("reveal") or ""),
         cursor=raw.get("cursor"),
         raw=dict(raw), source=source,
@@ -661,7 +660,6 @@ class AnimationPanel(QWidget):
                 inline_types=inline_types,
                 duration_range=(duration.minimum, duration.maximum),
                 easing_presets=list(registry.ANIMATION_EASINGS),
-                origin_options=registry.ORIGIN_VALUES,
                 palette=self._palette,
                 off_value="none", off_label="None",
                 help_prefix=f"animation_phase.{spec.id}",

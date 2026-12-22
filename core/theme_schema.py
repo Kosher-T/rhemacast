@@ -38,7 +38,6 @@ from core.animation_registry import (
     ANIMATION_SPECS,
     ANIMATION_TYPES,
     ANIMATION_EASINGS as EASINGS,
-    ORIGIN_VALUES as ORIGINS,
     PRESET_TYPES,
     SLOT_PARAMS,
     cursor_defaults,
@@ -1086,10 +1085,6 @@ def validate_animation_definition(raw: Any, name: str, *, path: str,
         if frames is None:
             return None
         out["keyframes"] = frames
-        origin = spec.param("origin")
-        out["origin"] = coerce_enum(
-            raw.get("origin", origin.default), origin.option_values,
-            origin.default, path=f"{path}.origin", report=report)
         return out
 
     if typ == "typewriter":
@@ -1148,10 +1143,6 @@ def validate_animation_definition(raw: Any, name: str, *, path: str,
                     "only type=custom accepts keyframes", None,
                     "definition dropped")
         return None
-    origin = spec.param("origin")
-    out["origin"] = coerce_enum(
-        raw.get("origin", origin.default), origin.option_values,
-        origin.default, path=f"{path}.origin", report=report)
     out["keyframes"] = copy.deepcopy(list(spec.keyframes))
     return out
 

@@ -26,7 +26,7 @@ from core.constants import OVERLAP_IN_OFFSET_MS
 
 __all__ = [
     "ANIMATION_EASINGS", "ANIMATION_SPECS", "ANIMATION_TYPES",
-    "AnimationSpec", "ORIGIN_VALUES", "PRESET_TYPES", "ParamOption",
+    "AnimationSpec", "PRESET_TYPES", "ParamOption",
     "ParamSpec", "SLOT_PARAMS", "cursor_defaults", "default_definition",
     "default_definitions", "js_constants", "param_for", "runtime_defaults",
     "runtime_defaults_js", "spec_for",
@@ -111,20 +111,10 @@ ANIMATION_EASINGS = (
     "ease-out", "ease-in", "ease-in-out", "linear", "spring", "smooth",
 )
 
-ORIGIN_VALUES = (
-    "center", "top", "bottom", "left", "right",
-    "top left", "top right", "bottom left", "bottom right",
-)
-
 _EASING_OPTIONS = tuple(
     ParamOption(value, value.replace("-", " ").title())
     for value in ANIMATION_EASINGS
 )
-_ORIGIN_OPTIONS = tuple(
-    ParamOption(value, value.replace(" ", " ").title())
-    for value in ORIGIN_VALUES
-)
-
 
 # ─── parameter builders ─────────────────────────────────────────────────────
 
@@ -138,12 +128,6 @@ def _easing(default: str, *, group: str = "") -> ParamSpec:
     return ParamSpec(
         "easing", "Easing", "easing", default,
         options=_EASING_OPTIONS, help="Curve of the motion.", group=group)
-
-
-def _origin(*, group: str = "") -> ParamSpec:
-    return ParamSpec(
-        "origin", "Origin", "enum", "center", options=_ORIGIN_OPTIONS,
-        help="Transform origin for scale and rotation.", group=group)
 
 
 # ─── preset keyframes (renderer data, not ranges) ───────────────────────────
@@ -226,7 +210,6 @@ def _custom_params() -> tuple[ParamSpec, ...]:
     return (
         _duration(600),
         _easing("ease-out"),
-        _origin(),
         ParamSpec(
             "keyframes", "Keyframes", "keyframes", (),
             advanced=True,
@@ -250,7 +233,7 @@ for _type, _frames in _PRESET_KEYFRAMES.items():
     _add(AnimationSpec(
         _type, _type.replace("_", " ").title(), "preset",
         _PRESET_HELP[_type],
-        (_duration(600), _easing("ease-out"), _origin()),
+        (_duration(600), _easing("ease-out")),
         _frames,
     ))
 
@@ -301,19 +284,16 @@ def default_definition(animation_type: str) -> dict:
         "duration_ms": spec.param("duration_ms").default,
         "easing": spec.param("easing").default,
     }
-    if spec.category == "preset":
-        # A preset is defined by its type: author keyframes are rejected by
-        # the validator, so they are only added by default_definitions().
-        out["origin"] = spec.param("origin").default
-    elif spec.category == "typewriter":
+    if spec.category == "typewriter":
         out["reveal"] = spec.param("reveal").default
         out["cursor"] = cursor_defaults()
-    else:
-        out["origin"] = spec.param("origin").default
+    elif spec.category == "custom":
         out["keyframes"] = [
             {"at": 0, "opacity": 0},
             {"at": 100, "opacity": "base"},
         ]
+    # A preset is defined by its type: author keyframes are rejected by the
+    # validator, so they are only added by default_definitions().
     return out
 
 

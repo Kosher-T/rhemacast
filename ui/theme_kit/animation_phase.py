@@ -6,8 +6,8 @@ The card speaks the slot grammar from the theme reference:
 
 * absent (``None``) or ``"none"`` — the phase is off / inherits its parent,
 * ``"name"`` — a library, shared or built-in definition,
-* ``{"use": name, ...}`` — that definition with duration/delay/easing/origin
-  overrides, and
+* ``{"use": name, ...}`` — that definition with duration/easing overrides,
+  and
 * an inline definition object with a ``type``.
 
 Library definitions are passed in as :class:`AnimationDefinition` records so
@@ -47,11 +47,7 @@ from ui.theme_kit.switch import Switch
 #: fade_out stays out, as before: it is the out counterpart of fade_in.
 INLINE_TYPES = tuple(
     name for name in animation_registry.ANIMATION_TYPES if name != "fade_out")
-ORIGINS = (
-    "center", "top", "bottom", "left", "right",
-    "top left", "top right", "bottom left", "bottom right",
-)
-_OVERRIDE_KEYS = ("duration_ms", "easing", "origin")
+_OVERRIDE_KEYS = ("duration_ms", "easing")
 
 
 @dataclass
@@ -67,7 +63,6 @@ class AnimationDefinition:
     label: str = ""
     duration_ms: int = 0
     easing: str = "ease-out"
-    origin: str = "center"
     source: str = ""
     reveal: str = ""
     cursor: Any = None
@@ -82,7 +77,6 @@ class AnimationDefinition:
         if self.duration_ms:
             data.setdefault("duration_ms", self.duration_ms)
         data.setdefault("easing", self.easing)
-        data.setdefault("origin", self.origin)
         if self.reveal:
             data.setdefault("reveal", self.reveal)
         if self.cursor is not None:
@@ -252,7 +246,6 @@ class AnimationPhaseCard(QFrame):
                  disabled_library: Iterable[tuple[str, str]] = (),
                  duration_range: tuple[float, float] = (0, 5000),
                  easing_presets: Optional[list[str]] = None,
-                 origin_options: Iterable[str] = ORIGINS,
                  palette: Iterable[tuple[str, str]] = (),
                  allow_none: bool = True,
                  off_value: Any = "none",
@@ -272,7 +265,6 @@ class AnimationPhaseCard(QFrame):
         self._allow_none = bool(allow_none)
         self._duration_range = duration_range
         self._easing_presets = easing_presets
-        self._origin_options = list(origin_options)
         self._palette = list(palette)
         self._slot_defaults = dict(slot_defaults or {})
         self._typewriter_enabled = bool(typewriter)
@@ -381,24 +373,6 @@ class AnimationPhaseCard(QFrame):
                 lambda: self._clear_override("easing"))
             body.addWidget(self.easing_row)
 
-            short = {"center": "C", "top": "T", "bottom": "B",
-                     "left": "L", "right": "R", "top left": "TL",
-                     "top right": "TR", "bottom left": "BL",
-                     "bottom right": "BR"}
-            origin_options = [ChoiceOption(
-                origin, short.get(origin, str(origin).replace("_", " ")[:2]),
-                tooltip=str(origin).replace("_", " ").title())
-                for origin in self._origin_options]
-            self.origin = ChipSelect(origin_options, self._value("origin"),
-                                     parent=self.body)
-            self.origin.set_accessible_label(f"{title} origin")
-            self.origin_row = PropertyRow(
-                "Origin", self.origin, label_width=self._label_width)
-            self.origin_row.set_help_key(f"{self._help_prefix}.origin")
-            self.origin_row.reset_requested.connect(
-                lambda: self._clear_override("origin"))
-            body.addWidget(self.origin_row)
-
             self.typewriter_host = QWidget(self.body)
             tw = QVBoxLayout(self.typewriter_host)
             tw.setContentsMargins(0, 2, 0, 0)
@@ -499,8 +473,6 @@ class AnimationPhaseCard(QFrame):
             self.easing.preview.connect(
                 lambda value: self._write_override("easing", value,
                                                    commit=False))
-            self.origin.changed.connect(
-                lambda value: self._write_override("origin", value))
             self._body_built = True
             self._sync()
             if self._pending_warning:
@@ -541,8 +513,8 @@ class AnimationPhaseCard(QFrame):
             elif mode == "overrides":
                 self._name = str(value.get("use", ""))
                 # Keep overrides the card has no row for (typewriter reveal,
-                # cursor, custom origin data) so editing one field cannot
-                # silently drop the rest of the slot.
+                # cursor) so editing one field cannot silently drop the rest
+                # of the slot.
                 self._overrides = {key: value[key] for key in value
                                    if key != "use"}
             elif mode == "inline":
@@ -707,7 +679,6 @@ class AnimationPhaseCard(QFrame):
                                       value=self._selector_value())
             self.duration.set_value(self._value("duration_ms", 0))
             self.easing.set_value(self._value("easing") or "ease-out")
-            self.origin.set_value(self._value("origin") or "center")
             self._sync_changed()
             self._sync_typewriter()
         finally:
@@ -721,15 +692,10 @@ class AnimationPhaseCard(QFrame):
             overridden = set(self._inline)
         self.duration_row.set_changed("duration_ms" in overridden)
         self.easing_row.set_changed("easing" in overridden)
-        self.origin_row.set_changed("origin" in overridden)
         active = self._mode != "none"
-        for row in (self.duration_row, self.easing_row, self.origin_row):
+        for row in (self.duration_row, self.easing_row):
             row.setEnabled(active)
         self.selector_row.setEnabled(True)
-        data = self.effective()
-        is_typewriter = str(data.get("type", "")) == "typewriter"
-        self.origin_row.set_disabled_reason(
-            "Typewriter does not use an origin" if is_typewriter else "")
 
     def _sync_replay(self) -> None:
         self.replay_button.setEnabled(
@@ -957,6 +923,6 @@ class AnimationPhaseCard(QFrame):
 
 
 __all__ = [
-    "AnimationDefinition", "AnimationPhaseCard", "INLINE_TYPES", "ORIGINS",
+    "AnimationDefinition", "AnimationPhaseCard", "INLINE_TYPES",
     "slot_mode", "resolve_slot",
 ]

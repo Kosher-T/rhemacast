@@ -96,7 +96,6 @@ definitions**. Local wins.
 | `label` | string | definition name | all | Max 80. Designer-facing label. |
 | `duration_ms` | integer | `600` | all | 0–5000. Required for authored definitions; omission warns and falls back to 600. Built-in typewriter is 900. |
 | `easing` | enum / string | `ease-out` (`linear` for typewriter) | all | `ease-out`, `ease-in`, `ease-in-out`, `linear`, `spring`, `smooth`, or a `cubic-bezier(a,b,c,d)` string. |
-| `origin` | enum | `center` | presets, custom | `center`, `top`, `bottom`, `left`, `right`, `top left`, `top right`, `bottom left`, `bottom right`. |
 | `keyframes` | array | preset frames | custom only | 2–8 frames. Required for `custom`; presets with keyframes are dropped; typewriter ignores and warns. |
 | `reveal` | enum | `char` | typewriter | `char` or `word`. |
 | `cursor` | object / string | default cursor | typewriter | `"none"`, `"default"`, or a cursor object; see §3.3. |
