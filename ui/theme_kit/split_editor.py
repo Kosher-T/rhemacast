@@ -152,7 +152,7 @@ class SplitEditor(QWidget):
                     types=in_types,
                     palette=self._palette,
                     off_value=None, off_label="Inherit",
-                    typewriter=True, light=True, expanded=False,
+                    cursor_part=True, light=True, expanded=False,
                     help_prefix="animation_phase.text",
                     parent=self.body)
                 card.changed.connect(
