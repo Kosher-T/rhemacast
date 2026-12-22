@@ -109,7 +109,8 @@ _TYPEWRITER = {
     "timing": [
         {"id": "duration", "label": "By duration"},
         {"id": "speed", "label": "By speed", "unit": "items/s",
-         "param": "speed", "count": "units"},
+         "param": "speed", "count": "units", "min": 1, "max": 200,
+         "step": 1},
     ],
     "cursor": {"enabled_param": "cursor.enabled",
                "char_param": "cursor.char",

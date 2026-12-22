@@ -16,6 +16,9 @@ here validates a slot; invalid choices are disabled with the caller's reason
 
 from __future__ import annotations
 
+import math
+import re
+
 from typing import Any, Iterable, Optional
 
 from PyQt6.QtCore import QPointF, QRectF, QSize, Qt, pyqtSignal
@@ -215,6 +218,7 @@ class AnimationPhaseCard(QFrame):
                  off_value: Any = "none",
                  off_label: str = "None",
                  cursor_part: bool = True,
+                 sample_text: str = "",
                  help_prefix: str = "animation_phase",
                  slot_defaults: Optional[dict[str, Any]] = None,
                  light: bool = False,
@@ -232,6 +236,7 @@ class AnimationPhaseCard(QFrame):
         self._palette = list(palette)
         self._slot_defaults = dict(slot_defaults or {})
         self._cursor_part_enabled = bool(cursor_part)
+        self._sample_text = str(sample_text or "")
         self._help_prefix = str(help_prefix)
         self._types = [str(t) for t in types]
         self._disabled_types = dict(disabled_types)
@@ -313,6 +318,31 @@ class AnimationPhaseCard(QFrame):
             self.duration_row.reset_requested.connect(
                 lambda: self._clear_override("duration_ms"))
             body.addWidget(self.duration_row)
+
+            self.timing_host = QWidget(self.body)
+            timing_layout = QVBoxLayout(self.timing_host)
+            timing_layout.setContentsMargins(0, 0, 0, 0)
+            timing_layout.setSpacing(tokens.SPACE_4)
+            self.timing_chips = ChipSelect((), None, parent=self.timing_host)
+            self.timing_chips.changed.connect(self._on_timing_mode_changed)
+            self.timing_row = PropertyRow(
+                "Timing", self.timing_chips, label_width=self._label_width)
+            timing_layout.addWidget(self.timing_row)
+            self.speed = NumberField(
+                1, minimum=1, maximum=200, integer=True, step=1,
+                suffix="items/s", label=f"{title} speed")
+            self.speed.changed.connect(self._on_speed_changed)
+            self.speed.preview.connect(self._on_speed_preview)
+            self.speed_row = PropertyRow(
+                "Speed", self.speed, label_width=self._label_width)
+            timing_layout.addWidget(self.speed_row)
+            self.timing_readout = InlineMessage("", "muted")
+            timing_layout.addWidget(self.timing_readout)
+            self.timing_note = InlineMessage(
+                "The real time follows the slide's text length.", "muted")
+            timing_layout.addWidget(self.timing_note)
+            self.timing_host.setVisible(False)
+            body.addWidget(self.timing_host)
 
             self.easing = EasingPicker(
                 self._value("easing") or "ease-out",
@@ -563,6 +593,7 @@ class AnimationPhaseCard(QFrame):
             self.duration.set_value(self._duration_shown())
             self.easing.set_value(self._value("easing") or "ease-out")
             self._sync_changed()
+            self._sync_timing()
             self._sync_cursor_part()
         finally:
             self._updating = False
@@ -595,14 +626,217 @@ class AnimationPhaseCard(QFrame):
             self._build_body_impl()
         self.body.setVisible(self._expanded)
 
+    def _spec(self):
+        """The registry spec, or one built from a definition stored inline."""
+        typ = str(self.effective().get("type", ""))
+        spec = animation_registry.ANIMATION_SPECS.get(typ)
+        if spec is None and isinstance(self._inline.get("definition"), dict):
+            try:
+                spec = animation_registry.spec_from_definition(
+                    self._inline["definition"])
+            except ValueError:
+                spec = None
+        return spec
+
     def _duration_shown(self) -> int:
         """The box value: the stored one, else the type's real default."""
         value = self._value("duration_ms", None)
         if value is None:
-            typ = str(self.effective().get("type", ""))
-            spec = animation_registry.ANIMATION_SPECS.get(typ)
+            spec = self._spec()
             value = spec.param("duration_ms").default if spec else 0
         return self._snap_duration(value)
+
+    # ── timing modes ────────────────────────────────────────────────────────
+    def _timing_modes(self) -> list[dict]:
+        spec = self._spec()
+        return list(spec.timing) if spec is not None else []
+
+    def _stored_speed(self, data: Optional[dict] = None) -> Optional[float]:
+        data = data if isinstance(data, dict) else self.effective()
+        value = data.get("speed")
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return None
+        return float(value)
+
+    def _unit(self, data: Optional[dict] = None) -> str:
+        data = data if isinstance(data, dict) else self.effective()
+        spec = self._spec()
+        if spec is not None and spec.definition is not None:
+            return spec.definition.unit_for(data)
+        return "whole"
+
+    def _sample_units(self, data: Optional[dict] = None) -> int:
+        """How many units the sample text has, for the derived readout."""
+        text = self._sample_text
+        if not text.strip():
+            return 0
+        unit = self._unit(data)
+        if unit == "whole":
+            return 1
+        if unit == "word":
+            return len(re.findall(r"\S+", text))
+        if unit == "line":
+            # No layout here: explicit lines plus a 48 character wrap estimate,
+            # which the "about" wording covers.
+            lines = text.splitlines() or [text]
+            return sum(max(1, math.ceil(len(line) / 48.0)) for line in lines)
+        return len(text)
+
+    @staticmethod
+    def _speed_suffix(unit: str) -> str:
+        return {"letter": "chars/s", "word": "words/s",
+                "line": "lines/s"}.get(unit, "items/s")
+
+    def _speed_entry(self) -> Optional[dict]:
+        for entry in self._timing_modes():
+            if entry.get("param"):
+                return entry
+        return None
+
+    def _snap_speed(self, value: Any) -> Optional[int]:
+        entry = self._speed_entry() or {}
+        try:
+            number = float(value)
+        except (TypeError, ValueError):
+            return None
+        low = float(entry.get("min", 1))
+        high = float(entry.get("max", 200))
+        step = float(entry.get("step", 1)) or 1.0
+        number = max(low, min(high, number))
+        return int(round(number / step) * step)
+
+    def _current_mode(self, data: Optional[dict] = None) -> str:
+        data = data if isinstance(data, dict) else self.effective()
+        modes = [entry["id"] for entry in self._timing_modes()]
+        if not modes:
+            return ""
+        mode = str(data.get("timing_mode") or modes[0])
+        return mode if mode in modes else modes[0]
+
+    def _on_timing_mode_changed(self, mode_id: Any) -> None:
+        if self._updating or self._mode == "none":
+            return
+        entry = next((item for item in self._timing_modes()
+                      if item["id"] == mode_id), None)
+        if entry is None:
+            return
+        data = self.effective()
+        units = self._sample_units(data)
+        duration = float(self._duration_shown() or 0)
+        speed = self._stored_speed(data)
+        if speed is None and duration > 0 and units:
+            speed = units / (duration / 1000.0)
+        values: dict = {"timing_mode": entry["id"]}
+        if entry.get("param"):
+            if units and duration > 0:
+                values["speed"] = self._snap_speed(units / (duration / 1000.0))
+        elif speed and units:
+            values["duration_ms"] = self._snap_duration(
+                units / speed * 1000.0)
+        self._write_fields(values)
+
+    def _speed_fields(self, speed: float) -> dict:
+        values: dict = {"speed": speed}
+        units = self._sample_units()
+        if units:
+            values["duration_ms"] = self._snap_duration(units / speed * 1000.0)
+        return values
+
+    def _on_speed_changed(self, value: Any) -> None:
+        if self._updating or self._mode == "none":
+            return
+        speed = self._snap_speed(value)
+        if speed is None:
+            return
+        if speed != value:
+            self.speed.set_value(speed)
+        self._write_fields(self._speed_fields(speed))
+
+    def _on_speed_preview(self, value: Any) -> None:
+        if self._updating or self._mode == "none":
+            return
+        speed = self._snap_speed(value)
+        if speed is None:
+            return
+        candidate = dict(self._inline)
+        candidate.update(self._speed_fields(speed))
+        self.preview.emit(candidate)
+
+    def _write_fields(self, values: dict) -> None:
+        """Write several slot fields as one change (one undo entry)."""
+        if self._mode != "inline":
+            return
+        for key, value in values.items():
+            if value is None:
+                self._inline.pop(key, None)
+            else:
+                self._inline[key] = value
+        self._last_on = self.value()
+        self._sync()
+        self.changed.emit(self.value())
+
+    def keep_timing_after_unit_change(self, values: dict) -> None:
+        """Recompute speed for a new unit count, keeping the effective time."""
+        speed_entry = self._speed_entry()
+        if speed_entry is None or self._current_mode() != speed_entry["id"]:
+            return
+        duration = float(self._duration_shown() or 0)
+        data = dict(self.effective())
+        data.update(values)
+        units = self._sample_units(data)
+        if units and duration > 0:
+            self._write_fields({
+                "speed": self._snap_speed(units / (duration / 1000.0))})
+
+    def _sync_timing(self) -> None:
+        if not self._body_built:
+            return
+        modes = self._timing_modes()
+        visible = bool(modes) and self._mode != "none"
+        self.timing_host.setVisible(visible)
+        if not visible:
+            return
+        data = self.effective()
+        mode_id = self._current_mode(data)
+        self.timing_chips.set_options(
+            [ChoiceOption(entry["id"], entry["label"]) for entry in modes],
+            value=mode_id)
+        self.timing_row.setVisible(len(modes) > 1)
+        entry = next(item for item in modes if item["id"] == mode_id)
+        units = self._sample_units(data)
+        duration = float(self._duration_shown() or 0)
+        speed = self._stored_speed(data)
+        if speed is None and duration > 0 and units:
+            speed = units / (duration / 1000.0)
+        speed_entry = self._speed_entry()
+        suffix = self._speed_suffix(self._unit(data))
+        self.speed_row.setVisible(speed_entry is not None)
+        if speed_entry is None:
+            self.timing_readout.setText("")
+            return
+        self.speed.set_range(float(speed_entry.get("min", 1)),
+                             float(speed_entry.get("max", 200)), emit=False)
+        self.speed.set_step(float(speed_entry.get("step", 1)))
+        self.speed.set_suffix(suffix)
+        if mode_id == speed_entry["id"]:
+            self.duration_row.setEnabled(False)
+            self.speed.setEnabled(True)
+            shown_speed = speed if speed is not None else float(
+                speed_entry.get("min", 1))
+            self.speed.set_value(self._snap_speed(shown_speed))
+            seconds = (units / shown_speed) if (units and shown_speed) else 0.0
+            self.duration.set_value(self._snap_duration(seconds * 1000.0))
+            self.timing_readout.setText(
+                f"about {seconds:.1f} s for the sample text" if units
+                else "The sample text has no units to count.")
+        else:
+            self.duration_row.setEnabled(True)
+            self.speed.setEnabled(False)
+            if speed is not None:
+                self.speed.set_value(self._snap_speed(speed))
+            self.timing_readout.setText(
+                f"about {speed:.0f} {suffix} for the sample text"
+                if speed else "")
 
     def _snap_duration(self, value: Any) -> Optional[int]:
         """Nearest 50 ms, clamped; 0 only while the phase is off."""
@@ -775,7 +1009,7 @@ class AnimationPhaseCard(QFrame):
             return
         data = self.effective()
         typ = str(data.get("type", ""))
-        spec = animation_registry.ANIMATION_SPECS.get(typ)
+        spec = self._spec()
         has_cursor = bool(spec is not None and spec.cursor)
         self.tw_title.setText(spec.label if spec is not None else "")
         self.cursor_host.setVisible(has_cursor and self._cursor_part_enabled)

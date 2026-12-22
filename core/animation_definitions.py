@@ -70,7 +70,8 @@ _PARAM_KEYS = {
     "max_length", "section", "control", "help", "visible_if", "advanced",
 }
 _COMMON_KEYS = {"default", "min", "max", "step", "label"}
-_TIMING_KEYS = {"id", "label", "param", "count", "unit"}
+_TIMING_KEYS = {"id", "label", "param", "count", "unit", "min", "max",
+                "step", "default"}
 #: Fixed order so a generated file is byte-identical between runs.
 _CURSOR_KEYS = ("enabled_param", "char_param", "color_param", "blink_param",
                 "hide_param")
@@ -616,6 +617,14 @@ def parse_definition(raw: Any, source: str = "definition"
         if item.get("unit") is not None:
             cleaned["unit"] = _text(problems, item["unit"], f"{where}.unit",
                                     max_length=12)
+        for bound in ("min", "max", "step", "default"):
+            if item.get(bound) is not None:
+                cleaned[bound] = _number(problems, item[bound],
+                                         f"{where}.{bound}")
+        if (cleaned.get("min") is not None
+                and cleaned.get("max") is not None
+                and cleaned["min"] > cleaned["max"]):
+            problems.add(where, "min is greater than max")
         timing.append(cleaned)
     if timing and len({item["id"] for item in timing}) != len(timing):
         problems.add("timing", "two modes share an id")

@@ -3575,6 +3575,18 @@ function _revealCursor(cfg) {
     return span;
 }
 
+function _revealTotal(def, units) {
+    // Speed mode: the real text's unit count decides the time, uncapped by
+    // the Duration box. Every other mode uses the stored Duration.
+    const speed = Number(def && def.speed);
+    if (def && def.timing_mode === "speed" && isFinite(speed) && speed > 0
+            && units > 0) {
+        return (units / speed) * 1000;
+    }
+    return Math.max(0, def && def.duration_ms != null
+        ? def.duration_ms : RC_ANIM_DEFAULTS.reveal_duration_ms);
+}
+
 function _revealGroups(spans, unit, definition) {
     // One group per unit: a span for letter/word, a line for line, or all.
     let groups = spans.map((_span, index) => [index]);
@@ -3610,8 +3622,7 @@ function _playReveal(el, def, definition) {
     const groups = _revealGroups(spans, unit, definition);
     const cfg = def.cursor && def.cursor !== "none" ? def.cursor : null;
     const cursor = _revealCursor(cfg);
-    const total = Math.max(0, def.duration_ms != null
-        ? def.duration_ms : RC_ANIM_DEFAULTS.reveal_duration_ms);
+    const total = _revealTotal(def, groups.length);
     let shown = 0;
     let rafId = null;
     let interval = null;
@@ -3701,6 +3712,7 @@ function _playReveal(el, def, definition) {
 
     const handle = {
         finished: Promise.resolve(),
+        total: total,
         cancel: function () {
             if (done) return;
             done = true;
@@ -3773,8 +3785,12 @@ function _playElementAnimation(el, def, opts) {
     return anim;
 }
 
-function _phaseDuration(def) {
+function _phaseDuration(def, played) {
     // Duration is the whole run, first change to last: never Delay plus it.
+    // A player that resolved its own total (a speed-timed reveal) reports it.
+    if (played && typeof played.total === "number") {
+        return Math.max(0, played.total);
+    }
     if (!def) return 0;
     return Math.max(0, def.duration_ms != null ? def.duration_ms : RC_ANIM_DEFAULTS.duration_ms);
 }
@@ -4280,8 +4296,8 @@ function _runAnimation(phase, changed) {
             && _runSplitAnimation(t.el, t.anim, phase, anims)) return;
         const def = _resolveSlotDef(slot, anims, "in");
         if (def) {
-            _playElementAnimation(t.el, def, { kind: t.kind, phase: phase });
-            total = Math.max(total, _phaseDuration(def));
+            const played = _playElementAnimation(t.el, def, { kind: t.kind, phase: phase });
+            total = Math.max(total, _phaseDuration(def, played));
         }
     });
     return total;
@@ -4417,8 +4433,8 @@ function _playOutPlan(plan) {
     let total = 0;
     (plan || []).forEach(function (p) {
         if (p.def) {
-            _playElementAnimation(p.el, p.def, { kind: p.kind, phase: "out" });
-            total = Math.max(total, _phaseDuration(p.def));
+            const played = _playElementAnimation(p.el, p.def, { kind: p.kind, phase: "out" });
+            total = Math.max(total, _phaseDuration(p.def, played));
         }
         total = Math.max(total,
             _playPropertyTracks(p.el, p.anim, "transition_out"));
@@ -4513,8 +4529,8 @@ function _runExitAnimation(callback) {
     let total = 0;
     plan.forEach(p => {
         if (p.def) {
-            _playElementAnimation(p.el, p.def, { kind: p.kind, phase: "out" });
-            total = Math.max(total, _phaseDuration(p.def));
+            const played = _playElementAnimation(p.el, p.def, { kind: p.kind, phase: "out" });
+            total = Math.max(total, _phaseDuration(p.def, played));
         }
         total = Math.max(total, _playPropertyTracks(p.el, p.anim, "out"));
     });
@@ -5833,8 +5849,8 @@ function handlePayload(data, silent) {
         let total = 0;
         plan.forEach(function (p) {
             if (p.def) {
-                _playElementAnimation(p.el, p.def, { kind: p.kind, phase: "out" });
-                total = Math.max(total, _phaseDuration(p.def));
+                const played = _playElementAnimation(p.el, p.def, { kind: p.kind, phase: "out" });
+                total = Math.max(total, _phaseDuration(p.def, played));
             }
             total = Math.max(total, _playPropertyTracks(p.el, p.anim, "out"));
         });
@@ -5981,8 +5997,8 @@ function handlePayload(data, silent) {
         let total = 0;
         outPlan.forEach(function (p) {
             if (p.def) {
-                _playElementAnimation(p.el, p.def, { kind: p.kind, phase: "out" });
-                total = Math.max(total, _phaseDuration(p.def));
+                const played = _playElementAnimation(p.el, p.def, { kind: p.kind, phase: "out" });
+                total = Math.max(total, _phaseDuration(p.def, played));
             }
             total = Math.max(total, _playPropertyTracks(p.el, p.anim,
                 phases[0] === "transition_out" ? "transition_out" : "out"));
@@ -6055,8 +6071,8 @@ function _previewPlan(plan, trackPhase) {
     let total = 0;
     (plan || []).forEach(p => {
         if (p.def) {
-            _playElementAnimation(p.el, p.def, { kind: p.kind, phase: "out" });
-            total = Math.max(total, _phaseDuration(p.def));
+            const played = _playElementAnimation(p.el, p.def, { kind: p.kind, phase: "out" });
+            total = Math.max(total, _phaseDuration(p.def, played));
         }
         total = Math.max(total,
             _playPropertyTracks(p.el, p.anim, trackPhase || "out"));
@@ -6224,8 +6240,8 @@ function previewReplay(phase, current, alternate, element, containerId) {
         let total = 0;
         plan.forEach(p => {
             if (p.def) {
-                _playElementAnimation(p.el, p.def, { kind: p.kind, phase: "sustain" });
-                total = Math.max(total, _phaseDuration(p.def));
+                const played = _playElementAnimation(p.el, p.def, { kind: p.kind, phase: "sustain" });
+                total = Math.max(total, _phaseDuration(p.def, played));
             }
             total = Math.max(total,
                 _playPropertyTracks(p.el, p.anim, "sustain", p.kind));

@@ -112,7 +112,8 @@ def test_every_default_passes_validation(name):
     assert "keyframes" not in resolved or "keyframes" in expected, name
     for key, value in expected.items():
         assert resolved.get(key) == value, (name, key)
-    assert set(resolved) - set(expected) <= {"cursor", "reveal"}, name
+    assert set(resolved) - set(expected) <= {
+        "cursor", "reveal", "speed", "timing_mode"}, name
 
 
 # ─── ranges ─────────────────────────────────────────────────────────────────

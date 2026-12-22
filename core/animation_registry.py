@@ -110,6 +110,8 @@ class AnimationSpec:
     cursor: Optional[dict] = None
     #: Alternative timing modes (duration, speed), or ().
     timing: tuple[dict, ...] = ()
+    #: The declarative definition behind it (unit, parameters, timing).
+    definition: Optional[Any] = None
 
     def param(self, key: str) -> ParamSpec:
         for spec in self.params:
@@ -190,7 +192,7 @@ def _animation_spec(definition: _definitions.Definition) -> AnimationSpec:
         type=definition.id, label=definition.label, help=definition.help,
         params=tuple(params), keyframes=tuple(definition.tracks),
         role=definition.role, cursor=definition.cursor,
-        timing=tuple(definition.timing))
+        timing=tuple(definition.timing), definition=definition)
 
 
 ANIMATION_SPECS: dict[str, AnimationSpec] = {

@@ -778,6 +778,15 @@ class AnimationPanel(QWidget):
                 "warning")
             self._layout.addWidget(note)
 
+    def _sample_text(self) -> str:
+        """The selected container's content sample, for derived timing."""
+        container = self._container()
+        if container is None:
+            return ""
+        from core import content_types
+        content = content_types.get(container.get("type"))
+        return str(content.sample) if content is not None else ""
+
     def _empty_note(self, spec) -> str:
         """One short honest line when the element paints nothing."""
         container = self._container()
@@ -809,6 +818,7 @@ class AnimationPanel(QWidget):
                 duration_range=(0, ANIMATION_DURATION_MAX_MS),
                 easing_presets=list(registry.ANIMATION_EASINGS),
                 palette=self._palette,
+                sample_text=self._sample_text(),
                 off_value="none", off_label="None",
                 help_prefix=f"animation_phase.{spec.id}",
                 expanded=(phase == "entry"),
@@ -1313,6 +1323,11 @@ class AnimationPanel(QWidget):
         if self._loading:
             return
         self._write_target(phase, values)
+        card = self._cards.get(phase)
+        if card is not None and "reveal" in values:
+            # In speed mode the time stays and the speed follows the new unit
+            # count, so switching character/word does not make it jump.
+            card.keep_timing_after_unit_change(values)
         self._emit()
 
     def _on_frames_changed(self, phase: str, frames: list) -> None:

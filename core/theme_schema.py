@@ -1224,6 +1224,23 @@ def validate_animation_definition(raw: Any, name: str, *, path: str,
         out["cursor"] = _validate_cursor(
             raw.get("cursor", "default"), spec, path, report)
 
+    if spec.timing:
+        modes = tuple(entry["id"] for entry in spec.timing)
+        out["timing_mode"] = coerce_enum(
+            raw.get("timing_mode", modes[0]), modes, modes[0],
+            path=f"{path}.timing_mode", report=report)
+        speed_entry = next(
+            (entry for entry in spec.timing if entry.get("param")), None)
+        if speed_entry is not None:
+            low = speed_entry.get("min", 1)
+            high = speed_entry.get("max", 200)
+            step = speed_entry.get("step", 1)
+            default = speed_entry.get("default", low)
+            out["speed"] = coerce_number(
+                raw.get("speed", default), default, low, high,
+                path=f"{path}.speed", report=report,
+                integer=float(step).is_integer(), label="speed")
+
     if definition is not None and portable is None \
             and definition.source != "built-in":
         # A user animation travels with the theme: the file may not exist on
