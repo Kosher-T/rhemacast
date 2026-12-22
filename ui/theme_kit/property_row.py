@@ -233,7 +233,9 @@ class PropertyRow(QFrame):
             f"font-size: {tokens.TYPE_CAPTION}px;"
             f"font-weight: {tokens.WEIGHT_MEDIUM};"
             "background: transparent;")
-        attach_tooltip(self._label, lambda: self._label_tooltip())
+        attach_tooltip(self._label, lambda: self._label_tooltip(),
+                       avoid=lambda: self,
+                       order=("left", "right", "above", "below"))
         self._label_layout.addWidget(self._label, 1)
 
         # State dots are painted over the trailing end of the label column,

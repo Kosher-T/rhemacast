@@ -175,7 +175,8 @@ class PopupSurface(QWidget):
 
     def show_for(self, anchor: QWidget, *, width: Optional[int] = None,
                  max_height: Optional[int] = tokens.POPUP_MAX_HEIGHT,
-                 gap: int = 6) -> None:
+                 gap: int = 6, avoid: Optional[QRect] = None,
+                 order: Optional[tuple] = None) -> None:
         """Show next to a widget without covering it (tooltips)."""
         top_left = anchor.mapToGlobal(QPoint(0, 0))
         rect = QRect(top_left, anchor.size())
@@ -192,7 +193,7 @@ class PopupSurface(QWidget):
         height = min(height, available.height() - 2 * tokens.SPACE_8)
         self.resize(wanted, height)
         self.move(tooltip_position(rect, QSize(wanted, height), available,
-                                   gap=gap))
+                                   gap=gap, avoid=avoid, order=order))
         self.show()
         self.raise_()
 
@@ -222,13 +223,20 @@ class PopupSurface(QWidget):
 
 # ─── Tooltips ───────────────────────────────────────────────────────────────
 
-def tooltip_position(anchor, tip, available, *, gap: int = 6) -> QPoint:
-    """Top-left for a tooltip that does not cover the control it describes.
+#: Default try order for a tooltip: below the anchor, then above, then beside.
+TOOLTIP_ORDER = ("below", "above", "right", "left")
 
-    Below the anchor first, then above it, then beside it. The old placement
-    put the surface at the cursor plus an offset, which on a 240 px panel laid
-    a 270 px tooltip straight over its own control. A position that would
-    intersect the anchor is skipped even when it is otherwise on screen.
+
+def tooltip_position(anchor, tip, available, *, gap: int = 6,
+                     avoid: Optional[QRect] = None,
+                     order: Optional[tuple] = None) -> QPoint:
+    """Top-left for a tooltip that does not cover what it describes.
+
+    Tries the sides in ``order`` (below, above, right, left by default). The
+    tooltip is never placed over ``avoid`` (the anchor by default), and it is
+    clamped to the available screen so it cannot clip off the edge. A dense
+    form passes ``avoid`` as its whole row and ``order`` with the sides first,
+    so the tip lands beside the row instead of over the control underneath.
     """
     if not isinstance(anchor, QRect):
         anchor = QRect(*anchor)
@@ -236,26 +244,33 @@ def tooltip_position(anchor, tip, available, *, gap: int = 6) -> QPoint:
         available = QRect(*available)
     tip = tip if isinstance(tip, QSize) else QSize(*tip)
 
+    blocked = avoid if isinstance(avoid, QRect) else anchor
+    # The candidates are measured from the thing that must stay uncovered, so
+    # "beside" really means beside the row, not beside its label.
+    base = blocked
+
     def place(x: int, y: int) -> tuple[bool, QPoint]:
         x = max(available.left(),
                 min(int(x), available.right() - tip.width() + 1))
         y = max(available.top(),
                 min(int(y), available.bottom() - tip.height() + 1))
         rect = QRect(x, y, tip.width(), tip.height())
-        return (available.contains(rect) and not rect.intersects(anchor),
+        return (available.contains(rect) and not rect.intersects(blocked),
                 QPoint(x, y))
 
-    candidates = (
-        (anchor.left(), anchor.bottom() + gap),
-        (anchor.left(), anchor.top() - gap - tip.height()),
-        (anchor.right() + gap, anchor.top()),
-        (anchor.left() - gap - tip.width(), anchor.top()),
-    )
-    for x, y in candidates:
+    positions = {
+        "below": (base.left(), base.bottom() + gap),
+        "above": (base.left(), base.top() - gap - tip.height()),
+        "right": (base.right() + gap, base.top()),
+        "left": (base.left() - gap - tip.width(), base.top()),
+    }
+    ordered = [positions[name] for name in (order or TOOLTIP_ORDER)
+               if name in positions]
+    for x, y in ordered:
         fits, point = place(x, y)
         if fits:
             return point
-    return place(*candidates[0])[1]
+    return place(*ordered[0])[1]
 
 
 class _TooltipPopup(PopupSurface):
@@ -310,16 +325,27 @@ class TooltipManager(QObject):
         self._popup = _TooltipPopup()
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
-        self._timer.setInterval(500)
+        self._timer.setInterval(400)
         self._timer.timeout.connect(self._show_pending)
         self._widget: Optional[QWidget] = None
         self._text: Callable[[], str] | str = ""
         self._more: str = ""
+        self._avoid: object = None
+        self._order: Optional[tuple] = None
+        app = QApplication.instance()
+        if app is not None:
+            # Any click hides the tip, wherever it lands (a control, a chip,
+            # the popup's own anchor), and a focus move away hides it too.
+            app.installEventFilter(self)
+            app.focusChanged.connect(self._on_focus_changed)
 
     def attach(self, widget: QWidget,
-               text: Callable[[], str] | str, learn_more: str = "") -> None:
+               text: Callable[[], str] | str, learn_more: str = "",
+               avoid: object = None, order: Optional[tuple] = None) -> None:
         widget.setProperty("_rc_kit_tooltip", text)
         widget.setProperty("_rc_kit_tooltip_more", learn_more)
+        widget.setProperty("_rc_kit_tooltip_avoid", avoid)
+        widget.setProperty("_rc_kit_tooltip_order", order)
         widget.installEventFilter(self)
 
     @staticmethod
@@ -341,16 +367,30 @@ class TooltipManager(QObject):
             self.hide()
             return
         widget = self._widget
-        if widget is None or not widget.isVisible():
+        try:
+            visible = widget is not None and widget.isVisible()
+        except RuntimeError:
+            self._widget = None
+            visible = False
+        if not visible:
             return
         text = self._resolve(self._text).strip()
         if not text:
             return
         self._popup.set_text(text, self._more)
         self._popup.follow(widget)
-        # Beside the control, never over it: on a narrow panel a cursor-anchored
-        # tooltip covers the very field it describes.
-        self._popup.show_for(widget, width=270, max_height=180)
+        # Never over what it describes: a dense form passes its row as the
+        # avoid rect and asks for the sides first.
+        avoid = None
+        target = self._avoid() if callable(self._avoid) else self._avoid
+        try:
+            if isinstance(target, QWidget) and target.isVisible():
+                avoid = QRect(target.mapToGlobal(QPoint(0, 0)),
+                              target.size())
+        except RuntimeError:
+            avoid = None
+        self._popup.show_for(widget, width=300, max_height=240,
+                             avoid=avoid, order=self._order)
         self._popup.raise_()
 
     def hide(self) -> None:
@@ -362,10 +402,28 @@ class TooltipManager(QObject):
             # singleton still receives Leave/Hide events.
             pass
 
+    def _on_focus_changed(self, _old, new) -> None:
+        widget = self._widget
+        if widget is None:
+            return
+        try:
+            inside = new is not None and (
+                new is widget or widget.isAncestorOf(new))
+        except RuntimeError:
+            # The hovered widget was deleted between the event and this call.
+            self._widget = None
+            self.hide()
+            return
+        if not inside:
+            self.hide()
+
     def eventFilter(self, obj: QObject, event: QEvent) -> bool:
         if not isinstance(obj, QWidget):
             return False
         kind = event.type()
+        if (kind == QEvent.Type.MouseButtonPress
+                and not self._popup.isHidden()):
+            self.hide()
         if self._dragging() and kind in (QEvent.Type.Enter,
                                         QEvent.Type.HoverEnter,
                                         QEvent.Type.ToolTip):
@@ -382,6 +440,8 @@ class TooltipManager(QObject):
             self._widget = obj
             self._text = text
             self._more = str(obj.property("_rc_kit_tooltip_more") or "")
+            self._avoid = obj.property("_rc_kit_tooltip_avoid")
+            self._order = obj.property("_rc_kit_tooltip_order")
             if str(self._resolve(text)).strip():
                 self._timer.start()
             return False
@@ -401,7 +461,15 @@ class TooltipManager(QObject):
             self._popup.set_text(
                 value, str(obj.property("_rc_kit_tooltip_more") or ""))
             self._popup.follow(obj)
-            self._popup.show_for(obj, width=270, max_height=180)
+            avoid = None
+            target = obj.property("_rc_kit_tooltip_avoid")
+            target = target() if callable(target) else target
+            if isinstance(target, QWidget) and target.isVisible():
+                avoid = QRect(target.mapToGlobal(QPoint(0, 0)),
+                              target.size())
+            self._popup.show_for(
+                obj, width=300, max_height=240, avoid=avoid,
+                order=obj.property("_rc_kit_tooltip_order"))
             return True
         if kind in (QEvent.Type.Hide, QEvent.Type.WindowDeactivate,
                     QEvent.Type.FocusOut):
@@ -411,14 +479,21 @@ class TooltipManager(QObject):
 
 
 def attach_tooltip(widget: QWidget, text: Callable[[], str] | str,
-                   learn_more: str = "") -> None:
-    """Attach the kit tooltip to ``widget`` (idempotent)."""
+                   learn_more: str = "", *, avoid: object = None,
+                   order: Optional[tuple] = None) -> None:
+    """Attach the kit tooltip to ``widget`` (idempotent).
+
+    ``avoid`` is a widget (or a callable returning one) the tip must not
+    cover, and ``order`` overrides the side preference.
+    """
     if widget.property("_rc_kit_tooltip_installed"):
         return
     widget.setProperty("_rc_kit_tooltip_installed", True)
-    TooltipManager.instance().attach(widget, text, learn_more)
+    TooltipManager.instance().attach(widget, text, learn_more,
+                                     avoid=avoid, order=order)
 
 
 __all__ = [
-    "PopupSurface", "TooltipManager", "attach_tooltip", "tooltip_position",
+    "PopupSurface", "TooltipManager", "TOOLTIP_ORDER", "attach_tooltip",
+    "tooltip_position",
 ]
