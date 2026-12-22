@@ -1004,6 +1004,7 @@ def test_typewriter_has_one_reveal_control(qapp):
 def test_no_hardcoded_animation_list_returns():
     import inspect
 
+    from core import animation_definitions
     from core import animation_registry as registry
     from ui.theme_kit import animation_phase, split_editor
     from ui.widgets.theme_designer import animation_panel
@@ -1013,9 +1014,14 @@ def test_no_hardcoded_animation_list_returns():
     source = (inspect.getsource(animation_phase)
               + inspect.getsource(split_editor)
               + inspect.getsource(animation_panel))
-    # typewriter and custom have dedicated editors; the eight presets must
-    # not be named anywhere in the UI code.
-    for name in registry.PRESET_TYPES:
+    # Definitions with a dedicated editor (a cursor part, a timeline) are
+    # allowed their own controls; every other animation must not be named.
+    special = {definition.id
+               for definition in animation_definitions.definitions().values()
+               if definition.cursor
+               or any(param["type"] == "keyframes"
+                      for param in definition.custom)}
+    for name in set(registry.ANIMATION_TYPES) - special:
         assert f'"{name}"' not in source, name
 
 

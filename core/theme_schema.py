@@ -38,7 +38,6 @@ from core.animation_registry import (
     ANIMATION_SPECS,
     ANIMATION_TYPES,
     ANIMATION_EASINGS as EASINGS,
-    PRESET_TYPES,
     SLOT_PARAMS,
     cursor_defaults,
     default_definitions,

@@ -11,7 +11,7 @@ The card speaks the slot grammar from the theme reference:
 A legacy ``"name"`` or ``{"use": name, ...}`` value is still read (the
 migration converts it), but the card no longer resolves libraries. Nothing
 here validates a slot; invalid choices are disabled with the caller's reason
-(plus the reference's typewriter-on-out rule).
+(plus the registry's role rule).
 """
 
 from __future__ import annotations
@@ -188,14 +188,15 @@ class AnimationPhaseCard(QFrame):
         replay(object) — the current slot, for playing just this phase.
 
     Args
-        phase: ``entry``, ``transition_in``, ``transition_out`` or ``out``.
-            ``out`` phases disable typewriter automatically.
+        phase: ``entry``, ``transition_in``, ``sustain``, ``transition_out``
+            or ``out``. A phase only offers the roles that suit it (AN3).
         types: animation type values the dropdown offers (the caller has
             already filtered them by element and phase).
         disabled_types: ``[(type, reason)]`` from the caller.
         off_value: value emitted when the switch is off (``"none"`` for a
             normal phase, ``None`` for an inheritable split assignment).
-        typewriter: show the nested typewriter controls (default True).
+        cursor_part: show the nested cursor controls when the definition
+            declares a cursor part (default True).
     """
 
     changed = pyqtSignal(object)
@@ -213,7 +214,7 @@ class AnimationPhaseCard(QFrame):
                  allow_none: bool = True,
                  off_value: Any = "none",
                  off_label: str = "None",
-                 typewriter: bool = True,
+                 cursor_part: bool = True,
                  help_prefix: str = "animation_phase",
                  slot_defaults: Optional[dict[str, Any]] = None,
                  light: bool = False,
@@ -230,7 +231,7 @@ class AnimationPhaseCard(QFrame):
         self._easing_presets = easing_presets
         self._palette = list(palette)
         self._slot_defaults = dict(slot_defaults or {})
-        self._typewriter_enabled = bool(typewriter)
+        self._cursor_part_enabled = bool(cursor_part)
         self._help_prefix = str(help_prefix)
         self._types = [str(t) for t in types]
         self._disabled_types = dict(disabled_types)
@@ -323,23 +324,21 @@ class AnimationPhaseCard(QFrame):
                 lambda: self._clear_override("easing"))
             body.addWidget(self.easing_row)
 
-            self.typewriter_host = QWidget(self.body)
-            tw = QVBoxLayout(self.typewriter_host)
+            self.cursor_host = QWidget(self.body)
+            tw = QVBoxLayout(self.cursor_host)
             tw.setContentsMargins(0, 2, 0, 0)
             tw.setSpacing(tokens.SPACE_4)
-            tw.addWidget(InlineMessage("Typewriter", role="info"))
-            self.tw_readonly = InlineMessage("", role="muted")
-            tw.addWidget(self.tw_readonly)
+            self.tw_title = InlineMessage("", role="info")
+            tw.addWidget(self.tw_title)
             self.tw_cursor = ChipSelect(
                 [ChoiceOption("default", "Default", muted=True),
                  ChoiceOption("none", "None"), ChoiceOption("custom", "Custom")],
-                "default", parent=self.typewriter_host)
+                "default", parent=self.cursor_host)
             self.tw_cursor.changed.connect(self._on_cursor_changed)
-            cursor_row = PropertyRow("Cursor", self.tw_cursor,
-                                     label_width=self._label_width)
-            cursor_row.set_help_key("animation_param.typewriter.cursor.enabled")
-            tw.addWidget(cursor_row)
-            self.tw_char = QLineEdit(self.typewriter_host)
+            self.tw_cursor_row = PropertyRow(
+                "Cursor", self.tw_cursor, label_width=self._label_width)
+            tw.addWidget(self.tw_cursor_row)
+            self.tw_char = QLineEdit(self.cursor_host)
             self.tw_char.setMaxLength(2)
             self.tw_char.setFixedHeight(tokens.CONTROL_HEIGHT)
             self.tw_char.setPlaceholderText("▌")
@@ -356,18 +355,14 @@ class AnimationPhaseCard(QFrame):
                 lambda: self._set_cursor_field("char", self.tw_char.text()))
             self.tw_char_row = PropertyRow("Char", self.tw_char,
                                         label_width=self._label_width)
-            self.tw_char_row.set_help_key(
-                "animation_param.typewriter.cursor.char")
             tw.addWidget(self.tw_char_row)
             self.tw_color = ColorField(
                 "currentColor", palette=self._palette,
-                keywords=("currentColor",), nullable=True, parent=self.typewriter_host)
+                keywords=("currentColor",), nullable=True, parent=self.cursor_host)
             self.tw_color.changed.connect(
                 lambda value: self._set_cursor_field("color", value))
             self.tw_color_row = PropertyRow("Color", self.tw_color,
                                         label_width=self._label_width)
-            self.tw_color_row.set_help_key(
-                "animation_param.typewriter.cursor.color")
             tw.addWidget(self.tw_color_row)
             self.tw_blink = NumberField(
                 None, minimum=0, maximum=2000, integer=True, step=50,
@@ -377,8 +372,6 @@ class AnimationPhaseCard(QFrame):
                 lambda value: self._set_cursor_field("blink_ms", value))
             self.tw_blink_row = PropertyRow("Blink", self.tw_blink,
                                         label_width=self._label_width)
-            self.tw_blink_row.set_help_key(
-                "animation_param.typewriter.cursor.blink_ms")
             tw.addWidget(self.tw_blink_row)
             self.tw_hide = NumberField(
                 None, minimum=0, maximum=5000, integer=True, step=100,
@@ -388,16 +381,8 @@ class AnimationPhaseCard(QFrame):
                 lambda value: self._set_cursor_field("hide_after_ms", value))
             self.tw_hide_row = PropertyRow("Hide", self.tw_hide,
                                         label_width=self._label_width)
-            self.tw_hide_row.set_help_key(
-                "animation_param.typewriter.cursor.hide_after_ms")
             tw.addWidget(self.tw_hide_row)
-            self.tw_convert = IconButton(
-                text="Edit as inline", tooltip="Copy into an inline animation",
-                accessible_name="Edit typewriter as inline animation",
-                parent=self.typewriter_host)
-            tw.addWidget(self.tw_convert, 0, Qt.AlignmentFlag.AlignLeft)
-            self.tw_convert.clicked.connect(self._convert_to_inline)
-            body.addWidget(self.typewriter_host)
+            body.addWidget(self.cursor_host)
 
             self.note = InlineMessage("", role="muted")
             self.note.hide()
@@ -448,9 +433,8 @@ class AnimationPhaseCard(QFrame):
                 self._name = str(value)
             elif mode == "overrides":
                 self._name = str(value.get("use", ""))
-                # Keep overrides the card has no row for (typewriter reveal,
-                # cursor) so editing one field cannot silently drop the rest
-                # of the slot.
+                # Keep overrides the card has no row for (a definition's
+                # own fields) so editing one cannot silently drop the rest.
                 self._overrides = {key: value[key] for key in value
                                    if key != "use"}
             elif mode == "inline":
@@ -579,7 +563,7 @@ class AnimationPhaseCard(QFrame):
             self.duration.set_value(self._duration_shown())
             self.easing.set_value(self._value("easing") or "ease-out")
             self._sync_changed()
-            self._sync_typewriter()
+            self._sync_cursor_part()
         finally:
             self._updating = False
 
@@ -765,7 +749,7 @@ class AnimationPhaseCard(QFrame):
         if self._mode != "none":
             self.replay.emit(self.value())
 
-    # ── typewriter ──────────────────────────────────────────────────────────
+    # ── cursor part ─────────────────────────────────────────────────────────
     @staticmethod
     def _cursor_data(data: dict[str, Any]) -> dict[str, Any]:
         cursor = data.get("cursor", None)
@@ -785,25 +769,32 @@ class AnimationPhaseCard(QFrame):
     def _effective_cursor(self) -> dict[str, Any]:
         return self._cursor_data(self.effective())
 
-    def _sync_typewriter(self) -> None:
+    def _sync_cursor_part(self) -> None:
+        """Show the cursor part only when the definition declares one."""
         if not self._body_built:
             return
         data = self.effective()
-        is_typewriter = str(data.get("type", "")) == "typewriter"
-        self.typewriter_host.setVisible(is_typewriter and self._typewriter_enabled)
-        if not (is_typewriter and self._typewriter_enabled):
+        typ = str(data.get("type", ""))
+        spec = animation_registry.ANIMATION_SPECS.get(typ)
+        has_cursor = bool(spec is not None and spec.cursor)
+        self.tw_title.setText(spec.label if spec is not None else "")
+        self.cursor_host.setVisible(has_cursor and self._cursor_part_enabled)
+        if not (has_cursor and self._cursor_part_enabled):
             return
-        editable = self._mode == "inline"
         cursor = self._cursor_data(data)
-        self.tw_readonly.setVisible(not editable)
-        self.tw_convert.setVisible(not editable)
-        self.tw_readonly.setText(
-            "Defined by the animation. Edit as inline to change it.")
+        # The help catalog is keyed by the definition, so a user animation's
+        # cursor rows get its own words, not a built-in's.
+        for key, row in (("cursor.enabled", self.tw_cursor_row),
+                         ("cursor.char", self.tw_char_row),
+                         ("cursor.color", self.tw_color_row),
+                         ("cursor.blink_ms", self.tw_blink_row),
+                         ("cursor.hide_after_ms", self.tw_hide_row)):
+            row.set_help_key(f"animation_param.{typ}.{key}")
         for widget in (self.tw_cursor, self.tw_char,
                        self.tw_color, self.tw_blink, self.tw_hide):
-            widget.setEnabled(editable)
+            widget.setEnabled(True)
         self.tw_cursor.set_value(self._cursor_mode())
-        custom_visible = editable and self._cursor_mode() == "custom"
+        custom_visible = self._cursor_mode() == "custom"
         for row, widget in ((self.tw_char_row, self.tw_char),
                             (self.tw_color_row, self.tw_color),
                             (self.tw_blink_row, self.tw_blink),
@@ -826,16 +817,6 @@ class AnimationPhaseCard(QFrame):
         else:
             self._write_override("cursor", dict(self._effective_cursor()))
 
-    def _write_typewriter(self, key: str, value: Any) -> None:
-        if self._updating or self._mode != "inline":
-            return
-        if value is None:
-            self._inline.pop(key, None)
-        else:
-            self._inline[key] = value
-        self._sync()
-        self.changed.emit(self.value())
-
     def _set_cursor_field(self, key: str, value: Any) -> None:
         if self._updating or self._mode != "inline":
             return
@@ -847,16 +828,6 @@ class AnimationPhaseCard(QFrame):
         self._inline["cursor"] = cursor
         self._sync()
         self.changed.emit(self.value())
-
-    def _convert_to_inline(self) -> None:
-        data = self.effective()
-        self._mode = "inline"
-        self._inline = dict(data)
-        self._name = ""
-        self._overrides = {}
-        self._sync()
-        self.changed.emit(self.value())
-
 
 __all__ = [
     "AnimationPhaseCard", "INLINE_TYPES", "slot_mode", "resolve_slot",

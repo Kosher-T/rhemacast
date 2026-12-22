@@ -1,18 +1,15 @@
-"""Animation parameter registry — the single source of truth.
+"""Animation parameter registry, generated from declarative definitions.
 
-Every animation type declares its parameters here: type, label, default,
-bounds, step, unit, enum options, visibility rules, grouping and whether the
-parameter is advanced. ``core.theme_schema`` validates with these definitions
-and the Theme Designer's :class:`ParamForm` builds its controls from them, so
-adding a parameter is a one-file change.
+Every animation is a definition in ``core/animation_definitions.py`` (the
+built-ins live in ``core/animation_builtins.py``, user files in
+``animations/``). This module turns each definition into the :class:`ParamSpec`
+records that ``core.theme_schema`` validates with and the Theme Designer's
+``ParamForm`` builds its controls from, so adding an animation is a data file
+change, never a branch here.
 
-The animation *instances* (a theme's ``animations`` map and
-``themes/_shared/animations.json``) stay data: operators reconfigure values,
-they do not define new parameter shapes.
-
-The Display renderer gets its fallback defaults from :func:`runtime_defaults`;
-``display/animation_defaults.js`` is generated from it and a test fails if the
-checked-in file drifts.
+The Display renderer gets its fallback defaults and the definition motion data
+from :func:`runtime_defaults`; ``display/animation_defaults.js`` is generated
+from it and a test fails if the checked-in file drifts.
 """
 
 from __future__ import annotations
@@ -20,24 +17,30 @@ from __future__ import annotations
 import copy
 import json
 from dataclasses import dataclass
-from typing import Any, Iterable, Optional
+from typing import Any, Optional
 
-from core.constants import OVERLAP_IN_OFFSET_MS
+from core import animation_definitions as _definitions
+from core.animation_definitions import (
+    FORMAT_VERSION,
+    PRIMITIVES,
+    UNITS,
+)
+from core.constants import (
+    ANIMATION_DURATION_MAX_MS,
+    ANIMATION_DURATION_MIN_MS,
+    ANIMATION_DURATION_STEP_MS,
+    OVERLAP_IN_OFFSET_MS,
+)
 
 __all__ = [
     "ANIMATION_EASINGS", "ANIMATION_SPECS", "ANIMATION_TYPES",
-    "AnimationSpec", "PRESET_TYPES", "ParamOption",
+    "AnimationSpec", "FORMAT_VERSION", "PRIMITIVES", "ParamOption",
     "ParamSpec", "ROLE_IN", "ROLE_OUT", "ROLE_SUSTAIN", "SLOT_PARAMS",
-    "cursor_defaults", "default_definition", "default_definitions",
-    "js_constants", "param_for", "role_fits", "role_for", "runtime_defaults",
-    "runtime_defaults_js", "spec_for",
+    "UNITS", "cursor_defaults", "default_definition", "default_definitions",
+    "definition_for", "js_constants", "param_for", "renderer_definitions",
+    "role_fits", "role_for", "runtime_defaults", "runtime_defaults_js",
+    "spec_for",
 ]
-
-#: What an animation does to its content: arrive (IN), leave (OUT), or stay
-#: and loop (SUSTAIN). A phase offers only the role that makes sense there.
-ROLE_IN = "in"
-ROLE_OUT = "out"
-ROLE_SUSTAIN = "sustain"
 
 
 # ─── value types ────────────────────────────────────────────────────────────
@@ -97,12 +100,15 @@ class ParamSpec:
 class AnimationSpec:
     type: str
     label: str
-    category: str
     help: str
     params: tuple[ParamSpec, ...]
     keyframes: tuple[dict, ...] = ()
     #: ``in``, ``out`` or ``sustain``: what it does to the content.
-    role: str = ROLE_IN
+    role: str = "in"
+    #: The cursor part this definition can use, or None.
+    cursor: Optional[dict] = None
+    #: Alternative timing modes (duration, speed), or ().
+    timing: tuple[dict, ...] = ()
 
     def param(self, key: str) -> ParamSpec:
         for spec in self.params:
@@ -120,162 +126,104 @@ ANIMATION_EASINGS = (
     "ease-out", "ease-in", "ease-in-out", "linear", "spring", "smooth",
 )
 
-_EASING_OPTIONS = tuple(
-    ParamOption(value, value.replace("-", " ").title())
-    for value in ANIMATION_EASINGS
-)
+ROLE_IN = "in"
+ROLE_OUT = "out"
+ROLE_SUSTAIN = "sustain"
 
-# ─── parameter builders ─────────────────────────────────────────────────────
 
-def _duration(default: float, *, group: str = "") -> ParamSpec:
+def _easing_options() -> tuple[ParamOption, ...]:
+    return tuple(ParamOption(value, value.replace("-", " ").title())
+                 for value in ANIMATION_EASINGS)
+
+
+# ─── definitions -> parameter specs ─────────────────────────────────────────
+
+def _visible(raw: Optional[dict]) -> Optional[dict]:
+    if not raw:
+        return None
+    out = {"key": raw.get("param", "")}
+    if "equals" in raw:
+        out["equals"] = raw["equals"]
+    elif "in" in raw:
+        out["in"] = list(raw["in"])
+    return out
+
+
+def _custom_spec(raw: dict) -> ParamSpec:
+    kind = raw["type"]
+    options = tuple(ParamOption(option["value"], option["label"])
+                    for option in raw.get("options", ()))
+    if kind == "easing" and not options:
+        options = _easing_options()
     return ParamSpec(
-        "duration_ms", "Duration", "number", default, 0, 5000, 50, "ms",
-        help="How long the animation runs. 0 = instant.", group=group)
+        raw["id"], raw["label"], kind, raw.get("default"),
+        raw.get("min"), raw.get("max"), raw.get("step"), raw.get("unit", ""),
+        options, raw.get("help", ""), _visible(raw.get("visible_if")),
+        raw.get("section", ""), bool(raw.get("advanced")),
+        raw.get("max_length"))
 
 
-def _easing(default: str, *, group: str = "") -> ParamSpec:
+def _common_spec(key: str, definition: _definitions.Definition) -> ParamSpec:
+    tuned = definition.param(key)
+    if key == "duration_ms":
+        default = tuned.get("default", 600)
+        low = tuned.get("min", 0)
+        high = tuned.get("max", ANIMATION_DURATION_MAX_MS)
+        step = tuned.get("step", ANIMATION_DURATION_STEP_MS)
+        return ParamSpec(
+            "duration_ms", tuned.get("label", "Duration"), "number",
+            default, low, high, step, "ms",
+            help="How long the animation runs, from its first change to its "
+                 "last.")
     return ParamSpec(
-        "easing", "Easing", "easing", default,
-        options=_EASING_OPTIONS, help="Curve of the motion.", group=group)
+        "easing", tuned.get("label", "Easing"), "easing",
+        tuned.get("default", "ease-out"), options=_easing_options(),
+        help="Curve of the motion.")
 
 
-# ─── preset keyframes (renderer data, not ranges) ───────────────────────────
+def _animation_spec(definition: _definitions.Definition) -> AnimationSpec:
+    params = [_common_spec("duration_ms", definition),
+              _common_spec("easing", definition)]
+    params.extend(_custom_spec(raw) for raw in definition.custom)
+    return AnimationSpec(
+        type=definition.id, label=definition.label, help=definition.help,
+        params=tuple(params), keyframes=tuple(definition.tracks),
+        role=definition.role, cursor=definition.cursor,
+        timing=tuple(definition.timing))
 
-_PRESET_KEYFRAMES: dict[str, tuple[dict, ...]] = {
-    "fade_in": ({"at": 0, "opacity": 0}, {"at": 100, "opacity": "base"}),
-    "fade_out": ({"at": 0, "opacity": "base"}, {"at": 100, "opacity": 0}),
-    "fade_up": (
-        {"at": 0, "opacity": 0, "translate_y": 20},
-        {"at": 100, "opacity": "base", "translate_y": 0},
-    ),
-    "fade_down": (
-        {"at": 0, "opacity": "base", "translate_y": 0},
-        {"at": 100, "opacity": 0, "translate_y": 20},
-    ),
-    "scale_up": (
-        {"at": 0, "opacity": 0, "scale": 0.85},
-        {"at": 100, "opacity": "base", "scale": 1},
-    ),
-    "scale_down": (
-        {"at": 0, "opacity": "base", "scale": 1},
-        {"at": 100, "opacity": 0, "scale": 0.85},
-    ),
-    "slide_up": (
-        {"at": 0, "translate_y": "100%"}, {"at": 100, "translate_y": 0},
-    ),
-    "slide_down": (
-        {"at": 0, "translate_y": 0}, {"at": 100, "translate_y": "100%"},
-    ),
+
+ANIMATION_SPECS: dict[str, AnimationSpec] = {
+    definition.id: _animation_spec(definition)
+    for definition in _definitions.definitions().values()
 }
-
-#: The role is declared data, not inferred from the name; a test checks each
-#: one against the animation's first and last frame.
-_PRESET_ROLES = {
-    "fade_in": ROLE_IN, "fade_out": ROLE_OUT,
-    "fade_up": ROLE_IN, "fade_down": ROLE_OUT,
-    "scale_up": ROLE_IN, "scale_down": ROLE_OUT,
-    "slide_up": ROLE_IN, "slide_down": ROLE_OUT,
-}
-
-_PRESET_HELP = {
-    "fade_in": "Fades in from invisible to fully visible.",
-    "fade_out": "Fades out from visible to invisible.",
-    "fade_up": "Fades in while rising a little into place.",
-    "fade_down": "Fades out while dropping a little away.",
-    "scale_up": "Fades in while growing from the origin point.",
-    "scale_down": "Fades out while shrinking toward the origin point.",
-    "slide_up": "Slides up into place.",
-    "slide_down": "Slides down out of place.",
-}
-
-_CURSOR_DEFAULTS = {
-    "char": "\u258c", "color": "currentColor",
-    "blink_ms": 500, "hide_after_ms": 600,
-}
-
-
-def _cursor_visible() -> dict:
-    return {"key": "cursor.enabled", "equals": True}
-
-
-def _typewriter_params() -> tuple[ParamSpec, ...]:
-    return (
-        _duration(900),
-        _easing("linear"),
-        ParamSpec(
-            "reveal", "Reveal", "enum", "char",
-            options=(ParamOption("char", "Character"),
-                     ParamOption("word", "Word")),
-            help="Reveal one character or one word at a time."),
-        ParamSpec("cursor.enabled", "Cursor", "bool", True, group="Cursor",
-                  help="Show a caret while typing."),
-        ParamSpec("cursor.char", "Character", "text", "\u258c",
-                  visible_if=_cursor_visible(), group="Cursor",
-                  max_length=2, help="Glyph used as the caret."),
-        ParamSpec("cursor.color", "Color", "color", "currentColor",
-                  visible_if=_cursor_visible(), group="Cursor",
-                  help="Caret colour; currentColor follows the text."),
-        ParamSpec("cursor.blink_ms", "Blink", "number", 500, 0, 2000, 50,
-                  "ms", visible_if=_cursor_visible(), group="Cursor",
-                  help="Blink period; 0 = steady."),
-        ParamSpec("cursor.hide_after_ms", "Hide after", "number", 600, 0,
-                  5000, 50, "ms", visible_if=_cursor_visible(), group="Cursor",
-                  help="Keep the caret visible after typing ends."),
-    )
-
-
-def _custom_params() -> tuple[ParamSpec, ...]:
-    return (
-        _duration(600),
-        _easing("ease-out"),
-        ParamSpec(
-            "keyframes", "Keyframes", "keyframes", (),
-            advanced=True,
-            help="The start, middle and end steps, edited on the timeline "
-                 "below."),
-    )
-
-
-# ─── the registry ───────────────────────────────────────────────────────────
-
-ANIMATION_SPECS: dict[str, AnimationSpec] = {}
-
-
-def _add(spec: AnimationSpec) -> None:
-    if spec.type in ANIMATION_SPECS:
-        raise ValueError(f"duplicate animation type {spec.type!r}")
-    ANIMATION_SPECS[spec.type] = spec
-
-
-for _type, _frames in _PRESET_KEYFRAMES.items():
-    _add(AnimationSpec(
-        _type, _type.replace("_", " ").title(), "preset",
-        _PRESET_HELP[_type],
-        (_duration(600), _easing("ease-out")),
-        _frames, role=_PRESET_ROLES[_type],
-    ))
-
-_add(AnimationSpec(
-    "typewriter", "Typewriter", "typewriter",
-    "Reveal the text character by character, with an optional caret.",
-    _typewriter_params(), role=ROLE_IN,
-))
-
-_add(AnimationSpec(
-    "custom", "Custom", "custom",
-    "You set your own start, middle and end steps on the timeline.",
-    _custom_params(), role=ROLE_IN,
-))
-
 ANIMATION_TYPES = tuple(ANIMATION_SPECS)
-PRESET_TYPES = tuple(
-    name for name, spec in ANIMATION_SPECS.items() if spec.category == "preset")
 
-#: Overrides a slot may carry on top of `{"use": name}`.
+#: The common overrides a slot may carry on top of its definition.
 SLOT_PARAMS = {
-    "duration_ms": _duration(600),
-    "easing": _easing("ease-out"),
+    "duration_ms": ParamSpec(
+        "duration_ms", "Duration", "number", 600, 0,
+        ANIMATION_DURATION_MAX_MS, ANIMATION_DURATION_STEP_MS, "ms",
+        help="How long the animation runs, from its first change to its "
+             "last."),
+    "easing": ParamSpec(
+        "easing", "Easing", "easing", "ease-out", options=_easing_options(),
+        help="Curve of the motion."),
 }
+
+
+def definition_for(animation_id: str) -> Optional[_definitions.Definition]:
+    return _definitions.definition_for(animation_id)
+
+
+def spec_for(animation_type: str) -> AnimationSpec:
+    try:
+        return ANIMATION_SPECS[str(animation_type)]
+    except KeyError as exc:
+        raise KeyError(f"unknown animation type {animation_type!r}") from exc
+
+
+def param_for(animation_type: str, key: str) -> ParamSpec:
+    return spec_for(animation_type).param(key)
 
 
 def role_for(animation_type: str) -> str:
@@ -293,75 +241,89 @@ def role_fits(role: str, phase: str) -> bool:
     return role == ROLE_IN
 
 
-def spec_for(animation_type: str) -> AnimationSpec:
-    try:
-        return ANIMATION_SPECS[str(animation_type)]
-    except KeyError as exc:
-        raise KeyError(f"unknown animation type {animation_type!r}") from exc
+# ─── defaults ──────────────────────────────────────────────────────────────
 
-
-def param_for(animation_type: str, key: str) -> ParamSpec:
-    return spec_for(animation_type).param(key)
+def _cursor_defaults() -> dict:
+    for spec in ANIMATION_SPECS.values():
+        if not any(param.key.startswith("cursor.") for param in spec.params):
+            continue
+        out = {}
+        for param in spec.params:
+            if not param.key.startswith("cursor.") or param.key == "cursor.enabled":
+                continue
+            out[param.key.split(".", 1)[1]] = copy.deepcopy(param.default)
+        return out
+    return {}
 
 
 def cursor_defaults() -> dict:
-    return dict(_CURSOR_DEFAULTS)
+    return _cursor_defaults()
+
+
+def _set_nested(target: dict, key: str, value: Any) -> None:
+    if "." not in key:
+        target[key] = value
+        return
+    root, leaf = key.split(".", 1)
+    current = target.get(root)
+    if not isinstance(current, dict):
+        current = {}
+        target[root] = current
+    current[leaf] = value
 
 
 def default_definition(animation_type: str) -> dict:
-    """The definition the schema's built-in library ships for a type."""
+    """The definition a dropdown choice stores: every parameter's default."""
     spec = spec_for(animation_type)
-    out: dict = {
-        "type": spec.type,
-        "label": spec.label,
-        "duration_ms": spec.param("duration_ms").default,
-        "easing": spec.param("easing").default,
-    }
-    if spec.category == "typewriter":
-        out["reveal"] = spec.param("reveal").default
-        out["cursor"] = cursor_defaults()
-    elif spec.category == "custom":
-        out["keyframes"] = [
-            {"at": 0, "opacity": 0},
-            {"at": 100, "opacity": "base"},
-        ]
-    # A preset is defined by its type: author keyframes are rejected by the
-    # validator, so they are only added by default_definitions().
+    out: dict = {"type": spec.type, "label": spec.label}
+    for param in spec.params:
+        if param.key == "keyframes":
+            out["keyframes"] = copy.deepcopy(list(spec.keyframes))
+            continue
+        if param.key == "cursor.enabled":
+            if param.default:
+                out["cursor"] = cursor_defaults()
+            continue
+        if param.key.startswith("cursor."):
+            continue
+        _set_nested(out, param.key, copy.deepcopy(param.default))
     return out
 
 
 def default_definitions() -> dict:
-    """The built-in library: presets plus typewriter (not `custom`)."""
-    out = {}
-    for name, spec in ANIMATION_SPECS.items():
-        if spec.category == "custom":
-            continue
-        entry = default_definition(name)
-        if spec.category == "preset":
-            entry["keyframes"] = copy.deepcopy(list(spec.keyframes))
-        out[name] = entry
-    return out
+    """Every definition as a stored default, for legacy name resolution."""
+    return {name: default_definition(name) for name in ANIMATION_SPECS}
+
+
+def renderer_definitions() -> dict:
+    """What the Display needs per animation: its declarative motion."""
+    return {definition.id: definition.motion_data()
+            for definition in _definitions.definitions().values()}
 
 
 # ─── runtime (Display renderer) ─────────────────────────────────────────────
 
-def runtime_defaults() -> dict:
-    """Fallback values the Display uses when a field is missing.
+def _reveal_default() -> int:
+    for definition in _definitions.definitions().values():
+        if any("reveal" in track for track in definition.tracks):
+            value = definition.param("duration_ms").get("default")
+            return int(value if value is not None else 900)
+    return 900
 
-    A resolved theme always carries these fields; the renderer only needs them
-    for raw v1 payloads and defensive reads.
-    """
+
+def runtime_defaults() -> dict:
+    """Fallback values the Display uses when a field is missing."""
     return {
-        "duration_ms": ANIMATION_SPECS["fade_in"].param("duration_ms").default,
-        "typewriter_duration_ms":
-            ANIMATION_SPECS["typewriter"].param("duration_ms").default,
+        "duration_ms": SLOT_PARAMS["duration_ms"].default,
+        "reveal_duration_ms": _reveal_default(),
         "overlap_in_offset_ms": OVERLAP_IN_OFFSET_MS,
         "easing": "ease-out",
-        "typewriter_easing": "linear",
+        "reveal_easing": "linear",
         "cursor": cursor_defaults(),
         "easings": list(ANIMATION_EASINGS),
         "types": list(ANIMATION_TYPES),
         "roles": {name: spec.role for name, spec in ANIMATION_SPECS.items()},
+        "definitions": renderer_definitions(),
     }
 
 
@@ -373,7 +335,7 @@ def _js_json() -> str:
 def js_constants() -> str:
     """The generated `animation_defaults.js` body."""
     return (
-        "// GENERATED by core/animation_registry.py — do not edit by hand.\n"
+        "// GENERATED by core/animation_registry.py. Do not edit by hand.\n"
         "// Regenerate with: python -c \"from core.animation_registry import "
         "js_constants; open('display/animation_defaults.js','w').write("
         "js_constants())\"\n"

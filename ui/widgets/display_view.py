@@ -2826,7 +2826,7 @@ function _splitBlocked(el, anim) {
     }
     return slots.some(function (slot) {
         const def = _resolveSlotDef(slot, anims, "in");
-        return !!(def && def.type === "typewriter");
+        return _definitionReveals(def);
     });
 }
 
@@ -3209,10 +3209,9 @@ function _applyMultiBlockOutlines() {
 }
 
 // ─── Animation engine (schema v2 §4.9) ──────────────────────────────
-// Python has already validated and resolved every definition: presets carry
-// their keyframes, `typewriter` carries its reveal/cursor fields, and slots
-// are either `{ "use": name, ...overrides }` or an inline definition. This
-// engine only plays them. `"base"` is resolved here from the element's
+// Python has already validated and resolved every definition: a slot carries
+// its keyframes, or its reveal/cursor fields, or both. This engine only plays
+// them. `"base"` is resolved here from the element's
 // resting computed style, after any in-flight animation is cancelled.
 //
 // The @keyframes table below is a v1 raw-payload fallback only: a resolved
@@ -3229,8 +3228,6 @@ const ANIM_KEYFRAMES = {
     slide_down:   { from: "transform:translateY(0)",                 to: "transform:translateY(100%)" },
 };
 
-const ANIM_PRESET_TYPES = ["fade_in", "fade_out", "fade_up", "fade_down",
-    "scale_up", "scale_down", "slide_up", "slide_down"];
 
 const ANIM_EASINGS = {
     "ease-out":     "cubic-bezier(0.16, 1, 0.3, 1)",
@@ -3243,7 +3240,7 @@ const ANIM_EASINGS = {
 
 const _activeAnims = new WeakMap();
 const _animatedEls = new Set();
-const _activeTypewriters = new Set();
+const _activeReveals = new Set();
 let _phaseTimer = null;
 // Hides the screen once the last exit target has finished: an exit's held
 // final frame is never the resting state.
@@ -3304,10 +3301,10 @@ function _cancelAllAnimations() {
     _phaseToken++;
     _clearOverlapTimers();
     _removeOverlapLayer();
-    Array.from(_activeTypewriters).forEach(tw => {
+    Array.from(_activeReveals).forEach(tw => {
         try { tw.cancel(); } catch (e) {}
     });
-    _activeTypewriters.clear();
+    _activeReveals.clear();
     Array.from(_animatedEls).forEach(el => _cancelAnimations(el));
     _animatedEls.clear();
 }
@@ -3342,19 +3339,22 @@ function _lengthValue(v, fallback) {
 }
 
 function _resolveSlotDef(slot, registry, phase) {
-    const preset = (name) => ({ type: name, duration_ms: RC_ANIM_DEFAULTS.duration_ms, easing: RC_ANIM_DEFAULTS.easing });
+    const preset = (name) => (_definitionFor({ type: name })
+        ? { type: name, duration_ms: RC_ANIM_DEFAULTS.duration_ms,
+            easing: RC_ANIM_DEFAULTS.easing }
+        : null);
     if (!slot || slot === "none") return null;
     if (typeof slot === "string") {
         if (registry && registry[slot]) return registry[slot];
-        if (ANIM_PRESET_TYPES.indexOf(slot) !== -1) return preset(slot);
+        const known = preset(slot);
+        if (known) return known;
         // Unknown names mean no animation. Never invent a phase fallback.
         return null;
     }
     if (typeof slot === "object") {
         if (slot.use) {
             const base = (registry && registry[slot.use])
-                || (ANIM_PRESET_TYPES.indexOf(slot.use) !== -1
-                    ? preset(slot.use) : null);
+                || preset(slot.use);
             if (!base) return null;
             const merged = Object.assign({}, base, slot);
             delete merged.use;
@@ -3365,26 +3365,40 @@ function _resolveSlotDef(slot, registry, phase) {
     return null;
 }
 
-// Python emits one normalized keyframe list for every non-typewriter
-// definition (presets included), so the renderer never keeps its own copy.
-// Preset frames are the fallback for raw definitions that omitted them.
-function _presetFrames(type, el) {
-    const base = _restingOpacity(el);
-    if (type === "fade_in") return [{ opacity: 0 }, { opacity: base }];
-    if (type === "fade_out") return [{ opacity: base }, { opacity: 0 }];
-    if (type === "fade_up") return [{ opacity: 0, transform: "translateY(20px)" },
-                                    { opacity: base, transform: "translateY(0)" }];
-    if (type === "fade_down") return [{ opacity: base, transform: "translateY(0)" },
-                                      { opacity: 0, transform: "translateY(20px)" }];
-    if (type === "scale_up") return [{ opacity: 0, transform: "scale(0.85)" },
-                                     { opacity: base, transform: "scale(1)" }];
-    if (type === "scale_down") return [{ opacity: base, transform: "scale(1)" },
-                                       { opacity: 0, transform: "scale(0.85)" }];
-    if (type === "slide_up") return [{ transform: "translateY(100%)" },
-                                     { transform: "translateY(0)" }];
-    if (type === "slide_down") return [{ transform: "translateY(0)" },
-                                       { transform: "translateY(100%)" }];
-    return null;
+// One lookup for every animation, built-in or user made. The motion is data:
+// a definition's tracks are the same key moments the legacy keyframes used.
+function _definitionFor(def) {
+    if (!def) return null;
+    if (def.definition && typeof def.definition === "object") {
+        return def.definition;
+    }
+    const all = (typeof RC_ANIM_DEFAULTS !== "undefined"
+        && RC_ANIM_DEFAULTS.definitions) || {};
+    return all[def.type] || null;
+}
+
+function _definitionHas(definition, primitive) {
+    if (!definition || !Array.isArray(definition.tracks)) return false;
+    return definition.tracks.some(track => track
+        && Object.prototype.hasOwnProperty.call(track, primitive));
+}
+
+function _definitionReveals(def) {
+    return _definitionHas(_definitionFor(def), "reveal");
+}
+
+function _definitionUnit(def) {
+    const definition = _definitionFor(def) || {};
+    const unit = definition.unit;
+    if (!unit) return "whole";
+    if (typeof unit === "string") return unit;
+    const map = unit.map || {};
+    return map[def[unit.param]] || "whole";
+}
+
+function _elementAllowed(definition, kind) {
+    if (!definition || !Array.isArray(definition.elements)) return true;
+    return definition.elements.indexOf(kind) !== -1;
 }
 
 function _keyframeFrames(def, el) {
@@ -3412,7 +3426,13 @@ function _keyframeFrames(def, el) {
 }
 
 function _framesForDefinition(def, el) {
-    return _keyframeFrames(def, el) || _presetFrames(def.type, el);
+    const authored = _keyframeFrames(def, el);
+    if (authored) return authored;
+    const definition = _definitionFor(def);
+    if (!definition || !Array.isArray(definition.tracks)) return null;
+    // The reveal primitive is driven by its own player, not by WAAPI.
+    const tracks = definition.tracks.filter(track => !track.reveal);
+    return tracks.length ? _keyframeFrames({ keyframes: tracks }, el) : null;
 }
 
 function _trackAnimation(el, anim, hold) {
@@ -3451,7 +3471,7 @@ function _graphemes(text) {
     return Array.from(text);
 }
 
-function _typewriterSegments(text, reveal) {
+function _revealSegments(text, reveal) {
     const raw = String(text == null ? "" : text);
     if (!raw) return [];
     if (reveal === "word") {
@@ -3481,7 +3501,7 @@ function _outlineConflict(el) {
 // layout while hidden. Each original node is replaced by one wrapper span so
 // `restore()` can put the exact same node back — no innerHTML round-trip and
 // no loss of inline run markup.
-function _splitTypewriter(el, reveal) {
+function _splitReveal(el, reveal) {
     if (!el || typeof document.createTreeWalker !== "function"
         || typeof document.createTextNode !== "function") return null;
     let walker;
@@ -3504,7 +3524,7 @@ function _splitTypewriter(el, reveal) {
     nodes.forEach(textNode => {
         const parent = textNode.parentNode;
         if (!parent || typeof parent.replaceChild !== "function") return;
-        const segments = _typewriterSegments(textNode.nodeValue, reveal);
+        const segments = _revealSegments(textNode.nodeValue, reveal);
         if (!segments.length) return;
         const wrap = document.createElement("span");
         wrap.setAttribute("data-rc-tw", "1");
@@ -3540,7 +3560,7 @@ function _splitTypewriter(el, reveal) {
     };
 }
 
-function _typewriterCursor(cfg) {
+function _revealCursor(cfg) {
     if (!cfg || cfg === "none") return null;
     const span = document.createElement("span");
     span.className = "rc-tw-cursor";
@@ -3555,16 +3575,44 @@ function _typewriterCursor(cfg) {
     return span;
 }
 
-function _playTypewriter(el, def) {
+function _revealGroups(spans, unit, definition) {
+    // One group per unit: a span for letter/word, a line for line, or all.
+    let groups = spans.map((_span, index) => [index]);
+    if (unit === "line") {
+        groups = [];
+        let top = null;
+        spans.forEach((span, index) => {
+            const y = typeof span.offsetTop === "number" ? span.offsetTop : null;
+            if (y === null) {
+                groups.push([index]);
+                return;
+            }
+            if (!groups.length || (top !== null && Math.abs(y - top) > 1)) {
+                groups.push([]);
+                top = y;
+            }
+            groups[groups.length - 1].push(index);
+        });
+    }
+    if (definition && definition.order === "reverse") {
+        groups = groups.slice().reverse();
+    }
+    return groups;
+}
+
+function _playReveal(el, def, definition) {
     if (!el || _reducedMotion()) return null;
-    const split = _splitTypewriter(el, def.reveal === "word" ? "word" : "char");
+    const unit = _definitionUnit(def);
+    const split = _splitReveal(el, unit === "word" ? "word" : "char");
     if (!split) return null;
 
     const spans = split.spans;
+    const groups = _revealGroups(spans, unit, definition);
     const cfg = def.cursor && def.cursor !== "none" ? def.cursor : null;
-    const cursor = _typewriterCursor(cfg);
-    const total = Math.max(0, def.duration_ms != null ? def.duration_ms : RC_ANIM_DEFAULTS.typewriter_duration_ms);
-    let revealed = 0;
+    const cursor = _revealCursor(cfg);
+    const total = Math.max(0, def.duration_ms != null
+        ? def.duration_ms : RC_ANIM_DEFAULTS.reveal_duration_ms);
+    let shown = 0;
     let rafId = null;
     let interval = null;
     let cursorTimer = null;
@@ -3592,27 +3640,31 @@ function _playTypewriter(el, def) {
         rafId = interval = cursorTimer = finishTimer = null;
         if (cursor && cursor.parentNode) cursor.parentNode.removeChild(cursor);
         split.restore();
-        _activeTypewriters.delete(handle);
+        _activeReveals.delete(handle);
     }
 
     function show(count) {
-        while (revealed < count && revealed < spans.length) {
-            spans[revealed].style.visibility = "visible";
-            revealed++;
+        while (shown < count && shown < groups.length) {
+            groups[shown].forEach(index => {
+                if (spans[index]) spans[index].style.visibility = "visible";
+            });
+            shown++;
         }
-        placeCursor(revealed - 1);
+        const last = groups[Math.max(0, shown - 1)];
+        placeCursor(last ? last[last.length - 1] : 0);
     }
 
     function finish() {
         if (done) return;
         done = true;
-        show(spans.length);
+        show(groups.length);
         if (interval != null) {
             clearInterval(interval);
             interval = null;
         }
         // Keep the cursor long enough to read, then unwrap back to plain text.
-        const hide = Math.max(0, cfg && cfg.hide_after_ms != null ? cfg.hide_after_ms : 600);
+        const hide = Math.max(0, cfg && cfg.hide_after_ms != null
+            ? cfg.hide_after_ms : 600);
         cursorTimer = setTimeout(cleanup, hide);
     }
 
@@ -3624,14 +3676,15 @@ function _playTypewriter(el, def) {
             finish();
             return;
         }
-        show(Math.max(1, Math.ceil((elapsed / Math.max(1, total))
-            * spans.length)));
+        show(Math.max(1, Math.ceil(
+            (elapsed / Math.max(1, total)) * groups.length)));
         rafId = requestAnimationFrame(tick);
     }
 
     if (cursor) {
         placeCursor(0);
-        const blink = Math.max(0, cfg && cfg.blink_ms != null ? cfg.blink_ms : 500);
+        const blink = Math.max(0, cfg && cfg.blink_ms != null
+            ? cfg.blink_ms : 500);
         if (blink > 0) {
             let visible = true;
             interval = setInterval(() => {
@@ -3655,24 +3708,20 @@ function _playTypewriter(el, def) {
         },
     };
     const started = now();
-    _activeTypewriters.add(handle);
+    _activeReveals.add(handle);
 
     // rAF drives the smooth reveal, but an occluded or throttled page may
     // starve it entirely (headless proves this). The hard finish timer keeps
     // the animation decoration-only: the text is complete by its deadline
     // even if no frame ever runs.
     if (total > 0) {
-        // The hard deadline is the Duration itself: a throttled page still
-        // shows the final state at the end, never 50 ms later.
         finishTimer = setTimeout(finish, total);
     }
-
     if (total <= 0) {
         finish();
     } else {
         rafId = requestAnimationFrame(tick);
     }
-
     return handle;
 }
 
@@ -3681,7 +3730,7 @@ function _playElementAnimation(el, def, opts) {
     if (!el || !def || def.type === "none" || _reducedMotion()) return null;
     const kind = opts.kind || "text";
     const phase = opts.phase || "in";
-    let type = def.type;
+    const type = def.type;
     // A phase only plays the role that makes sense there: an entry never
     // fades out, an exit never fades in. The registry declares the role.
     const role = (RC_ANIM_DEFAULTS.roles || {})[type];
@@ -3689,15 +3738,14 @@ function _playElementAnimation(el, def, opts) {
         : (phase === "out" ? "out" : "in");
     if (role && role !== wanted) return null;
 
-    if (type === "typewriter") {
-        // §4.9.5: legal only on text-bearing blocks, never as an exit, and
-        // never when the block's text has been rebuilt as outlined SVG. An
-        // invalid context means no animation, not a silent fade.
-        if (phase === "out" || !_elementSupports(kind, "typewriter")
-                || _outlineConflict(el)) {
-            return null;
-        }
-        return _playTypewriter(el, def);
+    const definition = _definitionFor(def);
+    if (!_elementAllowed(definition, kind)) return null;
+    if (_definitionHas(definition, "reveal")) {
+        // A reveal only makes sense where content arrives, and never when the
+        // block's text has been rebuilt as outlined SVG. An invalid context
+        // means no animation, not a silent fade.
+        if (phase === "out" || _outlineConflict(el)) return null;
+        return _playReveal(el, def, definition);
     }
 
     const duration = def.duration_ms != null ? def.duration_ms : RC_ANIM_DEFAULTS.duration_ms;
@@ -3707,7 +3755,7 @@ function _playElementAnimation(el, def, opts) {
     _cancelAnimations(el);
     if (duration <= 0 || typeof el.animate !== "function") return null;
 
-    const frames = _framesForDefinition(Object.assign({}, def, { type: type }), el);
+    const frames = _framesForDefinition(def, el);
     if (!frames) return null;
     let anim;
     try {
