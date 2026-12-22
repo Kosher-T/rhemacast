@@ -231,7 +231,7 @@ def test_keyframe_css_values_cannot_smuggle_functions():
         }},
         "containers": [{"id": "main", "animation": {"entry": "bad"}}],
     }, name="evil")
-    frames = resolved["animations"]["bad"]["keyframes"]
+    frames = resolved["containers"][0]["animation"]["entry"]["keyframes"]
     assert frames[0]["translate_x"] == 0
     assert frames[0]["blur"] == 0
     assert report.warnings
@@ -247,7 +247,7 @@ def test_typewriter_cursor_char_is_capped_and_color_is_validated():
         "containers": [{"id": "main",
                         "blocks": {"text": {"animation": {"entry": "ty"}}}}],
     }, name="evil")
-    cursor = resolved["animations"]["ty"]["cursor"]
+    cursor = resolved["containers"][0]["blocks"]["text"]["animation"]["entry"]["cursor"]
     assert cursor["char"] == "<s"
     assert cursor["color"] == "currentColor"
     assert report.warnings
@@ -274,7 +274,8 @@ def test_easing_cannot_carry_css():
                                "easing": "ease-out; background: url(x)"}},
         "containers": [{"id": "main", "animation": {"entry": "bad"}}],
     }, name="evil")
-    assert resolved["animations"]["bad"]["easing"] == "ease-out"
+    assert (resolved["containers"][0]["animation"]["entry"]["easing"]
+            == "ease-out")
     assert report.warnings
 
 

@@ -1,10 +1,10 @@
 """Stage 3 animation panel: phase cards with embedded ParamForm/Timeline.
 
 Each of the four phases is an `AnimationPhaseCard`. Its editor area hosts a
-registry-driven `ParamForm` for the animation behind the slot: an inline
-definition is edited in place; a theme library entry is edited in
-`theme["animations"]`; shared/built-in entries are read-only until copied.
-`custom` also hosts a `Timeline` for its keyframes.
+registry-driven `ParamForm` for the animation in the slot. Every chosen
+animation is an editable inline definition in the theme; a legacy reference is
+resolved for display and converted on first edit (the tab converts the whole
+document on load). `custom` also hosts a `Timeline` for its keyframes.
 """
 
 from __future__ import annotations
@@ -28,9 +28,9 @@ from core.constants import (
 from core.motion_state import DEFAULT_MOTION
 from core.theme_shared import load_family
 from ui.theme_kit import (
-    AnimationDefinition, AnimationPhaseCard, ChoiceOption, ChipSelect,
-    CompactDropdown, IconButton, InlineMessage, NumberField, PropertyRow,
-    PropertySection, SplitEditor, Timeline,
+    AnimationPhaseCard, ChoiceOption, ChipSelect, CompactDropdown, IconButton,
+    InlineMessage, NumberField, PropertyRow, PropertySection, SplitEditor,
+    Timeline,
 )
 from ui.widgets.theme_designer.document import ThemeDocument
 from ui.widgets.theme_designer.param_form import ParamForm
@@ -39,32 +39,24 @@ def palette_pairs() -> list[tuple[str, str]]:
     return _palette()
 
 
-def definitions_for(
-        theme: dict,
-) -> tuple[list[AnimationDefinition], list[AnimationDefinition]]:
-    """Theme/shared definitions and registry builtins for pickers."""
-    local = []
-    animations = theme.get("animations") if isinstance(theme, dict) else None
-    if isinstance(animations, dict):
-        for name, raw in animations.items():
-            if isinstance(raw, dict):
-                definition = _definition(str(name), raw, "theme")
-                if definition is not None:
-                    local.append(definition)
+def available_animations(theme: dict) -> dict:
+    """Every definition a legacy slot may name, for the display-only read.
+
+    Not a library the Designer offers: the dropdown lists types, and a chosen
+    one is stored inline. This only resolves an old reference so it is shown
+    and edited as its real definition instead of being dropped.
+    """
+    available: dict = {}
+    available.update(registry.default_definitions())
     shared = load_family("animations") or {}
-    shared = shared.get("animations") if isinstance(shared, dict) else {}
     if isinstance(shared, dict):
-        for name, raw in shared.items():
-            if isinstance(raw, dict):
-                definition = _definition(str(name), raw, "shared")
-                if definition is not None:
-                    local.append(definition)
-    builtins = []
-    for name, raw in registry.default_definitions().items():
-        definition = _definition(name, raw, "builtin")
-        if definition is not None:
-            builtins.append(definition)
-    return local, builtins
+        available.update({name: raw for name, raw in shared.items()
+                          if isinstance(raw, dict)})
+    local = theme.get("animations") if isinstance(theme, dict) else None
+    if isinstance(local, dict):
+        available.update({name: raw for name, raw in local.items()
+                          if isinstance(raw, dict)})
+    return available
 
 
 PHASES = (
@@ -159,23 +151,6 @@ def _palette() -> list[tuple[str, str]]:
             if isinstance(v, str) and not v.startswith("@")]
 
 
-def _definition(name: str, raw: dict, source: str) -> Optional[AnimationDefinition]:
-    typ = raw.get("type")
-    spec = registry.ANIMATION_SPECS.get(typ)
-    if spec is None:
-        return None
-    param = spec.param
-    return AnimationDefinition(
-        name=name, type=typ,
-        label=str(raw.get("label") or spec.label),
-        duration_ms=int(raw.get("duration_ms") or param("duration_ms").default),
-        easing=str(raw.get("easing") or param("easing").default),
-        reveal=str(raw.get("reveal") or ""),
-        cursor=raw.get("cursor"),
-        raw=dict(raw), source=source,
-    )
-
-
 class AnimationPanel(QWidget):
     """Phase cards for the selected container or block target."""
 
@@ -250,13 +225,14 @@ class AnimationPanel(QWidget):
 
     def load_theme(self, theme: dict) -> None:
         """Standalone load (tests); the tab uses ``bind_document`` instead."""
+        converted, _count = schema.inline_animation_references(
+            theme if isinstance(theme, dict) else {})
         if self._document is None:
-            self.bind_document(ThemeDocument(theme))
+            self.bind_document(ThemeDocument(converted))
             return
         self._loading = True
         try:
-            self._document.replace(
-                theme if isinstance(theme, dict) else {}, source=self)
+            self._document.replace(converted, source=self)
             self._refresh_from_document()
         finally:
             self._loading = False
@@ -264,6 +240,7 @@ class AnimationPanel(QWidget):
     def _refresh_from_document(self) -> None:
         self._theme = (self._document.snapshot()
                        if self._document is not None else {})
+        self._available = available_animations(self._theme)
         containers = self._theme.get("containers")
         ids = [str(c.get("id", "")) for c in containers
                if isinstance(c, dict)] if isinstance(containers, list) else []
@@ -317,8 +294,14 @@ class AnimationPanel(QWidget):
         if card is None:
             return list(animation_elements.property_animations_for(
                 self._element))
-        return [option.value for option in card._selector_options()
-                if isinstance(option.value, str) and option.value]
+        out = []
+        for option in card._selector_options():
+            value = option.value
+            if isinstance(value, tuple) and len(value) == 2:
+                value = value[1]
+            if isinstance(value, str) and value:
+                out.append(value)
+        return out
 
     def motion_control(self, key: str) -> Optional[CompactDropdown]:
         """The dropdown editing one theme-level motion key (tests/automation)."""
@@ -440,8 +423,25 @@ class AnimationPanel(QWidget):
         name = value.get("use") if isinstance(value, dict) else value
         if not isinstance(name, str) or name in ("", "none"):
             return ""
-        definition = self._definition_named(name)
-        return definition.type if definition else ""
+        base = self._available.get(name)
+        return str(base.get("type") or "") if isinstance(base, dict) else ""
+
+    def _resolved_slot(self, value: Any) -> Any:
+        """A legacy named slot shown as the inline definition it means."""
+        if isinstance(value, str):
+            name, slot = value, {}
+        elif isinstance(value, dict) and "use" in value:
+            name, slot = value.get("use"), value
+        else:
+            return value
+        base = self._available.get(name)
+        if not isinstance(base, dict):
+            return value
+        out = copy.deepcopy(base)
+        for key in ("duration_ms", "easing"):
+            if key in slot:
+                out[key] = slot[key]
+        return out
 
     def _playable_slot(self, value: Any) -> Any:
         """Treat an animation the selected element cannot run as none."""
@@ -459,7 +459,7 @@ class AnimationPanel(QWidget):
             value = (transition.get(
                 "in" if phase == "transition_in" else "out", "none")
                 if isinstance(transition, dict) else "none")
-        return self._playable_slot(value)
+        return self._playable_slot(self._resolved_slot(value))
 
     def _animation_path(self) -> tuple:
         index = max(0, self._container_index())
@@ -571,9 +571,6 @@ class AnimationPanel(QWidget):
             self.theme_changed.emit(copy.deepcopy(self._theme))
 
     # ── build ───────────────────────────────────────────────────────────────
-    def _library(self) -> tuple[list[AnimationDefinition], list[AnimationDefinition]]:
-        return definitions_for(self._theme)
-
     def _rebuild(self) -> None:
         while self._layout.count():
             item = self._layout.takeAt(0)
@@ -639,25 +636,14 @@ class AnimationPanel(QWidget):
                 return spec.empty_note
         return ""
 
-    def _card_library(self, spec) -> tuple[list, list]:
-        """Definitions the element can actually run (registry-filtered)."""
-        library, builtins = self._library()
-        keep = lambda definition: animation_elements.supports(
-            definition.type, spec.id)
-        return ([definition for definition in library if keep(definition)],
-                [definition for definition in builtins if keep(definition)])
-
     def _build_phase_cards(self, spec) -> None:
-        library, builtins = self._card_library(spec)
-        from ui.theme_kit.animation_phase import INLINE_TYPES
-        inline_types = [name for name in INLINE_TYPES
-                        if animation_elements.supports(name, spec.id)]
+        types = [name for name in registry.ANIMATION_TYPES
+                 if animation_elements.supports(name, spec.id)]
         duration = registry.SLOT_PARAMS["duration_ms"]
         for phase, title in PHASES:
             card = AnimationPhaseCard(
                 title, self._slot(phase), phase=phase,
-                library=library, builtins=builtins,
-                inline_types=inline_types,
+                types=types,
                 duration_range=(duration.minimum, duration.maximum),
                 easing_presets=list(registry.ANIMATION_EASINGS),
                 palette=self._palette,
@@ -680,9 +666,7 @@ class AnimationPanel(QWidget):
         spec = animation_elements.get(self._element)
         if spec is None:
             return
-        library, builtins = self._card_library(spec)
         for phase, card in self._cards.items():
-            card.set_library(library, builtins)
             card.set_value(self._slot(phase))
             self._refresh_editor(phase)
 
@@ -891,10 +875,9 @@ class AnimationPanel(QWidget):
             if self._split_editor is not None:
                 return
             current = (self._target_animation() or {}).get("split")
-            library, builtins = self._library()
             editor = SplitEditor(
                 current if isinstance(current, dict) else None,
-                library=library, builtins=builtins, palette=self._palette,
+                palette=self._palette,
                 defaults=schema.split_defaults(),
                 unit_labels=("First line", "Rest"), parent=self._host)
             editor.changed.connect(self._on_split_changed)
@@ -1065,31 +1048,12 @@ class AnimationPanel(QWidget):
         self._emit()
 
     # ── editors ─────────────────────────────────────────────────────────────
-    def _editor_target(self, phase: str) -> tuple[str, Optional[dict], str]:
-        """(type, writable target, reason when read-only)."""
+    def _editor_target(self, phase: str) -> tuple[str, Optional[dict]]:
+        """The animation type and the inline definition it edits."""
         slot = self._slot(phase)
         if isinstance(slot, dict) and "type" in slot:
-            return str(slot["type"]), slot, ""
-        if isinstance(slot, dict) and "use" in slot:
-            name = str(slot["use"])
-        elif isinstance(slot, str) and slot not in ("", "none"):
-            name = slot
-        else:
-            return "", None, ""
-        local = self._theme.get("animations")
-        target = local.get(name) if isinstance(local, dict) else None
-        if isinstance(target, dict):
-            return str(target.get("type") or ""), target, ""
-        definition = self._definition_named(name)
-        typ = definition.type if definition else ""
-        return typ, None, "Built-in or shared animation — copy it into the theme to edit."
-
-    def _definition_named(self, name: str) -> Optional[AnimationDefinition]:
-        library, builtins = self._library()
-        for definition in library + builtins:
-            if definition.name == name:
-                return definition
-        return None
+            return str(slot["type"]), slot
+        return "", None
 
     def _refresh_editor(self, phase: str) -> None:
         card = self._cards.get(phase)
@@ -1104,42 +1068,29 @@ class AnimationPanel(QWidget):
         card.set_editor_widget(self._make_editor(phase, card))
 
     def _make_editor(self, phase: str, card: QWidget) -> Optional[QWidget]:
-        typ, target, reason = self._editor_target(phase)
+        typ, target = self._editor_target(phase)
         if not typ:
             return None
         editor = QWidget(card)
         layout = QVBoxLayout(editor)
         layout.setContentsMargins(0, 2, 0, 0)
         layout.setSpacing(6)
-        if reason:
-            layout.addWidget(InlineMessage(reason, "muted"))
-            copy = IconButton(
-                text="Copy into theme",
-                tooltip="Copy this definition into theme animations so it can be edited",
-                accessible_name=f"Copy {typ} animation into the theme",
-                parent=editor)
-            copy.clicked.connect(
-                lambda _checked=False, p=phase: self._copy_to_theme(p))
-            layout.addWidget(copy, 0, Qt.AlignmentFlag.AlignLeft)
-        else:
-            editable = self._editable_params(typ)
-            if editable:
-                form = ParamForm(typ, target, palette=self._palette,
-                                 exclude=CARD_OWNED_PARAMS, parent=editor)
-                form.changed.connect(
-                    lambda values, p=phase: self._on_params_changed(p, values))
-                layout.addWidget(form)
-            if typ == "custom" and isinstance(target, dict):
-                timeline = Timeline(
-                    target.get("keyframes") or [], minimum=2, maximum=8,
-                    show_editor=True, parent=editor)
-                timeline.changed.connect(
-                    lambda frames, p=phase: self._on_frames_changed(p, frames))
-                layout.addWidget(timeline)
-            elif not editable:
-                layout.addWidget(InlineMessage(
-                    "Stored in theme animations; the rows above edit this slot.",
-                    "muted"))
+        editable = self._editable_params(typ)
+        if editable:
+            form = ParamForm(typ, target, palette=self._palette,
+                             exclude=CARD_OWNED_PARAMS, parent=editor)
+            form.changed.connect(
+                lambda values, p=phase: self._on_params_changed(p, values))
+            layout.addWidget(form)
+        if typ == "custom" and isinstance(target, dict):
+            timeline = Timeline(
+                target.get("keyframes") or [], minimum=2, maximum=8,
+                show_editor=True, parent=editor)
+            timeline.changed.connect(
+                lambda frames, p=phase: self._on_frames_changed(p, frames))
+            layout.addWidget(timeline)
+        if layout.count() == 0:
+            return None
         return editor
 
     @staticmethod
@@ -1149,43 +1100,6 @@ class AnimationPanel(QWidget):
             return []
         return [param for param in spec.params
                 if param.key not in CARD_OWNED_PARAMS]
-
-    def _copy_to_theme(self, phase: str) -> None:
-        """Copy a shared/built-in definition into ``theme["animations"]``."""
-        document = self._document
-        if document is None:
-            return
-        slot = copy.deepcopy(self._slot(phase))
-        name = slot.get("use") if isinstance(slot, dict) else slot
-        if not isinstance(name, str):
-            return
-        definition = self._definition_named(name)
-        if definition is None:
-            return
-        animations = copy.deepcopy(document.get(("animations",)))
-        if not isinstance(animations, dict):
-            animations = {}
-        target = name
-        if target in animations:
-            suffix = 2
-            while f"{name}_copy{suffix if suffix > 2 else ''}" in animations:
-                suffix += 1
-            target = f"{name}_copy" if suffix == 2 else f"{name}_copy{suffix}"
-        raw = copy.deepcopy(definition.raw)
-        raw["type"] = definition.type
-        animations[target] = raw
-        if isinstance(slot, dict):
-            slot["use"] = target
-            new_slot = slot
-        else:
-            new_slot = target
-        document.set_many([
-            (("animations",), animations),
-            (self._slot_path(phase), new_slot),
-        ], source=self)
-        self._theme = document.snapshot()
-        self._refresh_editor(phase)
-        self._emit()
 
     def _on_slot_changed(self, phase: str, value: Any) -> None:
         if self._loading:
@@ -1199,19 +1113,11 @@ class AnimationPanel(QWidget):
         if document is None:
             return
         slot = copy.deepcopy(self._slot(phase))
-        if isinstance(slot, dict) and "type" in slot and "use" not in slot:
-            slot.update(values)
-            document.set(self._slot_path(phase), slot, source=self)
-            self._theme = document.snapshot()
+        if not isinstance(slot, dict) or "type" not in slot:
             return
-        name = slot.get("use") if isinstance(slot, dict) else slot
-        if not isinstance(name, str):
-            return
-        target = copy.deepcopy(document.get(("animations", name)))
-        if isinstance(target, dict):
-            target.update(values)
-            document.set(("animations", name), target, source=self)
-            self._theme = document.snapshot()
+        slot.update(values)
+        document.set(self._slot_path(phase), slot, source=self)
+        self._theme = document.snapshot()
 
     def _on_params_changed(self, phase: str, values: dict) -> None:
         if self._loading:
@@ -1226,15 +1132,9 @@ class AnimationPanel(QWidget):
         if document is None:
             return
         slot = copy.deepcopy(self._slot(phase))
-        if isinstance(slot, dict) and "type" in slot and "use" not in slot:
-            slot["keyframes"] = copy.deepcopy(frames)
-            document.set(self._slot_path(phase), slot, source=self)
-        else:
-            name = slot.get("use") if isinstance(slot, dict) else slot
-            target = (copy.deepcopy(document.get(("animations", name)))
-                      if isinstance(name, str) else None)
-            if isinstance(target, dict):
-                target["keyframes"] = copy.deepcopy(frames)
-                document.set(("animations", name), target, source=self)
+        if not isinstance(slot, dict) or "type" not in slot:
+            return
+        slot["keyframes"] = copy.deepcopy(frames)
+        document.set(self._slot_path(phase), slot, source=self)
         self._theme = document.snapshot()
         self._emit()

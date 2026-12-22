@@ -830,6 +830,12 @@ class ThemeDesignerTab(QWidget):
         theme = core.theme_loader.get_theme(entry.name if entry else name)
         if theme is None:
             return
+        # One-time migration: every animation reference becomes the editable
+        # definition it named, and the animations library is dropped. The
+        # converted document is the new baseline, so opening an old theme is
+        # not an unsaved edit; saving writes the new shape.
+        from core.theme_schema import inline_animation_references
+        theme, _converted = inline_animation_references(theme)
         self._theme_id = entry.id if entry is not None else name
         self._theme_name = entry.name if entry is not None else name
         self._original_theme = copy.deepcopy(theme)

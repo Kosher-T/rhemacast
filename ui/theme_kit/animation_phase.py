@@ -5,20 +5,17 @@ AnimationPhaseCard — one animation phase (Entry, Transition In/Out, Exit).
 The card speaks the slot grammar from the theme reference:
 
 * absent (``None``) or ``"none"`` — the phase is off / inherits its parent,
-* ``"name"`` — a library, shared or built-in definition,
-* ``{"use": name, ...}`` — that definition with duration/easing overrides,
-  and
-* an inline definition object with a ``type``.
+* an inline definition object with a ``type``, which is what every chosen
+  animation is stored as.
 
-Library definitions are passed in as :class:`AnimationDefinition` records so
-the card can show overrides against the values it is overriding and reset them
-back. Nothing here validates a slot; invalid choices are disabled with the
-caller's reason (plus the reference's typewriter-on-out rule).
+A legacy ``"name"`` or ``{"use": name, ...}`` value is still read (the
+migration converts it), but the card no longer resolves libraries. Nothing
+here validates a slot; invalid choices are disabled with the caller's reason
+(plus the reference's typewriter-on-out rule).
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 from typing import Any, Iterable, Optional
 
 from PyQt6.QtCore import QPointF, QRectF, QSize, Qt, pyqtSignal
@@ -50,40 +47,6 @@ INLINE_TYPES = tuple(
 _OVERRIDE_KEYS = ("duration_ms", "easing")
 
 
-@dataclass
-class AnimationDefinition:
-    """One animation the caller can offer in a slot.
-
-    ``source`` is display-only ("library", "shared", "built-in"); the card does
-    not resolve names itself.
-    """
-
-    name: str
-    type: str
-    label: str = ""
-    duration_ms: int = 0
-    easing: str = "ease-out"
-    source: str = ""
-    reveal: str = ""
-    cursor: Any = None
-    raw: dict[str, Any] = field(default_factory=dict)
-
-    def title(self) -> str:
-        return self.label or self.name.replace("_", " ").title()
-
-    def as_dict(self) -> dict[str, Any]:
-        data = dict(self.raw)
-        data.setdefault("type", self.type)
-        if self.duration_ms:
-            data.setdefault("duration_ms", self.duration_ms)
-        data.setdefault("easing", self.easing)
-        if self.reveal:
-            data.setdefault("reveal", self.reveal)
-        if self.cursor is not None:
-            data.setdefault("cursor", self.cursor)
-        return data
-
-
 def slot_mode(value: Any) -> str:
     """``none``, ``name``, ``overrides`` or ``inline``."""
     if value is None:
@@ -99,7 +62,7 @@ def slot_mode(value: Any) -> str:
 
 
 def resolve_slot(value: Any,
-                 definitions: dict[str, AnimationDefinition]
+                 definitions: dict[str, dict]
                  ) -> dict[str, Any]:
     """Effective definition data for a slot (empty when the phase is off)."""
     mode = slot_mode(value)
@@ -223,11 +186,9 @@ class AnimationPhaseCard(QFrame):
     Args
         phase: ``entry``, ``transition_in``, ``transition_out`` or ``out``.
             ``out`` phases disable typewriter automatically.
-        library/builtins: :class:`AnimationDefinition` lists (builtins are
-            usually a subset of the library; both are offered).
-        inline_types: type values offered under "Inline".
+        types: animation type values the dropdown offers (the caller has
+            already filtered them by element and phase).
         disabled_types: ``[(type, reason)]`` from the caller.
-        disabled_library: ``[(name, reason)]`` from the caller.
         off_value: value emitted when the switch is off (``"none"`` for a
             normal phase, ``None`` for an inheritable split assignment).
         typewriter: show the nested typewriter controls (default True).
@@ -239,11 +200,8 @@ class AnimationPhaseCard(QFrame):
 
     def __init__(self, title: str, value: Any = None, *,
                  phase: str = "entry",
-                 library: Iterable[AnimationDefinition] = (),
-                 builtins: Iterable[AnimationDefinition] = (),
-                 inline_types: Iterable[str] = INLINE_TYPES,
+                 types: Iterable[str] = INLINE_TYPES,
                  disabled_types: Iterable[tuple[str, str]] = (),
-                 disabled_library: Iterable[tuple[str, str]] = (),
                  duration_range: tuple[float, float] = (0, 5000),
                  easing_presets: Optional[list[str]] = None,
                  palette: Iterable[tuple[str, str]] = (),
@@ -269,12 +227,7 @@ class AnimationPhaseCard(QFrame):
         self._slot_defaults = dict(slot_defaults or {})
         self._typewriter_enabled = bool(typewriter)
         self._help_prefix = str(help_prefix)
-        self._definitions: dict[str, AnimationDefinition] = {}
-        self._library = list(library)
-        self._builtins = list(builtins)
-        for definition in self._library + self._builtins:
-            self._definitions[definition.name] = definition
-        self._inline_types = [str(t) for t in inline_types]
+        self._types = [str(t) for t in types]
         self._disabled_types = dict(disabled_types)
         # Phase restrictions come from the element registry, not a second
         # list: the typewriter reveals text, so it has no out phase.
@@ -283,7 +236,6 @@ class AnimationPhaseCard(QFrame):
                 self._disabled_types.setdefault(
                     name, f"{name.replace('_', ' ').title()} cannot run on "
                           "an out phase")
-        self._disabled_library = dict(disabled_library)
 
         self._mode = "none"
         self._name = ""
@@ -526,7 +478,7 @@ class AnimationPhaseCard(QFrame):
             self._updating = False
 
     def effective(self) -> dict[str, Any]:
-        return resolve_slot(self.value(), self._definitions)
+        return resolve_slot(self.value(), {})
 
     def is_active(self) -> bool:
         return self._mode != "none"
@@ -579,90 +531,53 @@ class AnimationPhaseCard(QFrame):
     def body_built(self) -> bool:
         return self._body_built
 
-    def set_library(self, library: Iterable[AnimationDefinition],
-                    builtins: Iterable[AnimationDefinition] = ()) -> None:
-        self._library = list(library)
-        self._builtins = list(builtins)
-        self._definitions = {}
-        for definition in self._library + self._builtins:
-            self._definitions[definition.name] = definition
-        if self._body_built:
-            self.selector.set_options(self._selector_options(),
-                                      value=self._selector_value())
-        self._sync()
-
     # ── state ───────────────────────────────────────────────────────────────
     def _value(self, key: str, default: Any = None) -> Any:
         mode = self._mode
         if mode == "none":
             return self._slot_defaults.get(key, default)
-        if mode == "name":
-            definition = self._definitions.get(self._name)
-            if definition is not None:
-                return definition.as_dict().get(
-                    key, self._slot_defaults.get(key, default))
-            return self._slot_defaults.get(key, default)
-        if mode == "overrides":
+        if mode in ("name", "overrides"):
             if key in self._overrides:
                 return self._overrides[key]
-            definition = self._definitions.get(self._name)
-            if definition is not None:
-                return definition.as_dict().get(
-                    key, self._slot_defaults.get(key, default))
             return self._slot_defaults.get(key, default)
         return self._inline.get(key, self._slot_defaults.get(key, default))
 
     def _selector_options(self) -> list[ChoiceOption]:
+        """One flat list of animation types: no groups, no Inline prefix."""
         options = [ChoiceOption(None, self._off_label, muted=True)]
-        for definition in self._library:
-            reason = self._disabled_library.get(definition.name, "")
-            if not reason and definition.type in self._disabled_types:
-                reason = self._disabled_types[definition.type]
-            options.append(ChoiceOption(
-                definition.name, definition.title(),
-                group=definition.source.title() or "Library",
-                disabled_reason=reason,
-                tooltip=f"{definition.type} · {definition.duration_ms} ms"
-                        + (f" — {reason}" if reason else "")))
-        for definition in self._builtins:
-            if definition.name in self._definitions and any(
-                    option.value == definition.name for option in options):
-                continue
-            reason = self._disabled_library.get(definition.name, "")
-            options.append(ChoiceOption(
-                definition.name, definition.title(), group="Built-in",
-                disabled_reason=reason))
-        for type_value in self._inline_types:
+        for type_value in self._types:
+            spec = animation_registry.ANIMATION_SPECS.get(type_value)
             reason = self._disabled_types.get(type_value, "")
             options.append(ChoiceOption(
                 ("inline", type_value),
-                f"Inline · {type_value.replace('_', ' ').title()}",
-                group="Inline custom", disabled_reason=reason))
+                spec.label if spec is not None else type_value.replace(
+                    "_", " ").title(),
+                disabled_reason=reason,
+                tooltip=(spec.label + (" - " + reason if reason else ""))
+                        if spec is not None else ""))
         if self._mode in ("name", "overrides") and self._name and not any(
-                option.value == self._name for option in options):
+                option.value == ("inline", self._name) for option in options):
             options.insert(1, ChoiceOption(
-                self._name, f"{self._name} (unavailable)",
-                group="Unavailable"))
+                self._name, f"{self._name} (unavailable)"))
         return options
 
     def _selector_value(self) -> Any:
         if self._mode == "none":
             return None
         if self._mode == "inline":
-            return ("inline", self._inline.get("type", self._inline_types[0]
-                                               if self._inline_types else ""))
+            return ("inline", self._inline.get("type", self._types[0]
+                                               if self._types else ""))
+        if self._name in self._types:
+            return ("inline", self._name)
         return self._name
 
     def _type_label(self) -> str:
         if self._mode == "none":
             return self._off_label if self._allow_none else "None"
-        data = self.effective()
-        name = str(data.get("type", ""))
-        definition = self._definitions.get(self._name)
-        if definition is not None and definition.name == self._name:
-            return definition.title()
-        if name:
-            return name.replace("_", " ").title()
+        name = str(self.effective().get("type", ""))
+        spec = animation_registry.ANIMATION_SPECS.get(name)
+        if spec is not None:
+            return spec.label
         return self._name or "Unknown"
 
     def _sync(self) -> None:
@@ -773,7 +688,7 @@ class AnimationPhaseCard(QFrame):
             self._inline = {}
         elif isinstance(value, tuple) and value and value[0] == "inline":
             self._mode = "inline"
-            self._inline = {"type": value[1]}
+            self._inline = animation_registry.default_definition(value[1])
             self._name = ""
             self._overrides = {}
         else:
@@ -810,7 +725,8 @@ class AnimationPhaseCard(QFrame):
                 continue
             if isinstance(option.value, tuple):
                 self._mode = "inline"
-                self._inline = {"type": option.value[1]}
+                self._inline = animation_registry.default_definition(
+                    option.value[1])
             else:
                 self._mode = "name"
                 self._name = str(option.value)
@@ -923,6 +839,5 @@ class AnimationPhaseCard(QFrame):
 
 
 __all__ = [
-    "AnimationDefinition", "AnimationPhaseCard", "INLINE_TYPES",
-    "slot_mode", "resolve_slot",
+    "AnimationPhaseCard", "INLINE_TYPES", "slot_mode", "resolve_slot",
 ]

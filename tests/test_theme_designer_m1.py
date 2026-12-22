@@ -190,20 +190,18 @@ def test_animation_cards_fit_a_240px_column(qapp):
         assert _bleeding_children(card) == [], phase
 
 
-def test_builtin_animation_copies_into_theme_at_240px(qapp):
+def test_choosing_a_type_stores_its_copy_at_240px(qapp):
     panel = _panel(qapp)
     card = panel.card("entry")
-    copy = next(button for button in card.findChildren(IconButton)
-                if button.text() == "Copy into theme")
-    assert copy.isVisible()
-    top_left = copy.mapTo(card, QPoint(0, 0))
-    assert top_left.x() + copy.width() <= card.width() + 1
-
-    copy.click()
+    card.selector.set_value(("inline", "fade_up"), emit=True)
     qapp.processEvents()
-    copied = panel.theme()
-    assert copied["animations"]["fade_up"]["type"] == "fade_up"
-    assert copied["containers"][0]["blocks"]["text"]["animation"]["entry"] == "fade_up"
+
+    stored = panel.theme()
+    slot = stored["containers"][0]["blocks"]["text"]["animation"]["entry"]
+    assert slot["type"] == "fade_up"
+    assert "animations" not in stored
+    # The editor stays inside the 240 px card.
+    assert _bleeding_children(card) == []
 
 
 def test_switching_slot_types_leaves_no_stale_editor_at_240px(qapp):

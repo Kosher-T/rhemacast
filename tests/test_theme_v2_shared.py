@@ -578,16 +578,15 @@ def test_theme_using_a_shared_animation_embeds_its_definition(shared):
         }],
     })
     assert report.warnings == []
-    assert resolved["containers"][0]["animation"]["entry"] == {"use": "verse_rise"}
-    verse_rise = resolved["animations"]["verse_rise"]
+    verse_rise = resolved["containers"][0]["animation"]["entry"]
     assert verse_rise["type"] == "custom"
     assert verse_rise["duration_ms"] == 700
     assert [frame["at"] for frame in verse_rise["keyframes"]] == [0, 70, 100]
-    # Named definitions the theme never references stay out of the payload.
-    assert "fade_in" not in resolved["animations"]
-    typewriter = resolved["animations"]["lyric_typewriter"]
+    typewriter = resolved["containers"][0]["blocks"]["text"]["animation"]["entry"]
     assert typewriter["type"] == "typewriter"
     assert typewriter["cursor"]["color"] == "#D4AF37"
+    # Nothing is left in a library: every slot carries its own definition.
+    assert resolved["animations"] == {}
 
 
 def test_unknown_shared_border_falls_back_to_none(shared):
@@ -646,10 +645,13 @@ def test_theme_local_animations_shadow_shared_and_builtin(shared):
         }],
     })
     assert report.warnings == []
-    definitions = resolved["animations"]
-    assert definitions["verse_rise"]["type"] == "fade_in"
-    assert definitions["verse_rise"]["duration_ms"] == 200
-    assert definitions["fade_in"]["type"] == "scale_up"
+    entry = resolved["containers"][0]["animation"]["entry"]
+    assert entry["type"] == "fade_in"
+    assert entry["duration_ms"] == 200
+    incoming = resolved["containers"][0]["animation"]["transition"]["in"]
+    assert incoming["type"] == "scale_up"
+    assert incoming["duration_ms"] == 250
+    assert resolved["animations"] == {}
 
 
 def test_a_shared_animation_shadows_a_builtin(shared):
@@ -661,8 +663,9 @@ def test_a_shared_animation_shadows_a_builtin(shared):
         "containers": [{"id": "main", "animation": {"entry": "fade_in"}}],
     })
     assert report.warnings == []
-    assert resolved["animations"]["fade_in"]["type"] == "scale_up"
-    assert resolved["animations"]["fade_in"]["duration_ms"] == 320
+    entry = resolved["containers"][0]["animation"]["entry"]
+    assert entry["type"] == "scale_up"
+    assert entry["duration_ms"] == 320
 
 
 def test_an_unreferenced_builtin_is_not_shipped(shared):

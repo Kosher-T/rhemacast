@@ -495,12 +495,11 @@ def test_split_animation_is_validated_and_emits_referenced_definitions():
     split = resolved["containers"][0]["blocks"]["text"]["animation"]["split"]
     assert split["by"] == "line"
     assert split["stagger_ms"] == 90
-    assert split["first"]["entry"] == {"use": "scale_up"}
-    assert split["rest"]["entry"] == {"use": "fade_in"}
+    assert split["first"]["entry"]["type"] == "scale_up"
+    assert split["rest"]["entry"]["type"] == "fade_in"
     assert split["look"]["first"] == {"color": "#ffd166", "weight": 700}
     assert split["look"]["rest"] == {"opacity": 0.7}
-    assert "scale_up" in resolved["animations"]
-    assert "fade_in" in resolved["animations"]
+    assert resolved["animations"] == {}
 
 
 def test_split_repairs_unknown_unit_and_clamps_stagger():

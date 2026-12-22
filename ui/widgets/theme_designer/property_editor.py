@@ -38,7 +38,6 @@ from ui.theme_kit import (
 from ui.theme_kit.paint_field import paint_mode
 from ui.theme_kit.panel_layout import PANEL_PAD
 from ui.widgets.theme_designer import container_geometry as geometry
-from ui.widgets.theme_designer.animation_panel import definitions_for
 from ui.widgets.theme_designer.document import ThemeDocument
 
 _PX_RE = re.compile(r"^(-?\d+(?:\.\d+)?)\s*px$", re.I)
@@ -1935,10 +1934,8 @@ class ThemePropertyEditor(QWidget):
                 return
             self._split_built_for = self._container_index
             value = self._split_value(prefix)
-            library, builtins = definitions_for(self._doc)
             editor = SplitEditor(
-                value,
-                library=library, builtins=builtins, palette=self._palette,
+                value, palette=self._palette,
                 defaults=schema.split_defaults(),
                 unit_labels=("First line", "Rest"),
             )

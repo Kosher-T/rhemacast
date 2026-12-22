@@ -17,7 +17,7 @@ from PyQt6.QtWidgets import QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
 
 from ui import tokens
 from ui.theme_kit.animation_phase import (
-    INLINE_TYPES, AnimationDefinition, AnimationPhaseCard,
+    INLINE_TYPES, AnimationPhaseCard,
 )
 from ui.theme_kit.base import ChoiceOption
 from ui.theme_kit.chip_select import ChipSelect
@@ -68,9 +68,7 @@ class SplitEditor(QWidget):
     replay = pyqtSignal(object)
 
     def __init__(self, value: Any = None, *,
-                 library: Iterable[AnimationDefinition] = (),
-                 builtins: Iterable[AnimationDefinition] = (),
-                 inline_types: Iterable[str] = INLINE_TYPES,
+                 types: Iterable[str] = INLINE_TYPES,
                  palette: Iterable[tuple[str, str]] = (),
                  phases: Iterable[tuple[str, str]] = (
                      ("entry", "Entry"), ("transition_in", "Transition In")),
@@ -79,9 +77,7 @@ class SplitEditor(QWidget):
                  unit_labels: tuple[str, str] = ("First unit", "Rest"),
                  parent=None):
         super().__init__(parent)
-        self._library = list(library)
-        self._builtins = list(builtins)
-        self._inline_types = list(inline_types)
+        self._types = list(types)
         self._palette = list(palette)
         self._phases = list(phases)
         self._defaults = dict(defaults or {})
@@ -149,8 +145,7 @@ class SplitEditor(QWidget):
             for phase, phase_label in self._phases:
                 card = AnimationPhaseCard(
                     phase_label, None, phase=phase,
-                    library=self._library, builtins=self._builtins,
-                    inline_types=self._inline_types,
+                    types=self._types,
                     palette=self._palette,
                     off_value=None, off_label="Inherit",
                     typewriter=True, light=True, expanded=False,

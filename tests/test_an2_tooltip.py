@@ -259,7 +259,7 @@ def test_tip_does_not_cover_the_rows_own_control(qapp, tooltip):
     from ui.theme_kit import NumberField
 
     row = PropertyRow("Speed", NumberField(100), full_width=True)
-    row.set_help_key("border.draw.speed")
+    row.set_help_key("border.draw.duration_ms")
     row.resize(300, 70)
     row.show()
     qapp.processEvents()

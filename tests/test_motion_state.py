@@ -427,5 +427,7 @@ def test_schema_sustain_resolves_library_reference():
                      "animation": {"sustain": {"use": "pulse"}}}],
     )
     assert not report.errors
-    assert theme["containers"][0]["animation"]["sustain"] == {"use": "pulse"}
-    assert "pulse" in theme["animations"]
+    slot = theme["containers"][0]["animation"]["sustain"]
+    assert slot["type"] == "custom", slot
+    assert slot["duration_ms"] == 900, slot
+    assert theme["animations"] == {}

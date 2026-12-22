@@ -2278,93 +2278,170 @@ def _validate_container(raw: Any, index: int, *, theme_kind: str,
     return out
 
 
-def _resolve_animation_refs(theme: dict, local: dict,
-                            shared_defs: dict, report: ThemeReport) -> None:
-    """Replace/validate `use` names and emit the referenced definition map."""
-    available = {}
+def inline_animation_references(raw: Any, *, shared: Optional[dict] = None,
+                                local: Optional[dict] = None,
+                                report: Optional[ThemeReport] = None,
+                                drop_unknown: bool = False
+                                ) -> tuple[dict, int]:
+    """Replace every stored animation reference with its definition.
+
+    A slot that names an animation (``"fade_up"`` or ``{"use": ...}``) is
+    rewritten to the equivalent inline definition, keeping its
+    ``duration_ms``/``easing`` overrides. The ``animations`` library is then
+    removed: nothing references it any more, and the built-in/shared/inline
+    split is gone. Unknown names are left as they are so the validator can
+    report them. Returns the converted copy and how many slots changed.
+    """
+    data = copy.deepcopy(raw) if isinstance(raw, dict) else {}
+    if local is None:
+        local = data.get("animations")
+    local = local if isinstance(local, dict) else {}
+    if shared is None:
+        try:
+            from core.theme_shared import load_family
+            shared = load_family("animations")
+        except Exception:  # shared files must never break a theme
+            shared = {}
+    available: dict = {}
     available.update(BUILTIN_ANIMATIONS)
-    available.update(shared_defs)
+    available.update(shared if isinstance(shared, dict) else {})
     available.update(local)
+    converted = 0
 
-    referenced: dict = {}
-
-    def resolve_slot(slot: dict, path: str, phase: str,
-                     element: Optional[str] = None) -> Optional[dict]:
-        if "use" not in slot:
+    def convert(slot: Any, path: str = "") -> Any:
+        nonlocal converted
+        if isinstance(slot, str):
+            name = slot.strip()
+            if not name or name.lower() == "none":
+                return slot
+            base = available.get(name)
+            if not isinstance(base, dict):
+                if drop_unknown:
+                    if report is not None:
+                        report.warn(path, "unknown animation name", name)
+                    return None
+                return slot
+            converted += 1
+            return copy.deepcopy(base)
+        if not isinstance(slot, dict) or "use" not in slot:
             return slot
-        name = slot["use"]
-        definition = available.get(name)
-        if definition is None:
-            report.warn(path, "unknown animation name", name)
-            return None
-        typ = definition.get("type")
-        if element is not None and typ and not animation_elements.supports(
-                str(typ), element):
-            report.note(path, f"the {element} element cannot run {typ!r}; "
-                              "ignored")
-            return None
-        referenced[name] = copy.deepcopy(definition)
-        return {"use": name, **{k: v for k, v in slot.items() if k != "use"}}
+        name = slot.get("use")
+        base = available.get(name)
+        if not isinstance(base, dict):
+            if drop_unknown:
+                if report is not None:
+                    report.warn(path, "unknown animation name", name)
+                return None
+            return slot
+        out = copy.deepcopy(base)
+        for key in ("duration_ms", "easing"):
+            if key in slot:
+                out[key] = slot[key]
+        converted += 1
+        return out
 
-    def walk(anim: Any, path: str, element: Optional[str] = None) -> None:
+    def walk(anim: Any, path: str = "") -> None:
         if not isinstance(anim, dict):
             return
-        if "entry" in anim:
-            slot = resolve_slot(anim["entry"],
-                                f"{path}.animation.entry", "entry", element)
-            if slot is None:
-                anim.pop("entry")
-            else:
-                anim["entry"] = slot
-        if "sustain" in anim:
-            slot = resolve_slot(
-                anim["sustain"], f"{path}.animation.sustain", "entry", element)
-            if slot is None:
-                anim.pop("sustain")
-            else:
-                anim["sustain"] = slot
-        if "out" in anim:
-            slot = resolve_slot(anim["out"],
-                                f"{path}.animation.out", "out", element)
-            if slot is None:
-                anim.pop("out")
-            else:
-                anim["out"] = slot
+        for key in ("entry", "sustain", "out"):
+            if key in anim:
+                value = convert(anim[key], f"{path}.{key}")
+                if value is None:
+                    anim.pop(key)
+                else:
+                    anim[key] = value
         trans = anim.get("transition")
         if isinstance(trans, dict):
-            if "out" in trans:
-                slot = resolve_slot(
-                    trans["out"], f"{path}.animation.transition.out", "out",
-                    element)
-                if slot is None:
-                    trans.pop("out")
-                else:
-                    trans["out"] = slot
-            if "in" in trans:
-                slot = resolve_slot(
-                    trans["in"], f"{path}.animation.transition.in", "in",
-                    element)
-                if slot is None:
-                    trans.pop("in")
-                else:
-                    trans["in"] = slot
-            if not trans:
+            for key in ("in", "out"):
+                if key in trans:
+                    value = convert(trans[key], f"{path}.transition.{key}")
+                    if value is None:
+                        trans.pop(key)
+                    else:
+                        trans[key] = value
+            if not trans and "transition" in anim:
                 anim.pop("transition")
         split = anim.get("split")
         if isinstance(split, dict):
             for part in ("first", "rest"):
-                sub = split.get(part)
-                if isinstance(sub, dict):
-                    walk(sub, f"{path}.animation.split.{part}", element)
+                if isinstance(split.get(part), dict):
+                    walk(split[part], f"{path}.split.{part}")
 
-    for index, container in enumerate(theme.get("containers", [])):
-        walk(container.get("animation"), f"containers[{index}]",
-             animation_elements.BORDER)
-        for block_id, block in container.get("blocks", {}).items():
-            element = (animation_elements.TEXT if block_id == "text" else None)
-            walk(block.get("animation"),
-                 f"containers[{index}].blocks.{block_id}", element)
-    theme["animations"] = referenced
+    containers = data.get("containers")
+    if isinstance(containers, list):
+        for index, container in enumerate(containers):
+            if not isinstance(container, dict):
+                continue
+            walk(container.get("animation"), f"containers[{index}]")
+            blocks = container.get("blocks")
+            if isinstance(blocks, dict):
+                for block in blocks.values():
+                    if isinstance(block, dict):
+                        walk(block.get("animation"))
+    legacy = data.get("container")
+    if isinstance(legacy, dict):
+        walk(legacy.get("animation"), "container")
+    if isinstance(data.get("animations"), dict) and converted:
+        data.pop("animations", None)
+    return data, converted
+
+
+def _filter_animation_elements(theme: dict, report: ThemeReport) -> None:
+    """Drop a converted slot whose type the element cannot run."""
+    def filter_slot(anim: dict, key: str, path: str,
+                    element: str) -> None:
+        slot = anim.get(key)
+        if isinstance(slot, dict) and not _slot_supported(
+                slot, element, report, path):
+            anim.pop(key)
+
+    def walk(anim: Any, path: str, element: Optional[str] = None) -> None:
+        if not isinstance(anim, dict):
+            return
+        for key in ("entry", "sustain", "out"):
+            if key in anim and element is not None:
+                filter_slot(anim, key, f"{path}.animation.{key}", element)
+        trans = anim.get("transition")
+        if isinstance(trans, dict):
+            for key in ("in", "out"):
+                if key in trans and element is not None:
+                    filter_slot(trans, key,
+                                f"{path}.animation.transition.{key}", element)
+        split = anim.get("split")
+        if isinstance(split, dict):
+            for part in ("first", "rest"):
+                if isinstance(split.get(part), dict):
+                    walk(split[part], f"{path}.animation.split.{part}",
+                         element)
+
+    containers = theme.get("containers")
+    if isinstance(containers, list):
+        for index, container in enumerate(containers):
+            if not isinstance(container, dict):
+                continue
+            walk(container.get("animation"), f"containers[{index}]",
+                 animation_elements.BORDER)
+            blocks = container.get("blocks")
+            if isinstance(blocks, dict):
+                for block_id, block in blocks.items():
+                    if not isinstance(block, dict):
+                        continue
+                    element = (animation_elements.TEXT
+                               if block_id == "text" else None)
+                    walk(block.get("animation"),
+                         f"containers[{index}].blocks.{block_id}", element)
+
+
+def _resolve_animation_refs(theme: dict, local: dict,
+                            shared_defs: dict, report: ThemeReport) -> None:
+    """Inline every reference, then drop what an element cannot run."""
+    converted, _count = inline_animation_references(
+        theme, shared=shared_defs, local=local, report=report,
+        drop_unknown=True)
+    theme.clear()
+    theme.update(converted)
+    _filter_animation_elements(theme, report)
+    theme["animations"] = {}
 
 
 def _validate_motion(raw: Any, *, report: ThemeReport) -> dict:

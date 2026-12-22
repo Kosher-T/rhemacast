@@ -84,7 +84,9 @@ def test_five_registry_driven_phase_cards(qapp):
     assert set(panel._cards) == {"entry", "transition_in", "sustain",
                                  "transition_out", "out"}
     entry = panel.card("entry")
-    assert entry.value() == "gold"
+    value = entry.value()
+    assert value["type"] == "typewriter", value
+    assert value["duration_ms"] == 900, value
     spec = registry.SLOT_PARAMS["duration_ms"]
     assert entry._duration_range == (spec.minimum, spec.maximum)
     assert entry._easing_presets == list(registry.ANIMATION_EASINGS)
@@ -100,12 +102,14 @@ def test_named_theme_definition_edits_preserve_unknown_keys(qapp):
     assert "duration_ms" not in form._rows
     form.set_value("reveal", "word", emit=True)
 
-    gold = panel.theme()["animations"]["gold"]
-    assert gold["reveal"] == "word"
-    assert gold["duration_ms"] == 900
-    assert gold["x_custom"] == 7
+    slot = panel.theme()["containers"][0]["blocks"]["text"]["animation"]["entry"]
+    assert slot["type"] == "typewriter"
+    assert slot["reveal"] == "word"
+    assert slot["duration_ms"] == 900
+    assert slot["x_custom"] == 7
+    assert "animations" not in panel.theme()
     assert emitted and emitted[-1]["unknown_top"] == {"keep": True}
-    assert emitted[-1]["containers"][0]["blocks"]["text"]["animation"]["entry"] == "gold"
+    assert emitted[-1]["containers"][0]["blocks"]["text"]["animation"]["entry"] == slot
 
 
 def test_inline_slot_edits_slot_in_place(qapp):
@@ -138,37 +142,24 @@ def test_custom_definition_hosts_timeline_and_writes_frames(qapp):
          "blur": 0},
     ]
     timeline.changed.emit(frames)
-    assert len(panel.theme()["animations"]["morph"]["keyframes"]) == 3
+    slot = panel.theme()["containers"][0]["blocks"]["text"]["animation"]["transition"]["out"]
+    assert len(slot["keyframes"]) == 3
 
 
-def test_switch_to_builtin_shows_read_only_note(qapp):
+def test_switching_to_a_type_shows_its_editor(qapp):
     panel = _panel(qapp)
     card = panel.card("entry")
-    builtin = next(name for name, raw in registry.default_definitions().items()
-                   if raw.get("type") not in registry.PRESET_TYPES)
-    card.set_value(builtin)
-    card.changed.emit(card.value())
+    card.selector.set_value(("inline", "typewriter"), emit=True)
     _flush(qapp)
 
     entry = panel.card("entry")
-    assert entry.value() == builtin
-    assert _form(entry) is None
-    notes = [n.text() for n in entry.findChildren(InlineMessage)]
-    assert any("Built-in" in text for text in notes), notes
-    assert panel.theme()["containers"][0]["blocks"]["text"]["animation"]["entry"] == builtin
-
-    # The read-only note must offer an action that really copies the definition.
-    from ui.theme_kit import IconButton
-    copy = next(b for b in entry.findChildren(IconButton)
-                if b.text() == "Copy into theme")
-    copy.click()
-    _flush(qapp)
-    copied = panel.theme()
-    assert copied["animations"][builtin]["type"] == "typewriter"
-    assert copied["containers"][0]["blocks"]["text"]["animation"]["entry"] == builtin
-    entry = panel.card("entry")
+    value = entry.value()
+    assert value["type"] == "typewriter", value
     assert _form(entry) is not None
     assert _form(entry).spec.type == "typewriter"
+    notes = [n.text() for n in entry.findChildren(InlineMessage)]
+    assert not any("Built-in" in text or "Stored in theme" in text
+                   for text in notes), notes
 
 
 def test_slot_none_clears_and_preserves_transition_shape(qapp):
@@ -177,7 +168,7 @@ def test_slot_none_clears_and_preserves_transition_shape(qapp):
     panel.card("transition_in").changed.emit("none")
     animation = panel.theme()["containers"][0]["blocks"]["text"]["animation"]
     assert "in" not in animation.get("transition", {})
-    assert animation["transition"]["out"] == "morph"
+    assert animation["transition"]["out"]["type"] == "custom"
     panel.card("out").set_value("none")
     panel.card("out").changed.emit("none")
     assert "out" not in panel.theme()["containers"][0]["blocks"]["text"]["animation"]
@@ -227,35 +218,27 @@ def test_property_row_label_clears_the_reset_glyph(qapp):
     row.close()
 
 
-def test_copy_keeps_slot_overrides_and_creates_animations_map(qapp):
+def test_a_legacy_reference_keeps_its_override_when_converted(qapp):
     theme = _theme()
     theme.pop("animations")
     theme["containers"][0]["blocks"]["text"]["animation"]["entry"] = {
         "use": "fade_up", "duration_ms": 420}
     panel = _panel(qapp, theme)
-    entry = panel.card("entry")
-    from ui.theme_kit import IconButton
-    copy = next(b for b in entry.findChildren(IconButton)
-                if b.text() == "Copy into theme")
-    copy.click()
-    qapp.processEvents()
-
-    copied = panel.theme()
-    assert copied["animations"]["fade_up"]["type"] == "fade_up"
-    slot = copied["containers"][0]["blocks"]["text"]["animation"]["entry"]
-    assert slot["use"] == "fade_up"
-    assert slot["duration_ms"] == 420
+    slot = panel.card("entry").value()
+    assert slot["type"] == "fade_up", slot
+    assert slot["duration_ms"] == 420, slot
+    assert "animations" not in panel.theme()
 
 
 def test_repeated_slot_switches_do_not_accumulate_editors(qapp):
     panel = _panel(qapp)
     entry = panel.card("entry")
     sequence = [
-        "fade_up",
+        {"type": "fade_up", "duration_ms": 600},
         {"type": "typewriter", "duration_ms": 500, "reveal": "char"},
         {"type": "custom", "duration_ms": 500,
          "keyframes": [{"at": 0, "opacity": 0}, {"at": 100, "opacity": 1}]},
-        "gold",
+        {"type": "typewriter", "duration_ms": 900},
         "none",
         {"type": "fade_in", "duration_ms": 400},
     ]

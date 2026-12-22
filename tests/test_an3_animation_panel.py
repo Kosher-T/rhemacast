@@ -426,3 +426,103 @@ def test_the_shared_animation_data_has_no_origin():
         data = json.loads((root / rel).read_text())
         text = json.dumps(data.get("animations", data))
         assert "origin" not in text, rel
+
+
+# ─── item 5: every animation is an editable copy in the theme ─────────────
+
+def _entry_slot(theme):
+    return theme["containers"][0]["blocks"]["text"]["animation"]["entry"]
+
+
+def test_a_local_named_animation_becomes_an_inline_copy():
+    from core import theme_schema
+
+    theme = {
+        "schema_version": 2,
+        "containers": [{"id": "c1", "blocks": {"text": {"animation": {
+            "entry": {"use": "slow", "duration_ms": 700}}}}}],
+        "animations": {"slow": {"type": "fade_in", "duration_ms": 500,
+                                "easing": "linear"}},
+    }
+    resolved, _report = theme_schema.normalize_theme(theme)
+    slot = _entry_slot(resolved)
+    assert slot["type"] == "fade_in", slot
+    assert slot["duration_ms"] == 700, slot
+    assert resolved["animations"] == {}, resolved["animations"]
+
+
+def test_a_builtin_reference_becomes_an_inline_copy():
+    from core import theme_schema
+
+    theme = {"schema_version": 2, "containers": [{
+        "id": "c1", "blocks": {"text": {"animation": {"entry": "fade_up"}}}}]}
+    resolved, _report = theme_schema.normalize_theme(theme)
+    slot = _entry_slot(resolved)
+    assert slot["type"] == "fade_up", slot
+    assert slot["duration_ms"] == 600, slot
+    assert resolved["animations"] == {}, resolved["animations"]
+
+
+def test_a_shared_reference_becomes_an_inline_copy():
+    from core import theme_schema
+
+    raw = {"schema_version": 2, "containers": [{
+        "id": "c1", "blocks": {"text": {"animation": {"entry": "verse_rise"}}}}]}
+    shared = {"verse_rise": {"type": "fade_up", "duration_ms": 750,
+                             "easing": "smooth"}}
+    converted, count = theme_schema.inline_animation_references(
+        raw, shared=shared)
+    assert count == 1
+    slot = _entry_slot(converted)
+    assert slot == {"type": "fade_up", "duration_ms": 750,
+                    "easing": "smooth"}, slot
+    assert "animations" not in converted
+
+
+def test_the_panel_shows_an_old_reference_as_an_editable_copy(qapp):
+    from ui.widgets.theme_designer.param_form import ParamForm
+
+    panel, card = _shown_panel(qapp, {
+        "schema_version": 2, "kind": "scripture", "name": "old",
+        "containers": [{"id": "c1", "blocks": {"text": {"animation": {
+            "entry": "typewriter"}}}}],
+    })
+    value = card.value()
+    assert value["type"] == "typewriter", value
+    assert card.findChild(ParamForm) is not None
+    notes = [message.text() for message in card.findChildren(
+        __import__("ui.theme_kit", fromlist=["InlineMessage"]).InlineMessage)]
+    assert not any("Built-in" in text or "Stored in theme" in text
+                   for text in notes), notes
+
+
+def test_the_dropdown_lists_types_plainly(qapp):
+    _panel, card = _shown_panel(qapp)
+    options = list(card.selector._options)
+    labels = [option.label for option in options if option.value]
+    assert "Fade In" in labels, labels
+    assert "Typewriter" in labels, labels
+    assert not any(label.startswith("Inline ·") for label in labels), labels
+    assert not any(option.group in ("Built-in", "Shared", "Inline custom")
+                   for option in options), [o.group for o in options]
+
+
+def test_choosing_an_animation_stores_an_editable_copy(qapp):
+    panel, card = _shown_panel(qapp)
+    card.selector.set_value(("inline", "fade_in"), emit=True)
+    qapp.processEvents()
+    slot = _entry_slot(panel.theme())
+    assert slot["type"] == "fade_in", slot
+    assert slot["duration_ms"] == 600, slot
+    assert slot["easing"] == "ease-out", slot
+
+
+def test_no_builtin_or_shared_animation_source_returns():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    source = ((root / "ui/theme_kit/animation_phase.py").read_text()
+              + (root / "ui/widgets/theme_designer/animation_panel.py").read_text())
+    for needle in ("Built-in", "Copy into theme", "Stored in theme animations",
+                   "definitions_for", "builtins=", "Inline ·"):
+        assert needle not in source, needle

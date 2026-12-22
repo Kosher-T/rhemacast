@@ -14,7 +14,7 @@ dataclasses and painting helpers, ``popup`` owns every floating surface
 from ui.theme_kit.anchor_picker import ANCHOR_GRID, ANCHORS, AnchorPicker, AnchorRow
 from ui.theme_kit.backdrop_field import BackdropField
 from ui.theme_kit.animation_phase import (
-    INLINE_TYPES, AnimationDefinition, AnimationPhaseCard,
+    INLINE_TYPES, AnimationPhaseCard,
     resolve_slot, slot_mode,
 )
 from ui.theme_kit.base import (
@@ -62,7 +62,7 @@ from ui.theme_kit.timeline import KeyframeEditor, Timeline
 __all__ = [
     "ANCHOR_GRID", "ANCHORS", "AnchorPicker", "AnchorRow",
     "BackdropField",
-    "INLINE_TYPES", "AnimationDefinition", "AnimationPhaseCard",
+    "INLINE_TYPES", "AnimationPhaseCard",
     "resolve_slot", "slot_mode",
     "ChoiceOption", "SampleState", "checkerboard", "coerce_option",
     "coerce_options", "draw_check", "draw_chevron", "elide", "font",

@@ -340,8 +340,9 @@ def test_a_named_definition_is_checked_after_the_library_resolves():
     theme["animations"] = {"typing": {"type": "typewriter",
                                      "duration_ms": 500}}
     resolved, _report = _normalize(theme)
-    assert (resolved["containers"][0]["blocks"]["text"]["animation"]["entry"]
-            == {"use": "typing"})
+    slot = resolved["containers"][0]["blocks"]["text"]["animation"]["entry"]
+    assert slot["type"] == "typewriter", slot
+    assert slot["duration_ms"] == 500, slot
 
 
 def test_the_designer_shows_an_unsupported_stored_animation_as_none(qapp):
