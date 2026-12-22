@@ -87,8 +87,8 @@ def test_five_registry_driven_phase_cards(qapp):
     value = entry.value()
     assert value["type"] == "typewriter", value
     assert value["duration_ms"] == 900, value
-    spec = registry.SLOT_PARAMS["duration_ms"]
-    assert entry._duration_range == (spec.minimum, spec.maximum)
+    from core.constants import ANIMATION_DURATION_MAX_MS
+    assert entry._duration_range == (0, ANIMATION_DURATION_MAX_MS)
     assert entry._easing_presets == list(registry.ANIMATION_EASINGS)
 
 

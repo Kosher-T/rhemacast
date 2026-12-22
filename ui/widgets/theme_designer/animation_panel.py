@@ -21,6 +21,7 @@ from core import animation_elements
 from core import animation_registry as registry
 from core import theme_schema as schema
 from core.constants import (
+    ANIMATION_DURATION_MAX_MS,
     OVERLAP_IN_OFFSET_MAX_MS,
     OVERLAP_IN_OFFSET_MIN_MS,
     OVERLAP_IN_OFFSET_MS,
@@ -786,7 +787,6 @@ class AnimationPanel(QWidget):
         return ""
 
     def _build_phase_cards(self, spec) -> None:
-        duration = registry.SLOT_PARAMS["duration_ms"]
         for phase, title in PHASES:
             role = PHASE_ROLES[phase]
             types = [name for name in registry.ANIMATION_TYPES
@@ -795,7 +795,7 @@ class AnimationPanel(QWidget):
             card = AnimationPhaseCard(
                 title, self._slot(phase), phase=phase,
                 types=types,
-                duration_range=(duration.minimum, duration.maximum),
+                duration_range=(0, ANIMATION_DURATION_MAX_MS),
                 easing_presets=list(registry.ANIMATION_EASINGS),
                 palette=self._palette,
                 off_value="none", off_label="None",

@@ -864,3 +864,114 @@ def test_turning_the_border_on_brings_the_chip_back(qapp):
     qapp.processEvents()
     assert "border" in _chip_ids(panel)
     assert not panel._target_row.isHidden()
+
+
+# ─── item 9: a reliable Duration box ──────────────────────────────────────
+
+def _duration_card(qapp):
+    panel, card = _shown_panel(qapp)
+    card.selector.set_value(("inline", "fade_in"), emit=True)
+    qapp.processEvents()
+    return panel, panel.card("entry")
+
+
+def _type_duration(qapp, field, text):
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtTest import QTest
+
+    QTest.mouseDClick(field._edit, Qt.MouseButton.LeftButton)
+    qapp.processEvents()
+    field._edit.selectAll()
+    QTest.keyClicks(field._edit, text)
+    QTest.keyClick(field._edit, Qt.Key.Key_Return)
+    qapp.processEvents()
+
+
+def _slot_duration(panel):
+    slot = panel.theme()["containers"][0]["blocks"]["text"]["animation"]["entry"]
+    return slot.get("duration_ms")
+
+
+def test_typed_duration_snaps_clamps_and_never_jumps_while_typing(qapp):
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtTest import QTest
+
+    panel, card = _duration_card(qapp)
+    field = card.duration
+    before = _slot_duration(panel)
+
+    QTest.mouseDClick(field._edit, Qt.MouseButton.LeftButton)
+    qapp.processEvents()
+    field._edit.selectAll()
+    QTest.keyClicks(field._edit, "637")
+    qapp.processEvents()
+    # Typing alone writes nothing and shows exactly what was typed.
+    assert field._edit.text() == "637"
+    assert _slot_duration(panel) == before
+    QTest.keyClick(field._edit, Qt.Key.Key_Return)
+    qapp.processEvents()
+    assert field.value() == 650, field.value()
+    assert _slot_duration(panel) == 650
+
+    _type_duration(qapp, card.duration, "9999")
+    assert card.duration.value() == 3000
+    assert _slot_duration(panel) == 3000
+
+    _type_duration(qapp, card.duration, "-10")
+    assert card.duration.value() == 50
+    assert _slot_duration(panel) == 50
+
+    previous = card.duration.value()
+    _type_duration(qapp, card.duration, "not a number")
+    assert card.duration.value() == previous
+    assert _slot_duration(panel) == previous
+
+
+def test_arrows_and_wheel_move_by_fifty(qapp):
+    from PyQt6.QtCore import QPoint, QPointF, Qt
+    from PyQt6.QtGui import QWheelEvent
+    from PyQt6.QtTest import QTest
+
+    panel, card = _duration_card(qapp)
+    field = card.duration
+    start = field.value()
+    QTest.keyClick(field._edit, Qt.Key.Key_Up)
+    qapp.processEvents()
+    assert field.value() == start + 50
+    QTest.keyClick(field._edit, Qt.Key.Key_Down)
+    qapp.processEvents()
+    assert field.value() == start
+
+    field._edit.setFocus()
+    qapp.processEvents()
+    event = QWheelEvent(
+        QPointF(10, 10), QPointF(10, 10), QPoint(0, 0), QPoint(0, 120),
+        Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier,
+        Qt.ScrollPhase.NoScrollPhase, False)
+    qapp.sendEvent(field._edit, event)
+    qapp.processEvents()
+    assert field.value() == start + 50
+    assert _slot_duration(panel) == start + 50
+
+
+def test_a_duration_burst_is_one_undo_entry(qapp):
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtTest import QTest
+
+    panel, card = _duration_card(qapp)
+    field = card.duration
+    start = field.value()
+    for _ in range(4):
+        QTest.keyClick(field._edit, Qt.Key.Key_Up)
+        qapp.processEvents()
+    assert field.value() == start + 200
+    document = panel._document
+    document.undo()
+    qapp.processEvents()
+    assert _slot_duration(panel) == start
+
+
+def test_the_duration_box_is_disabled_with_no_animation(qapp):
+    panel, card = _shown_panel(qapp)
+    assert not card.duration.isEnabled()
+    assert not card.duration_row.isEnabled()

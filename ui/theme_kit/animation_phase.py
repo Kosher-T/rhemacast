@@ -27,6 +27,11 @@ from PyQt6.QtWidgets import (
 
 from core import animation_elements
 from core import animation_registry
+from core.constants import (
+    ANIMATION_DURATION_MAX_MS,
+    ANIMATION_DURATION_MIN_MS,
+    ANIMATION_DURATION_STEP_MS,
+)
 from ui import tokens
 from ui.theme_kit.base import (
     ChoiceOption, coerce_options, draw_chevron, elide, font, paint_focus_ring,
@@ -202,7 +207,8 @@ class AnimationPhaseCard(QFrame):
                  phase: str = "entry",
                  types: Iterable[str] = INLINE_TYPES,
                  disabled_types: Iterable[tuple[str, str]] = (),
-                 duration_range: tuple[float, float] = (0, 5000),
+                 duration_range: tuple[float, float] = (
+                     0, ANIMATION_DURATION_MAX_MS),
                  easing_presets: Optional[list[str]] = None,
                  palette: Iterable[tuple[str, str]] = (),
                  allow_none: bool = True,
@@ -296,10 +302,10 @@ class AnimationPhaseCard(QFrame):
             body.addWidget(self.selector_row)
 
             self.duration = NumberField(
-                self._value("duration_ms"),
+                self._duration_shown(),
                 minimum=duration_range[0], maximum=duration_range[1],
-                integer=True, step=50, coarse_step=500,
-                suffix="ms", label=f"{title} duration")
+                integer=True, step=ANIMATION_DURATION_STEP_MS,
+                coarse_step=500, suffix="ms", label=f"{title} duration")
             self.duration_row = PropertyRow(
                 "Duration", self.duration, label_width=self._label_width)
             self.duration_row.set_help_key(
@@ -408,11 +414,8 @@ class AnimationPhaseCard(QFrame):
             self.note = InlineMessage("", role="muted")
             self.note.hide()
             body.addWidget(self.note)
-            self.duration.changed.connect(
-                lambda value: self._write_override("duration_ms", value))
-            self.duration.preview.connect(
-                lambda value: self._write_override("duration_ms", value,
-                                                   commit=False))
+            self.duration.changed.connect(self._on_duration_changed)
+            self.duration.preview.connect(self._on_duration_preview)
             self.easing.changed.connect(
                 lambda value: self._write_override("easing", value))
             self.easing.preview.connect(
@@ -585,7 +588,7 @@ class AnimationPhaseCard(QFrame):
                 return
             self.selector.set_options(self._selector_options(),
                                       value=self._selector_value())
-            self.duration.set_value(self._value("duration_ms", 0))
+            self.duration.set_value(self._duration_shown())
             self.easing.set_value(self._value("easing") or "ease-out")
             self._sync_changed()
             self._sync_typewriter()
@@ -603,6 +606,11 @@ class AnimationPhaseCard(QFrame):
         active = self._mode != "none"
         for row in (self.duration_row, self.easing_row):
             row.setEnabled(active)
+        # 0 is only meaningful while the phase is off: with an animation,
+        # 0 ms would be the same as None.
+        self.duration.set_range(
+            0 if not active else ANIMATION_DURATION_MIN_MS,
+            ANIMATION_DURATION_MAX_MS, emit=False)
         self.selector_row.setEnabled(True)
 
     def _sync_replay(self) -> None:
@@ -614,6 +622,40 @@ class AnimationPhaseCard(QFrame):
         if self._expanded and not self._body_built:
             self._build_body_impl()
         self.body.setVisible(self._expanded)
+
+    def _duration_shown(self) -> int:
+        """The box value: the stored one, else the type's real default."""
+        value = self._value("duration_ms", None)
+        if value is None:
+            typ = str(self.effective().get("type", ""))
+            spec = animation_registry.ANIMATION_SPECS.get(typ)
+            value = spec.param("duration_ms").default if spec else 0
+        return self._snap_duration(value)
+
+    def _snap_duration(self, value: Any) -> Optional[int]:
+        """Nearest 50 ms, clamped; 0 only while the phase is off."""
+        try:
+            number = float(value)
+        except (TypeError, ValueError):
+            return None
+        low = 0 if self._mode == "none" else ANIMATION_DURATION_MIN_MS
+        number = max(low, min(ANIMATION_DURATION_MAX_MS, number))
+        return int(round(number / ANIMATION_DURATION_STEP_MS)
+                   * ANIMATION_DURATION_STEP_MS)
+
+    def _on_duration_changed(self, value: Any) -> None:
+        snapped = self._snap_duration(value)
+        if snapped is None:
+            return
+        if snapped != value:
+            self.duration.set_value(snapped)
+        self._write_override("duration_ms", snapped)
+
+    def _on_duration_preview(self, value: Any) -> None:
+        snapped = self._snap_duration(value)
+        if snapped is None:
+            return
+        self._write_override("duration_ms", snapped, commit=False)
 
     # ── writing ─────────────────────────────────────────────────────────────
     def _candidate(self, key: str, value: Any) -> Any:

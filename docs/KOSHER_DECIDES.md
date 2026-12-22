@@ -24,4 +24,12 @@ Each item uses this shape (an indented block, so it stays readable as text):
 
 ## Open items
 
-(none yet)
+### Duration minimum of 50 ms once an animation is chosen
+
+- Where: Theme Designer, Animations tab, the Duration box on every phase card
+  (`ui/theme_kit/animation_phase.py`, constants in `core/constants.py`).
+- Question: may the operator set 0 ms?
+- Recommendation: 0 only while the phase is off. With an animation, the
+  minimum is 50 ms because 0 ms is the same as None (the renderer plays
+  nothing for duration <= 0), so a 0 would be a control with no effect.
+- Ruled: open

@@ -252,6 +252,13 @@ OVERLAP_IN_OFFSET_MS = 200
 OVERLAP_IN_OFFSET_MIN_MS = 0
 OVERLAP_IN_OFFSET_MAX_MS = 2000
 
+# ─── Animation Duration ──────────────────────────────────────────────────────
+# The one Duration box: 0 only while no animation is chosen (0 ms is the same
+# as None), 50 ms once one is, in 50 ms steps up to 3 s.
+ANIMATION_DURATION_MIN_MS = 50
+ANIMATION_DURATION_MAX_MS = 3000
+ANIMATION_DURATION_STEP_MS = 50
+
 
 # ─── Queue Depths & Backpressure ─────────────────────────────────────────────
 
