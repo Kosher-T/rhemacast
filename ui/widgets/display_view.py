@@ -2804,6 +2804,9 @@ function _splitLines(el, words) {
     return lines;
 }
 
+const _SPLIT_MAX_UNITS = 400;
+const _SPLIT_MAX_DELAY = 2000;
+
 function _splitBlocked(el, anim) {
     if (!el || !anim) return true;
     // Outlines rebuild the text as SVG; a line clamp pins the box; <br>,
@@ -2900,8 +2903,13 @@ function _runSplitAnimation(el, anim, phase, anims) {
         if (!slot) return;
         const def = _resolveSlotDef(slot, anims, "in");
         if (!def) return;
-        const delay = (def.delay_ms || 0)
-            + Math.min(index * stagger, _SPLIT_MAX_DELAY);
+        // The whole split fits the Duration: a later unit starts later and
+        // has only the rest of the time to run.
+        const span = Math.max(0, def.duration_ms != null
+            ? def.duration_ms : RC_ANIM_DEFAULTS.duration_ms);
+        const delay = Math.min(
+            span, (def.delay_ms || 0)
+            + Math.min(index * stagger, _SPLIT_MAX_DELAY));
         _playElementAnimation(unit, def, {
             kind: "text", phase: phase, delay_ms: delay,
         });
@@ -3558,6 +3566,8 @@ function _playTypewriter(el, def) {
     const cursor = _typewriterCursor(cfg);
     const total = Math.max(0, def.duration_ms != null ? def.duration_ms : RC_ANIM_DEFAULTS.typewriter_duration_ms);
     const delay = Math.max(0, def.delay_ms || 0);
+    // The reveal runs inside the Duration, not after a Delay added to it.
+    const active = Math.max(1, total - delay);
     let revealed = 0;
     let rafId = null;
     let timer = null;
@@ -3615,12 +3625,15 @@ function _playTypewriter(el, def) {
     function tick(at) {
         if (done) return;
         const nowMs = typeof at === "number" ? at : now();
-        const elapsed = Math.max(0, nowMs - started - delay);
+        const elapsed = Math.max(0, nowMs - started);
         if (total <= 0 || elapsed >= total) {
             finish();
             return;
         }
-        show(Math.max(1, Math.ceil((elapsed / total) * spans.length)));
+        if (elapsed > delay) {
+            show(Math.max(1, Math.ceil(
+                ((elapsed - delay) / active) * spans.length)));
+        }
         rafId = requestAnimationFrame(tick);
     }
 
@@ -3657,16 +3670,13 @@ function _playTypewriter(el, def) {
     // the animation decoration-only: the text is complete by its deadline
     // even if no frame ever runs.
     if (total > 0) {
-        finishTimer = setTimeout(finish, delay + total + 50);
+        // The hard deadline is the Duration itself: a throttled page still
+        // shows the final state at the end, never 50 ms later.
+        finishTimer = setTimeout(finish, total);
     }
 
     if (total <= 0) {
         finish();
-    } else if (delay > 0) {
-        timer = setTimeout(() => {
-            timer = null;
-            rafId = requestAnimationFrame(tick);
-        }, delay);
     } else {
         rafId = requestAnimationFrame(tick);
     }
@@ -3703,7 +3713,7 @@ function _playElementAnimation(el, def, opts) {
     let anim;
     try {
         anim = el.animate(frames, {
-            duration: duration,
+            duration: Math.max(0, duration - delay),
             delay: delay,
             easing: ANIM_EASINGS[def.easing] || def.easing || RC_ANIM_DEFAULTS.easing,
             fill: "both",
@@ -3718,9 +3728,9 @@ function _playElementAnimation(el, def, opts) {
 }
 
 function _phaseDuration(def) {
+    // Duration is the whole run, first change to last: never Delay plus it.
     if (!def) return 0;
-    return Math.max(0, def.delay_ms || 0)
-        + Math.max(0, def.duration_ms != null ? def.duration_ms : RC_ANIM_DEFAULTS.duration_ms);
+    return Math.max(0, def.duration_ms != null ? def.duration_ms : RC_ANIM_DEFAULTS.duration_ms);
 }
 
 // ─── Property tracks ───────────────────────────────────────────────
@@ -3864,14 +3874,11 @@ function _borderDrawTiming(el, track) {
     const delay = Math.max(0, Number(track.delay_ms) || 0);
     let duration = Number(track.duration_ms);
     if (!isFinite(duration)) duration = 600;
-    const speed = Number(track.speed);
-    if (isFinite(speed) && speed > 0) {
-        duration = (metrics.perimeter / speed) * 1000;
-    }
     duration = Math.max(0, Math.min(5000, duration));
     return {
         metrics: metrics,
         delay: delay,
+        active: Math.max(0, duration - delay),
         duration: duration,
         from: _clamp01(track.from, 0),
         to: _clamp01(track.to, 1),
@@ -3891,7 +3898,7 @@ function _playBorderDraw(el, track) {
     if (animate || timing.to < 1) {
         _applyBorderDrawOverlay(target, track, timing, animate);
     }
-    return timing.delay + timing.duration;
+    return timing.duration;
 }
 
 function _applyBorderDrawOverlay(el, track, timing, animate) {
@@ -3952,7 +3959,7 @@ function _applyBorderDrawOverlay(el, track, timing, animate) {
                 { strokeDashoffset: 1 - timing.from },
                 { strokeDashoffset: 1 - timing.to },
             ], {
-                duration: timing.duration,
+                duration: timing.active,
                 delay: timing.delay,
                 easing: ANIM_EASINGS[track.easing] || track.easing || "ease-out",
                 fill: "forwards",
@@ -3992,7 +3999,7 @@ function _applyBorderDrawOverlay(el, track, timing, animate) {
 
 function _borderDrawDuration(el, track) {
     const timing = _borderDrawTiming(el, track);
-    return timing ? timing.delay + timing.duration : 0;
+    return timing ? timing.duration : 0;
 }
 
 const PROPERTY_ANIMATORS = {

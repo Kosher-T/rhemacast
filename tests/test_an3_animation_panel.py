@@ -59,3 +59,271 @@ def test_the_phase_header_has_no_timing_bar(qapp):
     assert not hasattr(header, "_delay"), "the delay bar state is back"
     assert not hasattr(header, "_duration"), "the duration bar state is back"
     assert _accent_pixels(header) == 0
+
+
+# ─── item 2: Duration is the whole run, deterministically ─────────────────
+
+TIMING_DRIVER = r"""
+window.__log = [];
+window.__errs = [];
+window.addEventListener("error", function (e) {
+  window.__errs.push(String(e.message) + " @" + e.lineno + ":" + e.colno);
+});
+
+// A controllable clock: JS timers and rAF are ours, so the test steps time
+// exactly. WAAPI runs on the browser clock, so its timing is read from
+// getComputedTiming() instead of waited for.
+let _clockNow = 100000;
+const _timers = new Map();
+const _rafs = new Map();
+let _seq = 1;
+window.setTimeout = function (fn, ms) {
+  const id = _seq++;
+  _timers.set(id, {at: _clockNow + Math.max(0, ms || 0), fn: fn,
+                   every: 0});
+  return id;
+};
+window.setInterval = function (fn, ms) {
+  const id = _seq++;
+  const every = Math.max(1, ms || 1);
+  _timers.set(id, {at: _clockNow + every, fn: fn, every: every});
+  return id;
+};
+window.clearTimeout = window.clearInterval = function (id) {
+  _timers.delete(id);
+};
+window.requestAnimationFrame = function (fn) {
+  const id = _seq++;
+  _rafs.set(id, fn);
+  return id;
+};
+window.cancelAnimationFrame = function (id) { _rafs.delete(id); };
+try { performance.now = function () { return _clockNow; }; } catch (e) {
+  window.__errs.push("clock: " + e);
+}
+
+function _runDue(limit) {
+  let guard = 0;
+  while (guard++ < 100000) {
+    let bestId = null, best = null;
+    _timers.forEach(function (t, id) {
+      if (t.at <= limit && (!best || t.at < best.at)) { best = t; bestId = id; }
+    });
+    if (!best) return;
+    _clockNow = Math.max(_clockNow, best.at);
+    if (best.every) best.at += best.every; else _timers.delete(bestId);
+    try { best.fn(); } catch (e) { window.__errs.push("timer: " + e); }
+  }
+}
+window.__advance = function (ms) {
+  const target = _clockNow + ms;
+  while (_clockNow < target) {
+    _clockNow = Math.min(target, _clockNow + 16);
+    _runDue(_clockNow);
+    const due = Array.from(_rafs.values());
+    _rafs.clear();
+    due.forEach(function (fn) {
+      try { fn(_clockNow); } catch (e) { window.__errs.push("raf: " + e); }
+    });
+  }
+};
+window.__starveFrames = function () { _rafs.clear(); };
+
+window.__themeFor = function (def) {
+  return {
+    schema_version: 2, kind: "scripture", name: "an3_timing",
+    canvas: {width: 1920, height: 1080, fit: "contain",
+             background: "transparent"},
+    containers: [{
+      id: "main", type: "verse", visible: true, layer: 1,
+      width: "100%", height: "100%", position: {anchor: "center"},
+      opacity: 1, border: "4px solid #ffffff",
+      blocks: {
+        body: {visible: true, valign: "center", gap: 12},
+        text: {visible: true, size: 64, color: "#ffffff", line_height: 1.2,
+               text_align: "center", animation: {entry: def}},
+      },
+    }],
+    animations: {},
+  };
+};
+
+window.__play = function (def) {
+  handlePayload({action: "clear"}, true);
+  window.__theme = window.__themeFor(def);
+  handlePayload({action: "display", kind: "scripture", text: "Jesus wept.",
+                 reference: "John 11:35", content_types: window.__contentTypes,
+                 theme_data: window.__theme});
+  return document.querySelector("#rc-cont-main .verse-text");
+};
+
+window.__case = function (type, duration, extra) {
+  const def = Object.assign({type: type, duration_ms: duration,
+                             easing: "linear"}, extra || {});
+  const el = window.__play(def);
+  const anims = el.getAnimations();
+  const entry = {label: type + "@" + duration, type: type,
+                 duration: duration, count: anims.length, ends: []};
+  anims.forEach(function (a) {
+    const timing = a.effect.getComputedTiming();
+    entry.ends.push({duration: timing.duration, endTime: timing.endTime,
+                     delay: a.effect.getTiming().delay});
+  });
+  anims.forEach(function (a) { try { a.finish(); } catch (e) {} });
+  entry.opacity = getComputedStyle(el).opacity;
+  entry.transform = getComputedStyle(el).transform;
+  anims.forEach(function (a) { try { a.cancel(); } catch (e) {} });
+  window.__log.push(entry);
+};
+
+window.__splitCase = function (duration) {
+  const def = {
+    type: "fade_in", duration_ms: duration, easing: "linear",
+    keyframes: [{at: 0, opacity: 0}, {at: 100, opacity: "base"}],
+  };
+  handlePayload({action: "clear"}, true);
+  window.__theme = window.__themeFor(def);
+  window.__theme.containers[0].blocks.text.animation.split = {
+    by: "word", stagger_ms: 200,
+  };
+  handlePayload({action: "display", kind: "scripture", text: "one two three",
+                 reference: "A 1:1", content_types: window.__contentTypes,
+                 theme_data: window.__theme});
+  const units = Array.from(document.querySelectorAll('[data-rc-unit="1"]'));
+  const ends = [];
+  units.forEach(function (unit) {
+    unit.getAnimations().forEach(function (a) {
+      ends.push(a.effect.getComputedTiming().endTime);
+    });
+  });
+  window.__log.push({label: "split@" + duration, type: "split",
+                     duration: duration, units: units.length, ends: ends});
+  handlePayload({action: "clear"}, true);
+};
+
+window.__typewriterCase = function (duration) {
+  const el = window.__play({
+    type: "typewriter", duration_ms: duration, easing: "linear",
+    reveal: "char", cursor: "none",
+  });
+  window.__starveFrames();
+  window.__advance(duration - 1);
+  const spans = Array.from(el.querySelectorAll("[data-rc-tw] span"));
+  const before = spans.filter(s => s.style.visibility === "visible").length;
+  window.__advance(1);
+  const after = spans.filter(s => s.style.visibility === "visible").length;
+  window.__log.push({label: "typewriter@" + duration, type: "typewriter",
+                     duration: duration, total: spans.length,
+                     before: before, after: after});
+  handlePayload({action: "clear"}, true);
+};
+
+window.__run = function () {
+  try {
+    [50, 600, 3000].forEach(function (duration) {
+      ["fade_in", "fade_out", "fade_up", "scale_up", "slide_up"].forEach(
+        function (type) { window.__case(type, duration); });
+      window.__case("custom", duration, {
+        keyframes: [{at: 0, opacity: 0}, {at: 100, opacity: "base"}]});
+      window.__typewriterCase(duration);
+    });
+    window.__splitCase(600);
+  } catch (e) {
+    window.__errs.push("run: " + e + " " + (e && e.stack));
+  }
+  window.__log.push({label: "errors", errs: window.__errs});
+  const tag = document.createElement("script");
+  tag.type = "text/plain";
+  tag.setAttribute("data-rc", "log");
+  tag.textContent = JSON.stringify(window.__log);
+  document.body.appendChild(tag);
+};
+"""
+
+
+@pytest.mark.skipif(
+    __import__("tests.harness.display_page", fromlist=["CHROME"]).CHROME is None,
+    reason="no Chrome installed")
+@pytest.mark.parametrize(
+    "renderer",
+    __import__("tests.harness.display_page", fromlist=["RENDERERS"]).RENDERERS)
+def test_duration_is_the_whole_run(renderer):
+    from tests.harness.display_page import _drive
+
+    import json
+
+    from core import content_types
+
+    driver = ("window.__contentTypes = "
+              + json.dumps(content_types.renderer_registry()) + ";\n"
+              + TIMING_DRIVER)
+    log = _drive(renderer, driver=driver, budget_ms=25000)
+    assert log["errors"]["errs"] == [], log["errors"]["errs"]
+    cases = [entry for entry in log.values() if "type" in entry]
+    assert cases, "no timing case ran"
+    for entry in cases:
+        duration = entry["duration"]
+        if entry["type"] == "typewriter":
+            assert entry["before"] < entry["total"], entry
+            assert entry["after"] == entry["total"], entry
+            continue
+        if entry["type"] == "split":
+            assert entry["units"] > 1, entry
+            # One frame of tolerance for float noise, never a whole stagger.
+            assert all(end <= duration + 16 for end in entry["ends"]), entry
+            continue
+        assert entry["count"] >= 1, entry
+        for end in entry["ends"]:
+            assert abs(end["duration"] - duration) <= 1, (entry["type"], end)
+            assert end["delay"] == 0, (entry["type"], end)
+            assert abs(end["endTime"] - duration) <= 1, (entry["type"], end)
+        if entry["type"] == "fade_out":
+            assert float(entry["opacity"]) == 0, entry
+        else:
+            assert float(entry["opacity"]) == 1, entry
+
+
+def _shown_panel(qapp, theme=None):
+    from ui.widgets.theme_designer.animation_panel import AnimationPanel
+
+    panel = AnimationPanel()
+    panel.load_theme(theme or {
+        "schema_version": 2, "kind": "scripture", "name": "an3",
+        "containers": [{"id": "c1", "blocks": {"text": {}}}],
+    })
+    panel.resize(420, 900)
+    panel.show()
+    qapp.processEvents()
+    card = panel.card("entry")
+    card.set_expanded(True)
+    qapp.processEvents()
+    return panel, card
+
+
+def test_a_duration_drag_previews_the_document_before_release(qapp):
+    from PyQt6.QtCore import QPoint, Qt
+    from PyQt6.QtTest import QTest
+
+    panel, card = _shown_panel(qapp)
+    card.selector.set_value(("inline", "fade_in"), emit=True)
+    qapp.processEvents()
+    seen: list = []
+    panel._document.previewed.connect(
+        lambda paths, _source: seen.append(paths))
+
+    field = card.duration
+    start = field.value()
+    QTest.mousePress(field._edit, Qt.MouseButton.LeftButton,
+                     pos=QPoint(5, field._edit.height() // 2))
+    QTest.mouseMove(field._edit, QPoint(65, field._edit.height() // 2))
+    qapp.processEvents()
+    slot = panel.theme()["containers"][0]["blocks"]["text"]["animation"]["entry"]
+    in_flight = slot.get("duration_ms")
+    assert in_flight is not None and in_flight != start, slot
+    assert seen, "a drag must publish a preview"
+    QTest.mouseRelease(field._edit, Qt.MouseButton.LeftButton,
+                       pos=QPoint(65, field._edit.height() // 2))
+    qapp.processEvents()
+    committed = panel.theme()["containers"][0]["blocks"]["text"]["animation"]["entry"]
+    assert committed.get("duration_ms") == in_flight, committed
+    panel.close()

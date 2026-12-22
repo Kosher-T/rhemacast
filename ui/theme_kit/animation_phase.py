@@ -766,9 +766,29 @@ class AnimationPhaseCard(QFrame):
         self.body.setVisible(self._expanded)
 
     # ── writing ─────────────────────────────────────────────────────────────
+    def _candidate(self, key: str, value: Any) -> Any:
+        """The slot value an override would produce, without writing it."""
+        if self._mode == "inline":
+            data = dict(self._inline)
+        else:
+            data = {"use": self._name}
+            data.update(self._overrides)
+        if value is None:
+            data.pop(key, None)
+        else:
+            data[key] = value
+        if self._mode != "inline" and set(data) == {"use"}:
+            return data["use"]
+        return data
+
     def _write_override(self, key: str, value: Any, *,
                         commit: bool = True) -> None:
         if self._updating or self._mode == "none":
+            return
+        if not commit:
+            # An in-flight drag: publish the candidate, change nothing here.
+            # Syncing the rows now would reset the field's own scrub state.
+            self.preview.emit(self._candidate(key, value))
             return
         if self._mode == "inline":
             if value is None:
@@ -787,10 +807,7 @@ class AnimationPhaseCard(QFrame):
                 self._overrides[key] = value
         self._last_on = self.value()
         self._sync()
-        if commit:
-            self.changed.emit(self.value())
-        else:
-            self.preview.emit(self.value())
+        self.changed.emit(self.value())
 
     def _clear_override(self, key: str) -> None:
         if self._mode == "inline":

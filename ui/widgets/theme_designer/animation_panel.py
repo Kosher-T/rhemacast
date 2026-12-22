@@ -479,10 +479,8 @@ class AnimationPanel(QWidget):
         key = "in" if phase == "transition_in" else "out"
         return base + ("transition", key)
 
-    def _write_slot(self, phase: str, value: Any) -> None:
-        document = self._document
-        if document is None or self._container() is None:
-            return
+    def _slot_edits(self, phase: str, value: Any) -> tuple[list[tuple], dict]:
+        """The path edits for one slot write, and the animation they build."""
         animation = copy.deepcopy(self._target_animation() or {})
         if phase in ("entry", "sustain", "out"):
             if value in (None, "none", ""):
@@ -506,13 +504,11 @@ class AnimationPanel(QWidget):
         target_exists = self._target_animation() is not None
         if phase in ("entry", "sustain", "out"):
             slot_path = base + (phase,)
-            new_value = (None if value in (None, "none", "")
-                         else copy.deepcopy(value))
         else:
             key = "in" if phase == "transition_in" else "out"
             slot_path = base + ("transition", key)
-            new_value = (None if value in (None, "none", "")
-                         else copy.deepcopy(value))
+        new_value = (None if value in (None, "none", "")
+                     else copy.deepcopy(value))
         # The leaf path is what lets the preview manager identify the exact
         # phase.  Write it before the parent so ThemeDocument records the
         # leaf even when the parent ends up carrying the same value.  A new
@@ -526,7 +522,27 @@ class AnimationPanel(QWidget):
             edits.append((base, None))
         elif not target_exists:
             edits.append((base, animation))
+        return edits, animation
+
+    def _write_slot(self, phase: str, value: Any) -> None:
+        document = self._document
+        if document is None or self._container() is None:
+            return
+        edits, _animation = self._slot_edits(phase, value)
         document.set_many(edits, source=self)
+        self._theme = document.snapshot()
+
+    def _preview_slot(self, phase: str, value: Any) -> None:
+        """Publish an in-flight slot value so the preview paints next frame."""
+        document = self._document
+        if document is None or self._container() is None:
+            return
+        edits, _animation = self._slot_edits(phase, value)
+        # The cleanup write (removing an empty parent) is a commit concern;
+        # a preview keeps the parent so the path exists for the next step.
+        if edits and edits[-1][1] is None and edits[-1][0] != edits[-2][0]:
+            edits = edits[:-1]
+        document.preview_many(edits, source=self)
         self._theme = document.snapshot()
 
     def _element_options(self) -> list[ChoiceOption]:
@@ -658,6 +674,8 @@ class AnimationPanel(QWidget):
             )
             card.changed.connect(
                 lambda value, p=phase: self._on_slot_changed(p, value))
+            card.preview.connect(
+                lambda value, p=phase: self._preview_slot(p, value))
             card.replay.connect(
                 lambda _v, p=phase: self.replay_requested.emit(
                     (p, self._element)))
