@@ -261,3 +261,21 @@ Each item uses this shape (an indented block, so it stays readable as text):
   the pair choice must follow the real kind-based rule, not slot
   presence.
 - Ruled: open
+
+### A border track plays independently of its phase slot
+
+- Where: Theme Designer Animations tab, Border element
+  (`ui/widgets/theme_designer/animation_panel.py` property-track
+  section) and the renderer property-track channel.
+- Question: should a `border.draw` track play on its named phase even
+  when that phase's slot is None, or should switching the slot off
+  also silence the track?
+- Recommendation: keep them independent (a track-only border effect
+  is a legitimate design), but surface the track wherever it is easy
+  to miss. AN8 added a quiet note under the Animations heading naming
+  other-element playing data ("Border also plays: border.draw on
+  Entry") because the reported regression was a stored track playing
+  on entry while every Text phase showed None. Removing the track is
+  the existing Remove track button under the Border element; no
+  silent data repair is proposed.
+- Ruled: open

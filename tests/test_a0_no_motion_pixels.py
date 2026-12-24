@@ -27,6 +27,7 @@ CHROME = shutil.which("google-chrome-stable") or shutil.which("google-chrome")
 DRIVER = r"""
 window.__payload = function (p) {
   handlePayload({action: "display", kind: "scripture",
+                 content_types: window.__contentTypes,
                  theme_data: window.__theme, ...p});
 };
 // A test backdrop: the OBS page is transparent and its text is white, so a
@@ -116,7 +117,12 @@ class Session:
 
 
 def _page_html(theme, renderer="display/display.js"):
-    return _build_page(renderer, theme=copy.deepcopy(theme), driver=DRIVER)
+    from core import content_types
+
+    prefix = ("window.__contentTypes = "
+              + json.dumps(content_types.renderer_registry()) + ";\n")
+    return _build_page(renderer, theme=copy.deepcopy(theme),
+                       driver=prefix + DRIVER)
 
 
 def _diff(a, b) -> int:

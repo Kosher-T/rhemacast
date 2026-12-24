@@ -80,12 +80,13 @@ PASSED/FAILED lines is not counted as a failure by itself.
 |---|---|---|
 | `test_shared_is_not_a_theme_kind` | A `_shared` directory still appears in a theme kind listing. | Repair: this looks like a real catalog filtering bug. |
 
-## test_a0_no_motion_dom.py (6)
+## test_a0_no_motion_dom.py (6, resolved in AN8)
 
-| Test | Cause | Recommendation |
-|---|---|---|
-| `test_a_slide_change_is_still_without_theme_animations[2 themes x both renderers]` | The sample payload's container has no content type, so the initial static page content stays and the test's first sample is the wrong text. Stale fixture after the content type rework. | Rewrite the fixture container with a real `type`. |
-| `test_the_same_checks_detect_one_real_entry_fade[both]` | Follows the same fixture. | Rewrite. |
+Repaired in AN8: the drivers now attach the content_types registry the
+real tabs send and poll for the painted slide instead of sampling
+synchronously against the rAF-coalesced render. All 6 pass. The pixel
+guard (`test_a0_no_motion_pixels.py`, 3 failures with the same cause)
+was repaired the same way in AN8 and passes.
 
 ## Totals
 
@@ -100,8 +101,8 @@ PASSED/FAILED lines is not counted as a failure by itself.
 | test_theme_v2_designer_roundtrip.py | 2 |
 | test_theme_v2_migration.py | 6 |
 | test_theme_v2_shared.py | 1 |
-| test_a0_no_motion_dom.py | 6 |
-| **Total** | **44** |
+| test_a0_no_motion_dom.py | 0 (resolved in AN8) |
+| **Total** | **38** |
 
 ## Recommendation
 
