@@ -444,6 +444,9 @@ class ThemeDesignerTab(QWidget):
             self._preview_manager.request_replay)
         self._animations_panel.block_selected.connect(
             self._on_animation_block_selected)
+        # AN7 Part A: the phase being edited loops in the preview.
+        self._animations_panel.focused_phase_changed.connect(
+            self._on_animation_focus_changed)
 
         # ── Load default theme ──
         # The catalog is the one in-memory store the selector reads, keyed by
@@ -1073,6 +1076,16 @@ class ThemeDesignerTab(QWidget):
     def _on_block_selected(self, block: str) -> None:
         """Left Blocks tab chose an element; the panel follows it."""
         self._animations_panel.set_block(block)
+
+    def _on_animation_focus_changed(self, phase, element, container) -> None:
+        """AN7: loop the phase being edited; stop looping when focus leaves."""
+        manager = getattr(self, "_preview_manager", None)
+        if manager is None:
+            return
+        if phase is None:
+            manager.request_no_focus()
+        else:
+            manager.request_focus_loop(phase, element, container)
 
     def _on_animation_block_selected(self, block: str) -> None:
         """Right panel target chose an element; the Blocks section follows."""

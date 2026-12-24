@@ -6060,7 +6060,7 @@ function refreshClear() {
 // normal render/animation functions instead of maintaining a second engine.
 let _rcPreviewState = {
     phase: null, status: "idle", token: 0, animations: 0,
-    targets: 0, started_at: 0, finished_at: 0
+    targets: 0, started_at: 0, finished_at: 0, duration: 0
 };
 
 function previewState() {
@@ -6107,6 +6107,7 @@ function _previewFinish(token, status) {
 }
 
 function _previewDoneAfter(token, total) {
+    _rcPreviewState.duration = total || 0;
     if (total <= 0) {
         _previewFinish(token);
         return;
@@ -6224,6 +6225,7 @@ function previewReplay(phase, current, alternate, element, containerId) {
         const plan = _collectTransitionOut(theme, all);
         const token = _previewStart("transition_out", plan);
         const total = _previewPlan(plan, "transition_out");
+        _rcPreviewState.duration = total;
         setTimeout(function() {
             if (token !== _phaseToken) return;
             _previewFinish(token);
@@ -6255,6 +6257,7 @@ function previewReplay(phase, current, alternate, element, containerId) {
         const plan = _collectExit(theme);
         const token = _previewStart("out", plan);
         const total = _previewPlan(plan, "out");
+        _rcPreviewState.duration = total;
         setTimeout(function() {
             if (token !== _phaseToken) return;
             _previewFinish(token);
@@ -6267,7 +6270,161 @@ function previewReplay(phase, current, alternate, element, containerId) {
 
 window.__rcPreviewState = _rcPreviewState;
 window.previewState = previewState;
+// ─── Focused-phase loop (AN7 Part A, Theme Designer preview only) ─────────
+// Loops one phase's previewReplay branch: play it, and at its own total
+// start again from its start state, picking up refreshed payloads at each
+// boundary. Sandboxed demonstration for the Designer preview; it never
+// touches handlePayload's live motion handling.
+let _rcPreviewLoop = {
+    token: 0, active: false, started: false, phase: null, timer: null,
+    current: null, alternate: null, element: null, container: null
+};
+
+function _previewLoopAll() {
+    return { any: true, text: true, reference: true, translation: true,
+             title: true };
+}
+
+function previewLoopState() {
+    const loop = _rcPreviewLoop;
+    return { active: loop.active, started: loop.started, phase: loop.phase,
+             element: loop.element, container: loop.container,
+             duration: _rcPreviewState.duration || 0,
+             status: _rcPreviewState.status };
+}
+
+function previewLoopStop() {
+    const loop = _rcPreviewLoop;
+    loop.token++;
+    loop.active = false;
+    loop.started = false;
+    if (loop.timer) { clearTimeout(loop.timer); loop.timer = null; }
+    if (loop.current) {
+        _cancelAllAnimations();
+        _renderDisplay(loop.current, true, _previewLoopAll(), null);
+        _setPageHidden(false);
+    }
+    return previewState();
+}
+
+function previewLoopTheme(current, alternate) {
+    // Fresh payloads for the next iteration. A loop that went quiet
+    // (nothing set) revives here once an edit gives it something to play;
+    // a running iteration is never cut short by a refresh.
+    const loop = _rcPreviewLoop;
+    if (current) loop.current = current;
+    if (alternate) loop.alternate = alternate;
+    if (loop.started && !loop.active && loop.phase) {
+        loop.active = true;
+        _previewLoopStep(loop.token);
+    }
+    return previewLoopState();
+}
+
+function previewLoop(phase, current, alternate, element, containerId) {
+    const loop = _rcPreviewLoop;
+    loop.token++;
+    if (loop.timer) { clearTimeout(loop.timer); loop.timer = null; }
+    loop.phase = phase;
+    loop.current = current || null;
+    loop.alternate = alternate || current || null;
+    loop.element = element || null;
+    loop.container = containerId || null;
+    loop.active = true;
+    loop.started = true;
+    _previewLoopStep(loop.token);
+    return previewLoopState();
+}
+
+function _previewLoopStep(token) {
+    const loop = _rcPreviewLoop;
+    if (!loop.active || token !== loop.token || !loop.current) return;
+    _previewElement = loop.element;
+    _previewContainer = loop.container;
+    setTimeout(function () {
+        _previewElement = null;
+        _previewContainer = null;
+    }, 0);
+    let duration = 0;
+    if (loop.phase === "transition_in" || loop.phase === "transition_out") {
+        duration = _previewLoopTransition(token);
+    } else {
+        const state = previewReplay(loop.phase, loop.current, loop.alternate,
+                                    loop.element, loop.container);
+        duration = state.duration || 0;
+    }
+    if (!loop.active || token !== loop.token) return;
+    if (!(duration > 0)) {
+        // Quiet state: nothing to play for this phase. Show its resting
+        // state (blank for entry/transition_in, content otherwise) and
+        // stop; previewLoopTheme revives the loop after an edit.
+        loop.active = false;
+        _cancelAllAnimations();
+        _renderDisplay(loop.current, true, _previewLoopAll(), null);
+        _setPageHidden(loop.phase === "entry"
+                       || loop.phase === "transition_in");
+        return;
+    }
+    loop.timer = setTimeout(function () { _previewLoopStep(token); }, duration);
+}
+
+function _previewLoopTransition(token) {
+    // The pair, in the order motion.transition selects. Overlap and the
+    // single-sided cases delegate to the existing previewReplay branches;
+    // sequential with both sides set plays out on content 1, then in on
+    // content 2, and the loop step snaps back to content 1.
+    const loop = _rcPreviewLoop;
+    const all = _previewLoopAll();
+    const current = loop.current;
+    const alternate = loop.alternate || current;
+    const theme = current.theme_data;
+    const altTheme = (alternate && alternate.theme_data) || theme;
+    const canOverlap = (theme.motion && theme.motion.transition === "overlap")
+        && !_reducedMotion() && _overlapSupported(theme)
+        && _overlapSupported(altTheme);
+    const outPlan = _collectTransitionOut(theme, all);
+    const inPlan = _collectTransitionIn(theme, all);
+    if (!outPlan.length && !inPlan.length) return 0;
+    if (canOverlap && outPlan.length) {
+        const state = previewReplay("transition_in", current, alternate,
+                                    loop.element, loop.container);
+        return state.duration || 0;
+    }
+    if (!outPlan.length) {
+        const state = previewReplay("transition_in", current, alternate,
+                                    loop.element, loop.container);
+        return state.duration || 0;
+    }
+    if (!inPlan.length) {
+        const state = previewReplay("transition_out", current, alternate,
+                                    loop.element, loop.container);
+        return state.duration || 0;
+    }
+    _renderDisplay(current, true, all, null);
+    const ptoken = _previewStart(loop.phase, outPlan);
+    const outTotal = _previewPlan(outPlan, "transition_out");
+    const inTotal = _previewDuration(inPlan, "transition_in");
+    _rcPreviewState.duration = outTotal + inTotal;
+    _previewDoneAfter(ptoken, outTotal + inTotal);
+    setTimeout(function () {
+        if (token !== loop.token || !loop.active) return;
+        _renderDisplay(alternate, true, all, null);
+        _previewElement = loop.element;
+        _previewContainer = loop.container;
+        setTimeout(function () {
+            _previewElement = null;
+            _previewContainer = null;
+        }, 0);
+        _runAnimation("in", all);
+    }, Math.max(0, outTotal));
+    return outTotal + inTotal;
+}
+
 window.previewReplay = previewReplay;
+window.previewLoop = previewLoop;
+window.previewLoopStop = previewLoopStop;
+window.previewLoopTheme = previewLoopTheme;
+window.previewLoopState = previewLoopState;
 
 
 if (document.fonts && document.fonts.ready) {
@@ -6468,6 +6625,31 @@ class DisplayView(QWebEngineView):
         js = ("previewReplay(" + json.dumps(phase) + ","
               + json.dumps(current) + "," + json.dumps(alternate) + ","
               + json.dumps(element) + "," + json.dumps(container) + ")")
+        self.page().runJavaScript(js)
+
+    def loop_preview(self, phase: str, current: dict, alternate: dict,
+                     element: str | None = None,
+                     container: str | None = None):
+        """Loop one Designer phase in the page (AN7 Part A)."""
+        if not self._page_ready:
+            return
+        js = ("previewLoop(" + json.dumps(phase) + ","
+              + json.dumps(current) + "," + json.dumps(alternate) + ","
+              + json.dumps(element) + "," + json.dumps(container) + ")")
+        self.page().runJavaScript(js)
+
+    def stop_loop_preview(self):
+        """Stop the page-side focused-phase loop, leaving content shown."""
+        if not self._page_ready:
+            return
+        self.page().runJavaScript("previewLoopStop()")
+
+    def refresh_loop_preview(self, current: dict, alternate: dict):
+        """Hand the running page loop fresh payloads for its next iteration."""
+        if not self._page_ready:
+            return
+        js = ("previewLoopTheme(" + json.dumps(current) + ","
+              + json.dumps(alternate) + ")")
         self.page().runJavaScript(js)
 
     def preview_animation_state(self, callback):

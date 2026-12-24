@@ -140,6 +140,10 @@ class PreviewManager(QObject):
         self._last_element: Optional[str] = None
         self._last_container: Optional[str] = None
         self._focus_inside = False
+        #: The AN7 focused-phase loop target (phase, element, container),
+        #: or None. While set, the page loops that phase itself and this
+        #: manager only refreshes its payloads on edits.
+        self._focus_loop: tuple | None = None
         self._visible = True
         self._active = True
         self._running = True
@@ -166,6 +170,21 @@ class PreviewManager(QObject):
                 Qt.ApplicationState.ApplicationActive)
 
     # ── public API ──────────────────────────────────────────────────────────
+    @property
+    def focus_loop(self):
+        """The focused-phase loop target, or None (AN7 Part A)."""
+        return self._focus_loop
+
+    def _page_has_loop(self) -> bool:
+        return hasattr(self._preview, "loop_phase")
+
+    def _stop_page_loop(self) -> None:
+        if self._page_has_loop() and hasattr(self._preview, "stop_loop_phase"):
+            try:
+                self._preview.stop_loop_phase()
+            except Exception:
+                pass
+
     def load_theme(self, theme: dict, sample_id: Optional[str] = None) -> None:
         """Load a theme and redraw the current sample through the normal path."""
         self._theme = theme if isinstance(theme, dict) else {}
@@ -173,6 +192,8 @@ class PreviewManager(QObject):
             self._sample_id = sample_id
         self._pending_phase = None
         self._last_phase = None
+        self._focus_loop = None
+        self._stop_page_loop()
         self._stop_timers()
         try:
             self._preview.apply_theme(self._theme, sample_id=self._sample_id)
@@ -202,6 +223,12 @@ class PreviewManager(QObject):
             self._preview.apply_theme_in_place(self._theme, flush=flush)
         else:
             self._preview.apply_theme(self._theme)
+        if self._focus_loop is not None:
+            # The page loop owns replays now: refresh its payloads so the
+            # next iteration picks edits up, and queue nothing behind it.
+            if hasattr(self._preview, "refresh_loop_phase"):
+                self._preview.refresh_loop_phase()
+            return
         if phase is None:
             return
         self._pending_phase = phase
@@ -217,6 +244,8 @@ class PreviewManager(QObject):
         self._sample_id = sample_id
         self._pending_phase = None
         self._last_phase = None
+        self._focus_loop = None
+        self._stop_page_loop()
         self._stop_timers()
         if hasattr(self._preview, "show_sample"):
             self._preview.show_sample(sample_id, self._theme)
@@ -241,6 +270,21 @@ class PreviewManager(QObject):
             phase, element, container = request, None, None
         if not self._running or phase not in _PHASE_PRIORITY:
             return
+        if self._focus_loop is not None:
+            l_phase, l_element, l_container = self._focus_loop
+            same = (phase == l_phase
+                    and element in (None, l_element)
+                    and container in (None, l_container))
+            if same and self._page_has_loop():
+                # The play button for the looping phase restarts it now.
+                self._pending_phase = None
+                self._pending_element = None
+                self._pending_container = None
+                self._preview.loop_phase(phase, element=l_element,
+                                         container=l_container)
+            # Anything else is dropped: the focused loop owns the preview
+            # until focus moves, and reloads edits at its boundaries.
+            return
         self._pending_phase = phase
         self._pending_element = element
         self._pending_container = container
@@ -261,14 +305,59 @@ class PreviewManager(QObject):
         self._last_phase = None
         self._last_element = None
         self._last_container = None
+        self._focus_loop = None
+        self._stop_page_loop()
         self._debounce.stop()
         self._loop.stop()
+
+    # ── AN7 Part A: the focused-phase loop ────────────────────────────────
+    def request_focus_loop(self, phase, element=None, container=None) -> None:
+        """Loop ``phase`` for ``element``/``container`` in the page.
+
+        Called when the Animations panel reports the phase being edited.
+        The page loop reloads parameters at each iteration boundary, so a
+        mid-loop edit lands on the next iteration, never mid-animation.
+        Previews without a page loop fall back to the debounced replay
+        plus the focus timer loop below.
+        """
+        if not self._running or phase not in _PHASE_PRIORITY:
+            return
+        self._pending_phase = None
+        self._pending_element = None
+        self._pending_container = None
+        self._last_phase = None
+        self._loop.stop()
+        self._debounce.stop()
+        if self._page_has_loop():
+            self._focus_loop = (phase, element, container)
+            self._preview.loop_phase(phase, element=element,
+                                     container=container)
+        else:
+            # No page loop (lightweight preview stubs): the debounced
+            # replay plus focus timer loop below is the fallback.
+            self._focus_loop = None
+            self.request_replay((phase, element, container))
+
+    def request_no_focus(self) -> None:
+        """Focus left the Animations panel: stop whatever loop is running."""
+        self._focus_loop = None
+        self._pending_phase = None
+        self._pending_element = None
+        self._pending_container = None
+        self._last_phase = None
+        self._stop_page_loop()
+        self._stop_timers()
 
     def set_visible(self, visible: bool) -> None:
         self._visible = bool(visible)
         if not self._visible:
             self._loop.stop()
+            self._stop_page_loop()
         else:
+            if self._focus_loop is not None and self._page_has_loop():
+                phase, element, container = self._focus_loop
+                self._preview.loop_phase(phase, element=element,
+                                         container=container)
             self._refresh_loop()
 
     def set_active(self, active: bool) -> None:
@@ -280,6 +369,8 @@ class PreviewManager(QObject):
 
     def shutdown(self) -> None:
         self._running = False
+        self._focus_loop = None
+        self._stop_page_loop()
         self._stop_timers()
         app = QApplication.instance()
         if app is not None:
@@ -313,6 +404,8 @@ class PreviewManager(QObject):
             self._loop.stop()
 
     def _can_loop(self) -> bool:
+        if self._focus_loop is not None and self._page_has_loop():
+            return False  # the page loops itself; no Qt timer replay
         return bool(self._running and self._visible and self._active
                     and self._focus_inside and self._last_phase)
 
@@ -326,7 +419,11 @@ class PreviewManager(QObject):
         self.set_active(state == Qt.ApplicationState.ApplicationActive)
 
     def _play_pending(self) -> None:
-        if not self._running:
+        if not self._running or self._focus_loop is not None:
+            # The page loop owns playback while a phase is focused.
+            self._pending_phase = None
+            self._pending_element = None
+            self._pending_container = None
             return
         phase = self._pending_phase or self._last_phase
         element = self._pending_element if self._pending_phase else None

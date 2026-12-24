@@ -14,7 +14,7 @@ from typing import Any, Optional
 
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (
-    QHBoxLayout, QScrollArea, QVBoxLayout, QWidget,
+    QApplication, QHBoxLayout, QScrollArea, QVBoxLayout, QWidget,
 )
 
 from core import animation_elements
@@ -139,6 +139,9 @@ class AnimationPanel(QWidget):
     #: ``(phase, element_id, container_id)``: the card's play button previews
     #: one element of one container.
     replay_requested = pyqtSignal(object)
+    #: AN7: the phase being edited changed (or None: focus left the panel).
+    #: ``(phase_or_None, element_id, container_id)``.
+    focused_phase_changed = pyqtSignal(object, object, object)
     #: Request only: the tab keeps the single selection and tells the left
     #: Blocks section to follow this target.
     block_selected = pyqtSignal(str)
@@ -158,6 +161,10 @@ class AnimationPanel(QWidget):
         #: and tab visits). A block selected on the left that has no element
         #: is reported, not followed.
         self._element = animation_elements.TEXT
+        #: AN7: the phase the operator is currently working on, reported
+        #: through focused_phase_changed. None until something is touched.
+        self._focused_phase: Optional[str] = None
+        self._focused_reported: tuple = ()
         self._unmapped_block = ""
         self._shown_empty_note = ""
         self._property_section: Optional[PropertySection] = None
@@ -178,6 +185,10 @@ class AnimationPanel(QWidget):
         # Stage, and this panel follows it like the Font/Size/Color sections.
         self._heading = InlineMessage("", "muted")
         root.addWidget(self._heading)
+        # AN7: a quiet line when the focused phase has nothing to loop.
+        self._focus_note = InlineMessage("", "muted")
+        self._focus_note.setVisible(False)
+        root.addWidget(self._focus_note)
         self._element_chips = ChipSelect(
             self._element_options(), self._element, parent=self)
         self._element_chips.set_accessible_label("Animate")
@@ -195,6 +206,12 @@ class AnimationPanel(QWidget):
         self._layout.setSpacing(6)
         self._scroll.setWidget(self._host)
         root.addWidget(self._scroll, 1)
+        # AN7 focus tracking: the phase being edited is the one whose card
+        # (or the Border property-track section) holds Qt focus. One
+        # app-wide connection covers every present and future control.
+        app = QApplication.instance()
+        if app is not None and hasattr(app, "focusChanged"):
+            app.focusChanged.connect(self._on_focus_widget_changed)
 
     # ── public ──────────────────────────────────────────────────────────────
     def bind_document(self, document: ThemeDocument) -> None:
@@ -359,8 +376,13 @@ class AnimationPanel(QWidget):
             return
         self._container_id = container_id
         self._sync_heading()
+        # The focused phase (if any) now belongs to the new container.
+        self._focused_reported = ()
         if group_changed:
             self._rebuild()
+            self._sync_focus_note()
+            if self._focused_phase is not None:
+                self._emit_focus(self._focused_phase, force=True)
             return
         spec = animation_elements.get(self._element)
         note = self._empty_note(spec) if spec is not None else ""
@@ -378,6 +400,9 @@ class AnimationPanel(QWidget):
             self._sync_split_editor()
             self._sync_cards()
             self._sync_property_section()
+            self._sync_focus_note()
+            if self._focused_phase is not None:
+                self._emit_focus(self._focused_phase, force=True)
             return
         self._rebuild()
 
@@ -389,6 +414,90 @@ class AnimationPanel(QWidget):
         self._group_id = trunk
         self._sync_heading()
         self._rebuild()
+        self._sync_focus_note()
+
+    # ── AN7 focused-phase reporting ───────────────────────────────────────
+    def _emit_focus(self, phase: Optional[str], *, force: bool = False) -> None:
+        if phase is not None:
+            self._focused_phase = phase
+        elif force:
+            self._focused_phase = None
+        report = (phase, self._element, self._container_id)
+        if report == self._focused_reported and not force:
+            return
+        self._focused_reported = report
+        if phase is not None:
+            self._focused_phase = phase
+        else:
+            self._focused_phase = None
+        self.focused_phase_changed.emit(phase, self._element,
+                                        self._container_id)
+
+    def _on_focus_widget_changed(self, _old, new) -> None:
+        if new is None:
+            if self._focused_phase is not None:
+                self._emit_focus(None, force=True)
+            return
+        if self.isAncestorOf(new) or new is self:
+            widget = new
+            while widget is not None:
+                for phase, card in self._cards.items():
+                    if widget is card:
+                        self._emit_focus(phase)
+                        return
+                if (self._property_section is not None
+                        and widget is self._property_section):
+                    self._emit_focus(self._track_phase(self._property_track()))
+                    return
+                widget = widget.parentWidget()
+            return  # inside the panel but not in a phase: keep the last one
+        # A kit popup (dropdown list) taking focus mid-choice is not
+        # leaving: its surface is parented to a control inside this panel.
+        from ui.theme_kit.popup import PopupSurface
+
+        widget = new
+        while widget is not None:
+            if isinstance(widget, PopupSurface):
+                owner = widget.parentWidget()
+                while owner is not None:
+                    if owner is self or self.isAncestorOf(owner):
+                        return
+                    owner = owner.parentWidget()
+                break
+            widget = widget.parentWidget()
+        if self._focused_phase is not None:
+            self._emit_focus(None, force=True)
+
+    def _phase_has_loop_content(self, phase: str) -> bool:
+        card = self._cards.get(phase)
+        if card is not None:
+            try:
+                if card.duration.value() and card.duration.value() > 0:
+                    return True
+            except Exception:
+                pass
+        value = self._slot(phase)
+        if isinstance(value, dict) and value.get("duration_ms"):
+            return True
+        if (self._element == animation_elements.BORDER
+                and self._track_phase(self._property_track()) == phase):
+            track = self._track_defaults(self._property_track())
+            if track.get("duration_ms"):
+                return True
+        return False
+
+    def _sync_focus_note(self) -> None:
+        phase = self._focused_phase
+        if phase is None or self._group_id or not self._cards:
+            self._focus_note.setVisible(False)
+            return
+        title = next((label for value, label in PHASES if value == phase),
+                     phase)
+        if self._phase_has_loop_content(phase):
+            self._focus_note.setVisible(False)
+            return
+        self._focus_note.setText(f"Nothing loops for {title}: it is off.")
+        self._focus_note.setVisible(True)
 
     def _container_label(self, container_id: str) -> str:
         for container in self._theme.get("containers") or []:
@@ -406,6 +515,7 @@ class AnimationPanel(QWidget):
                 f"Animations for {self._container_label(self._container_id)}")
         else:
             self._heading.setText("This theme has no container.")
+        self._sync_focus_note()
 
     def set_block(self, block: str) -> None:
         """Follow the tab's block selection without emitting it back.
@@ -779,8 +889,15 @@ class AnimationPanel(QWidget):
             )
             card.changed.connect(
                 lambda value, p=phase: self._on_slot_changed(p, value))
+            card.changed.connect(
+                lambda _v, p=phase: self._emit_focus(p))
             card.preview.connect(
                 lambda value, p=phase: self._preview_slot(p, value))
+            card.preview.connect(
+                lambda _v, p=phase: self._emit_focus(p))
+            card.header.toggled.connect(
+                lambda expanded, p=phase: self._emit_focus(p) if expanded
+                else None)
             card.replay.connect(
                 lambda _v, p=phase: self.replay_requested.emit(
                     (p, self._element, self._container_id)))
@@ -935,6 +1052,10 @@ class AnimationPanel(QWidget):
             except (TypeError, ValueError):
                 return
         self._write_track({key: value})
+        if key == "phase":
+            # Choosing a track phase moves the Border loop with it.
+            self._emit_focus(str(value))
+        self._sync_focus_note()
 
     def _write_track(self, updates: Optional[dict] = None, *,
                      remove: bool = False) -> None:
@@ -1260,6 +1381,7 @@ class AnimationPanel(QWidget):
             return
         self._write_slot(phase, value)
         self._refresh_editor(phase)
+        self._sync_focus_note()
         self._emit()
 
     def _write_target(self, phase: str, values: dict) -> None:

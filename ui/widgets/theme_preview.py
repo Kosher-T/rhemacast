@@ -217,10 +217,29 @@ class ThemePreview(QWidget):
         ``container`` to that one container (the phase card's play button);
         None replays every target.
         """
-        alternate = "shortest" if self._verse_key != "shortest" else "medium"
+        alternate = self._alternate_key()
         self._view.replay_preview(
             phase, self._payload(self._verse_key), self._payload(alternate),
             element=element, container=container)
+
+    def _alternate_key(self) -> str:
+        return "shortest" if self._verse_key != "shortest" else "medium"
+
+    def loop_phase(self, phase: str, element: str | None = None,
+                   container: str | None = None):
+        """Start the page-side focused-phase loop (AN7 Part A)."""
+        self._view.loop_preview(
+            phase, self._payload(self._verse_key),
+            self._payload(self._alternate_key()),
+            element=element, container=container)
+
+    def stop_loop_phase(self):
+        self._view.stop_loop_preview()
+
+    def refresh_loop_phase(self):
+        """Refresh the running loop's payloads (used at loop boundaries)."""
+        self._view.refresh_loop_preview(
+            self._payload(self._verse_key), self._payload(self._alternate_key()))
 
     def animation_state(self, callback):
         """Read the page-side animation state (tests and diagnostics)."""
