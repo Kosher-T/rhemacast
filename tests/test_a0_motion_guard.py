@@ -56,8 +56,8 @@ ALLOWED = {
                          "theme: v1 raw payload fallback only"),
     "_applyAnimation": ({"inline animation"},
                         "theme: v1 raw payload fallback only"),
-    "_playTypewriter": ({"rAF", "setTimeout", "setInterval"},
-                        "theme: typewriter reveal, finish and cursor blink"),
+    "_playReveal": ({"rAF", "setTimeout", "setInterval"},
+                    "theme: reveal (typewriter) ticks, finish and cursor blink"),
     "_playElementAnimation": ({"WAAPI"}, "theme: resolved keyframes"),
     "_applyBorderDrawOverlay": ({"WAAPI", "setTimeout"},
                                 "theme: border draw and its cleanup"),
@@ -69,6 +69,14 @@ ALLOWED = {
     "_previewDoneAfter": ({"setTimeout"},
                           "theme: designer preview replay"),
     "previewReplay": ({"setTimeout"}, "theme: designer preview replay"),
+    "_previewLoopStep": ({"setTimeout"},
+                         "theme: designer preview focused-phase loop (AN7)"),
+    "_previewLoopTransition": ({"setTimeout"},
+                               "theme: designer preview transition pair (AN7)"),
+    "_playAllFilter": ({"setTimeout"},
+                       "theme: designer preview Play All filters (AN7)"),
+    "_playAllRun": ({"setTimeout"},
+                    "theme: designer preview Play All steps (AN7)"),
 }
 
 

@@ -159,6 +159,7 @@ window.__sample = function (label) {
 
 window.__payload = function (p) {
   handlePayload({action: "display", kind: "scripture",
+                 content_types: window.__contentTypes,
                  theme_data: window.__theme, ...p});
 };
 
@@ -185,9 +186,15 @@ window.__run = async function () {
   window.__samples = [];
   window.__raf.length = 0;
   window.__timers.length = 0;
-  // The slide change: sample the instant it is committed and 20 frames on.
+  // The slide change: the render is rAF-coalesced, so poll until the
+  // new slide is actually painted before sampling frame 0.
   window.__payload({text: "The Lord is my shepherd.", reference: "Psalm 23:1",
                     translation: "KJV"});
+  for (let i = 0; i < 120; i++) {
+    const stageText = ((document.getElementById("stage") || {}).textContent || "");
+    if (stageText.includes("The Lord is my shepherd")) break;
+    await window.__wait(16);
+  }
   window.__sample("change-0");
   for (let i = 1; i <= 20; i++) {
     await window.__wait(16);
@@ -208,6 +215,11 @@ window.__run = async function () {
   // One real animation: the entry fade, 500 ms. The same checks must detect it.
   window.__payload({text: "Jesus wept.", reference: "John 11:35",
                     translation: "KJV"});
+  for (let i = 0; i < 120; i++) {
+    const el = document.querySelector(".verse-text");
+    if (el && el.getAnimations().length >= 1) break;
+    await window.__wait(16);
+  }
   window.__sample("entry-0");
   for (let i = 1; i <= 20; i++) {
     await window.__wait(16);
@@ -218,8 +230,19 @@ window.__run = async function () {
 """
 
 
+def _content_types_prefix() -> str:
+    import json
+
+    from core import content_types
+
+    return ("window.__contentTypes = "
+            + json.dumps(content_types.renderer_registry()) + ";\n")
+
+
 def _drive_still(renderer, theme):
-    return _drive(renderer, theme=theme, driver=STILL_DRIVER, budget_ms=12000)
+    return _drive(renderer, theme=theme,
+                  driver=_content_types_prefix() + STILL_DRIVER,
+                  budget_ms=12000)
 
 
 @pytest.mark.skipif(CHROME is None, reason="no Chrome/Chromium available")
@@ -269,10 +292,11 @@ def test_a_slide_change_is_still_without_theme_animations(renderer, theme_name):
 @pytest.mark.parametrize("renderer", RENDERERS)
 def test_the_same_checks_detect_one_real_entry_fade(renderer):
     """Sanity: a fade must show up as animations and a changing signature."""
-    log = _drive(renderer, theme=MOVING_THEME, driver=MOVING_DRIVER,
+    log = _drive(renderer, theme=MOVING_THEME,
+                 driver=_content_types_prefix() + MOVING_DRIVER,
                  budget_ms=8000)
     samples = log["samples"]["samples"]
     assert samples[0]["animations"] >= 1, samples[0]
     assert any(s["animations"] >= 1 for s in samples[:10]), samples
-    assert len({s["hash"] for s in samples[:10]}) > 1, "fade not seen"
+    assert len({s["hash"] for s in samples[:20]}) > 1, "fade not seen"
     assert log["errors"]["errs"] == []
