@@ -189,6 +189,12 @@ class AnimationPanel(QWidget):
         self._focus_note = InlineMessage("", "muted")
         self._focus_note.setVisible(False)
         root.addWidget(self._focus_note)
+        # AN8: a quiet line when the other element still plays on this
+        # container, so "every animation off" can be verified in one
+        # place instead of element by element.
+        self._other_note = InlineMessage("", "muted")
+        self._other_note.setVisible(False)
+        root.addWidget(self._other_note)
         self._element_chips = ChipSelect(
             self._element_options(), self._element, parent=self)
         self._element_chips.set_accessible_label("Animate")
@@ -490,6 +496,57 @@ class AnimationPanel(QWidget):
                 return True
         return False
 
+    def _animation_for(self, spec) -> Optional[dict]:
+        container = self._container()
+        if container is None:
+            return None
+        if spec.source == "block":
+            blocks = container.get("blocks")
+            block = (blocks.get(spec.block)
+                     if isinstance(blocks, dict) else None)
+            animation = block.get("animation") if isinstance(block, dict) else None
+        else:
+            animation = container.get("animation")
+        return animation if isinstance(animation, dict) else None
+
+    def _element_playing_parts(self, spec) -> list[str]:
+        """What this element will play here, in the panel's own terms."""
+        saved = self._element
+        self._element = spec.id
+        try:
+            labels = dict(PHASES)
+            parts = [labels[phase] for phase, _label in PHASES
+                     if self._slot(phase) not in (None, "", "none")]
+            animation = self._animation_for(spec) or {}
+            tracks = animation.get("properties")
+            if isinstance(tracks, dict):
+                for track_id, track in tracks.items():
+                    if isinstance(track, dict):
+                        t_phase = track.get("phase")
+                        if t_phase not in labels:
+                            t_phase = "entry"
+                        parts.append(f"{track_id} on {labels[t_phase]}")
+            return parts
+        finally:
+            self._element = saved
+
+    def _sync_other_note(self) -> None:
+        if self._group_id or self._container() is None:
+            self._other_note.setVisible(False)
+            return
+        notes = []
+        for spec in self._present_elements():
+            if spec.id == self._element:
+                continue
+            parts = self._element_playing_parts(spec)
+            if parts:
+                notes.append(f"{spec.label} also plays: {', '.join(parts)}")
+        if notes:
+            self._other_note.setText("; ".join(notes) + ".")
+            self._other_note.setVisible(True)
+        else:
+            self._other_note.setVisible(False)
+
     def _sync_focus_note(self) -> None:
         phase = self._focused_phase
         if phase is None or self._group_id or not self._cards:
@@ -520,6 +577,7 @@ class AnimationPanel(QWidget):
         else:
             self._heading.setText("This theme has no container.")
         self._sync_focus_note()
+        self._sync_other_note()
 
     def set_block(self, block: str) -> None:
         """Follow the tab's block selection without emitting it back.
@@ -812,6 +870,7 @@ class AnimationPanel(QWidget):
                 "Select one of its containers beside the Stage.",
                 "muted"))
             self._layout.addStretch(1)
+            self._sync_other_note()
             return
         self._target_row.setVisible(len(present) > 1)
         # Motion is the container's choreography, not an element animation:
@@ -821,6 +880,7 @@ class AnimationPanel(QWidget):
             self._layout.addWidget(InlineMessage(
                 "Nothing to animate in this container.", "muted"))
             self._layout.addStretch(1)
+            self._sync_other_note()
             return
         if self._unmapped_block:
             self._layout.addWidget(InlineMessage(
@@ -829,6 +889,7 @@ class AnimationPanel(QWidget):
         spec = animation_elements.get(self._element)
         if spec is None:
             self._layout.addStretch(1)
+            self._sync_other_note()
             return
         note = self._empty_note(spec)
         if note:
@@ -845,6 +906,7 @@ class AnimationPanel(QWidget):
                 "This theme has no v2 container; animations are read-only.",
                 "warning")
             self._layout.addWidget(note)
+        self._sync_other_note()
 
     def _sample_text(self) -> str:
         """The selected container's content sample, for derived timing."""
@@ -1060,6 +1122,7 @@ class AnimationPanel(QWidget):
             # Choosing a track phase moves the Border loop with it.
             self._emit_focus(str(value))
         self._sync_focus_note()
+        self._sync_other_note()
 
     def _write_track(self, updates: Optional[dict] = None, *,
                      remove: bool = False) -> None:
@@ -1386,6 +1449,7 @@ class AnimationPanel(QWidget):
         self._write_slot(phase, value)
         self._refresh_editor(phase)
         self._sync_focus_note()
+        self._sync_other_note()
         self._emit()
 
     def _write_target(self, phase: str, values: dict) -> None:
