@@ -19,6 +19,9 @@ from PyQt6.QtCore import Qt  # noqa: E402
 from PyQt6.QtTest import QTest  # noqa: E402
 from PyQt6.QtWidgets import QApplication, QPushButton, QWidget  # noqa: E402
 
+QApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
+from PyQt6 import QtWebEngineWidgets  # noqa: F401,E402
+
 _QAPP = None
 
 
@@ -176,6 +179,9 @@ class _PreviewStub(QWidget):
         self.loop_calls: list = []
         self.stop_calls = 0
         self.refresh_calls = 0
+        self.play_all_calls: list = []
+        self.stop_play_all_calls = 0
+        self.refresh_play_all_calls = 0
 
     def apply_theme(self, theme, sample_id=None):
         self.theme = dict(theme)
@@ -194,6 +200,15 @@ class _PreviewStub(QWidget):
 
     def refresh_loop_phase(self):
         self.refresh_calls += 1
+
+    def play_all(self, element=None, container=None):
+        self.play_all_calls.append((element, container))
+
+    def stop_play_all(self):
+        self.stop_play_all_calls += 1
+
+    def refresh_play_all(self):
+        self.refresh_play_all_calls += 1
 
     def show_sample(self, sample_id, theme=None):
         pass
@@ -540,3 +555,281 @@ def test_the_page_loop_shapes(renderer):
     # restarts at its boundary.
     assert log["border-entry-start"]["anims"] >= 1, log["border-entry-start"]
     assert log["border-entry-boundary"]["anims"] >= 1, log["border-entry-boundary"]
+
+
+# ─── Part B: Play All in the Designer preview only ─────────────────────────
+
+PLAYALL_DRIVER = r"""
+window.__animCalls = [];
+const _origAnimate2 = Element.prototype.animate;
+if (_origAnimate2) {
+  Element.prototype.animate = function (frames, opts) {
+    const anim = _origAnimate2.call(this, frames, opts);
+    let cls = "";
+    try { cls = String(this.getAttribute("class") || ""); } catch (e) {}
+    window.__animCalls.push({
+      cls: cls,
+      firstOpacity: frames && frames[0] ? String(frames[0].opacity) : "",
+      duration: opts && opts.duration,
+      iterations: opts && opts.iterations});
+    return anim;
+  };
+}
+window.__payload = function (animation, motion) {
+  const theme = window.__themeFor(animation);
+  theme.motion = motion || {};
+  return {action: "display", kind: "scripture", text: "Jesus wept.",
+          reference: "John 11:35", content_types: window.__contentTypes,
+          theme_data: theme};
+};
+window.__textEl = function () {
+  return document.querySelector("#rc-cont-main .verse-text");
+};
+window.__snap = function (label, el) {
+  const stage = document.getElementById("stage");
+  window.__log.push({label: label,
+    anims: el ? el.getAnimations().length : -1,
+    hidden: stage ? stage.style.visibility === "hidden" : null});
+};
+const F = function (type, duration_ms) {
+  return {type: type, duration_ms: duration_ms, easing: "linear"};
+};
+const PULSE = {type: "probe_pulse", duration_ms: 500, easing: "linear",
+  definition: {format: 1, id: "probe_pulse", label: "Pulse",
+               role: "sustain", elements: ["text"], unit: "whole",
+               tracks: [{at: 0, opacity: 0}, {at: 100, opacity: 1}]}};
+const TRANSITION_ANIM = {
+  entry: F("fade_in", 600), sustain: PULSE,
+  transition: {in: F("fade_in", 600), out: F("fade_out", 400)},
+  out: F("fade_out", 450)};
+const OUTIN_ANIM = {
+  entry: F("fade_in", 600), sustain: PULSE, out: F("fade_out", 450)};
+
+window.__case = function (label, animation, motion, pairTotal) {
+  if (window.previewPlayAllStop) previewPlayAllStop();
+  if (window.previewLoopStop) previewLoopStop();
+  handlePayload({action: "clear"}, true);
+  const callStart = window.__animCalls.length;
+  const p = window.__payload(animation, motion);
+  previewPlayAll(p, p, "text", "main");
+  window.__advance(16);
+  window.__snap(label + "-entry", window.__textEl());
+  window.__advance(600);
+  window.__snap(label + "-shown", window.__textEl());
+  window.__advance(500);
+  window.__snap(label + "-pair", window.__textEl());
+  const pairCallStart = window.__animCalls.length;
+  window.__advance(216);
+  window.__snap(label + "-pair-mid", window.__textEl());
+  window.__log.push({label: label + "-pair-mid-calls",
+                     calls: window.__animCalls.slice(pairCallStart)});
+  window.__advance(pairTotal);
+  window.__snap(label + "-exit", window.__textEl());
+  window.__advance(10000);
+  const state = previewPlayAllState ? previewPlayAllState() : {};
+  window.__log.push({label: label + "-state", state: state,
+                     anims: window.__textEl()
+                       ? window.__textEl().getAnimations().length : -1,
+                     hidden: (function () {
+                       const stage = document.getElementById("stage");
+                       return stage ? stage.style.visibility === "hidden"
+                                    : null; })(),
+                     calls: window.__animCalls.slice(callStart)});
+  if (window.previewPlayAllStop) previewPlayAllStop();
+};
+
+const M = function (in_out, transition, deck_steps, cloak) {
+  return {in_out: in_out, transition: transition, deck_steps: deck_steps,
+          sustain_when_cloaked: cloak || "pause",
+          overlap_in_offset_ms: 200};
+};
+
+window.__run = function () {
+  try {
+    window.__case("c1", TRANSITION_ANIM, M("sequential", "sequential", "out_in"), 1000);
+    window.__case("c2", OUTIN_ANIM, M("sequential", "sequential", "instant"), 0);
+    window.__case("c3", TRANSITION_ANIM, M("sequential", "overlap", "out_in"), 800);
+    window.__case("c4", TRANSITION_ANIM, M("sequential", "overlap", "instant"), 800);
+    window.__case("c5", OUTIN_ANIM, M("overlap", "sequential", "out_in"), 800);
+    window.__case("c6", OUTIN_ANIM, M("overlap", "sequential", "instant"), 0);
+    window.__case("c7", TRANSITION_ANIM, M("overlap", "overlap", "out_in"), 800);
+    window.__case("c8", TRANSITION_ANIM, M("overlap", "overlap", "instant"), 800);
+    // While cloaked on/off: same sequence, setting echoed (no cloak beat).
+    window.__case("wc-pause", TRANSITION_ANIM,
+                  M("sequential", "sequential", "out_in", "pause"), 1000);
+    window.__case("wc-run", TRANSITION_ANIM,
+                  M("sequential", "sequential", "out_in", "run"), 1000);
+    // Nothing set: every step skipped, no stall, ends blank.
+    window.__case("none", {}, M("sequential", "sequential", "out_in"), 0);
+  } catch (e) {
+    window.__errs.push("run: " + e + " " + (e && e.stack));
+  }
+  window.__log.push({label: "errors", errs: window.__errs});
+  const tag = document.createElement("script");
+  tag.type = "text/plain";
+  tag.setAttribute("data-rc", "log");
+  tag.textContent = JSON.stringify(window.__log);
+  document.body.appendChild(tag);
+};
+"""
+
+
+def _playall_log(renderer):
+    import json
+
+    from core import content_types
+    from tests.harness.display_page import _drive
+    from tests.test_an3_animation_panel import TIMING_DRIVER
+
+    driver = ("window.__contentTypes = "
+              + json.dumps(content_types.renderer_registry()) + ";\n"
+              + TIMING_DRIVER.split("window.__run = function")[0]
+              + PLAYALL_DRIVER)
+    return _drive(renderer, driver=driver, budget_ms=60000)
+
+
+@pytest.mark.parametrize(
+    "renderer",
+    __import__("tests.harness.display_page", fromlist=["RENDERERS"]).RENDERERS)
+def test_play_all_sequences_for_all_eight_combinations(renderer):
+    from tests.harness.display_page import CHROME
+
+    if CHROME is None:
+        pytest.skip("no Chrome installed")
+    log = _playall_log(renderer)
+    assert log["errors"]["errs"] == [], log["errors"]["errs"]
+
+    def state(label):
+        return log[label + "-state"]["state"]
+
+    def events(label):
+        return state(label)["events"]
+
+    # Entry plays, then Sustain governs the shown dwell in every case.
+    for label in ("c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8"):
+        assert log[label + "-entry"]["anims"] >= 1, (label, log[label + "-entry"])
+        assert log[label + "-entry"]["hidden"] is False, label
+        assert log[label + "-shown"]["anims"] >= 1, (label, log[label + "-shown"])
+        assert log[label + "-exit"]["anims"] >= 1, (label, log[label + "-exit"])
+
+    # The eight combinations (In/out x Transition x Deck steps).
+    assert events("c1") == ["blank", "entry", "shown", "transition-out",
+                            "transition-in", "exit", "blank"], events("c1")
+    assert events("c2") == ["blank", "entry", "shown", "deck-instant",
+                            "exit", "blank"], events("c2")
+    assert events("c3") == ["blank", "entry", "shown", "transition-out",
+                            "transition-in", "exit", "blank"], events("c3")
+    assert events("c4") == events("c3"), (events("c4"), events("c3"))
+    assert events("c5") == ["blank", "entry", "shown", "out", "in",
+                            "exit", "blank"], events("c5")
+    assert events("c6") == ["blank", "entry", "shown", "deck-instant",
+                            "exit", "blank"], events("c6")
+    assert events("c7") == events("c3"), (events("c7"), events("c3"))
+    assert events("c8") == events("c3"), (events("c8"), events("c3"))
+
+    # Overlap proofs: 216 ms into the pair (offset 200) the incoming leg
+    # (first opacity 0) has started; sequential cases have not started it.
+    def mid_calls(label):
+        return log[label + "-pair-mid-calls"]["calls"]
+
+    assert any(c["firstOpacity"] == "0" for c in mid_calls("c3")), mid_calls("c3")
+    assert any(c["firstOpacity"] == "0" for c in mid_calls("c5")), mid_calls("c5")
+    assert not any(c["firstOpacity"] == "0" for c in mid_calls("c1")), mid_calls("c1")
+
+    # Settings are echoed from the selected container's theme motion.
+    assert state("c3")["settings"]["transition"] == "overlap"
+    assert state("c3")["settings"]["in_out"] == "sequential"
+    assert state("c5")["settings"]["in_out"] == "overlap"
+    assert state("c6")["settings"]["deck_steps"] == "instant"
+
+    # While cloaked: no cloak beat in the lifecycle, so the visible
+    # sequence is identical and only the echoed setting differs.
+    assert events("wc-run") == events("wc-pause") == events("c1")
+    assert state("wc-run")["settings"]["sustain_when_cloaked"] == "run"
+    assert state("wc-pause")["settings"]["sustain_when_cloaked"] == "pause"
+
+    # None everything: all steps skipped, no stall, ends blank and idle.
+    none_state = state("none")
+    assert none_state["active"] is False, none_state
+    assert set(none_state["skipped"]) >= {"entry", "shown", "exit"}, none_state
+    assert log["none-state"]["hidden"] is True
+    assert log["none-state"]["anims"] == 0
+
+    # Every full case ends inactive on blank.
+    for label in ("c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8"):
+        assert state(label)["active"] is False, (label, state(label))
+        assert log[label + "-state"]["hidden"] is True, label
+
+
+def test_play_all_guard_nothing_shared_with_display_tabs():
+    """Part B is a Designer sandbox: no Display/cloak/deck-step wiring."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    forbidden = ("previewPlayAll", "previewLoop", "play_all")
+    for rel in ("ui/tabs/presentation_tab.py", "ui/tabs/slides_tab.py",
+                "core/display_state.py", "core/motion_state.py"):
+        text = (root / rel).read_text(encoding="utf-8")
+        for needle in forbidden:
+            assert needle not in text, (rel, needle)
+    # The Play All implementation itself never drives handlePayload's
+    # live motion actions: it stays in the preview section.
+    js = (root / "display/display.js").read_text(encoding="utf-8")
+    start = js.index("Play All: the canonical sequence as a sandbox")
+    end = js.index("window.previewPlayAll = previewPlayAll;", start)
+    section = js[start:end]
+    assert "handlePayload" not in section
+    assert "MotionState" not in section
+    assert "sandbox" in section.lower() or "demonstration" in section.lower()
+
+
+def test_manager_play_all_stops_focus_loop_and_vice_versa(qapp):
+    manager, stub = _manager(qapp)
+    try:
+        manager.request_focus_loop("entry", "text", "c1")
+        manager.play_all("text", "c1")
+        assert stub.play_all_calls == [("text", "c1")], stub.play_all_calls
+        assert manager.focus_loop is None
+
+        # Focusing a phase again cuts Play All off.
+        manager.request_focus_loop("out", "text", "c1")
+        assert stub.stop_play_all_calls >= 1
+        assert manager.focus_loop == ("out", "text", "c1")
+
+        # Container switch (AN6 cancel) stops Play All too.
+        manager.play_all("text", "c1")
+        stops = stub.stop_play_all_calls
+        manager.cancel_replay()
+        assert stub.stop_play_all_calls > stops
+    finally:
+        manager.shutdown()
+
+
+def test_tab_play_all_button_and_focus_cut(qapp, monkeypatch):
+    from ui.tabs import theme_designer_tab as module
+
+    monkeypatch.setattr(module, "ThemePreview", _PreviewStub)
+    tab = module.ThemeDesignerTab()
+    tab.resize(1500, 950)
+    tab.show()
+    _settle(qapp)
+    try:
+        tab._document.replace(_theme(), source=object())
+        _settle(qapp)
+        stub = tab._preview
+        QTest.mouseClick(tab._play_all_button, Qt.MouseButton.LeftButton,
+                         pos=tab._play_all_button.rect().center())
+        _settle(qapp)
+        assert stub.play_all_calls == [("text", "c1")], stub.play_all_calls
+
+        # Focusing a phase card cuts Play All off and starts the loop.
+        card = tab._animations_panel.card("sustain")
+        QTest.mouseClick(card.header, Qt.MouseButton.LeftButton,
+                         pos=card.header.rect().center())
+        _settle(qapp)
+        assert stub.stop_play_all_calls >= 1
+        assert ("sustain", "text", "c1") in stub.loop_calls, stub.loop_calls
+    finally:
+        tab.close()
+        tab.deleteLater()
+        _settle(qapp)

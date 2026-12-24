@@ -307,6 +307,10 @@ class AnimationPanel(QWidget):
     def card(self, phase: str) -> Optional[AnimationPhaseCard]:
         return self._cards.get(str(phase))
 
+    def container_id(self) -> str:
+        """The container this panel is following (the tab's selection)."""
+        return self._container_id
+
     def element_chips(self) -> ChipSelect:
         """The single-select Text / Border chips (tests and automation)."""
         return self._element_chips

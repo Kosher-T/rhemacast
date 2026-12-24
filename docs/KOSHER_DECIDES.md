@@ -219,3 +219,45 @@ Each item uses this shape (an indented block, so it stays readable as text):
   state would need its own heading and write guards, because
   `set_container("")` today falls back to the first container.
 - Ruled: open
+
+### Rapid In/out toggles act immediately, with no queue
+
+- Where: the Out/In toggle pair behind Cloak and on the live screens
+  (`core/motion_state.py` `out()`/`enter()`/`set_out()`/`set_in()`, and
+  the renderer mirror in `display/display.js` `handlePayload`).
+- Question: under `motion.in_out` sequential, should a rapid second
+  toggle (In pressed while Entry is still playing, or Out while In is
+  replaying) wait for the running phase to finish, as a strict
+  sequential reading would suggest?
+- Recommendation: keep current behaviour (decided in AN7 Part B's
+  canonical sequence document): a toggle command acts immediately and
+  cuts the running phase; `in_out` ordering applies to OUT/IN pair
+  actions from content replacement, not to toggle interruptions.
+  Queuing sequential toggles would be a behaviour change in both
+  mirrors and needs an explicit ruling.
+- Ruled: open
+
+### Sustain starts after Entry in the renderer, underneath in the proposal
+
+- Where: real playback sustain scheduling (`_scheduleSustain` in both
+  renderer copies) versus the AN7 canonical sequence model.
+- Question: should Sustain begin underneath Entry/Exit (started first,
+  governed by the entry/exit animation while it plays) in real
+  playback, instead of starting when the entry total completes?
+- Recommendation: the visible result is the same either way once the
+  governing animation ends; keep the renderer as is unless a case
+  appears where the gap shows. The Play All sandbox starts Sustain
+  underneath first to match the described model.
+- Ruled: open
+
+### Play All pair kind follows slots in the sandbox, content kind in real playback
+
+- Where: AN7 Part B Play All (`previewPlayAll` in both renderer
+  copies) versus the real pairing rule (`MotionState._pair_actions`).
+- Question: is choosing the transition pair versus the OUT/IN pair by
+  which slots exist (sandbox) acceptable as the demonstration, given
+  real playback chooses by content kind (scripture versus other)?
+- Recommendation: yes for the sandbox only. Before any Display wiring,
+  the pair choice must follow the real kind-based rule, not slot
+  presence.
+- Ruled: open

@@ -410,7 +410,21 @@ class ThemeDesignerTab(QWidget):
              SampleState("longest", "Longest"),
              SampleState("freeform", "Freeform")], "medium")
         self._samples.changed.connect(self._on_sample_changed)
-        center_layout.addWidget(self._samples, 0)
+        # AN7 Part B: Play All sits with the preview controls under the
+        # Stage. It is a Designer-only sandbox demonstration (see
+        # docs/AN7_canonical_sequence.md), never real Display playback.
+        play_row = QHBoxLayout()
+        play_row.setContentsMargins(0, 0, 0, 0)
+        play_row.setSpacing(6)
+        play_row.addWidget(self._samples, 1)
+        self._play_all_button = QPushButton("Play all")
+        self._play_all_button.setToolTip(
+            "Play the full slide lifecycle in the preview (demonstration)")
+        self._play_all_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._play_all_button.setFixedHeight(26)
+        self._play_all_button.clicked.connect(self._on_play_all_clicked)
+        play_row.addWidget(self._play_all_button, 0)
+        center_layout.addLayout(play_row, 0)
 
         self._right_handle = ColumnHandle("right", self._body)
         self._right_handle.drag_started.connect(self._on_handle_drag_started)
@@ -1076,6 +1090,14 @@ class ThemeDesignerTab(QWidget):
     def _on_block_selected(self, block: str) -> None:
         """Left Blocks tab chose an element; the panel follows it."""
         self._animations_panel.set_block(block)
+
+    def _on_play_all_clicked(self) -> None:
+        """AN7 Part B: run the sandboxed full sequence for this container."""
+        manager = getattr(self, "_preview_manager", None)
+        panel = getattr(self, "_animations_panel", None)
+        if manager is None or panel is None:
+            return
+        manager.play_all(panel.element(), panel.container_id())
 
     def _on_animation_focus_changed(self, phase, element, container) -> None:
         """AN7: loop the phase being edited; stop looping when focus leaves."""

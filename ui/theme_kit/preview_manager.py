@@ -144,6 +144,8 @@ class PreviewManager(QObject):
         #: or None. While set, the page loops that phase itself and this
         #: manager only refreshes its payloads on edits.
         self._focus_loop: tuple | None = None
+        #: AN7 Part B: True while the sandboxed Play All sequence runs.
+        self._playing_all = False
         self._visible = True
         self._active = True
         self._running = True
@@ -178,6 +180,14 @@ class PreviewManager(QObject):
     def _page_has_loop(self) -> bool:
         return hasattr(self._preview, "loop_phase")
 
+    def _stop_page_play_all(self) -> None:
+        if self._playing_all and hasattr(self._preview, "stop_play_all"):
+            try:
+                self._preview.stop_play_all()
+            except Exception:
+                pass
+        self._playing_all = False
+
     def _stop_page_loop(self) -> None:
         if self._page_has_loop() and hasattr(self._preview, "stop_loop_phase"):
             try:
@@ -194,6 +204,7 @@ class PreviewManager(QObject):
         self._last_phase = None
         self._focus_loop = None
         self._stop_page_loop()
+        self._stop_page_play_all()
         self._stop_timers()
         try:
             self._preview.apply_theme(self._theme, sample_id=self._sample_id)
@@ -223,6 +234,10 @@ class PreviewManager(QObject):
             self._preview.apply_theme_in_place(self._theme, flush=flush)
         else:
             self._preview.apply_theme(self._theme)
+        if self._playing_all:
+            if hasattr(self._preview, "refresh_play_all"):
+                self._preview.refresh_play_all()
+            return
         if self._focus_loop is not None:
             # The page loop owns replays now: refresh its payloads so the
             # next iteration picks edits up, and queue nothing behind it.
@@ -246,6 +261,7 @@ class PreviewManager(QObject):
         self._last_phase = None
         self._focus_loop = None
         self._stop_page_loop()
+        self._stop_page_play_all()
         self._stop_timers()
         if hasattr(self._preview, "show_sample"):
             self._preview.show_sample(sample_id, self._theme)
@@ -307,6 +323,7 @@ class PreviewManager(QObject):
         self._last_container = None
         self._focus_loop = None
         self._stop_page_loop()
+        self._stop_page_play_all()
         self._debounce.stop()
         self._loop.stop()
 
@@ -322,6 +339,7 @@ class PreviewManager(QObject):
         """
         if not self._running or phase not in _PHASE_PRIORITY:
             return
+        self._stop_page_play_all()
         self._pending_phase = None
         self._pending_element = None
         self._pending_container = None
@@ -340,6 +358,7 @@ class PreviewManager(QObject):
 
     def request_no_focus(self) -> None:
         """Focus left the Animations panel: stop whatever loop is running."""
+        self._stop_page_play_all()
         self._focus_loop = None
         self._pending_phase = None
         self._pending_element = None
@@ -347,6 +366,32 @@ class PreviewManager(QObject):
         self._last_phase = None
         self._stop_page_loop()
         self._stop_timers()
+
+    # ── AN7 Part B: Play All (Designer sandbox demonstration only) ───────
+    def play_all(self, element=None, container=None) -> None:
+        """Run the canonical sequence in the Designer preview only.
+
+        Sandboxed demonstration (docs/AN7_canonical_sequence.md): it uses
+        the preview primitives and the selected container's own motion
+        settings, and shares no state or code path with the real Display
+        tabs, cloak logic or deck-step logic. Starting it stops any
+        focused-phase loop; focusing a phase stops it in return.
+        """
+        if not self._running or not hasattr(self._preview, "play_all"):
+            return
+        self._focus_loop = None
+        self._pending_phase = None
+        self._pending_element = None
+        self._pending_container = None
+        self._last_phase = None
+        self._loop.stop()
+        self._debounce.stop()
+        self._stop_page_loop()
+        self._playing_all = True
+        self._preview.play_all(element=element, container=container)
+
+    def stop_play_all(self) -> None:
+        self._stop_page_play_all()
 
     def set_visible(self, visible: bool) -> None:
         self._visible = bool(visible)
@@ -371,6 +416,7 @@ class PreviewManager(QObject):
         self._running = False
         self._focus_loop = None
         self._stop_page_loop()
+        self._stop_page_play_all()
         self._stop_timers()
         app = QApplication.instance()
         if app is not None:

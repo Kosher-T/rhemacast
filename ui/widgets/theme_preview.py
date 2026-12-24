@@ -241,6 +241,20 @@ class ThemePreview(QWidget):
         self._view.refresh_loop_preview(
             self._payload(self._verse_key), self._payload(self._alternate_key()))
 
+    def play_all(self, element: str | None = None,
+                 container: str | None = None):
+        """Run the AN7 Part B sandbox sequence (Designer preview only)."""
+        self._view.play_all_preview(
+            self._payload(self._verse_key), self._payload(self._alternate_key()),
+            element=element, container=container)
+
+    def stop_play_all(self):
+        self._view.stop_play_all_preview()
+
+    def refresh_play_all(self):
+        self._view.refresh_play_all_preview(
+            self._payload(self._verse_key), self._payload(self._alternate_key()))
+
     def animation_state(self, callback):
         """Read the page-side animation state (tests and diagnostics)."""
         self._view.preview_animation_state(callback)
