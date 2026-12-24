@@ -296,3 +296,9 @@ Prompt AN1 (animation element chips), offscreen harness; the main user action is
 | Date | Action | Build / commit | Method | Before (ms) | After (ms) | Accepted by owner |
 |---|---|---|---|---|---|---|
 | 2026-12-21 | Animate chip switch (20 clicks, Text/Border alternating, 4 containers) | `an1/animation-elements` | offscreen pytest harness, shown `AnimationPanel`, `time.perf_counter` from QTest click to events processed | not measured (the old dropdown rebuilt the same panel; no optimization claim) | first 47.27, median 59.85, p95 67.68; derived at 1.2GHz (x3.4): median 203.5, p95 230.1 | pending |
+
+Prompt AN6 (one container selection), offscreen harness; the main user action is clicking a container in the middle pane's list, measured to the Animations heading and cards showing that container:
+
+| Date | Action | Build / commit | Method | Before (ms) | After (ms) | Accepted by owner |
+|---|---|---|---|---|---|---|
+| 2026-12-24 | Middle pane container row click (20 alternating clicks, shown ContainerWorkspace + AnimationPanel on one document) | `an6/one-container-selection` | offscreen harness, `time.perf_counter` from QTest click to the Animations heading naming the new container; derived at 1.2GHz (measured x3.4) in the commit report | first 33.42, median 26.91, p95 33.42; derived median 91.48 | first 24.18, median 22.80, p95 26.70; derived median 77.54 | pending |

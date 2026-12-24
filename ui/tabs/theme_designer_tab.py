@@ -444,8 +444,6 @@ class ThemeDesignerTab(QWidget):
             self._preview_manager.request_replay)
         self._animations_panel.block_selected.connect(
             self._on_animation_block_selected)
-        self._animations_panel.container_selected.connect(
-            self._on_container_selected)
 
         # ── Load default theme ──
         # The catalog is the one in-memory store the selector reads, keyed by
@@ -1002,10 +1000,18 @@ class ThemeDesignerTab(QWidget):
         self._apply_to_previews()
         self._properties_panel.preview_snapshot(theme_dict)
 
+    def _cancel_preview_replay(self) -> None:
+        # The selection moved: a queued or looping replay for the previous
+        # container stops here, the same rebind the Font/Size sections do.
+        manager = getattr(self, "_preview_manager", None)
+        if manager is not None:
+            manager.cancel_replay()
+
     def _on_container_selected(self, container_id: str):
         if not container_id:
             # Empty-canvas click: the Stage and the sidebar clear together.
             self._selected_container_id = ""
+            self._cancel_preview_replay()
             self._properties_panel.show_empty()
             self._workspace.set_selected("", allow_empty=True)
             return
@@ -1013,6 +1019,7 @@ class ThemeDesignerTab(QWidget):
         if container_id not in ids:
             return
         self._selected_container_id = container_id
+        self._cancel_preview_replay()
         panel = self._properties_panel
         if panel._page() == "group":
             panel._pages.set_value("container")
@@ -1047,6 +1054,7 @@ class ThemeDesignerTab(QWidget):
         if trunk_id not in self._container_ids():
             return
         self._selected_container_id = trunk_id
+        self._cancel_preview_replay()
         # The same selection from the list and from the canvas: the Stage
         # marks the group and hides the content parameters.
         self._workspace.select_group(trunk_id)
@@ -1059,7 +1067,7 @@ class ThemeDesignerTab(QWidget):
             panel._on_page("group")
         # Selecting another group must not rebuild the page: set_selected_group
         # already repointed the bound rows. The animations panel says that
-        # groups are not animated and offers its container picker.
+        # groups are not animated; its containers are picked beside the Stage.
         self._animations_panel.set_group(trunk_id)
 
     def _on_block_selected(self, block: str) -> None:

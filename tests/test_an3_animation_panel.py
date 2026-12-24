@@ -645,7 +645,7 @@ window.__run = function () {
         assert log["fade_in-entry"]["animations"] >= 1, log
 
 
-# ─── item 7: one container selection ──────────────────────────────────────
+# ─── item 7: one container selection (AN6 removes the tab's own list) ──
 
 def _two_container_theme() -> dict:
     return {
@@ -659,35 +659,25 @@ def _two_container_theme() -> dict:
     }
 
 
-def test_the_picker_shows_and_selects_containers(qapp):
-    from PyQt6.QtCore import Qt
-    from PyQt6.QtTest import QTest
-
+def test_the_heading_names_the_container_the_tab_selected(qapp):
+    # AN6: the Animations tab has no container list of its own. Selecting in
+    # the middle pane drives this heading through set_container; the
+    # middle-pane clicks themselves are covered in test_an6.
     panel, _card = _shown_panel(qapp, _two_container_theme())
-    strip = panel.container_strip()
-    assert strip.selected_id() == "c1"
-    assert "Verse" in panel._picker_caption.text()
-    picked: list[str] = []
-    panel.container_selected.connect(picked.append)
-    row = next(row for row in strip.body.rows if row.box().id == "c2")
-    QTest.mouseClick(row, Qt.MouseButton.LeftButton)
-    qapp.processEvents()
-    assert picked == ["c2"], picked
+    assert "Verse" in panel._heading.text()
     panel.set_container("c2")
     qapp.processEvents()
-    assert strip.selected_id() == "c2"
-    assert "Reference" in panel._picker_caption.text()
+    assert "Reference" in panel._heading.text()
 
 
-def test_a_group_selection_changes_no_group_and_offers_the_picker(qapp):
+def test_a_group_selection_changes_no_group_and_says_so(qapp):
     panel, _card = _shown_panel(qapp, _two_container_theme())
     before = panel.theme()
     panel.set_group("c1")
     qapp.processEvents()
-    assert "containers, not groups" in panel._picker_caption.text()
+    assert "containers, not groups" in panel._heading.text()
     assert panel._target_row.isHidden()
     assert panel.theme() == before
-    assert panel.container_strip().isVisible()
 
 
 def test_replay_names_the_selected_container(qapp):

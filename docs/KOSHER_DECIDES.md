@@ -188,3 +188,34 @@ Each item uses this shape (an indented block, so it stays readable as text):
   measure the text. Playback always recomputes from the real text and speed,
   so it is never the source of truth.
 - Ruled: open
+
+### Switching container stops a queued replay, not a playing one
+
+- Where: Theme Designer, Animations tab preview
+  (`ui/theme_kit/preview_manager.py` `cancel_replay`, called from
+  `ThemeDesignerTab._on_container_selected` and `_on_group_selected`).
+- Question: when the operator picks another container in the middle pane
+  while a phase preview is queued or looping, should the page-side play
+  already started be interrupted too?
+- Recommendation: no for now. The queued replay (300 ms debounce) and the
+  focus loop are cancelled and cleared, so nothing replays for the old
+  container against the new selection; a single play already handed to
+  the page finishes within its Duration, the same as focus leaving the
+  Animations tab today. The Font/Size sections likewise rebind without
+  touching the page. AN6 chose this and covers it with a real click test.
+- Ruled: open
+
+### An empty-canvas deselect leaves the Animations tab on its last container
+
+- Where: Theme Designer, empty Stage click
+  (`theme_designer_tab.py` `_on_container_selected("")`) and
+  `AnimationPanel._container_id`.
+- Question: when the operator clicks empty canvas, the properties panels
+  show empty, but the Animations tab keeps the last container's heading
+  and values. Should it show an empty state too?
+- Recommendation: decide before changing it. This predates AN6 and is not
+  one of its listed cases (picking a container in the middle list always
+  updates the Animations tab with no extra click). An empty Animations
+  state would need its own heading and write guards, because
+  `set_container("")` today falls back to the first container.
+- Ruled: open

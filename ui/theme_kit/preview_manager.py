@@ -247,6 +247,23 @@ class PreviewManager(QObject):
         self._loop.stop()
         self._debounce.start()
 
+    def cancel_replay(self) -> None:
+        """Drop a queued or looping replay without touching the preview.
+
+        The Designer calls this when the selected container changes: a
+        replay queued for the previous container must not play against the
+        new selection. A single play already handed to the page is not
+        interrupted, the same as focus leaving the Animations tab today.
+        """
+        self._pending_phase = None
+        self._pending_element = None
+        self._pending_container = None
+        self._last_phase = None
+        self._last_element = None
+        self._last_container = None
+        self._debounce.stop()
+        self._loop.stop()
+
     def set_visible(self, visible: bool) -> None:
         self._visible = bool(visible)
         if not self._visible:
