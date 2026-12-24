@@ -131,3 +131,41 @@ needs root (interactive sudo), because the cpufreq files are root-owned;
 an unattended run will fail loudly at that point rather than change
 anything. That limitation is accepted here: the quota path is the default
 and the only path an automated polish prompt needs.
+
+## Item 4: proof results (2026-12-24)
+
+Interleaved runs of the built-in benchmark (1,000,000 chained SHA-256),
+pinned to core 0, unthrottled and at the default 1 GHz quota alternating
+so machine drift hits both equally. All six rows are in `docs/PERF_LOG.md`
+under "PERF0 throttled runs", appended by the tool itself.
+
+| Run | Unthrottled wall | 1 GHz quota wall (cpu.max 50000 100000) |
+|---|---|---|
+| 1 | 1.930 s | 3.803 s |
+| 2 | 1.831 s | 4.012 s |
+| 3 | 2.216 s | 4.014 s |
+| Mean | 1.992 s (spread 1.83 to 2.22, about plus or minus 10 percent) | 3.943 s (spread 3.80 to 4.01, about plus or minus 3 percent) |
+
+Mean ratio 1.98, against the 2.00 the 50 percent quota predicts. Every
+throttled run is slower than every unthrottled run. The digest output was
+identical in all six runs.
+
+Side-by-side scope proof: an unrelated pinned loop on core 3 (same
+SHA-256 chain, different seed) took 2.36 s alone and 2.59 s while the
+quota benchmark ran on core 0 (that benchmark itself took 4.146 s). The
+other process kept full speed within the machine's normal noise; the
+quota slowed only its own scope.
+
+Forced-kill cleanup (`tests/test_perf0_throttle_tool.py`):
+
+- SIGTERM to the tool: the scope unit is stopped, the command (and any
+  grandchildren) die with it, the cgroup is gone. Covered by
+  `test_sigterm_stops_the_scope_and_its_command`.
+- SIGKILL to the tool: no cleanup code can run, so the scope and its
+  command keep running under the quota until the command ends on its own;
+  systemd then collects the cgroup (observed inactive and removed about
+  a second after the command finished, with `cpu.max` intact at
+  `50000 100000` throughout). Covered by
+  `test_sigkill_leaves_the_scope_only_until_its_command_ends`.
+- Normal exit and command crash: the `--collect` scope is removed by
+  systemd; the tool also stops the unit in its `finally` block.

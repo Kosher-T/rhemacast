@@ -302,3 +302,16 @@ Prompt AN6 (one container selection), offscreen harness; the main user action is
 | Date | Action | Build / commit | Method | Before (ms) | After (ms) | Accepted by owner |
 |---|---|---|---|---|---|---|
 | 2026-12-24 | Middle pane container row click (20 alternating clicks, shown ContainerWorkspace + AnimationPanel on one document) | `an6/one-container-selection` | offscreen harness, `time.perf_counter` from QTest click to the Animations heading naming the new container; derived at 1.2GHz (measured x3.4) in the commit report | first 33.42, median 26.91, p95 33.42; derived median 91.48 | first 24.18, median 22.80, p95 26.70; derived median 77.54 | pending |
+
+## PERF0 throttled runs
+
+One row per throttled run from `tools/throttled_perf.py`.
+
+| Date | Scenario | Mode | Target | Realized | Cores | Wall time | Peak memory | Top costs |
+|---|---|---|---|---|---|---|---|---|
+| 2026-12-24 | PERF0 proof: benchmark unthrottled 1/3 | none | n/a | none (unthrottled baseline) | 0 | 1.930 s | 19.3 MB | n/a |
+| 2026-12-24 | PERF0 proof: benchmark 1GHz-quota 1/3 | quota | 1 GHz | cpu.max 50000 100000 (50% of 1 core(s)) | 0 | 3.803 s | 19.3 MB | n/a |
+| 2026-12-24 | PERF0 proof: benchmark unthrottled 2/3 | none | n/a | none (unthrottled baseline) | 0 | 1.831 s | 19.3 MB | n/a |
+| 2026-12-24 | PERF0 proof: benchmark 1GHz-quota 2/3 | quota | 1 GHz | cpu.max 50000 100000 (50% of 1 core(s)) | 0 | 4.012 s | 19.1 MB | n/a |
+| 2026-12-24 | PERF0 proof: benchmark unthrottled 3/3 | none | n/a | none (unthrottled baseline) | 0 | 2.216 s | 19.4 MB | n/a |
+| 2026-12-24 | PERF0 proof: benchmark 1GHz-quota 3/3 | quota | 1 GHz | cpu.max 50000 100000 (50% of 1 core(s)) | 0 | 4.014 s | 19.1 MB | n/a |
