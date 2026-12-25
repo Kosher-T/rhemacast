@@ -56,11 +56,14 @@ def available_animations(theme: dict) -> dict:
     return available
 
 
+# AN10 (rule 2): Transition out sits above Transition in, matching
+# real play order (outgoing phase finishes before the incoming one
+# starts). Display order only: storage keys are unchanged.
 PHASES = (
     ("entry", "Entry"),
-    ("transition_in", "Transition in"),
-    ("sustain", "Sustain"),
     ("transition_out", "Transition out"),
+    ("sustain", "Sustain"),
+    ("transition_in", "Transition in"),
     ("out", "Exit"),
 )
 
