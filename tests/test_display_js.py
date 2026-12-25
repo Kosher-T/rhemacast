@@ -1282,8 +1282,11 @@ console.log(JSON.stringify({ warnings: warnings, missing: missing,
 
 
 @pytest.mark.parametrize("renderer", RENDERERS)
-def test_theme_deck_steps_can_skip_out_in_inside_one_deck(renderer):
-    """A freeform theme may make Prev/Next inside one deck instant."""
+def test_theme_deck_steps_play_transition_pair_inside_one_deck(renderer):
+    """AN10 rule 4: Prev/Next inside one deck plays Transition out then
+    Transition in (the deck_steps instant cut is retired; a cut is a
+    theme with both Transition phases None). Cross-deck jumps keep
+    the OUT/IN pair, untouched."""
     body = _MOTION_THEME + """
 const theme = motionTheme("deck", true);
 theme.motion = { deck_steps: "instant" };
@@ -1303,7 +1306,8 @@ console.log(JSON.stringify({
 }));
 """
     res = run(renderer, body)
-    assert res["inDeck"]["phases"] == []
+    assert res["inDeck"]["phases"] == ["transition_out", "transition_in"]
+    assert res["inDeck"]["order"] == "sequential"
     assert res["state"] == "shown"
     assert res["animations"] == 0
     assert res["crossDeck"]["phases"] == ["out", "in"]

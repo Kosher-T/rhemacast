@@ -5954,32 +5954,32 @@ function handlePayload(data, silent) {
     const oldKind = previous ? (previous.kind || previousKind || "other")
                              : previousKind;
 
-    // A theme can make Prev/Next inside one deck instant. Only the OUT/IN
-    // pair is affected; scripture pairs and cross-deck jumps keep the rule.
+    // AN10 rule 4: stepping inside one deck (same deck_id, neither side
+    // scripture) plays Transition out then Transition in, sequential,
+    // replacing the old OUT/IN pair and the deck_steps instant cut. A
+    // theme that wants a cut sets the Transition phases to None.
+    // Cross-deck jumps keep the OUT/IN pair below, untouched.
     const motion = _themeMotion(data.theme_data || _currentTheme);
     const sameDeck = !!(previous && previous.action === "display"
         && previous.deck_id != null && data.deck_id != null
         && String(previous.deck_id) === String(data.deck_id));
-    const deckInstant = sameDeck && oldKind !== "scripture"
-        && kind !== "scripture" && motion.deck_steps === "instant";
-    if (deckInstant) {
-        _cancelAllAnimations();
-        _lastPlan = { old: oldKind, new: kind, phases: [] };
-        _publishMotion();
-    }
+    const deckPair = sameDeck && oldKind !== "scripture"
+        && kind !== "scripture";
 
-    // Pairing rule: scripture -> scripture plays transition out/in; every
-    // other pairing plays OUT then IN. No fallback between the two.
+    // Pairing rule: scripture -> scripture and same-deck steps play
+    // transition out/in; every other pairing plays OUT then IN. No
+    // fallback between the two.
     if (!silent && previous && previous.action === "display" && changed.any
-        && _motionState !== "out" && !deckInstant) {
+        && _motionState !== "out") {
         // AN10 rule 3: Sustain keeps running under the outgoing phase.
         _cancelAllAnimations(true);
         const oldTheme = _currentTheme || previous.theme_data;
         const scripturePair = oldKind === "scripture" && kind === "scripture";
-        const phases = scripturePair
+        const phases = (scripturePair || deckPair)
             ? ["transition_out", "transition_in"]
             : ["out", "in"];
-        const pairMode = scripturePair ? motion.transition : motion.in_out;
+        const pairMode = deckPair ? "sequential"
+            : (scripturePair ? motion.transition : motion.in_out);
         const overlap = pairMode === "overlap" && !_reducedMotion()
             && _overlapSupported(data.theme_data || _currentTheme)
             && _overlapSupported(oldTheme);
