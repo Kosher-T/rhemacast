@@ -284,3 +284,43 @@ Each item uses this shape (an indented block, so it stays readable as text):
   independent property-track system, so None now genuinely stops it.
   Stored tracks convert on load; the AN8 panel note remains as the
   cross-element surfacing for Border slot data seen from Text.
+
+### Deck steps setting: instant cut retired by AN10 rule 4
+
+- Where: `motion.deck_steps` (`core/motion_state.py`, renderer
+  mirror in `handlePayload`) and same-deck Prev/Next.
+- Question: AN10 rule 4 wires same-deck stepping to Transition out
+  then Transition in, replacing the instant cut. Should a theme with
+  `deck_steps: instant` still cut same-deck steps instantly?
+- Recommendation: no. Rule 4 is unconditional, and a cut is already
+  expressible by setting the Transition phases to None. AN10
+  implements the Transition pair for same-deck steps regardless of
+  the setting; the setting keeps no same-deck effect.
+- Ruled: open (implemented per rule 4 wording; confirm retirement)
+
+### Triggers AN10 lists but does not wire
+
+- Where: cross-deck Next, Scripture stepping, schedule and search
+  double-click pushes, theme-switch rebroadcast, preview
+  double-click push, section hops, Clear/Recall, output theme
+  double-click and resync (see `docs/AN10_display_wiring.md` item 0
+  section 5).
+- Question: which phase (Entry, Transition pair, OUT/IN pair, or
+  silence) should each of these play? AN10's five rules name only
+  publish, In, deck Prev/Next within one deck, and Out.
+- Recommendation: rule on cross-deck Next and Scripture stepping
+  first (they are the same gesture family as rule 4), then the
+  publish-family gestures (schedule/search/preview double-click,
+  theme switch) before the next wiring task extends Entry.
+- Ruled: open
+
+### Overlap ordering for deck steps
+
+- Where: `motion.transition: overlap` applied to a same-deck
+  Transition pair.
+- Question: rule 2 says Transition out plays first, then Transition
+  in. May a deck step overlap the pair (in starts after the offset
+  while out still runs), as a scripture pair may?
+- Recommendation: keep deck steps sequential in AN10 (the rule as
+  worded); overlap can be ruled in later without changing triggers.
+- Ruled: open
