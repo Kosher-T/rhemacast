@@ -3241,6 +3241,11 @@ const ANIM_EASINGS = {
 const _activeAnims = new WeakMap();
 const _animatedEls = new Set();
 const _activeReveals = new Set();
+// AN10 rule 3: Sustain is the base layer. Its animation per element
+// lives here, apart from _activeAnims, so a phase animation playing
+// on top (Entry, Transition, Exit) stacks over it in the WAAPI stack
+// instead of cancelling it. Only _stopSustain empties this map.
+const _sustainAnims = new Map();
 let _phaseTimer = null;
 // Hides the screen once the last exit target has finished: an exit's held
 // final frame is never the resting state.
@@ -3288,8 +3293,20 @@ function _cancelAnimations(el) {
     _animatedEls.delete(el);
 }
 
-function _cancelAllAnimations() {
-    _stopSustain();
+function _cancelAllAnimations(keepSustain) {
+    // AN10: keepSustain leaves the Sustain base layer running under
+    // the phase that is about to play on top of it (Transition out,
+    // Exit, an In replay). The pending-start timer is still dropped:
+    // a kept layer needs no restart.
+    if (keepSustain) {
+        _sustainToken++;
+        if (_sustainTimer) {
+            clearTimeout(_sustainTimer);
+            _sustainTimer = null;
+        }
+    } else {
+        _stopSustain();
+    }
     if (_phaseTimer) {
         clearTimeout(_phaseTimer);
         _phaseTimer = null;
@@ -3769,7 +3786,10 @@ function _playElementAnimation(el, def, opts) {
     // Internal start offset for a staggered split, never the removed Delay
     // parameter: it is part of the Duration, not added to it.
     const start = Math.max(0, Number(opts.start_ms) || 0);
-    _cancelAnimations(el);
+    // AN10 rule 3: the Sustain base layer (opts.base) is never
+    // cancelled by a phase playing over it; the newer animation
+    // stacks above it and governs while it runs.
+    if (!opts.base) _cancelAnimations(el);
     if (duration <= 0 || typeof el.animate !== "function") return null;
 
     const frames = _framesForDefinition(def, el);
@@ -3785,6 +3805,10 @@ function _playElementAnimation(el, def, opts) {
         });
     } catch (e) {
         return null;
+    }
+    if (opts.base) {
+        _sustainAnims.set(el, anim);
+        return anim;
     }
     _trackAnimation(el, anim, phase === "out");
     return anim;
@@ -5716,6 +5740,12 @@ function _stopSustain() {
         clearTimeout(_sustainTimer);
         _sustainTimer = null;
     }
+    // AN10: stopping Sustain ends the base-layer animations too, not
+    // only a delayed start.
+    _sustainAnims.forEach(function (anim) {
+        try { anim.cancel(); } catch (e) {}
+    });
+    _sustainAnims.clear();
 }
 
 function _sustainAllowed(theme) {
@@ -5732,17 +5762,23 @@ function _startSustain(theme) {
     const plan = _sustainTargets(theme);
     if (!plan.length) return;
     // One infinite animation per target: no timer loop, no frame gap
-    // between iterations. _cancelAllAnimations() ends them.
+    // between iterations. _stopSustain() ends them.
     plan.forEach(function (p) {
         if (p.def) {
             _playElementAnimation(p.el, p.def, {
-                kind: p.kind, phase: "sustain", iterations: Infinity
+                kind: p.kind, phase: "sustain", iterations: Infinity,
+                base: true
             });
         }
     });
 }
 
 function _scheduleSustain(delay) {
+    // AN10 rule 3: a base layer already running underneath a phase
+    // keeps its timeline when the phase finishes; scheduling a fresh
+    // start is only for content whose Sustain has not begun yet
+    // (after Entry, or after a pair's incoming phase).
+    if (_sustainAnims.size) return;
     _stopSustain();
     if (delay > 0) {
         const token = _sustainToken;
@@ -5803,8 +5839,9 @@ function handlePayload(data, silent) {
     if (data.action === "out") {
         if (_motionState === "cloaked" || _motionState === "out"
             || _motionState === "empty" || !_prevPayload) return;
-        _cancelAllAnimations();
-        _stopSustain();
+        // AN10 rule 3/item 5: Sustain keeps running underneath the
+        // exit and stops only when the exit completes (below).
+        _cancelAllAnimations(true);
         const theme = _currentTheme || _prevPayload.theme_data;
         const plan = _collectExit(theme);
         let total = 0;
@@ -5816,6 +5853,7 @@ function handlePayload(data, silent) {
         });
         _motionState = "out";
         if (!plan.length) {
+            _stopSustain();
             _setContainersHidden(true);
         } else {
             // INVARIANT: exit is complete when the last target ends. The
@@ -5823,7 +5861,10 @@ function handlePayload(data, silent) {
             // partial exit keyframe can never stay on the screen.
             _exitHideTimer = setTimeout(function () {
                 _exitHideTimer = null;
-                if (_motionState === "out") _setContainersHidden(true);
+                if (_motionState === "out") {
+                    _stopSustain();
+                    _setContainersHidden(true);
+                }
             }, total);
         }
         _publishMotion();
@@ -5832,7 +5873,9 @@ function handlePayload(data, silent) {
 
     if (data.action === "in") {
         if (_motionState !== "out") return;
-        _cancelAllAnimations();
+        // Keep any Sustain still running under a half-played exit;
+        // _scheduleSustain below then leaves its timeline alone.
+        _cancelAllAnimations(true);
         _setContainersHidden(false);
         _setPageHidden(false);
         _motionState = "entering";
@@ -5929,7 +5972,8 @@ function handlePayload(data, silent) {
     // other pairing plays OUT then IN. No fallback between the two.
     if (!silent && previous && previous.action === "display" && changed.any
         && _motionState !== "out" && !deckInstant) {
-        _cancelAllAnimations();
+        // AN10 rule 3: Sustain keeps running under the outgoing phase.
+        _cancelAllAnimations(true);
         const oldTheme = _currentTheme || previous.theme_data;
         const scripturePair = oldKind === "scripture" && kind === "scripture";
         const phases = scripturePair
@@ -5964,7 +6008,9 @@ function handlePayload(data, silent) {
         const token = _phaseToken;
         const finish = function () {
             _renderDisplay(data, false, changed, null);
-            _stopSustain();
+            // AN10 rule 3: the render just started Sustain on the new
+            // slide; the incoming phase plays over it and
+            // _scheduleSustain below leaves the running base alone.
             const inTotal = phases[1] === "transition_in"
                 ? _runAnimation("in", _motionAllChanged())
                 : _runAnimation("entry", _motionAllChanged());
