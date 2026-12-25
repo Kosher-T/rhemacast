@@ -51,9 +51,9 @@ def test_text_offers_typewriter_and_border_does_not():
     border = elements.animations_for(elements.BORDER)
     assert "typewriter" in text
     assert "typewriter" not in border
-    # A border is a line: drawing it is the one animation that is its own.
-    assert "border.draw" in border
-    assert "border.draw" not in text
+    # A border is a line: drawing it is its own pair of definitions.
+    assert "border_draw_in" in border and "border_draw_out" in border
+    assert "border_draw_in" not in text
     # Every definition that declares text can move it.
     from core import animation_definitions
     for definition in animation_definitions.definitions().values():
@@ -130,8 +130,7 @@ def _literal_names(node):
 
 def test_no_element_or_animation_list_lives_outside_the_registry():
     """A literal list of animation or element ids outside the registry fails."""
-    animation_ids = set(registry.ANIMATION_SPECS) | {"border.draw",
-                                                     "shadow.bloom"}
+    animation_ids = set(registry.ANIMATION_SPECS) | {"shadow.bloom"}
     element_ids = set(elements.element_ids())
     offenders = []
     for path in sorted((ROOT / "core").rglob("*.py")) + sorted(
@@ -199,12 +198,12 @@ def test_clicking_a_chip_switches_what_the_phase_cards_edit(qapp):
                                 "transition_out", "out"}
     _click_chip(qapp, panel, elements.BORDER)
     assert panel.element() == elements.BORDER
-    # Border has its draw track; Text has the split editor.
-    assert panel._property_section is not None
+    # Border has no split editor; Text does. Neither has a track section.
+    assert not hasattr(panel, "_property_section")
     assert panel._split_section is None
     _click_chip(qapp, panel, elements.TEXT)
     assert panel.element() == elements.TEXT
-    assert panel._property_section is None
+    assert not hasattr(panel, "_property_section")
     assert panel._split_section is not None
     panel.deleteLater()
 
@@ -315,14 +314,15 @@ def test_border_keeps_a_box_animation_on_load():
     assert resolved["containers"][0]["animation"]["entry"]["type"] == "fade_in"
 
 
-def test_border_keeps_only_its_property_tracks():
+def test_a_stored_border_track_converts_to_a_slot():
     theme = _base_theme(animation={"properties": {
         "border.draw": {"phase": "entry"},
         "shadow.bloom": {"phase": "entry"},
     }})
     resolved, _report = _normalize(theme)
-    properties = resolved["containers"][0]["animation"]["properties"]
-    assert set(properties) == {"border.draw"}
+    animation = resolved["containers"][0]["animation"]
+    assert "properties" not in animation
+    assert animation["entry"]["type"] == "border_draw_in"
 
 
 def test_text_keeps_typewriter_and_split_but_not_border_tracks():
@@ -421,16 +421,15 @@ def test_each_of_the_five_phases_offers_exactly_its_role_and_element(qapp):
     panel.deleteLater()
 
 
-def test_a_border_offers_its_draw_track_and_text_does_not(qapp):
+def test_a_border_offers_its_draw_definitions_and_text_does_not(qapp):
     panel = _panel(qapp)
     _click_chip(qapp, panel, elements.BORDER)
-    assert panel._property_track_id() == "border.draw"
-    from ui.widgets.theme_designer.animation_panel import TRACK_PHASE_VALUES
-
-    assert panel._property_controls["phase"].value() in TRACK_PHASE_VALUES
-    assert len(TRACK_PHASE_VALUES) == 5
+    entry = panel.offered_animations("entry")
+    out = panel.offered_animations("out")
+    assert "border_draw_in" in entry and "border_draw_out" not in entry
+    assert "border_draw_out" in out and "border_draw_in" not in out
     _click_chip(qapp, panel, elements.TEXT)
-    assert panel._property_section is None
+    assert "border_draw_in" not in panel.offered_animations("entry")
     panel.deleteLater()
 
 

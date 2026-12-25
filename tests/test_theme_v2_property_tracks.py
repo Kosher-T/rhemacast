@@ -1,8 +1,12 @@
-"""Schema coverage for `animation.properties` tracks.
+"""Schema coverage for stored border.draw tracks converting on load (AN9).
 
-Property tracks are additive: a theme that has none resolves exactly as
-before, and unknown track ids survive validation so a newer theme still
-round-trips through an older build.
+The independent property-track system is gone: a stored
+`animation.properties["border.draw"]` converts into the equivalent
+per-phase slot (`border_draw_in`/`border_draw_out`) during normalize,
+with direction, from/to, duration and easing carried over, and no
+`properties` key survives. Unknown tracks are dropped with a note
+instead of being preserved for a newer renderer, because there is no
+second channel left for them to live in.
 """
 
 from __future__ import annotations
@@ -35,25 +39,26 @@ def _resolve(properties):
     resolved, report = schema.normalize_theme(
         _theme(properties), kind="scripture", name="property_probe")
     anim = resolved["containers"][0].get("animation", {})
-    return (anim.get("properties", {}), report)
+    return anim, report
 
 
-def test_border_draw_survives_with_defaults():
-    tracks, _report = _resolve({
+def test_border_draw_converts_with_defaults():
+    anim, _report = _resolve({
         "border.draw": {"phase": "entry", "direction": "clockwise"},
     })
 
-    track = tracks["border.draw"]
-    assert track["phase"] == "entry"
-    assert track["direction"] == "clockwise"
-    assert track["duration_ms"] == 600
-    assert track["easing"] == "ease-out"
-    assert track["from"] == 0
-    assert track["to"] == 1
+    assert "properties" not in anim
+    entry = anim["entry"]
+    assert entry["type"] == "border_draw_in"
+    assert entry["direction"] == "clockwise"
+    assert entry["duration_ms"] == 600
+    assert entry["easing"] == "ease-out"
+    assert entry["from"] == 0
+    assert entry["to"] == 1
 
 
 def test_border_draw_keeps_direction_and_range():
-    tracks, _report = _resolve({
+    anim, _report = _resolve({
         "border.draw": {
             "phase": "transition_in",
             "direction": "start:left counterclockwise",
@@ -63,16 +68,17 @@ def test_border_draw_keeps_direction_and_range():
         },
     })
 
-    track = tracks["border.draw"]
-    assert track["phase"] == "transition_in"
-    assert track["direction"] == "start:left counterclockwise"
-    assert track["from"] == 0.25
-    assert track["to"] == 0.75
-    assert track["duration_ms"] == 900
+    assert "properties" not in anim
+    slot = anim["transition"]["in"]
+    assert slot["type"] == "border_draw_in"
+    assert slot["direction"] == "start:left counterclockwise"
+    assert slot["from"] == 0.25
+    assert slot["to"] == 0.75
+    assert slot["duration_ms"] == 900
 
 
 def test_border_draw_values_are_clamped_and_direction_falls_back():
-    tracks, _report = _resolve({
+    anim, _report = _resolve({
         "border.draw": {
             "phase": "entry",
             "direction": "sideways",
@@ -83,16 +89,18 @@ def test_border_draw_values_are_clamped_and_direction_falls_back():
         },
     })
 
-    track = tracks["border.draw"]
-    assert track["direction"] == "clockwise"
-    assert "speed" not in track
-    assert track["from"] == 0
-    assert track["to"] == 1
-    assert track["duration_ms"] == 5000
+    entry = anim["entry"]
+    assert entry["direction"] == "clockwise"
+    assert "speed" not in entry
+    assert entry["from"] == 0
+    assert entry["to"] == 1
+    # Slot durations clamp at the common 3000 ms maximum (AN3), not the
+    # old track-only 5000.
+    assert entry["duration_ms"] == 3000
 
 
-def test_unknown_tracks_and_keys_are_preserved():
-    tracks, report = _resolve({
+def test_unknown_tracks_are_dropped_with_a_note():
+    anim, report = _resolve({
         "background.fade": {
             "phase": "entry",
             "from": "#000000",
@@ -101,25 +109,21 @@ def test_unknown_tracks_and_keys_are_preserved():
         },
     })
 
-    track = tracks["background.fade"]
-    assert track["phase"] == "entry"
-    assert track["from"] == "#000000"
-    assert track["to"] == "#ffffff"
-    assert track["stops"] == ["#000000", "#ffffff"]
-    assert any("unknown property track preserved" in note for note in report.notes)
+    assert "properties" not in anim
+    assert any("property tracks are gone" in note for note in report.notes)
 
 
 def test_track_without_a_phase_is_dropped():
-    tracks, _report = _resolve({
+    anim, _report = _resolve({
         "border.draw": {"direction": "clockwise"},
     })
 
-    assert tracks == {}
+    assert anim == {}
 
 
 def test_malformed_track_id_is_dropped():
-    tracks, _report = _resolve({
+    anim, _report = _resolve({
         "border": {"phase": "entry"},
     })
 
-    assert tracks == {}
+    assert anim == {}

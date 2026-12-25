@@ -1417,69 +1417,101 @@ def _normalize_split(raw: Any, *, path: str, report: ThemeReport,
 PROPERTY_TRACK_PHASES = (
     "entry", "sustain", "transition_in", "transition_out", "out",
 )
-_PROPERTY_TRACK_RE = re.compile(r"^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$")
 _BORDER_DRAW_RE = re.compile(
     r"^(?:clockwise|counterclockwise|counter-clockwise"
     r"|start:(?:top|right|bottom|left)"
     r"(?:\s+(?:clockwise|counterclockwise|counter-clockwise))?)$")
 
 
-def _normalize_property_tracks(raw: Any, *, path: str,
-                               report: ThemeReport) -> dict:
-    """Validate `animation.properties` tracks, preserving unknown ones."""
-    if not isinstance(raw, dict):
-        report.warn(path, "properties must be an object",
-                    type(raw).__name__)
-        return {}
-    out: dict = {}
-    for track_id, raw_track in raw.items():
-        track_id = str(track_id)
-        tpath = f"{path}.{track_id}"
-        if not _PROPERTY_TRACK_RE.match(track_id):
-            report.warn(tpath, "invalid property track id", track_id)
-            continue
-        if not isinstance(raw_track, dict):
-            report.warn(tpath, "property track must be an object",
-                        type(raw_track).__name__)
-            continue
-        phase = raw_track.get("phase")
-        if phase not in PROPERTY_TRACK_PHASES:
-            report.warn(f"{tpath}.phase", "property track needs a valid phase",
-                        phase, "entry")
-            continue
-        track = copy.deepcopy(raw_track)
-        track["phase"] = phase
-        track["duration_ms"] = coerce_number(
-            track.get("duration_ms", _SLOT_DURATION.default),
-            _SLOT_DURATION.default, _SLOT_DURATION.minimum,
-            _SLOT_DURATION.maximum,
-            path=f"{tpath}.duration_ms", report=report, integer=True,
-            label="duration_ms")
-        track["easing"] = coerce_enum(
-            track.get("easing"), EASINGS, "ease-out",
-            path=f"{tpath}.easing", report=report)
-        if track_id == "border.draw":
-            direction = str(track.get("direction", "clockwise")).strip().lower()
-            direction = direction.replace("counter-clockwise",
-                                          "counterclockwise")
-            if not _BORDER_DRAW_RE.match(direction):
-                report.warn(f"{tpath}.direction",
-                            "invalid border draw direction",
-                            track.get("direction"), "clockwise")
-                direction = "clockwise"
-            track["direction"] = direction
-            track["from"] = coerce_number(
-                track.get("from", 0), 0, 0, 1,
-                path=f"{tpath}.from", report=report, label="from")
-            track["to"] = coerce_number(
-                track.get("to", 1), 1, 0, 1,
-                path=f"{tpath}.to", report=report, label="to")
-            track.pop("speed", None)
-        else:
-            report.note(tpath, "unknown property track preserved", track_id)
-        out[track_id] = track
-    return out
+def _border_track_slot(raw_track: Any, *, path: str,
+                       report: ThemeReport):
+    """One stored border.draw track -> (phase, slot) or None (AN9).
 
+    The track's phase, duration, easing, direction and from/to carry
+    over verbatim; only the legacy speed/delay keys die here (the
+    renderer already ignored both). Definition choice follows the
+    dashoffset evidence: from < to arrives (IN), from > to leaves
+    (OUT), equal values keep their exact static state on whichever
+    side of the midpoint they sit.
+    """
+    if not isinstance(raw_track, dict):
+        report.warn(path, "property track must be an object",
+                    type(raw_track).__name__)
+        return None
+    phase = raw_track.get("phase")
+    if phase not in PROPERTY_TRACK_PHASES:
+        report.warn(f"{path}.phase", "property track needs a valid phase",
+                    phase, "entry")
+        return None
+    duration = coerce_number(
+        raw_track.get("duration_ms", _SLOT_DURATION.default),
+        _SLOT_DURATION.default, _SLOT_DURATION.minimum,
+        _SLOT_DURATION.maximum,
+        path=f"{path}.duration_ms", report=report, integer=True,
+        label="duration_ms")
+    easing = coerce_enum(
+        raw_track.get("easing"), EASINGS, "ease-out",
+        path=f"{path}.easing", report=report)
+    direction = str(raw_track.get("direction", "clockwise")).strip().lower()
+    direction = direction.replace("counter-clockwise", "counterclockwise")
+    if not _BORDER_DRAW_RE.match(direction):
+        report.warn(f"{path}.direction", "invalid border draw direction",
+                    raw_track.get("direction"), "clockwise")
+        direction = "clockwise"
+    from_v = coerce_number(
+        raw_track.get("from", 0), 0, 0, 1,
+        path=f"{path}.from", report=report, label="from")
+    to_v = coerce_number(
+        raw_track.get("to", 1), 1, 0, 1,
+        path=f"{path}.to", report=report, label="to")
+    if from_v < to_v:
+        definition_id = "border_draw_in"
+    elif from_v > to_v:
+        definition_id = "border_draw_out"
+    else:
+        definition_id = "border_draw_in" if to_v >= 0.5 else "border_draw_out"
+    slot = {"type": definition_id, "duration_ms": duration,
+            "easing": easing, "direction": direction,
+            "from": from_v, "to": to_v}
+    return phase, slot
+
+
+def _apply_border_slot(out: dict, phase: str, slot: dict, *, path: str,
+                       report: ThemeReport, normalize: bool = True) -> bool:
+    """Place a converted border slot unless the phase already has one."""
+    def occupied(value: Any) -> bool:
+        return value not in (None, "", "none", {})
+
+    if phase in ("transition_in", "transition_out"):
+        key = "in" if phase == "transition_in" else "out"
+        trans = out.get("transition")
+        trans = trans if isinstance(trans, dict) else {}
+        if occupied(trans.get(key)):
+            report.note(f"{path}.properties.border.draw",
+                        "border draw track dropped: the phase already "
+                        "has an animation")
+            return False
+        if normalize:
+            slot = _normalize_slot(
+                slot, path=f"{path}.transition.{key}", phase=key,
+                report=report)
+            if slot is None:
+                return False
+        trans[key] = slot
+        out["transition"] = trans
+        return True
+    if occupied(out.get(phase)):
+        report.note(f"{path}.properties.border.draw",
+                    "border draw track dropped: the phase already "
+                    "has an animation")
+        return False
+    if normalize:
+        slot = _normalize_slot(
+            slot, path=f"{path}.{phase}", phase=phase, report=report)
+        if slot is None:
+            return False
+    out[phase] = slot
+    return True
 
 def normalize_animation_assignment(raw: Any, *, path: str,
                                    report: ThemeReport,
@@ -1489,9 +1521,10 @@ def normalize_animation_assignment(raw: Any, *, path: str,
 
     ``element`` is an id from :mod:`core.animation_elements`. Slot values
     whose animation the element does not support are treated as none (a note
-    is reported), ``split`` is kept only for a splittable element, and
-    property tracks are kept only for an element that declares them. Without
-    ``element`` the old grammar is unchanged (v1 migration and nested data).
+    is reported), ``split`` is kept only for a splittable element, and a
+    stored ``border.draw`` property track converts into its phase slot
+    (AN9) instead of living in ``properties``. Without ``element`` the old
+    grammar is unchanged (v1 migration and nested data).
     """
     if raw is None:
         return {}
@@ -1502,22 +1535,6 @@ def normalize_animation_assignment(raw: Any, *, path: str,
                     type(raw).__name__)
         return {}
     out: dict = {}
-    if "properties" in raw:
-        properties = _normalize_property_tracks(
-            raw["properties"], path=f"{path}.properties", report=report)
-        if element is not None:
-            # A known track the element cannot run is not live data. An
-            # unknown track is kept: a newer theme may name one this build
-            # does not know, and the renderer ignores what it cannot play.
-            kept = {track: value for track, value in properties.items()
-                    if track not in animation_elements.declared_property_animations()
-                    or animation_elements.supports(track, element)}
-            for track in sorted(set(properties) - set(kept)):
-                report.note(f"{path}.properties.{track}",
-                            f"the {element} element has no {track} animation")
-            properties = kept
-        if properties:
-            out["properties"] = properties
     if "split" in raw:
         if allow_split and (element is None
                             or animation_elements.supports_split(element)):
@@ -1564,6 +1581,34 @@ def normalize_animation_assignment(raw: Any, *, path: str,
                                    report=report)
             if slot is not None:
                 out["transition"] = {"in": slot}
+    # AN9: a stored border.draw track converts into its phase slot
+    # (see _border_track_slot); the properties field itself is gone.
+    # Border assignments convert, Text assignments drop the track with
+    # the same note the element filter used to give.
+    if "properties" in raw:
+        properties = raw["properties"]
+        if not isinstance(properties, dict):
+            report.warn(f"{path}.properties", "properties must be an object",
+                        type(properties).__name__)
+        else:
+            if "border.draw" in properties:
+                if element is not None and element != animation_elements.BORDER:
+                    report.note(
+                        f"{path}.properties.border.draw",
+                        f"the {element} element has no border draw animation")
+                else:
+                    converted = _border_track_slot(
+                        properties["border.draw"],
+                        path=f"{path}.properties.border.draw",
+                        report=report)
+                    if converted is not None:
+                        phase, slot = converted
+                        _apply_border_slot(out, phase, slot, path=path,
+                                           report=report)
+            for track_id in sorted(properties):
+                if track_id != "border.draw":
+                    report.note(f"{path}.properties.{track_id}",
+                                "property tracks are gone; track dropped")
     extra = set(raw) - {"entry", "sustain", "out", "transition",
                         "properties", "split"}
     for key in sorted(extra):
@@ -2495,6 +2540,25 @@ def inline_animation_references(raw: Any, *, local: Optional[dict] = None,
             for part in ("first", "rest"):
                 if isinstance(split.get(part), dict):
                     walk(split[part], f"{path}.split.{part}")
+        # AN9: a stored border.draw track becomes its phase slot here,
+        # in the Designer document as well as in the renderer gate. Any
+        # other property track has no home any more and is dropped.
+        properties = anim.get("properties")
+        if isinstance(properties, dict):
+            track = properties.pop("border.draw", None)
+            if track is not None:
+                converted = _border_track_slot(
+                    track, path=f"{path}.properties.border.draw",
+                    report=report if report is not None else ThemeReport())
+                if converted is not None:
+                    phase, slot = converted
+                    _apply_border_slot(
+                        anim, phase, slot, path=path,
+                        report=report if report is not None else ThemeReport(),
+                        normalize=False)
+            anim.pop("properties", None)
+        elif "properties" in anim:
+            anim.pop("properties", None)
 
     containers = data.get("containers")
     if isinstance(containers, list):

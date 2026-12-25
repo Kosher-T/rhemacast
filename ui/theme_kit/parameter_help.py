@@ -262,19 +262,6 @@ HELP: dict[str, str] = {
                                    "milliseconds. Bigger means more time with "
                                    "both on screen.",
 
-    # ── Border draw track ────────────────────────────────────────────────
-    "border.draw.phase": "Which moment plays the draw: when the slide appears, "
-                         "changes, loops, or leaves.",
-    "border.draw.direction": "Where the drawn line starts and which way it "
-                             "travels around the box.",
-    "border.draw.from": "How much of the border is drawn when it starts. 0 is "
-                        "nothing, 1 is complete.",
-    "border.draw.to": "How much is drawn at the end. Below 1 leaves part of the "
-                      "border missing.",
-    "border.draw.duration_ms": "How long the draw takes, in milliseconds.",
-    "border.draw.easing": "The speed curve of the draw: fast then settling, "
-                          "slow then speeding up, even, and so on.",
-
     # ── Phase card rows ──────────────────────────────────────────────────
     "animation_phase.text.duration_ms": "How long the text animation takes, in "
                                         "milliseconds. 0 jumps to the end.",
@@ -364,30 +351,6 @@ OPTIONS: dict[str, dict[str, str]] = {
     "motion.sustain_when_cloaked": {
         "pause": "Pause: stops the looping animation while hidden.",
         "run": "Keep running: the looping animation continues while hidden.",
-    },
-    "border.draw.phase": {
-        "entry": "Entry: when the slide first appears.",
-        "transition_in": "Transition in: when new content comes in.",
-        "sustain": "Sustain: loops while the slide is shown.",
-        "transition_out": "Transition out: before content is replaced.",
-        "out": "Exit: when the slide is cleared.",
-    },
-    "border.draw.direction": {
-        "clockwise": "Clockwise: starts at the top left and goes around.",
-        "counterclockwise": "Counterclockwise: starts at the top left and goes "
-                            "the other way.",
-        "start:top": "Starts at the top edge.",
-        "start:right": "Starts at the right edge.",
-        "start:bottom": "Starts at the bottom edge.",
-        "start:left": "Starts at the left edge.",
-        "start:top counterclockwise": "Starts at the top, going "
-                                      "counterclockwise.",
-        "start:right counterclockwise": "Starts at the right, going "
-                                        "counterclockwise.",
-        "start:bottom counterclockwise": "Starts at the bottom, going "
-                                         "counterclockwise.",
-        "start:left counterclockwise": "Starts at the left, going "
-                                       "counterclockwise.",
     },
     "animation_param.typewriter.reveal": {
         "char": "Char: one letter at a time.",

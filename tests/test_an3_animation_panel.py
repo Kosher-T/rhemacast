@@ -400,8 +400,8 @@ def test_the_designer_has_no_delay_control(qapp):
     assert not hasattr(card, "delay_row"), "the card delay row is back"
     panel.select_element("border")
     qapp.processEvents()
-    assert "delay_ms" not in panel._property_controls, \
-        "the border.draw delay field is back"
+    assert not hasattr(panel, "_property_controls"), \
+        "the standalone border track section is back"
 
 
 def test_the_registry_has_no_origin_parameter():
@@ -543,6 +543,14 @@ def test_every_declared_role_matches_its_frames():
             assert role == "in"
             continue
         first, last = _first_last(typ)
+        if "border" in first or "border" in last:
+            # Border draw: progress 0 is nothing drawn, 1 is the full
+            # ring, so IN arrives and OUT erases (AN9 item 0 evidence).
+            if role == "in":
+                assert first.get("border") == 0 and last.get("border") == 1, (typ, first, last)
+            elif role == "out":
+                assert first.get("border") == 1 and last.get("border") == 0, (typ, first, last)
+            continue
         if role == "in":
             assert (last.get("opacity", "base") in ("base", 1)
                     and last.get("translate_y", 0) == 0), (typ, last)

@@ -52,11 +52,9 @@ def _theme() -> dict:
                 "out": {"type": "fade_out", "duration_ms": 450},
             }}},
             "animation": {
-                "entry": {"type": "fade_in", "duration_ms": 800},
-                "properties": {"border.draw": {
-                    "phase": "entry", "direction": "clockwise",
-                    "from": 0, "to": 1, "duration_ms": 900,
-                    "easing": "linear"}},
+                "entry": {"type": "border_draw_in", "duration_ms": 800,
+                          "direction": "counterclockwise",
+                          "from": 0, "to": 1, "easing": "linear"},
             },
         }],
     }
@@ -146,24 +144,28 @@ def test_panel_reports_the_phase_being_worked_on(qapp):
         _close_all(qapp, panel)
 
 
-def test_focusing_the_border_track_reports_its_phase(qapp):
+def test_focusing_the_border_entry_card_reports_its_phase(qapp):
     panel = _shown_panel(qapp)
     try:
-        # Border chip first (real Anatomize chip click, as in AN1 tests).
+        # Border chip first (real chip click, as in AN1 tests), then a
+        # real click into the Entry card's Duration field: the focused
+        # phase is Entry on the Border element. There is no standalone
+        # track section any more (AN9).
         chip = next(c for c in panel.element_chips()._chips
                     if c.option().value == "border")
         QTest.mouseClick(chip, Qt.MouseButton.LeftButton,
                          pos=chip.rect().center())
         _settle(qapp)
-        assert panel._property_section is not None
+        assert not hasattr(panel, "_property_section")
         seen: list = []
         panel.focused_phase_changed.connect(
             lambda phase, element, container: seen.append((phase, element, container)))
-        duration = panel._property_controls["duration_ms"]
-        QTest.mouseClick(duration, Qt.MouseButton.LeftButton,
-                         pos=duration.rect().center())
+        entry = panel.card("entry")
+        entry.set_expanded(True)
+        qapp.processEvents()
+        QTest.mouseClick(entry.duration, Qt.MouseButton.LeftButton,
+                         pos=entry.duration.rect().center())
         _settle(qapp)
-        # The border.draw track's Phase dropdown names "entry".
         assert ("entry", "border", "c1") in seen, seen
     finally:
         _close_all(qapp, panel)

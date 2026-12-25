@@ -141,4 +141,74 @@ _CUSTOM = {
     "tracks": [{"at": 0, "opacity": 0}, {"at": 100, "opacity": "base"}],
 }
 
-BUILTIN_DEFINITIONS = tuple(_PRESETS) + (_TYPEWRITER, _CUSTOM)
+#: Direction values the old border.draw track validated, kept verbatim:
+#: the conversions and the renderer parser already speak this dialect.
+_BORDER_DIRECTIONS = [
+    {"value": "clockwise", "label": "Clockwise"},
+    {"value": "counterclockwise", "label": "Counterclockwise"},
+    {"value": "start:top", "label": "Start top"},
+    {"value": "start:right", "label": "Start right"},
+    {"value": "start:bottom", "label": "Start bottom"},
+    {"value": "start:left", "label": "Start left"},
+    {"value": "start:top counterclockwise",
+     "label": "Start top, counterclockwise"},
+    {"value": "start:right counterclockwise",
+     "label": "Start right, counterclockwise"},
+    {"value": "start:bottom counterclockwise",
+     "label": "Start bottom, counterclockwise"},
+    {"value": "start:left counterclockwise",
+     "label": "Start left, counterclockwise"},
+]
+
+
+def _border_draw(animation_id: str, label: str, help_text: str, role: str,
+                 border_from: float, border_to: float) -> dict:
+    """Border draw as a definition: the AN4 form of the old track.
+
+    Role is structural (see docs/AN9_border_unify.md item 0): the IN
+    definition draws from nothing to the full ring, the OUT definition
+    erases it. From/To stay parameters so converted tracks carry their
+    exact values.
+    """
+    return {
+        "format": 1,
+        "id": animation_id,
+        "label": label,
+        "help": help_text,
+        "role": role,
+        "elements": ["border"],
+        "unit": "whole",
+        "params": {
+            "duration_ms": {"default": 600},
+            "easing": {"default": "ease-out"},
+        },
+        "custom": [
+            {"id": "direction", "label": "Direction", "type": "enum",
+             "default": "clockwise", "options": _BORDER_DIRECTIONS,
+             "help": "Where the drawn line starts and which way it "
+                     "goes around the box."},
+            {"id": "from", "label": "From", "type": "number",
+             "default": border_from, "min": 0, "max": 1, "step": 0.05,
+             "help": "How much of the border is drawn when it starts. "
+                     "0 is nothing drawn."},
+            {"id": "to", "label": "To", "type": "number",
+             "default": border_to, "min": 0, "max": 1, "step": 0.05,
+             "help": "How much is drawn when it ends. Below 1 leaves "
+                     "part of the border undrawn."},
+        ],
+        "tracks": [{"at": 0, "border": border_from},
+                   {"at": 100, "border": border_to}],
+    }
+
+
+_BORDER_DRAW_IN = _border_draw(
+    "border_draw_in", "Border Draw In",
+    "Draws the border around the box from nothing to the full ring.",
+    "in", 0, 1)
+_BORDER_DRAW_OUT = _border_draw(
+    "border_draw_out", "Border Draw Out",
+    "Erases the border around the box from the full ring to nothing.",
+    "out", 1, 0)
+
+BUILTIN_DEFINITIONS = tuple(_PRESETS) + (_TYPEWRITER, _CUSTOM,
+                                         _BORDER_DRAW_IN, _BORDER_DRAW_OUT)

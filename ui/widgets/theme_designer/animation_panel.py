@@ -77,25 +77,6 @@ PHASE_ROLES = {
 #: the Stage 3 real-display duplicate-rows defect. Keyframes belong to Timeline.
 CARD_OWNED_PARAMS = ("duration_ms", "easing", "keyframes")
 
-TRACK_PHASE_VALUES = tuple(value for value, _label in PHASES)
-PROPERTY_PHASES = PHASES
-BORDER_DIRECTIONS = (
-    ("clockwise", "Clockwise"),
-    ("counterclockwise", "Counterclockwise"),
-    ("start:top", "Start top"),
-    ("start:right", "Start right"),
-    ("start:bottom", "Start bottom"),
-    ("start:left", "Start left"),
-    ("start:top counterclockwise", "Start top, counterclockwise"),
-    ("start:right counterclockwise", "Start right, counterclockwise"),
-    ("start:bottom counterclockwise", "Start bottom, counterclockwise"),
-    ("start:left counterclockwise", "Start left, counterclockwise"),
-)
-BORDER_DIRECTION_VALUES = tuple(value for value, _label in BORDER_DIRECTIONS)
-TRACK_TIMING_DEFAULTS = {
-    "duration_ms": 600,
-    "easing": "ease-out",
-}
 #: Theme-level motion keys, their labels and option labels. The values and
 #: defaults are the schema's, not a second table: ``schema`` imports them
 #: from ``core.motion_state`` and this panel only chooses display labels.
@@ -167,8 +148,6 @@ class AnimationPanel(QWidget):
         self._focused_reported: tuple = ()
         self._unmapped_block = ""
         self._shown_empty_note = ""
-        self._property_section: Optional[PropertySection] = None
-        self._property_controls: dict[str, QWidget] = {}
         self._split_editor: Optional[SplitEditor] = None
         self._split_section: Optional[PropertySection] = None
         self._split_builder: Optional[Any] = None
@@ -332,8 +311,7 @@ class AnimationPanel(QWidget):
         """Animation ids the selected element is offered in one phase."""
         card = self._cards.get(str(phase))
         if card is None:
-            return list(animation_elements.property_animations_for(
-                self._element))
+            return list(animation_elements.slot_animations_for(self._element))
         out = []
         for option in card._selector_options():
             value = option.value
@@ -401,7 +379,7 @@ class AnimationPanel(QWidget):
             # disappeared needs the rebuilt layout, not just new values.
             self._rebuild()
             return
-        if self._cards or self._property_section is not None:
+        if self._cards:
             # Prompt J: same rows, different values. Only the split editor
             # can gain or lose a value; its structure is unchanged.
             self._theme = (self._document.snapshot()
@@ -409,7 +387,6 @@ class AnimationPanel(QWidget):
             self._sync_target()
             self._sync_split_editor()
             self._sync_cards()
-            self._sync_property_section()
             self._sync_focus_note()
             if self._focused_phase is not None:
                 self._emit_focus(self._focused_phase, force=True)
@@ -455,10 +432,6 @@ class AnimationPanel(QWidget):
                     if widget is card:
                         self._emit_focus(phase)
                         return
-                if (self._property_section is not None
-                        and widget is self._property_section):
-                    self._emit_focus(self._track_phase(self._property_track()))
-                    return
                 widget = widget.parentWidget()
             return  # inside the panel but not in a phase: keep the last one
         # A kit popup (dropdown list) taking focus mid-choice is not
@@ -489,11 +462,6 @@ class AnimationPanel(QWidget):
         value = self._slot(phase)
         if isinstance(value, dict) and value.get("duration_ms"):
             return True
-        if (self._element == animation_elements.BORDER
-                and self._track_phase(self._property_track()) == phase):
-            track = self._track_defaults(self._property_track())
-            if track.get("duration_ms"):
-                return True
         return False
 
     def _animation_for(self, spec) -> Optional[dict]:
@@ -515,18 +483,8 @@ class AnimationPanel(QWidget):
         self._element = spec.id
         try:
             labels = dict(PHASES)
-            parts = [labels[phase] for phase, _label in PHASES
-                     if self._slot(phase) not in (None, "", "none")]
-            animation = self._animation_for(spec) or {}
-            tracks = animation.get("properties")
-            if isinstance(tracks, dict):
-                for track_id, track in tracks.items():
-                    if isinstance(track, dict):
-                        t_phase = track.get("phase")
-                        if t_phase not in labels:
-                            t_phase = "entry"
-                        parts.append(f"{track_id} on {labels[t_phase]}")
-            return parts
+            return [labels[phase] for phase, _label in PHASES
+                    if self._slot(phase) not in (None, "", "none")]
         finally:
             self._element = saved
 
@@ -853,8 +811,6 @@ class AnimationPanel(QWidget):
         self._cards = {}
         self._motion_controls = {}
         self._motion_offset = None
-        self._property_section = None
-        self._property_controls = {}
         self._split_editor = None
         self._split_section = None
         self._split_builder = None
@@ -894,8 +850,6 @@ class AnimationPanel(QWidget):
         note = self._empty_note(spec)
         if note:
             self._layout.addWidget(InlineMessage(note, "muted"))
-        if spec.property_tracks:
-            self._layout.addWidget(self._build_property_section())
         if spec.slot_phases:
             if spec.split:
                 self._layout.addWidget(self._build_split_section())
@@ -978,202 +932,6 @@ class AnimationPanel(QWidget):
         for phase, card in self._cards.items():
             card.set_value(self._slot(phase))
             self._refresh_editor(phase)
-
-    # ── container property tracks ───────────────────────────────────────────
-    def _property_track_id(self) -> str:
-        """The property track the selected element edits (registry order)."""
-        tracks = animation_elements.property_animations_for(self._element)
-        return tracks[0] if tracks else ""
-
-    def _property_track(self) -> Optional[dict]:
-        animation = self._target_animation()
-        properties = animation.get("properties") if isinstance(animation, dict) else None
-        track = (properties.get(self._property_track_id())
-                 if isinstance(properties, dict) else None)
-        return copy.deepcopy(track) if isinstance(track, dict) else None
-
-    def _track_phase(self, track: Optional[dict]) -> str:
-        phase = track.get("phase") if isinstance(track, dict) else None
-        return phase if phase in TRACK_PHASE_VALUES else "entry"
-
-    def _track_defaults(self, track: Optional[dict]) -> dict:
-        out = copy.deepcopy(track) if isinstance(track, dict) else {}
-        out["phase"] = self._track_phase(out)
-        for key, default in TRACK_TIMING_DEFAULTS.items():
-            if key not in out:
-                out[key] = default
-        if self._property_track_id() == "border.draw":
-            direction = out.get("direction")
-            if isinstance(direction, str):
-                direction = direction.strip().lower().replace(
-                    "counter-clockwise", "counterclockwise")
-                if direction.endswith(" clockwise"):
-                    direction = direction[:-len(" clockwise")]
-            if direction not in BORDER_DIRECTION_VALUES:
-                direction = "clockwise"
-            out["direction"] = direction
-            out.setdefault("from", 0)
-            out.setdefault("to", 1)
-        return out
-
-    def _build_property_section(self) -> PropertySection:
-        track = self._track_defaults(self._property_track())
-        track_id = self._property_track_id()
-        title = animation_elements.PROPERTY_LABELS.get(track_id, track_id)
-        section = PropertySection(title, expanded=True)
-        self._property_section = section
-        self._property_controls = {}
-
-        phase = CompactDropdown(
-            [ChoiceOption(value, label) for value, label in PROPERTY_PHASES],
-            track.get("phase"), parent=section)
-        phase.changed.connect(
-            lambda value: self._on_track_changed("phase", value))
-        phase_row = PropertyRow("Phase", phase, label_width=86)
-        phase_row.set_help_key(f"{track_id}.phase")
-        section.add_row(phase_row)
-        self._property_controls["phase"] = phase
-
-        if track_id == "border.draw":
-            direction = CompactDropdown(
-                [ChoiceOption(value, label) for value, label in BORDER_DIRECTIONS],
-                track.get("direction"), parent=section)
-            direction.changed.connect(
-                lambda value: self._on_track_changed("direction", value))
-            direction_row = PropertyRow(
-                "Direction", direction, label_width=86)
-            direction_row.set_help_key("border.draw.direction")
-            section.add_row(direction_row)
-            self._property_controls["direction"] = direction
-
-            from_field = self._track_number(
-                track.get("from"), 0, section, "From", "Draw start")
-            to_field = self._track_number(
-                track.get("to"), 1, section, "To", "Draw end")
-            from_field.changed.connect(
-                lambda value: self._on_track_changed("from", value))
-            to_field.changed.connect(
-                lambda value: self._on_track_changed("to", value))
-            self._property_controls["from"] = from_field
-            self._property_controls["to"] = to_field
-
-        duration = NumberField(
-            track.get("duration_ms"), minimum=0, maximum=5000, step=10,
-            integer=True, suffix="ms", label="Duration", parent=section)
-        duration.changed.connect(
-            lambda value: self._on_track_changed("duration_ms", value))
-        duration_row = PropertyRow("Duration", duration, label_width=86)
-        duration_row.set_help_key("border.draw.duration_ms")
-        section.add_row(duration_row)
-        self._property_controls["duration_ms"] = duration
-
-        easing = CompactDropdown(
-            [ChoiceOption(value, value.replace("-", " ").title())
-             for value in registry.ANIMATION_EASINGS],
-            track.get("easing"), parent=section)
-        easing.changed.connect(
-            lambda value: self._on_track_changed("easing", value))
-        easing_row = PropertyRow("Easing", easing, label_width=86)
-        easing_row.set_help_key("border.draw.easing")
-        section.add_row(easing_row)
-        self._property_controls["easing"] = easing
-
-        if track_id != "border.draw":
-            section.add_widget(InlineMessage(
-                "This track is saved here; check the renderer note.", "muted"))
-
-        row = QWidget(section)
-        layout = QHBoxLayout(row)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.addStretch(1)
-        clear = IconButton(
-            text="Remove track",
-            tooltip=f"Remove the {title.lower()} track",
-            accessible_name=f"Remove {title} track", parent=row)
-        clear.setEnabled(self._property_track() is not None)
-        clear.clicked.connect(lambda _checked=False: self._remove_track())
-        layout.addWidget(clear)
-        section.add_widget(row)
-        return section
-
-    def _track_number(self, value: Any, fallback: float,
-                      section: PropertySection, label: str,
-                      accessible: str) -> NumberField:
-        number = value if isinstance(value, (int, float)) \
-            and not isinstance(value, bool) else fallback
-        field = NumberField(
-            number, minimum=0, maximum=1, step=0.05, decimals=2,
-            label=accessible, parent=section)
-        row = PropertyRow(label, field, label_width=86)
-        row.set_help_key(f"border.draw.{label.lower()}")
-        section.add_row(row)
-        return field
-
-    def _on_track_changed(self, key: str, value: Any) -> None:
-        if self._loading or self._document is None or not self._property_track_id():
-            return
-        if key in ("from", "to") and self._property_track_id() == "border.draw":
-            try:
-                value = min(1.0, max(0.0, float(value)))
-            except (TypeError, ValueError):
-                return
-        self._write_track({key: value})
-        if key == "phase":
-            # Choosing a track phase moves the Border loop with it.
-            self._emit_focus(str(value))
-        self._sync_focus_note()
-        self._sync_other_note()
-
-    def _write_track(self, updates: Optional[dict] = None, *,
-                     remove: bool = False) -> None:
-        document = self._document
-        track_id = self._property_track_id()
-        if document is None or not track_id or self._container() is None:
-            return
-        base = self._animation_path()
-        animation_exists = self._target_animation() is not None
-        animation = copy.deepcopy(self._target_animation() or {})
-        properties = animation.get("properties")
-        properties_exists = isinstance(properties, dict)
-        properties = copy.deepcopy(properties) if properties_exists else {}
-        current = properties.get(track_id)
-        current = copy.deepcopy(current) if isinstance(current, dict) else {}
-        if remove:
-            properties.pop(track_id, None)
-        else:
-            current = self._track_defaults(current)
-            for key, value in (updates or {}).items():
-                if value is None:
-                    current.pop(key, None)
-                else:
-                    current[key] = copy.deepcopy(value)
-            properties[track_id] = current
-        if properties:
-            animation["properties"] = properties
-        else:
-            animation.pop("properties", None)
-        properties_path = base + ("properties",)
-        track_path = properties_path + (track_id,)
-        edits: list[tuple[tuple, Any]] = []
-        if not animation_exists:
-            edits.append((base, {}))
-        if properties and not properties_exists:
-            edits.append((properties_path, {}))
-        edits.append((track_path, None if remove else copy.deepcopy(
-            properties.get(track_id))))
-        if not properties:
-            edits.append((properties_path, None))
-        if not animation:
-            edits.append((base, None))
-        document.set_many(edits, source=self)
-        self._theme = document.snapshot()
-        self._emit()
-
-    def _remove_track(self) -> None:
-        if self._loading or self._document is None:
-            return
-        self._write_track(remove=True)
-        self._rebuild()
 
     # ── split ───────────────────────────────────────────────────────────────
     def _build_split_section(self) -> QWidget:
@@ -1290,20 +1048,6 @@ class AnimationPanel(QWidget):
         section.add_widget(self._motion_note)
         self._update_motion_note()
         return section
-
-    def _sync_property_section(self) -> None:
-        section = self._property_section
-        if section is None:
-            return
-        track = self._track_defaults(self._property_track())
-        phase = self._property_controls.get("phase")
-        if phase is not None:
-            phase.set_value(track.get("phase"), emit=False)
-        for key, control in self._property_controls.items():
-            if key == "phase" or key not in track:
-                continue
-            if hasattr(control, "set_value"):
-                control.set_value(track.get(key), emit=False)
 
     def _sync_motion(self) -> None:
         if not self._motion_controls:

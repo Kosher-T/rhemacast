@@ -1,10 +1,11 @@
-"""AN8: with every animation off, nothing may play.
+"""AN8/AN9: with every animation off, nothing may play.
 
 Regression guard for the reported bug: a slide displayed motion (the
 border drawing itself) while every phase slot showed None, because a
-stored ``border.draw`` property track on the verse container plays on
-its phase independently of the slots, and the Animations panel only
-shows it under the Border element. A verified all-off theme (painting
+stored ``border.draw`` property track on the verse container played on
+its phase independently of the slots. AN9 converted that track into
+the Border element's Entry slot (border_draw_in), so None on that row
+now really means off; the panel note still surfaces it from Text. A verified all-off theme (painting
 border included, no tracks, no container slots) must stay still on
 every real display trigger in both renderer copies, and the panel must
 surface other-element animation data so "off" can be verified in one
@@ -207,19 +208,19 @@ def test_the_panel_surfaces_a_border_track_while_text_is_selected(qapp):
         # The track that will play on entry is named from the Text side.
         assert panel._other_note.isVisible(), panel._other_note.text()
         assert "Border" in panel._other_note.text()
-        assert "border.draw" in panel._other_note.text()
+        assert "Entry" in panel._other_note.text()
 
         _click_chip(qapp, panel, "border")
         assert not panel._other_note.isVisible()
+        # Entry shows the border_draw_in definition the stored track
+        # converted to on load, with its parameters carried over.
+        entry = panel.card("entry").value()
+        assert isinstance(entry, dict) and entry["type"] == "border_draw_in", entry
 
-        # Removing the track (real button click) clears the note for good.
-        from PyQt6.QtWidgets import QAbstractButton
-
-        remove = next(
-            b for b in panel._property_section.findChildren(QAbstractButton)
-            if "Remove" in (b.accessibleName() or b.text()))
-        QTest.mouseClick(remove, Qt.MouseButton.LeftButton,
-                         pos=remove.rect().center())
+        # Turning that phase off (real switch click) clears the note.
+        card = panel.card("entry")
+        QTest.mouseClick(card.switch, Qt.MouseButton.LeftButton,
+                         pos=card.switch.rect().center())
         _settle(qapp)
         _click_chip(qapp, panel, "text")
         assert not panel._other_note.isVisible()

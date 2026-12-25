@@ -193,7 +193,7 @@ with a note; an unknown one is kept for a newer renderer.
 | `transition.in` | slot | absent | Runs when content changes while the element is visible. |
 | `transition.out` | slot | absent | Runs before replacement content is shown, or concurrently with it under `motion.*: overlap`. |
 | `out` | slot | absent | Runs when the element is cleared/hidden. |
-| `properties` | object | absent | Typed property tracks keyed `area.property`; see §4.2. |
+| `properties` | object | absent | Removed in AN9: a stored `properties["border.draw"]` track converts on load into the slot for its phase; see §4.2. No other value is produced or kept. |
 
 `transition` accepts the sub-keys `in` and `out`, both optional. A **slot** is one of:
 
@@ -251,63 +251,49 @@ Line grouping uses the real rendered line boxes; the first rendered line is
 always unit 0. Word units are whitespace tokens. The verse number is folded
 into the first line rather than becoming its own unit.
 
-### 4.2 Property tracks (`animation.properties`)
+### 4.2 Border draw is a slot animation (AN9)
 
-Property tracks animate values the keyframe channels cannot reach. They sit
-beside the phase slots, so a container can keep its `entry` keyframes and add
-a border draw in the same assignment. A track belongs to an element: `border.draw`
-is a Border track on a container, `shadow.bloom` was removed with the Shadow
-element and is dropped. Unknown track ids are preserved for newer renderers:
+Border draw used to live beside the slots in `animation.properties` as
+an independent `border.draw` track with its own phase field, so a
+phase row reading None said nothing about whether the border drew.
+That storage and its renderer path are gone. Border draw is now two
+ordinary definitions on the Border element, chosen per phase in the
+Animation dropdown like every other animation:
 
-```json
-"animation": {
-  "entry": {"use": "fade_up"},
-  "properties": {
-    "border.draw": {
-      "phase": "entry",
-      "direction": "clockwise",
-      "from": 0,
-      "to": 1
-    }
-  }
-}
-```
+| Type | Role | Meaning |
+|---|---|---|
+| `border_draw_in` | in (`entry`, `transition_in`) | Draws the border from nothing to the full ring. |
+| `border_draw_out` | out (`transition_out`, `out`) | Erases the border from the full ring to nothing. |
 
-| Property | Type | Default | Rules |
-|---|---|---|---|
-| `properties` | object | absent | Keys are `area.property`, for example `border.draw`. Unknown track ids and unknown keys inside a track are preserved, not dropped. |
-| `properties.<id>.phase` | enum | required | `entry`, `sustain`, `transition_in`, `transition_out`, or `out`. A track without a valid phase is dropped. |
-| `properties.<id>.duration_ms` | integer | `600` | 0–5000. |
-| `properties.<id>.easing` | enum | `ease-out` | `ease-out`, `ease-in`, `ease-in-out`, `linear`, `spring`, or `smooth`. |
+Parameters (stored on the slot beside `type`, `duration_ms` and
+`easing`): `direction` (enum, default `clockwise`; the ten legacy
+values `clockwise`, `counterclockwise`, `start:top`, `start:right`,
+`start:bottom`, `start:left`, each start optionally followed by
+`counterclockwise`), `from` (number 0-1, default 0 for in and 1 for
+out: draw progress at the start), `to` (number 0-1, default 1 for in
+and 0 for out: draw progress at the end; below 1 leaves a partial
+border). Duration and easing are the common slot parameters.
 
-A track runs only in its named phase: `entry` with the entry slot,
-`transition_in` with `transition.in`, `transition_out` with
-`transition.out`, `sustain` while the element is shown, and `out` on
-clear/hide. The phase duration is the maximum of the slot duration and every
-track's `duration_ms`, so overlap timing and the Designer preview wait for
-the track. Tracks run independently of `split`; a split assignment
-still runs its keyframes per unit.
+On load, a stored `animation.properties["border.draw"]` track
+converts into the slot for its phase with direction, from/to,
+duration and easing carried over (`from < to` picks the IN
+definition, `from > to` the OUT one; legacy `speed`/`delay_ms` keys
+are dropped, as the renderer already ignored them). If that phase
+already has a slot, the slot wins and the track is dropped with a
+report note. A sustain-phase track has no sustain definition to land
+in and is dropped by the normal role check. No `properties` key is
+ever written back out, and unknown track ids are dropped with a note
+rather than preserved: there is no second channel left to hold them.
 
-#### `border.draw`
-
-Draws the container border as one rounded SVG path, revealed by animating
-`stroke-dashoffset`. The overlay is pointer-transparent and is drawn on the
-container's border layer, inside the ring's own box (`border_padding`
-included), so it changes neither layout nor hit testing. The static border is
-hidden with a transparent border colour while the overlay owns the ring and
-restored when the draw finishes or is cancelled.
-
-| Property | Type | Default | Rules |
-|---|---|---|---|
-| `direction` | string | `clockwise` | `clockwise`, `counterclockwise`, or `start:top`, `start:right`, `start:bottom`, `start:left` optionally followed by `clockwise` or `counterclockwise`. |
-| `from` | number | `0` | 0–1 draw progress at the start. |
-| `to` | number | `1` | 0–1 draw progress at the end. A `to` below 1 leaves the partial overlay in place until the next phase or payload. |
-
-`border.draw` uses the computed border width, colour and radius. The stroke
-is a single colour taken from the first opaque side, and dashed or dotted
-borders draw as a solid sweep, then return to their authored style when the
-overlay is removed. Reduced motion and a `duration_ms` of 0 leave the static
-border visible. A container with no border width skips the track.
+The drawing itself is unchanged: the container border is drawn as one
+rounded SVG path on the border layer, revealed by animating
+`stroke-dashoffset` from `1 - from` to `1 - to`. The static border is
+hidden while the overlay owns the ring and restored when the draw
+finishes or is cancelled. The stroke is a single colour from the
+first opaque side, and dashed or dotted borders draw as a solid
+sweep, then return to their authored style. Reduced motion leaves
+the static border visible, and a container with no border width
+skips the animation.
 
 ## 5. Containers (`containers[]`)
 

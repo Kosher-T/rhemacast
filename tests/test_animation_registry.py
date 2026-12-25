@@ -46,19 +46,31 @@ def _phase(type_name):
 
 
 def _resolve(definition, *, type_name):
+    # Border-only definitions embed on the container assignment (the
+    # Border element's home), everything else on the text block.
+    spec = reg.ANIMATION_SPECS[type_name]
+    elements = spec.definition.elements if spec.definition else ()
+    if elements and "text" not in elements:
+        container = {"id": "main", "type": "verse", "border": "2px solid #fff",
+                     "blocks": {"text": {}},
+                     "animation": {_phase(type_name): type_name}}
+    else:
+        container = {"id": "main", "type": "verse", "blocks": {
+            "text": {"animation": {_phase(type_name): type_name}}}}
     raw = {
         "schema_version": 2,
         "animations": {type_name: definition},
-        "containers": [{"id": "main", "type": "verse", "blocks": {
-            "text": {"animation": {_phase(type_name): type_name}}}}],
+        "containers": [container],
     }
     return normalize_theme(copy.deepcopy(raw))
 
 
 def _embedded(definition, *, type_name):
     resolved, report = _resolve(definition, type_name=type_name)
-    return (resolved["containers"][0]["blocks"]["text"]["animation"].get(
-        _phase(type_name)), report)
+    container = resolved["containers"][0]
+    animation = (container.get("animation")
+                 or container["blocks"]["text"].get("animation") or {})
+    return animation.get(_phase(type_name)), report
 
 
 def _form(name):
@@ -75,7 +87,7 @@ def test_registry_covers_every_definition():
     from core import animation_definitions
 
     assert set(reg.ANIMATION_TYPES) == set(animation_definitions.definitions())
-    assert len(reg.ANIMATION_TYPES) == 10
+    assert len(reg.ANIMATION_TYPES) == 12
 
 
 def test_every_parameter_is_well_formed():

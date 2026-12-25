@@ -214,7 +214,7 @@ function _applyBorder(el, border) {
 //   2. a border layer — the border shape alone, inset by `border_padding`,
 //      carrying the border fill (`background`) and the radius.
 // The layer is a real child element, not a pseudo-element, so per-side
-// borders, string shorthands and the `border.draw` overlay can write to it
+// borders, string shorthands and the `border-draw` overlay can write to it
 // directly. `z-index: -1` inside an isolated stacking context paints it
 // above the container's own background and below the content.
 
@@ -3473,6 +3473,11 @@ function _playElementAnimation(el, def, opts) {
         if (phase === "out" || _outlineConflict(el)) return null;
         return _playReveal(el, def, definition);
     }
+    if (_definitionHas(definition, "border")) {
+        // The border primitive owns its overlay player, like reveal: the
+        // slot is the only switch, so None here means nothing plays.
+        return _playBorderDefinition(el, def, definition);
+    }
 
     const duration = def.duration_ms != null ? def.duration_ms : RC_ANIM_DEFAULTS.duration_ms;
     // Internal start offset for a staggered split, never the removed Delay
@@ -3658,6 +3663,18 @@ function _borderDrawTiming(el, track) {
     };
 }
 
+function _playBorderDefinition(el, def, definition) {
+    const track = {
+        direction: def.direction,
+        from: def.from,
+        to: def.to,
+        duration_ms: def.duration_ms,
+        easing: def.easing,
+    };
+    const played = _playBorderDraw(el, track);
+    return { total: played || 0, cancel: function () {} };
+}
+
 function _playBorderDraw(el, track) {
     // Containers paint their ring on the border layer, so the overlay has to
     // follow the border it is replacing: measuring the container itself would
@@ -3772,49 +3789,6 @@ function _applyBorderDrawOverlay(el, track, timing, animate) {
 function _borderDrawDuration(el, track) {
     const timing = _borderDrawTiming(el, track);
     return timing ? timing.duration : 0;
-}
-
-const PROPERTY_ANIMATORS = {
-    "border.draw": { domain: "geometry", play: _playBorderDraw,
-                     duration: _borderDrawDuration },
-};
-
-function _hasPropertyTracks(anim, phase, element) {
-    if (!anim || !anim.properties) return false;
-    return Object.keys(anim.properties).some(trackId => {
-        const track = anim.properties[trackId];
-        return !!track && track.phase === phase
-            && !!PROPERTY_ANIMATORS[trackId]
-            && _elementSupports(element, trackId);
-    });
-}
-
-function _playPropertyTracks(el, anim, phase, element) {
-    if (!el || !anim || !anim.properties || _reducedMotion()) return 0;
-    let total = 0;
-    Object.keys(anim.properties).forEach(trackId => {
-        const track = anim.properties[trackId];
-        if (!track || track.phase !== phase) return;
-        if (!_elementSupports(element, trackId)) return;
-        const animator = PROPERTY_ANIMATORS[trackId];
-        if (!animator) return;
-        total = Math.max(total, animator.play(el, track) || 0);
-    });
-    return total;
-}
-
-function _propertyPhaseDuration(el, anim, phase, element) {
-    if (!el || !anim || !anim.properties) return 0;
-    let total = 0;
-    Object.keys(anim.properties).forEach(trackId => {
-        const track = anim.properties[trackId];
-        if (!track || track.phase !== phase) return;
-        if (!_elementSupports(element, trackId)) return;
-        const animator = PROPERTY_ANIMATORS[trackId];
-        if (!animator) return;
-        total = Math.max(total, animator.duration(el, track) || 0);
-    });
-    return total;
 }
 
 function _containerElement(c) {
@@ -3939,12 +3913,10 @@ function _collectTransitionOut(theme, changed) {
     _animationTargets(theme).forEach(t => {
         if (!t.anim) return;
         const trans = t.anim.transition;
-        const tracks = _hasPropertyTracks(t.anim, "transition_out", t.kind);
-        if ((!trans || !trans.out) && !tracks) return;
+        if (!trans || !trans.out) return;
         if (!_elementRelevant(t.kind, changed)) return;
-        const def = (trans && trans.out)
-            ? _resolveSlotDef(trans.out, anims, "out") : null;
-        if (def || tracks) {
+        const def = _resolveSlotDef(trans.out, anims, "out");
+        if (def) {
             plan.push({ el: t.el, def: def, kind: t.kind, anim: t.anim });
         }
     });
@@ -3962,10 +3934,9 @@ function _collectExit(theme) {
     }
     _animationTargets(theme).forEach(t => {
         if (!t.anim) return;
-        const tracks = _hasPropertyTracks(t.anim, "out", t.kind);
-        if (!t.anim.out && !tracks) return;
-        const def = t.anim.out ? _resolveSlotDef(t.anim.out, anims, "out") : null;
-        if (def || tracks) {
+        if (!t.anim.out) return;
+        const def = _resolveSlotDef(t.anim.out, anims, "out");
+        if (def) {
             plan.push({ el: t.el, def: def, kind: t.kind, anim: t.anim });
         }
     });
@@ -3992,7 +3963,6 @@ function _runAnimation(phase, changed) {
         return 0;
     }
 
-    const trackPhase = phase === "entry" ? "entry" : "transition_in";
     let total = 0;
     _animationTargets(theme).forEach(t => {
         let slot = null;
@@ -4002,9 +3972,6 @@ function _runAnimation(phase, changed) {
             if (!_elementRelevant(t.kind, changed)) return;
             slot = t.anim.transition && t.anim.transition.in;
         }
-        // Property tracks run even when the slot is empty or split owns the
-        // text: they are independent of the keyframe channels.
-        total = Math.max(total, _playPropertyTracks(t.el, t.anim, trackPhase, t.kind));
         if (!slot) return;
         if (phase !== "out" && _splitConfig(t.anim)
             && _runSplitAnimation(t.el, t.anim, phase, anims)) return;
@@ -4150,8 +4117,6 @@ function _playOutPlan(plan) {
             const played = _playElementAnimation(p.el, p.def, { kind: p.kind, phase: "out" });
             total = Math.max(total, _phaseDuration(p.def, played));
         }
-        total = Math.max(total,
-            _playPropertyTracks(p.el, p.anim, "transition_out"));
     });
     return total;
 }
@@ -4246,7 +4211,6 @@ function _runExitAnimation(callback) {
             const played = _playElementAnimation(p.el, p.def, { kind: p.kind, phase: "out" });
             total = Math.max(total, _phaseDuration(p.def, played));
         }
-        total = Math.max(total, _playPropertyTracks(p.el, p.anim, "out"));
     });
     if (total <= 0) {
         callback();
@@ -5451,11 +5415,9 @@ function _sustainTargets(theme) {
     if (!theme || theme.schema_version !== 2) return plan;
     _animationTargets(theme).forEach(function (t) {
         if (!t.anim) return;
-        const tracks = _hasPropertyTracks(t.anim, "sustain", t.kind);
-        if (!t.anim.sustain && !tracks) return;
-        const def = t.anim.sustain
-            ? _resolveSlotDef(t.anim.sustain, theme.animations || {}, "in") : null;
-        if (def || tracks) {
+        if (!t.anim.sustain) return;
+        const def = _resolveSlotDef(t.anim.sustain, theme.animations || {}, "in");
+        if (def) {
             plan.push({ el: t.el, def: def, kind: t.kind, anim: t.anim });
         }
     });
@@ -5491,7 +5453,6 @@ function _startSustain(theme) {
                 kind: p.kind, phase: "sustain", iterations: Infinity
             });
         }
-        _playPropertyTracks(p.el, p.anim, "sustain", p.kind);
     });
 }
 
@@ -5566,7 +5527,6 @@ function handlePayload(data, silent) {
                 const played = _playElementAnimation(p.el, p.def, { kind: p.kind, phase: "out" });
                 total = Math.max(total, _phaseDuration(p.def, played));
             }
-            total = Math.max(total, _playPropertyTracks(p.el, p.anim, "out"));
         });
         _motionState = "out";
         if (!plan.length) {
@@ -5714,8 +5674,6 @@ function handlePayload(data, silent) {
                 const played = _playElementAnimation(p.el, p.def, { kind: p.kind, phase: "out" });
                 total = Math.max(total, _phaseDuration(p.def, played));
             }
-            total = Math.max(total, _playPropertyTracks(p.el, p.anim,
-                phases[0] === "transition_out" ? "transition_out" : "out"));
         });
         const token = _phaseToken;
         const finish = function () {
@@ -5781,25 +5739,21 @@ function previewState() {
     return Object.assign({}, _rcPreviewState);
 }
 
-function _previewPlan(plan, trackPhase) {
+function _previewPlan(plan) {
     let total = 0;
     (plan || []).forEach(p => {
         if (p.def) {
             const played = _playElementAnimation(p.el, p.def, { kind: p.kind, phase: "out" });
             total = Math.max(total, _phaseDuration(p.def, played));
         }
-        total = Math.max(total,
-            _playPropertyTracks(p.el, p.anim, trackPhase || "out"));
     });
     return total;
 }
 
-function _previewDuration(plan, trackPhase) {
+function _previewDuration(plan) {
     let total = 0;
     (plan || []).forEach(p => {
         total = Math.max(total, _phaseDuration(p.def));
-        total = Math.max(total,
-            _propertyPhaseDuration(p.el, p.anim, trackPhase || "out"));
     });
     return total;
 }
@@ -5836,12 +5790,10 @@ function _collectTransitionIn(theme, changed) {
     _animationTargets(theme).forEach(t => {
         if (!t.anim) return;
         const trans = t.anim.transition;
-        const tracks = _hasPropertyTracks(t.anim, "transition_in", t.kind);
-        if ((!trans || !trans.in) && !tracks) return;
+        if (!trans || !trans.in) return;
         if (!_elementRelevant(t.kind, changed)) return;
-        const def = (trans && trans.in)
-            ? _resolveSlotDef(trans.in, anims, "in") : null;
-        if (def || tracks) {
+        const def = _resolveSlotDef(trans.in, anims, "in");
+        if (def) {
             plan.push({ el: t.el, def: def, kind: t.kind, anim: t.anim });
         }
     });
@@ -5868,7 +5820,7 @@ function previewReplay(phase, current, alternate, element, containerId) {
     if (phase === "entry") {
         _renderDisplay(current, true, all, null);
         const plan = _animationTargets(theme).filter(t => t.anim
-            && (t.anim.entry || _hasPropertyTracks(t.anim, "entry", t.kind)));
+            && t.anim.entry);
         const token = _previewStart("entry", plan);
         _runAnimation("entry", all);
         let total = 0;
@@ -5877,8 +5829,6 @@ function previewReplay(phase, current, alternate, element, containerId) {
                 const def = _resolveSlotDef(p.anim.entry, theme.animations || {}, "in");
                 total = Math.max(total, _phaseDuration(def));
             }
-            total = Math.max(total,
-                _propertyPhaseDuration(p.el, p.anim, "entry", p.kind));
         });
         _previewDoneAfter(token, total);
         return previewState();
@@ -5959,8 +5909,6 @@ function previewReplay(phase, current, alternate, element, containerId) {
                 const played = _playElementAnimation(p.el, p.def, { kind: p.kind, phase: "sustain" });
                 total = Math.max(total, _phaseDuration(p.def, played));
             }
-            total = Math.max(total,
-                _playPropertyTracks(p.el, p.anim, "sustain", p.kind));
         });
         _previewDoneAfter(token, total);
         return previewState();
@@ -6199,14 +6147,12 @@ function _playAllSustainUnder(theme) {
             _playElementAnimation(p.el, p.def, {
                 kind: p.kind, phase: "sustain", iterations: Infinity });
         }
-        _playPropertyTracks(p.el, p.anim, "sustain", p.kind);
     });
 }
 
 function _playAllEntryPlan(theme) {
     return _animationTargets(theme).filter(function (t) {
-        return t.anim && (t.anim.entry
-                          || _hasPropertyTracks(t.anim, "entry", t.kind));
+        return t.anim && t.anim.entry;
     });
 }
 
@@ -6249,8 +6195,6 @@ function _playAllSteps(state) {
         let dwell = 0;
         plan.forEach(function (p) {
             dwell = Math.max(dwell, _phaseDuration(p.def));
-            dwell = Math.max(dwell, _propertyPhaseDuration(
-                p.el, p.anim, "sustain", p.kind));
         });
         return dwell;
     }});
