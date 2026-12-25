@@ -11,12 +11,13 @@ are clamped, persisted in the app settings store, and reset by double-clicking
 a handle. When the window is too small the side columns give way first; the
 preview keeps its minimum width.
 
-Top toolbar: theme selector combo, name badge, Import/Export/Save/Cancel/Reset.
+Top toolbar: theme selector combo, name badge, New/Import/Export/Save/Cancel/Reset.
 """
 
 import copy
 import json
 import logging
+import re
 
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QFrame,
@@ -40,6 +41,7 @@ from core.constants import (
 from core.theme_catalog import (
     ThemeCatalog, build_entry, clean_description, clean_label, prettify_id,
 )
+from ui import dialogs
 from ui.widgets.theme_designer import ThemePropertyEditor
 from ui.widgets.theme_designer.column_handle import ColumnHandle
 from ui.widgets.theme_designer.document import ThemeDocument
@@ -111,6 +113,25 @@ def _saved_width(key: str, default: int, minimum: int, maximum: int) -> int:
     except Exception as exc:
         logger.warning("Could not read Theme Designer width %r: %s", key, exc)
         return default
+
+
+_SLUG_SEPARATORS = re.compile(r"[^a-z0-9]+")
+
+
+def _slug_for_label(label: str) -> str:
+    """File-ID slug for a display name, or "" when it holds no letter/digit."""
+    return _SLUG_SEPARATORS.sub(
+        "_", clean_label(label).lower()).strip("_")[:48].rstrip("_")
+
+
+def _theme_id_for_label(label: str, taken_ids) -> str:
+    """First free theme ID for a display name: the slug, then slug_2, slug_3."""
+    slug = _slug_for_label(label) or "new_theme"
+    candidate, suffix = slug, 2
+    while candidate in taken_ids:
+        candidate = f"{slug}_{suffix}"
+        suffix += 1
+    return candidate
 
 
 # ─── Styles ──────────────────────────────────────────────────────────────────
@@ -646,6 +667,15 @@ class ThemeDesignerTab(QWidget):
 
         layout.addSpacing(8)
 
+        # New theme button
+        self._btn_new = QPushButton("New")
+        self._btn_new.setStyleSheet(_TOOLBAR_BTN_SECONDARY)
+        self._btn_new.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_new.setAccessibleName("Create a new theme")
+        self._btn_new.setToolTip("Create a new theme from the template")
+        self._btn_new.clicked.connect(self._on_new_theme)
+        layout.addWidget(self._btn_new)
+
         # Import button
         self._btn_import = QPushButton("Import")
         self._btn_import.setStyleSheet(_TOOLBAR_BTN_SECONDARY)
@@ -1172,6 +1202,55 @@ class ThemeDesignerTab(QWidget):
         core.theme_loader.reload_themes()
         self._catalog.load()
         self.set_theme(self._theme_id)
+
+    def _on_new_theme(self):
+        """Create a theme cloned from the template and open it.
+
+        Unsaved edits to the open theme are settled first: Save writes
+        them, Discard leaves the file untouched, Cancel keeps editing.
+        The display name becomes the label; the file ID is its slug,
+        suffixed until free.
+        """
+        if self.is_dirty():
+            reply = dialogs.question(
+                self, "Unsaved Changes",
+                "This theme has unsaved changes. Save them before "
+                "creating a new theme?",
+                dialogs.Save | dialogs.Discard | dialogs.Cancel,
+                dialogs.Save)
+            if reply == dialogs.Cancel or reply == dialogs.NoButton:
+                return
+            if reply == dialogs.Save:
+                try:
+                    self._on_save()
+                except Exception:
+                    logger.exception("New theme aborted: saving the open "
+                                     "theme failed")
+                    return
+                if self.is_dirty():
+                    return
+
+        def _name_reason(text: str) -> str:
+            if not clean_label(text):
+                return "Give the theme a name."
+            if not _slug_for_label(text):
+                return "The name needs at least one letter or number."
+            return ""
+
+        label, ok = dialogs.get_validated_text(
+            self, "New Theme", "Name for the new theme:",
+            validator=_name_reason, placeholder="Sunday Morning")
+        if not ok:
+            return
+        label = clean_label(label)
+        from core.builtin_themes import DECKS_ID, SCRIPTURE_ID
+        taken = {entry.id for entry in self._catalog.entries()}
+        taken.update(core.theme_loader.get_theme_refs())
+        taken.update({SCRIPTURE_ID, DECKS_ID})
+        theme_id = _theme_id_for_label(label, taken)
+        core.theme_loader.create_theme(theme_id, label)
+        self._catalog.load()
+        self.set_theme(theme_id)
 
     # ─── External file changes (watcher) ─────────────────────────────────────
 
