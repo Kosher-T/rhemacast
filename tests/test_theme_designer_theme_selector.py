@@ -21,6 +21,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest  # noqa: E402
 from PyQt6.QtCore import Qt  # noqa: E402
+from PyQt6.QtTest import QTest  # noqa: E402
 from PyQt6.QtWidgets import QApplication, QWidget  # noqa: E402
 
 # Import WebEngine before QApplication exists; the module import is enough for
@@ -29,6 +30,7 @@ QApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
 from PyQt6 import QtWebEngineWidgets  # noqa: F401,E402
 
 import core.theme_loader as theme_loader  # noqa: E402
+from ui import dialogs  # noqa: E402
 from ui.widgets.theme_designer.theme_combo import (  # noqa: E402
     DESCRIPTION_ROLE,
     SUFFIX_ROLE,
@@ -515,3 +517,150 @@ def test_typed_whitespace_is_trimmed_in_the_document_and_on_save(
     assert tab._theme_combo.currentText() == "Sermon Wide"
     tab._on_save()
     assert _read(path)["label"] == "Sermon Wide"
+
+
+# ── New theme button ─────────────────────────────────────────────────────────
+
+def _click_new(tab) -> None:
+    QTest.mouseClick(tab._btn_new, Qt.MouseButton.LeftButton)
+
+
+def _name_prompt(monkeypatch, answer):
+    def fake(_parent, _title, _label, **_kwargs):
+        return answer
+    monkeypatch.setattr(dialogs, "get_validated_text", fake)
+
+
+def _no_dirty_prompt(monkeypatch):
+    def fail(*_args, **_kwargs):
+        raise AssertionError("dirty prompt shown for a clean document")
+    monkeypatch.setattr(dialogs, "question", fail)
+
+
+def test_new_theme_clones_the_template_and_opens_it(make_tab, themes_tree,
+                                                    monkeypatch):
+    marker = _theme("template", "Template")
+    marker["canvas"] = {"width": 1111, "height": 1080}
+    _write(themes_tree, "template", marker)
+    _write(themes_tree, "default", _theme("default", "Standard"))
+    tab = make_tab()
+    assert tab._theme_id == "template"
+    assert not tab.is_dirty()
+
+    _no_dirty_prompt(monkeypatch)
+    _name_prompt(monkeypatch, ("My Sermon Theme", True))
+    _click_new(tab)
+
+    path = themes_tree / "my_sermon_theme.json"
+    saved = _read(path)
+    assert saved["name"] == "my_sermon_theme"
+    assert saved["label"] == "My Sermon Theme"
+    assert saved["canvas"]["width"] == 1111        # a template clone
+    assert tab._theme_id == "my_sermon_theme"
+    assert tab._theme_combo.current_id() == "my_sermon_theme"
+    assert tab._working_theme["label"] == "My Sermon Theme"
+    assert not tab.is_dirty()
+
+
+def test_new_theme_cancelled_at_the_dirty_prompt_keeps_the_draft(
+        make_tab, themes_tree, monkeypatch):
+    _write(themes_tree, "template", _theme("template", "Template"))
+    _write(themes_tree, "default", _theme("default", "Standard"))
+    tab = make_tab()
+    tab.set_theme("default")
+    _type_label(tab, "My Draft")
+    assert tab.is_dirty()
+
+    monkeypatch.setattr(dialogs, "question",
+                        lambda *_a, **_k: dialogs.Cancel)
+
+    def fail_prompt(*_a, **_k):
+        raise AssertionError("name prompt shown after cancelling")
+    monkeypatch.setattr(dialogs, "get_validated_text", fail_prompt)
+    _click_new(tab)
+
+    assert tab._theme_id == "default"
+    assert tab._working_theme["label"] == "My Draft"
+    assert tab.is_dirty()
+    assert not (themes_tree / "my_draft.json").exists()
+
+
+def test_new_theme_saves_the_draft_when_told_to(make_tab, themes_tree,
+                                                monkeypatch):
+    _write(themes_tree, "template", _theme("template", "Template"))
+    path = _write(themes_tree, "default", _theme("default", "Standard"))
+    tab = make_tab()
+    tab.set_theme("default")
+    _type_label(tab, "Kept Draft")
+    assert tab.is_dirty()
+
+    monkeypatch.setattr(dialogs, "question",
+                        lambda *_a, **_k: dialogs.Save)
+    _name_prompt(monkeypatch, ("Branch Theme", True))
+    _click_new(tab)
+
+    assert _read(path)["label"] == "Kept Draft"    # the draft was saved
+    assert tab._theme_id == "branch_theme"
+    assert (themes_tree / "branch_theme.json").exists()
+    assert not tab.is_dirty()
+
+
+def test_new_theme_discards_the_draft_when_told_to(make_tab, themes_tree,
+                                                   monkeypatch):
+    _write(themes_tree, "template", _theme("template", "Template"))
+    path = _write(themes_tree, "default", _theme("default", "Standard"))
+    tab = make_tab()
+    tab.set_theme("default")
+    _type_label(tab, "Throwaway Draft")
+    assert tab.is_dirty()
+
+    monkeypatch.setattr(dialogs, "question",
+                        lambda *_a, **_k: dialogs.Discard)
+    _name_prompt(monkeypatch, ("Fresh Theme", True))
+    _click_new(tab)
+
+    assert _read(path)["label"] == "Standard"      # disk never saw the draft
+    assert tab._theme_id == "fresh_theme"
+    assert not tab.is_dirty()
+
+
+def test_new_theme_name_collision_gets_a_suffixed_id(make_tab, themes_tree,
+                                                     monkeypatch):
+    _write(themes_tree, "template", _theme("template", "Template"))
+    _write(themes_tree, "my_theme", _theme("my_theme", "Mine"))
+    tab = make_tab()
+
+    _no_dirty_prompt(monkeypatch)
+    _name_prompt(monkeypatch, ("My Theme", True))
+    _click_new(tab)
+
+    assert tab._theme_id == "my_theme_2"
+    assert _read(themes_tree / "my_theme_2.json")["label"] == "My Theme"
+    assert _read(themes_tree / "scripture" / "my_theme.json")["label"] == "Mine"
+
+
+def test_new_theme_never_takes_a_reserved_builtin_id(make_tab, themes_tree,
+                                                     monkeypatch):
+    _write(themes_tree, "template", _theme("template", "Template"))
+    tab = make_tab()
+
+    _no_dirty_prompt(monkeypatch)
+    _name_prompt(monkeypatch, ("Rc Builtin Scripture", True))
+    _click_new(tab)
+
+    assert tab._theme_id == "rc_builtin_scripture_2"
+    assert (themes_tree / "rc_builtin_scripture_2.json").exists()
+
+
+def test_new_theme_cancelled_at_the_name_prompt_changes_nothing(
+        make_tab, themes_tree, monkeypatch):
+    _write(themes_tree, "template", _theme("template", "Template"))
+    tab = make_tab()
+    before = {p.name for p in themes_tree.rglob("*.json")}
+
+    _no_dirty_prompt(monkeypatch)
+    _name_prompt(monkeypatch, ("", False))
+    _click_new(tab)
+
+    assert tab._theme_id == "template"
+    assert {p.name for p in themes_tree.rglob("*.json")} == before
