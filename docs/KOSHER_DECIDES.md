@@ -278,4 +278,9 @@ Each item uses this shape (an indented block, so it stays readable as text):
   on entry while every Text phase showed None. Removing the track is
   the existing Remove track button under the Border element; no
   silent data repair is proposed.
-- Ruled: open
+- Ruled: 2026-12-24 (AN9): a track must respect its phase being off.
+  AN9 folded border draw into the per-phase Animation slot
+  (`border_draw_in`/`border_draw_out` definitions) and deleted the
+  independent property-track system, so None now genuinely stops it.
+  Stored tracks convert on load; the AN8 panel note remains as the
+  cross-element surfacing for Border slot data seen from Text.
