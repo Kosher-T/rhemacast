@@ -146,6 +146,8 @@ class PreviewManager(QObject):
         self._focus_loop: tuple | None = None
         #: AN7 Part B: True while the sandboxed Play All sequence runs.
         self._playing_all = False
+        #: AN12 item 3: True while the sandboxed slide-wide demo runs.
+        self._slide_demo = False
         self._visible = True
         self._active = True
         self._running = True
@@ -188,6 +190,14 @@ class PreviewManager(QObject):
                 pass
         self._playing_all = False
 
+    def _stop_page_slide_demo(self) -> None:
+        if self._slide_demo and hasattr(self._preview, "stop_slide_demo"):
+            try:
+                self._preview.stop_slide_demo()
+            except Exception:
+                pass
+        self._slide_demo = False
+
     def _stop_page_loop(self) -> None:
         if self._page_has_loop() and hasattr(self._preview, "stop_loop_phase"):
             try:
@@ -205,6 +215,7 @@ class PreviewManager(QObject):
         self._focus_loop = None
         self._stop_page_loop()
         self._stop_page_play_all()
+        self._stop_page_slide_demo()
         self._stop_timers()
         try:
             self._preview.apply_theme(self._theme, sample_id=self._sample_id)
@@ -262,6 +273,7 @@ class PreviewManager(QObject):
         self._focus_loop = None
         self._stop_page_loop()
         self._stop_page_play_all()
+        self._stop_page_slide_demo()
         self._stop_timers()
         if hasattr(self._preview, "show_sample"):
             self._preview.show_sample(sample_id, self._theme)
@@ -324,6 +336,7 @@ class PreviewManager(QObject):
         self._focus_loop = None
         self._stop_page_loop()
         self._stop_page_play_all()
+        self._stop_page_slide_demo()
         self._debounce.stop()
         self._loop.stop()
 
@@ -340,6 +353,7 @@ class PreviewManager(QObject):
         if not self._running or phase not in _PHASE_PRIORITY:
             return
         self._stop_page_play_all()
+        self._stop_page_slide_demo()
         self._pending_phase = None
         self._pending_element = None
         self._pending_container = None
@@ -359,6 +373,7 @@ class PreviewManager(QObject):
     def request_no_focus(self) -> None:
         """Focus left the Animations panel: stop whatever loop is running."""
         self._stop_page_play_all()
+        self._stop_page_slide_demo()
         self._focus_loop = None
         self._pending_phase = None
         self._pending_element = None
@@ -387,11 +402,38 @@ class PreviewManager(QObject):
         self._loop.stop()
         self._debounce.stop()
         self._stop_page_loop()
+        self._stop_page_slide_demo()
         self._playing_all = True
         self._preview.play_all(element=element, container=container)
 
     def stop_play_all(self) -> None:
         self._stop_page_play_all()
+
+    # ── AN12 item 3: slide-wide demo (Designer sandbox only) ─────────────
+    def play_slide_demo(self) -> None:
+        """Run the sandboxed slide-wide fade in the Designer preview only.
+
+        Mirrors Play All: it stops the focused-phase loop and Play All, and
+        the same actions stop it in return. It shares no code or state with
+        the real Display tabs, cloak logic or deck-step logic.
+        """
+        if not self._running or not hasattr(self._preview, "play_slide_demo"):
+            return
+        self._focus_loop = None
+        self._pending_phase = None
+        self._pending_element = None
+        self._pending_container = None
+        self._last_phase = None
+        self._loop.stop()
+        self._debounce.stop()
+        self._stop_page_loop()
+        self._stop_page_play_all()
+        self._stop_page_slide_demo()
+        self._slide_demo = True
+        self._preview.play_slide_demo()
+
+    def stop_slide_demo(self) -> None:
+        self._stop_page_slide_demo()
 
     def set_visible(self, visible: bool) -> None:
         self._visible = bool(visible)
@@ -417,6 +459,7 @@ class PreviewManager(QObject):
         self._focus_loop = None
         self._stop_page_loop()
         self._stop_page_play_all()
+        self._stop_page_slide_demo()
         self._stop_timers()
         app = QApplication.instance()
         if app is not None:

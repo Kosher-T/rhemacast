@@ -241,6 +241,14 @@ class ThemePreview(QWidget):
         self._view.refresh_loop_preview(
             self._payload(self._verse_key), self._payload(self._alternate_key()))
 
+    def play_slide_demo(self):
+        """Run the AN12 sandbox slide-wide fade (Designer preview only)."""
+        self._view.play_slide_demo_preview(
+            self._payload(self._verse_key), self._payload(self._alternate_key()))
+
+    def stop_slide_demo(self):
+        self._view.stop_slide_demo_preview()
+
     def play_all(self, element: str | None = None,
                  container: str | None = None):
         """Run the AN7 Part B sandbox sequence (Designer preview only)."""

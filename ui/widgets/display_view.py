@@ -6726,6 +6726,78 @@ window.previewPlayAllStop = previewPlayAllStop;
 window.previewPlayAllTheme = previewPlayAllTheme;
 window.previewPlayAllState = previewPlayAllState;
 
+// ─── Slide-wide fade demo (AN12 sandbox) ────────────────────────────────
+// Sandboxed demonstration for the Theme Designer preview only, showing
+// the shape proposed in docs/SLIDE_WIDE_ANIMATIONS.md before any live
+// wiring exists. It fades the whole stage element, drives only the
+// preview render primitives in this file, and shares no code or state
+// with the live motion actions, the Display tabs, cloak handling or
+// deck-step logic. Stopping it cancels the stage animation and
+// re-renders the slide silently, exactly as the Play All stop does.
+let _rcSlideDemo = {
+    token: 0, active: false, timer: null, events: [],
+    current: null, duration_ms: 600
+};
+
+function _slideDemoRoot() {
+    return document.getElementById("stage") || document.body;
+}
+
+function previewSlideDemoState() {
+    const state = _rcSlideDemo;
+    return { active: state.active,
+             step: state.active ? "slide-fade-in" : null,
+             events: state.events.slice(),
+             duration_ms: state.duration_ms };
+}
+
+function previewSlideDemoStop() {
+    const state = _rcSlideDemo;
+    state.token++;
+    state.active = false;
+    if (state.timer) { clearTimeout(state.timer); state.timer = null; }
+    const root = _slideDemoRoot();
+    if (root && typeof root.getAnimations === "function") {
+        root.getAnimations().forEach(function (anim) {
+            try { anim.cancel(); } catch (e) {}
+        });
+    }
+    if (state.current) {
+        _cancelAllAnimations();
+        _renderDisplay(state.current, true, _previewLoopAll(), null);
+    }
+    return previewSlideDemoState();
+}
+
+function previewSlideDemo(current, alternate) {
+    const state = _rcSlideDemo;
+    previewSlideDemoStop();
+    state.token++;
+    state.events = ["slide-fade-in"];
+    state.current = current || alternate || null;
+    state.active = true;
+    if (state.current) {
+        _renderDisplay(state.current, true, _previewLoopAll(), null);
+    }
+    const root = _slideDemoRoot();
+    if (root && typeof root.animate === "function"
+            && !_reducedMotion()) {
+        root.animate([{opacity: 0}, {opacity: 1}], {
+            duration: state.duration_ms, easing: "ease-out",
+            fill: "backwards"});
+    }
+    const token = state.token;
+    state.timer = setTimeout(function () {
+        if (token !== _rcSlideDemo.token) return;
+        _rcSlideDemo.timer = null;
+        _rcSlideDemo.active = false;
+    }, state.duration_ms);
+    return previewSlideDemoState();
+}
+window.previewSlideDemo = previewSlideDemo;
+window.previewSlideDemoStop = previewSlideDemoStop;
+window.previewSlideDemoState = previewSlideDemoState;
+
 
 if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(() => {
@@ -6974,6 +7046,19 @@ class DisplayView(QWebEngineView):
         js = ("previewPlayAllTheme(" + json.dumps(current) + ","
               + json.dumps(alternate) + ")")
         self.page().runJavaScript(js)
+
+    def play_slide_demo_preview(self, current: dict, alternate: dict):
+        """Run the AN12 sandbox slide-wide fade in the page (Designer only)."""
+        if not self._page_ready:
+            return
+        js = ("previewSlideDemo(" + json.dumps(current) + ","
+              + json.dumps(alternate) + ")")
+        self.page().runJavaScript(js)
+
+    def stop_slide_demo_preview(self):
+        if not self._page_ready:
+            return
+        self.page().runJavaScript("previewSlideDemoStop()")
 
     def preview_animation_state(self, callback):
         """Read the page-side Designer animation state."""
