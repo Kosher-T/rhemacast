@@ -182,3 +182,46 @@ temperature options), which the current call site does not use:
   languages `('en',)`, native sample rate 16000, streaming
   supported; transcribes the counting clip as
   `One, two, three, four, five.`
+
+## 7. Items 2 to 4 done: swap, proof, tests
+
+- **Swap (item 2)**: `core/parakeet_stt.py` adapts the GGUF to the
+  faster-whisper shape (`transcribe(audio) -> (segments, info)`);
+  `ModelManager._load_primary_stt()` selects by the new
+  `models.stt_engine` config key (default `parakeet`, absent key
+  included), chaining parakeet -> whisper -> vosk on failure.
+  Faster Whisper's path is untouched behind `"whisper"`. The STT
+  loop consumes `primary_stt_model` and no longer names an engine.
+- **Proof (item 3)**, same clips through both engines:
+  counting clip (6.4 s): Parakeet `One, two, three, four, five.`
+  0.29 s vs Whisper tiny.en identical text 0.24 s (GTX 1650).
+  RhemaCast mic recording, 20 s slice: both engines agree bar
+  minor words ("This is the filling station." vs "filling
+  station that's"; "any spills" vs "these spills"); Parakeet
+  0.45 s vs Whisper 0.70 s. Simulated live chunks through
+  `Session.stream()`: first text appeared after feeding 3 s of
+  audio (snapshot `See if the whole`), finalised text matched
+  the batch output. The adapter's batch path is what the live
+  loop uses (1 s accumulated batches, as Whisper did); true
+  streaming remains available in the runtime if a later task
+  wants partial hypotheses.
+- **Environment caveat found while measuring**: mid-session the
+  GTX 1650 became unreachable (`nvidia-smi`: NVML
+  driver/library version mismatch after a system update; ggml
+  then enumerates only the Intel UHD 630). On the Intel iGPU
+  Parakeet still runs at roughly 4x realtime (20 s slice in
+  about 5 s, counting clip 6.4 s in about 2.4 s), so the live
+  1 s batch loop stays sustainable, but GPU timings above are
+  from before the mismatch. The adapter picks a discrete GPU
+  device explicitly when one is present, because `backend="auto"`
+  ranking flipped between the two Vulkan devices across
+  processes here. Reboot/driver repair restores the fast path;
+  nothing in STT1 depends on it.
+- **Tests (item 4)**: `tests/test_stt1_parakeet.py` covers the
+  adapter against a fake backend, the real model on the fixed
+  counting clip (`tests/fixtures/stt_counting_16k.wav`, expected
+  `one two three four five` after case/punctuation
+  normalisation), engine selection and the Whisper fallback in
+  ModelManager, and the real `_stt_thread_target` publishing to
+  `queue_b`. The Whisper fallback path itself is covered by the
+  pre-existing `tests/test_phase4_stt.py`.

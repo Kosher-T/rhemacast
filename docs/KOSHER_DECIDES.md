@@ -324,3 +324,16 @@ Each item uses this shape (an indented block, so it stays readable as text):
 - Recommendation: keep deck steps sequential in AN10 (the rule as
   worded); overlap can be ruled in later without changing triggers.
 - Ruled: open
+
+### STT1: does Faster Whisper stay as a permanent fallback
+
+- Where: `core/model_manager.py` STT loading, selected by the
+  `stt_primary` config value.
+- Question: STT1 keeps the Faster Whisper path behind the config
+  switch so Parakeet can be compared or reverted easily. Should
+  Faster Whisper remain a permanent, supported fallback, or is it
+  removed once Parakeet has proven itself on live services?
+- Recommendation: keep it for STT1 (compare/revert safety), then
+  remove it in a later task once a service or two of live Parakeet
+  operation has passed without falling back.
+- Ruled: open
