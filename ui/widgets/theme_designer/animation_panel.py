@@ -35,6 +35,8 @@ from ui.theme_kit import (
 )
 from ui.widgets.theme_designer.document import ThemeDocument
 from ui.widgets.theme_designer.param_form import ParamForm
+from ui.theme_kit import sample_content as sample_library
+
 
 def palette_pairs() -> list[tuple[str, str]]:
     return _palette()
@@ -968,7 +970,10 @@ class AnimationPanel(QWidget):
         if container is None:
             return ""
         from core import content_types
-        content = content_types.get(container.get("type"))
+        type_id = str(container.get("type"))
+        if type_id in sample_library.TYPE_POOLS:
+            return sample_library.sample_text(type_id, "medium")
+        content = content_types.get(type_id)
         return str(content.sample) if content is not None else ""
 
     def _empty_note(self, spec) -> str:

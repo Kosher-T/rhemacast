@@ -429,6 +429,7 @@ class ThemeDesignerTab(QWidget):
             [SampleState("shortest", "Shortest"),
              SampleState("medium", "Medium"),
              SampleState("longest", "Longest"),
+             SampleState("very_long_word", "Long word"),
              SampleState("freeform", "Freeform")], "medium")
         self._samples.changed.connect(self._on_sample_changed)
         # AN7 Part B: Play All sits with the preview controls under the

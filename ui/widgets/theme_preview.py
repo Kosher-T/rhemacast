@@ -9,55 +9,10 @@ from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QFrame
 from PyQt6.QtCore import Qt, pyqtSignal
 
 from core import content_types
+from ui.theme_kit import sample_content as sample_library
 from ui.widgets.display_view import DisplayView
 from ui.widgets.aspect_ratio import AspectRatioWidget
 from ui.styles import TEXT_MUTED
-
-SAMPLE_VERSES = {
-    "shortest": {
-        "text": "Jesus wept.",
-        "reference": "JOHN 11:35",
-        "translation": "KJV",
-        "book": "John", "chapter": "11", "verse": "35",
-    },
-    "longest": {
-        "text": (
-            'So the king called Haman the son of Hammedatha the Agagite, the Jew, and said: '
-            '"The law has given Esther the house of Haman, and they have hanged him on the gallows, '
-            'because he sought to lay a hand on the Jews. You yourself may write concerning the Jews, '
-            'as you please, in the king\'s name, and seal it with the king\'s signet ring; for whatever '
-            'is written in the king\'s name and sealed with the king\'s signet ring no one can revoke."'
-        ),
-        "reference": "ESTHER 8:9",
-        "translation": "KJV",
-        "book": "Esther", "chapter": "8", "verse": "9",
-    },
-    "medium": {
-        "text": (
-            "I indeed baptize you with water unto repentance: but he that cometh after me "
-            "is mightier than I, whose shoes I am not worthy to bear: he shall baptize you "
-            "with the Holy Ghost, and with fire:"
-        ),
-        "reference": "MATTHEW 3:11",
-        "translation": "KJV",
-        "book": "Matthew", "chapter": "3", "verse": "11",
-    },
-    "popup": {
-        "text": "Enter his gates with thanksgiving, and into his courts with praise.",
-        "reference": "PSALM 100:4",
-        "translation": "KJV",
-        "book": "Psalms", "chapter": "100", "verse": "4",
-    },
-    "freeform": {
-        "text": "Sunday morning, we gather in Your presence.\n"
-                "Every heart is open; every voice is raised.",
-        "title": "Sunday Morning",
-        "reference": "",
-        "translation": "",
-        "book": "", "chapter": "", "verse": "",
-    },
-}
-
 
 class ThemePreview(QWidget):
     """A 16:9 theme preview — identical viewport to LivePreviewPanel.
@@ -145,34 +100,29 @@ class ThemePreview(QWidget):
         return resolved
 
     def _payload(self, verse_key: str, theme_data: dict | None = None) -> dict:
-        verse = SAMPLE_VERSES.get(verse_key, SAMPLE_VERSES["popup"])
         theme = (self._theme_data if theme_data is None
                  else theme_data)
         resolved = (self._resolved_theme(theme)
                     if theme is not None else None)
-        # Designer samples are scripture verses unless the theme is
-        # freeform: the pairing rule uses this label, not the theme name.
-        kind = "scripture"   # payload motion kind; renderer needs no theme kind
-        # One sample for every registered type, from the registry: a container
-        # set to Deck title or Custom has something sensible to show while
-        # the operator designs, and a type added later is covered here too.
-        parts = {
-            "text": verse["text"],
-            "reference": verse["reference"],
-            "translation": verse["translation"],
-            "slots": {"custom": verse["text"]},
-            "deck_title": (verse.get("title")
-                           or content_types.get("deck_title").sample),
-        }
+        # Designer samples are scripture payloads; the renderer pairs by
+        # this motion kind, not by the theme name.
+        kind = "scripture"
+        # Each field comes from its own content pool. No pool's text passes
+        # through another content type's API or fills another type's slot.
+        fields = sample_library.payload_fields(verse_key)
         return {
             "action": "display",
             "kind": kind,
-            "title": verse.get("title", ""),
-            "book": verse.get("book", ""),
-            "chapter": verse.get("chapter", ""),
-            "verse": verse.get("verse", ""),
+            "title": fields["deck_title"],
+            "book": "",
+            "chapter": "",
+            "verse": "",
             "content_types": content_types.renderer_registry(),
-            **content_types.sample_fields(parts),
+            "text": fields["text"],
+            "reference": fields["reference"],
+            "translation": fields["translation"],
+            "deck_title": fields["deck_title"],
+            "slots": fields["slots"],
             "theme_data": resolved,
         }
 
