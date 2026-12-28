@@ -28,20 +28,29 @@ def _notify_model(model_name: str):
         pass
 
 def _stt_thread_target():
-    """Primary STT Inference Loop (Thread 2) using Faster-Whisper."""
+    """Primary STT Inference Loop (Thread 2) using the configured engine.
+
+    STT1: the engine is whatever ModelManager loaded as primary
+    (Parakeet by default, Faster Whisper when configured); this loop
+    only knows the transcribe(audio) -> (segments, info) shape.
+    """
     global _last_processed_time, sequence_counter
     try:
-        logger.info("Starting STT Inference (Thread 2) with Faster-Whisper")
-        _notify_model("whisper")
-        
+        engine_name = ("parakeet"
+                       if model_manager.stt_mode == "parakeet_primary"
+                       else "whisper")
+        logger.info(f"Starting STT Inference (Thread 2) with {engine_name}")
+        _notify_model(engine_name)
+
         with _stt_lock:
             _last_processed_time = time.time()
-            
-        whisper_model = model_manager.whisper_model
-        if whisper_model is None:
-            logger.warning("STT: whisper_model is None at thread start — Whisper not loaded?")
+
+        stt_engine = (getattr(model_manager, "primary_stt_model", None)
+                      or model_manager.whisper_model)
+        if stt_engine is None:
+            logger.warning("STT: primary engine is None at thread start — not loaded?")
         else:
-            logger.info(f"STT: whisper_model loaded, type={type(whisper_model).__name__}")
+            logger.info(f"STT: primary engine loaded, type={type(stt_engine).__name__}")
         
         word_buffer = []
         trigger_buffer = collections.deque(maxlen=50)
@@ -70,13 +79,13 @@ def _stt_thread_target():
                     text_found = False
                     
                     # Transcribe
-                    if not whisper_model:
-                        logger.warning("STT: whisper_model is None — discarding audio, cannot transcribe")
+                    if not stt_engine:
+                        logger.warning("STT: primary engine is None — discarding audio, cannot transcribe")
                     else:
                         # Process audio
                         audio_array = np.concatenate(pcm_accumulator).flatten()
-                        
-                        segments, _ = whisper_model.transcribe(audio_array)
+
+                        segments, _ = stt_engine.transcribe(audio_array)
                         
                         for segment in segments:
                             words = segment.text.strip().split()
@@ -139,9 +148,9 @@ def _stt_thread_target():
                     for cid in accumulated_chunk_ids:
                         audio_buffer.ack(cid)
                     
-                    # Diagnostic: log if Whisper found no text
-                    if not text_found and whisper_model and len(pcm_accumulator) >= 10:
-                        logger.debug(f"STT: Whisper returned no text for {len(pcm_accumulator)} chunks")
+                    # Diagnostic: log if the engine found no text
+                    if not text_found and stt_engine and len(pcm_accumulator) >= 10:
+                        logger.debug(f"STT: engine returned no text for {len(pcm_accumulator)} chunks")
                     
                     pcm_accumulator.clear()
                     accumulated_chunk_ids.clear()

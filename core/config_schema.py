@@ -20,6 +20,9 @@ DEFAULT_CONFIG = {
     "config_version": CURRENT_CONFIG_VERSION,
     "operational_mode": "NORMAL",  # NORMAL, SAFE_MODE, CPU_ONLY, REHEARSAL, HEADLESS, DEBUG, BENCHMARK
     "models": {
+        # Primary STT engine: "parakeet" (STT1 default), "whisper"
+        # (Faster Whisper tiny.en below) or "vosk" (CPU only).
+        "stt_engine": "parakeet",
         "stt_primary": "tiny.en",
         "stt_fallback": "vosk-model-small-en-us",
         "embedding_primary": "all-MiniLM-L6-v2",

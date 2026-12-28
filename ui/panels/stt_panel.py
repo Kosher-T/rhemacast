@@ -23,6 +23,7 @@ from ui.tokens import (
 
 # Colors for model indicator
 _WHISPER_COLOR = CYAN_400
+_PARAKEET_COLOR = CYAN_400
 _VOSK_COLOR = AMBER_500
 
 
@@ -40,7 +41,7 @@ class STTPanel(QWidget):
         self.setStyleSheet(PANEL_BODY_STYLE)
         self._is_transcribing = False
         self._is_recording = False
-        self._active_model = "none"  # "whisper", "vosk", "none"
+        self._active_model = "none"  # "parakeet", "whisper", "vosk", "none"
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -209,12 +210,15 @@ class STTPanel(QWidget):
             self.btn_pause_rec.setText("PAUSE")
 
     def set_model(self, model: str):
-        """Update the active model indicator. model: 'whisper' or 'vosk'."""
+        """Update the active model indicator. model: 'parakeet', 'whisper' or 'vosk'."""
         self._active_model = model
         self._update_model_label()
 
     def _update_model_label(self):
-        if self._active_model == "whisper":
+        if self._active_model == "parakeet":
+            self._model_label.setText("Parakeet Unified EN")
+            self._model_label.setStyleSheet(f"color: {_PARAKEET_COLOR}; font-size: 12px; font-weight: 600;")
+        elif self._active_model == "whisper":
             self._model_label.setText("Whisper tiny.en")
             self._model_label.setStyleSheet(f"color: {_WHISPER_COLOR}; font-size: 12px; font-weight: 600;")
         elif self._active_model == "vosk":

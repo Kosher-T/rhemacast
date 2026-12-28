@@ -68,7 +68,9 @@ class StartupValidator:
         return h.hexdigest()
 
     def check_cuda(self):
-        if model_manager.stt_mode == "whisper_primary":
+        if model_manager.stt_mode == "parakeet_primary":
+            self._add_result("CUDA Availability", CheckStatus.PASS, "Parakeet Unified EN verification passed.", True)
+        elif model_manager.stt_mode == "whisper_primary":
             self._add_result("CUDA Availability", CheckStatus.PASS, "Faster-Whisper CUDA verification passed.", True)
         elif model_manager.stt_mode == "vosk_primary":
             self._add_result("CUDA Availability", CheckStatus.WARNING, "CUDA unavailable or Whisper failed. Running in CPU_ONLY mode (Vosk).", False)
