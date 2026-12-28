@@ -225,3 +225,34 @@ temperature options), which the current call site does not use:
   ModelManager, and the real `_stt_thread_target` publishing to
   `queue_b`. The Whisper fallback path itself is covered by the
   pre-existing `tests/test_phase4_stt.py`.
+
+## 8. Windows target check (2026-12-28)
+
+RhemaCast's Windows target runs Python 3.12.3
+(`windows_update/docs/CHECKLIST.md:123`). Verified for that
+platform by downloading the exact wheels pip would resolve there
+(`--platform win_amd64 --python-version 3.12`):
+
+- `transcribe-cpp==0.6.0` (pure Python) and
+  `transcribe-cpp-native==0.6.0` (`py3-none-win_amd64`, 18.3 MB)
+  both exist. The native wheel ships ggml CPU backends (x64 and
+  several microarchitectures) plus `ggml-vulkan.dll`. So Parakeet
+  runs on Windows over Vulkan or CPU out of the box.
+- The `cu12` extra (`transcribe-cpp-native-cu12`) has **no**
+  win_amd64 wheel: there is no CUDA Parakeet path on Windows via
+  this package today. CPU and Vulkan are the Windows options.
+  The base pin in `requirements.txt` deliberately does not take
+  the extra, so `pip install -r requirements.txt` resolves
+  correctly on both platforms.
+- If Parakeet fails to load on a Windows machine anyway (no
+  suitable Vulkan driver, missing model file), the STT1 chain
+  falls back to Faster Whisper, then Vosk, exactly as a load
+  failure on Linux does. Nothing in the adapter is POSIX-only:
+  paths go through `pathlib`, the one env var is read by the
+  native lib.
+- Not yet measured: Parakeet speed on the 1.2 GHz Windows target
+  itself (no Windows hardware in this environment). CPU
+  inference there may lag the 1 s batch cadence; if it does, the
+  honest options are the Whisper switch value or the runtime's
+  streaming API, and that decision needs the Windows machine in
+  front of us, not a guess here.
