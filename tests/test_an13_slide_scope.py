@@ -664,3 +664,139 @@ def test_slide_scope_all_phases_none_plays_zero_animations(renderer):
     for label in triggers:
         assert log[label]["maxAnims"] == 0, (label, log[label])
         assert log[label]["calls"] == 0, (label, log[label])
+
+
+# ─── item 3: Designer scope toggle and Slide Animation panel ───────────────
+
+def _panel_theme():
+    return {
+        "schema_version": 3, "name": "an13_panel", "kind": "scripture",
+        "animation_scope": "container",
+        "canvas": {"width": 1920, "height": 1080,
+                   "background": "transparent"},
+        "containers": [{
+            "id": "main", "label": "Main", "type": "verse", "visible": True,
+            "layer": 1, "width": "100%", "height": "120px",
+            "position": {"anchor": "center"}, "opacity": 1,
+            "border": "2px solid #ffffff",
+            "blocks": {"text": {
+                "visible": True, "size": 48, "color": "#ffffff",
+                "animation": {"entry": {"type": "fade_in",
+                                        "duration_ms": 400}}}},
+            "animation": {},
+        }],
+        "animations": {},
+    }
+
+
+def _shown_panel(qapp, theme):
+    from PyQt6.QtWidgets import QWidget
+    from ui.widgets.theme_designer.animation_panel import AnimationPanel
+
+    host = QWidget()
+    panel = AnimationPanel()
+    panel._test_host = host
+    panel.setParent(host)
+    panel.load_theme(theme)
+    panel.resize(420, 1400)
+    host.resize(900, 1400)
+    host.show()
+    qapp.processEvents()
+    for _ in range(4):
+        qapp.processEvents()
+    return panel
+
+
+def _close_panel(qapp, panel):
+    window = panel.window()
+    panel.close()
+    panel.deleteLater()
+    if window is not None and window is not panel:
+        window.close()
+        window.deleteLater()
+    for _ in range(4):
+        qapp.processEvents()
+
+
+def _click_option(qapp, chip_select, value):
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtTest import QTest
+
+    chip = next(c for c in chip_select._chips
+                if c.option().value == value)
+    QTest.mouseClick(chip, Qt.MouseButton.LeftButton,
+                     pos=chip.rect().center())
+    for _ in range(4):
+        qapp.processEvents()
+
+
+def test_scope_toggle_switches_to_slide_panel_and_preserves_container_data(qapp):
+    panel = _shown_panel(qapp, _panel_theme())
+    try:
+        assert panel.scope() == "container"
+        assert panel.card("entry").value()["type"] == "fade_in"
+        _click_option(qapp, panel.scope_chips(), "slide")
+        assert panel.scope() == "slide"
+        theme = panel.theme()
+        assert theme["animation_scope"] == "slide"
+        # Dormant container animation data is not deleted by the switch.
+        existing = theme["containers"][0]["blocks"]["text"]["animation"]
+        assert existing["entry"]["type"] == "fade_in"
+        assert existing["entry"]["duration_ms"] == 400
+        # Per-container element chips are replaced by the Slide panel.
+        assert panel._target_row.isHidden()
+        assert panel.card("entry") is not None
+        assert panel.card("transition_out").y() < \
+            panel.card("transition_in").y()
+
+        # Picker offers only slide_eligible definitions (and role fit).
+        entry = panel.offered_animations("entry")
+        assert "fade_in" in entry and "scale_up" in entry, entry
+        assert "typewriter" not in entry, entry
+        assert "fade_up" not in entry, entry
+        assert "custom" not in entry, entry
+        out = panel.offered_animations("out")
+        assert "fade_out" in out and "scale_down" in out, out
+        assert "border_draw_out" not in out, out
+        assert panel.offered_animations("sustain") == []
+
+        # Editing the slide slot writes slide_animation, not the container.
+        card = panel.card("entry")
+        card.set_expanded(True)
+        qapp.processEvents()
+        card.selector.set_value(("inline", "fade_in"), emit=True)
+        qapp.processEvents()
+        theme = panel.theme()
+        assert theme["slide_animation"]["entry"]["type"] == "fade_in"
+        assert theme["containers"][0]["blocks"]["text"]["animation"][
+            "entry"]["type"] == "fade_in"
+        # The container entry was never rewritten by the slide edit.
+        assert theme["containers"][0]["blocks"]["text"]["animation"][
+            "entry"]["duration_ms"] == 400
+
+        # Switching back restores the per-container view and data.
+        _click_option(qapp, panel.scope_chips(), "container")
+        assert panel.scope() == "container"
+        assert panel.card("entry").value() == {
+            "type": "fade_in", "duration_ms": 400}
+        theme = panel.theme()
+        assert theme["animation_scope"] == "container"
+        assert theme["containers"][0]["blocks"]["text"]["animation"][
+            "entry"]["type"] == "fade_in"
+    finally:
+        _close_panel(qapp, panel)
+
+
+def test_slide_panel_picker_rejects_ineligible_stored_slot(qapp):
+    theme = _panel_theme()
+    theme["animation_scope"] = "slide"
+    theme["containers"][0]["blocks"]["text"]["animation"] = {}
+    theme["slide_animation"] = {
+        "entry": {"type": "typewriter", "duration_ms": 400}}
+    panel = _shown_panel(qapp, theme)
+    try:
+        # An ineligible slot is shown as none, never offered or edited as
+        # a slide animation.
+        assert panel.card("entry").value() in ("none", None)
+    finally:
+        _close_panel(qapp, panel)

@@ -167,6 +167,17 @@ class AnimationPanel(QWidget):
         # Stage, and this panel follows it like the Font/Size/Color sections.
         self._heading = InlineMessage("", "muted")
         root.addWidget(self._heading)
+        # AN13: theme-level animation scope. Container shows the per-container
+        # Text/Border chips; Slide shows one Slide Animation panel.
+        self._scope_chips = ChipSelect(
+            [ChoiceOption("container", "Container"),
+             ChoiceOption("slide", "Slide")],
+            self._theme_scope(), parent=self)
+        self._scope_chips.set_accessible_label("Animation scope")
+        self._scope_chips.changed.connect(self._on_scope_changed)
+        self._scope_row = PropertyRow(
+            "Scope", self._scope_chips, label_width=52)
+        root.addWidget(self._scope_row)
         # AN7: a quiet line when the focused phase has nothing to loop.
         self._focus_note = InlineMessage("", "muted")
         self._focus_note.setVisible(False)
@@ -235,6 +246,7 @@ class AnimationPanel(QWidget):
     def _refresh_from_document(self) -> None:
         self._theme = (self._document.snapshot()
                        if self._document is not None else {})
+        self._sync_scope()
         self._available = available_animations(self._theme)
         containers = self._theme.get("containers")
         ids = [str(c.get("id", "")) for c in containers
@@ -257,6 +269,9 @@ class AnimationPanel(QWidget):
                 return
             if path[:1] == ("motion",):
                 self._sync_motion()
+                return
+            if path[:1] in (("animation_scope",), ("slide_animation",)):
+                self._refresh_from_document()
                 return
             if "animation" in path:
                 self._refresh_from_document()
@@ -302,6 +317,45 @@ class AnimationPanel(QWidget):
     def element_chips(self) -> ChipSelect:
         """The single-select Text / Border chips (tests and automation)."""
         return self._element_chips
+
+    def scope_chips(self) -> ChipSelect:
+        """The theme-level Container / Slide chips."""
+        return self._scope_chips
+
+    def scope(self) -> str:
+        return self._theme_scope()
+
+    def select_scope(self, scope: str) -> None:
+        """Pick a scope as a chip click would."""
+        self._scope_chips.set_value(str(scope), emit=True)
+
+    def _theme_scope(self) -> str:
+        value = (self._theme.get("animation_scope")
+                 if isinstance(self._theme, dict) else None)
+        return "slide" if str(value) == "slide" else "container"
+
+    def _is_slide_scope(self) -> bool:
+        return self._theme_scope() == "slide"
+
+    def _sync_scope(self) -> None:
+        if hasattr(self, "_scope_chips"):
+            self._scope_chips.set_value(self._theme_scope(), emit=False)
+
+    def _on_scope_changed(self, value: Any) -> None:
+        if self._loading or self._document is None:
+            return
+        scope = "slide" if str(value) == "slide" else "container"
+        if scope == self._theme_scope():
+            return
+        self._focused_reported = ()
+        # KOSHER-DECIDES: switching scope writes only animation_scope. Existing
+        # container or slide slots stay in the theme as dormant data; ITEM 1's
+        # mutual-exclusivity validation is the open conflict recorded there.
+        self._document.set(("animation_scope",), scope, source=self)
+        self._theme = self._document.snapshot()
+        self._sync_heading()
+        self._rebuild()
+        self._emit()
 
     def element(self) -> str:
         return self._element
@@ -412,7 +466,9 @@ class AnimationPanel(QWidget):
             self._focused_phase = phase
         elif force:
             self._focused_phase = None
-        report = (phase, self._element, self._container_id)
+        slide = self._is_slide_scope()
+        report = (phase, "slide" if slide else self._element,
+                  "" if slide else self._container_id)
         if report == self._focused_reported and not force:
             return
         self._focused_reported = report
@@ -420,8 +476,7 @@ class AnimationPanel(QWidget):
             self._focused_phase = phase
         else:
             self._focused_phase = None
-        self.focused_phase_changed.emit(phase, self._element,
-                                        self._container_id)
+        self.focused_phase_changed.emit(phase, report[1], report[2])
 
     def _on_focus_widget_changed(self, _old, new) -> None:
         if new is None:
@@ -492,7 +547,7 @@ class AnimationPanel(QWidget):
             self._element = saved
 
     def _sync_other_note(self) -> None:
-        if self._group_id or self._container() is None:
+        if self._is_slide_scope() or self._group_id or self._container() is None:
             self._other_note.setVisible(False)
             return
         notes = []
@@ -510,7 +565,8 @@ class AnimationPanel(QWidget):
 
     def _sync_focus_note(self) -> None:
         phase = self._focused_phase
-        if phase is None or self._group_id or not self._cards:
+        if (phase is None or (self._group_id and not self._is_slide_scope())
+                or not self._cards):
             self._focus_note.setVisible(False)
             return
         title = next((label for value, label in PHASES if value == phase),
@@ -529,7 +585,9 @@ class AnimationPanel(QWidget):
 
     def _sync_heading(self) -> None:
         """Name the selected container; this panel never chooses it."""
-        if self._group_id:
+        if self._is_slide_scope():
+            self._heading.setText("Animations for the whole slide")
+        elif self._group_id:
             self._heading.setText(
                 "Animations apply to containers, not groups.")
         elif self._container_id:
@@ -580,6 +638,9 @@ class AnimationPanel(QWidget):
         return None
 
     def _target_animation(self) -> Optional[dict]:
+        if self._is_slide_scope():
+            animation = self._theme.get("slide_animation")
+            return animation if isinstance(animation, dict) else None
         container = self._container()
         if container is None:
             return None
@@ -622,9 +683,20 @@ class AnimationPanel(QWidget):
                 out[key] = slot[key]
         return out
 
+    def _slide_eligible_type(self, typ: str, value: Any) -> bool:
+        stored = value.get("definition") if isinstance(value, dict) else None
+        if isinstance(stored, dict):
+            return stored.get("slide_eligible") is True
+        spec = registry.ANIMATION_SPECS.get(str(typ))
+        return bool(spec and getattr(spec, "slide_eligible", False))
+
     def _playable_slot(self, value: Any) -> Any:
         """Treat an animation the selected element cannot run as none."""
         typ = self._slot_type(value)
+        if self._is_slide_scope():
+            if typ and not self._slide_eligible_type(typ, value):
+                return "none"
+            return value
         if typ and not animation_elements.supports(typ, self._element):
             stored = value.get("definition") if isinstance(value, dict) else None
             if not (isinstance(stored, dict)
@@ -661,6 +733,8 @@ class AnimationPanel(QWidget):
         return self._playable_slot(value)
 
     def _animation_path(self) -> tuple:
+        if self._is_slide_scope():
+            return ("slide_animation",)
         index = max(0, self._container_index())
         spec = animation_elements.get(self._element)
         if spec is not None and spec.source == "block":
@@ -721,8 +795,15 @@ class AnimationPanel(QWidget):
 
     def _write_slot(self, phase: str, value: Any) -> None:
         document = self._document
+        if document is None:
+            return
+        if self._is_slide_scope():
+            edits, _animation = self._slot_edits(phase, value)
+            document.set_many(edits, source=self)
+            self._theme = document.snapshot()
+            return
         spec = animation_elements.get(self._element)
-        if (document is None or self._container() is None
+        if (self._container() is None
                 or spec is None or not self._element_exists(spec)):
             return
         edits, _animation = self._slot_edits(phase, value)
@@ -732,9 +813,12 @@ class AnimationPanel(QWidget):
     def _preview_slot(self, phase: str, value: Any) -> None:
         """Publish an in-flight slot value so the preview paints next frame."""
         document = self._document
+        if document is None:
+            return
         spec = animation_elements.get(self._element)
-        if (document is None or self._container() is None
-                or spec is None or not self._element_exists(spec)):
+        if not self._is_slide_scope() and (
+                self._container() is None or spec is None
+                or not self._element_exists(spec)):
             return
         edits, _animation = self._slot_edits(phase, value)
         # The cleanup write (removing an empty parent) is a commit concern;
@@ -784,7 +868,8 @@ class AnimationPanel(QWidget):
         self._element_chips.setEnabled(enabled)
         self._target_row.setEnabled(enabled)
         # One element is no choice: hide the chooser and show its animations.
-        self._target_row.setVisible(len(present) > 1)
+        self._target_row.setVisible(
+            not self._is_slide_scope() and len(present) > 1)
 
     def _on_element_changed(self, value: Any) -> None:
         element_id = str(value or "")
@@ -817,6 +902,14 @@ class AnimationPanel(QWidget):
         self._split_editor = None
         self._split_section = None
         self._split_builder = None
+        self._sync_scope()
+        if self._is_slide_scope():
+            self._target_row.setVisible(False)
+            self._layout.addWidget(self._build_motion_section())
+            self._build_phase_cards(slide=True)
+            self._layout.addStretch(1)
+            self._sync_other_note()
+            return
         self._sync_target()
         spec = animation_elements.get(self._element)
         self._shown_empty_note = self._empty_note(spec) if spec is not None else ""
@@ -867,6 +960,8 @@ class AnimationPanel(QWidget):
 
     def _sample_text(self) -> str:
         """The selected container's content sample, for derived timing."""
+        if self._is_slide_scope():
+            return ""
         container = self._container()
         if container is None:
             return ""
@@ -893,21 +988,33 @@ class AnimationPanel(QWidget):
                 return spec.empty_note
         return ""
 
-    def _build_phase_cards(self, spec) -> None:
+    def _build_phase_cards(self, spec=None, slide: bool = False) -> None:
         for phase, title in PHASES:
             role = PHASE_ROLES[phase]
-            types = [name for name in registry.ANIMATION_TYPES
-                     if animation_elements.supports(name, spec.id)
-                     and registry.role_fits(registry.role_for(name), role)]
+            if slide:
+                # AN13: the Slide picker offers only eligibility-flagged
+                # definitions whose role fits the phase.
+                types = [name for name, item in registry.ANIMATION_SPECS.items()
+                         if getattr(item, "slide_eligible", False)
+                         and registry.role_fits(item.role, role)]
+                help_prefix = "animation_phase.slide"
+                sample_text = ""
+            else:
+                types = [name for name in registry.ANIMATION_TYPES
+                         if animation_elements.supports(name, spec.id)
+                         and registry.role_fits(
+                             registry.role_for(name), role)]
+                help_prefix = f"animation_phase.{spec.id}"
+                sample_text = self._sample_text()
             card = AnimationPhaseCard(
                 title, self._slot(phase), phase=phase,
                 types=types,
                 duration_range=(0, ANIMATION_DURATION_MAX_MS),
                 easing_presets=list(registry.ANIMATION_EASINGS),
                 palette=self._palette,
-                sample_text=self._sample_text(),
+                sample_text=sample_text,
                 off_value="none", off_label="None",
-                help_prefix=f"animation_phase.{spec.id}",
+                help_prefix=help_prefix,
                 expanded=(phase == "entry"),
             )
             card.changed.connect(
@@ -922,16 +1029,18 @@ class AnimationPanel(QWidget):
                 lambda expanded, p=phase: self._emit_focus(p) if expanded
                 else None)
             card.replay.connect(
-                lambda _v, p=phase: self.replay_requested.emit(
-                    (p, self._element, self._container_id)))
+                lambda _v, p=phase, sl=slide: self.replay_requested.emit(
+                    (p, "slide", "") if sl
+                    else (p, self._element, self._container_id)))
             self._layout.addWidget(card)
             self._cards[phase] = card
             self._refresh_editor(phase)
 
     def _sync_cards(self) -> None:
-        spec = animation_elements.get(self._element)
-        if spec is None:
-            return
+        if not self._is_slide_scope():
+            spec = animation_elements.get(self._element)
+            if spec is None:
+                return
         for phase, card in self._cards.items():
             card.set_value(self._slot(phase))
             self._refresh_editor(phase)

@@ -101,9 +101,12 @@ def phase_for_paths(paths: Iterable[Any], theme: dict) -> Optional[str]:
             if phase:
                 found.append(phase)
             continue
-        if "animation" not in path:
+        if path and path[0] == "slide_animation":
+            rest = path[1:]
+        elif "animation" in path:
+            rest = path[path.index("animation") + 1:]
+        else:
             continue
-        rest = path[path.index("animation") + 1:]
         if not rest:
             continue
         head = rest[0]
