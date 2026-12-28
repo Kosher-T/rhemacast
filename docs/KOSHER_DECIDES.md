@@ -522,3 +522,26 @@ Each item uses this shape (an indented block, so it stays readable as text):
   `motion.transition`. `deck_steps` no longer changes the order or existence
   of phases. The AN10 test expectation for cross-deck was updated to the
   AN14 contract.
+
+
+### AN14: Play all scope and the AN7 share-nothing guard
+
+- Where: `display/display.js` Play All section, `ui/widgets/theme_preview.py`,
+  `ui/theme_kit/preview_manager.py`, `ui/tabs/theme_designer_tab.py`, and
+  `tests/test_an7_live_preview.py`.
+- Question: AN7 kept Play all as a separate sandbox with its own seven-event
+  sequence and a guard test, while AN14 ITEM 4 requires the exact eight-step
+  sequence, both animation scopes, sample-pool content B/C/D, and "same
+  sequencing logic as ITEM 2 but its own instance with no access to Display
+  state".
+- Recommendation: keep the one-way separation but prove it at the sequencer
+  instance level. Play all uses `_makeSequencer("playAll")` and
+  `_runSequencerSteps` from the shared factory and step runner; it never
+  reads or writes the Display sequencer, payload handler, or motion state.
+  The AN7 guard is replaced by a static forbidden-symbol check plus a runtime
+  check that the Display sequencer token and run do not change during Play
+  all.
+- Ruled: 2026-12-28 (AN14): Play all lives in the Animations pane, uses its
+  own `playAll` sequencer instance, and reads content from the Theme
+  Designer sample library only. The old AN7 seven-event sandbox and its
+  center button are removed.

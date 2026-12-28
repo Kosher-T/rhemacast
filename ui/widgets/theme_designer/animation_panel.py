@@ -14,7 +14,7 @@ from typing import Any, Optional
 
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (
-    QApplication, QHBoxLayout, QScrollArea, QVBoxLayout, QWidget,
+    QApplication, QHBoxLayout, QPushButton, QScrollArea, QVBoxLayout, QWidget,
 )
 
 from core import animation_elements
@@ -131,6 +131,9 @@ class AnimationPanel(QWidget):
     #: Request only: the tab keeps the single selection and tells the left
     #: Blocks section to follow this target.
     block_selected = pyqtSignal(str)
+    #: AN14: Play all lives in the Animations pane. The tab owns the preview
+    #: manager and connects this request; the panel itself never plays.
+    play_all_requested = pyqtSignal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -316,6 +319,10 @@ class AnimationPanel(QWidget):
     def container_id(self) -> str:
         """The container this panel is following (the tab's selection)."""
         return self._container_id
+
+    def play_all_button(self) -> QPushButton:
+        """The Animations pane's one Play all control (tests and automation)."""
+        return self._play_all_button
 
     def element_chips(self) -> ChipSelect:
         """The single-select Text / Border chips (tests and automation)."""
@@ -1166,6 +1173,15 @@ class AnimationPanel(QWidget):
         self._motion_note.setVisible(False)
         section.add_widget(self._motion_note)
         self._update_motion_note()
+        # AN14: the one Play all control sits in the Animations pane, not
+        # beside the Stage sample selector.
+        self._play_all_button = QPushButton("Play all", section)
+        self._play_all_button.setToolTip(
+            "Play the full display sequence in the preview (demonstration)")
+        self._play_all_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._play_all_button.setFixedHeight(26)
+        self._play_all_button.clicked.connect(self.play_all_requested.emit)
+        section.add_widget(self._play_all_button)
         return section
 
     def _sync_motion(self) -> None:

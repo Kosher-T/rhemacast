@@ -6816,37 +6816,410 @@ window.previewLoop = previewLoop;
 window.previewLoopStop = previewLoopStop;
 window.previewLoopTheme = previewLoopTheme;
 window.previewLoopState = previewLoopState;
-// ─── Play All: the canonical sequence as a sandbox (AN7 Part B) ───────────
-// Sandboxed demonstration for the Theme Designer preview only, following
-// docs/AN7_canonical_sequence.md. It drives only the preview primitives
-// in this section and never the live motion actions, the Display
-// tabs, cloak state or deck-step logic. A step whose slot is
-// None or 0 duration produces no plan and is skipped with no pause;
-// while_cloaked is read and echoed but has no cloak beat to modify in
-// this lifecycle, so pause and run look identical here.
+// ─── Play All: the display sequence as a preview demonstration (AN14) ─────
+// Designer-only demonstration for the Theme Designer preview. It uses its
+// own sequencer instance built by the same factory and step runner as the
+// live Display sequencer, and it never touches the Display sequencer, the
+// payload handler, or the Display motion state. The preview helpers it
+// drives are the same render primitives the Designer preview always used.
+const _playAllSeq = _makeSequencer("playAll");
+
 let _rcPlayAll = {
-    token: 0, active: false, timer: null, events: [], skipped: [],
-    settings: null, current: null, alternate: null, element: null,
-    container: null, step: null, _steps: []
+    token: 0, active: false, events: [], skipped: [], settings: null,
+    current: null, alternate: null, b: null, c: null, d: null,
+    element: null, container: null, scope: "container", step: null,
+    displayed: null, priorPayload: null, priorPageHidden: false,
+    priorHiddenContainers: [], sustains: [], timeline: [],
+    startedAt: 0, _phaseTotal: 0, _steps: []
 };
+
+function _playAllSequencerState() {
+    return {
+        name: _playAllSeq.name,
+        token: _playAllSeq.token,
+        active: _playAllSeq.active,
+        run: _playAllSeq.run ? _playAllSeq.run.kind : null
+    };
+}
+if (typeof window !== "undefined") {
+    window.__rcPlayAllSequencerState = _playAllSequencerState;
+}
 
 function previewPlayAllState() {
     const state = _rcPlayAll;
-    return { active: state.active, step: state.step,
-             events: state.events.slice(), skipped: state.skipped.slice(),
-             settings: state.settings };
+    return {
+        active: state.active, step: state.step,
+        events: state.events.slice(), skipped: state.skipped.slice(),
+        settings: state.settings, scope: state.scope,
+        timeline: state.timeline.slice(),
+        sequencer: _playAllSequencerState()
+    };
+}
+
+function _playAllNow() {
+    if (typeof performance !== "undefined" && performance.now) {
+        return performance.now();
+    }
+    return Date.now();
+}
+
+function _playAllRecord(state, name) {
+    state.events.push(name);
+    state.step = name;
+    state.timeline.push({
+        step: name,
+        at_ms: Math.round(_playAllNow() - state.startedAt)
+    });
+}
+
+function _playAllApplyFilter(state) {
+    _previewElement = null;
+    _previewContainer = state.scope === "slide" ? null : (state.container || null);
+}
+
+function _playAllClearFilter() {
+    _previewElement = null;
+    _previewContainer = null;
+}
+
+function _playAllHideFocused(state, hidden) {
+    if (state.scope === "slide") {
+        _setPageHidden(!!hidden);
+        return;
+    }
+    _setPageHidden(false);
+    if (!state.container) {
+        _setContainersHidden(!!hidden);
+        return;
+    }
+    const el = document.getElementById("rc-cont-" + state.container);
+    if (el) el.classList.toggle("hidden", !!hidden);
+    _syncBorderShadowVisibility();
+}
+
+function _playAllStopSustain(state) {
+    (state.sustains || []).forEach(function (item) {
+        try {
+            if (item.anim && item.anim.cancel) item.anim.cancel();
+        } catch (e) {}
+        try {
+            if (_sustainAnims.get(item.el) === item.anim) {
+                _sustainAnims.delete(item.el);
+            }
+        } catch (e) {}
+    });
+    state.sustains = [];
+}
+
+function _playAllStartSustain(state, theme) {
+    _playAllStopSustain(state);
+    if (_reducedMotion()) return;
+    _playAllApplyFilter(state);
+    _sustainTargets(theme).forEach(function (p) {
+        if (!p.def) return;
+        const anim = _playElementAnimation(p.el, p.def, {
+            kind: p.kind, phase: "sustain", iterations: Infinity, base: true
+        });
+        if (!anim) return;
+        state.sustains.push({ el: p.el, anim: anim });
+    });
+}
+
+function _playAllPlayPlan(plan, phase) {
+    let total = 0;
+    (plan || []).forEach(function (p) {
+        if (!p || !p.def) return;
+        const played = _playElementAnimation(p.el, p.def,
+            { kind: p.kind, phase: phase });
+        if (played) total = Math.max(total, _phaseDuration(p.def, played));
+    });
+    return total;
+}
+
+function _playAllRestorePrior(state) {
+    _playAllStopSustain(state);
+    _removeOverlapLayer();
+    _playAllClearFilter();
+    _cancelAllAnimations();
+    if (state.priorPayload) {
+        _renderDisplay(state.priorPayload, true, _previewLoopAll(), null);
+        _setContainersHidden(false);
+        _setPageHidden(!!state.priorPageHidden);
+        (state.priorHiddenContainers || []).forEach(function (id) {
+            if (!id) return;
+            const el = document.getElementById(id);
+            if (el) el.classList.add("hidden");
+        });
+        _syncBorderShadowVisibility();
+    }
+    _playAllClearFilter();
+}
+
+function _playAllThemeOf(state, payload) {
+    return (payload && payload.theme_data)
+        || (state.current && state.current.theme_data) || {};
+}
+
+function _playAllSteps(state) {
+    const all = _previewLoopAll();
+    const themeFor = function (payload) {
+        return _playAllThemeOf(state, payload) || {};
+    };
+    const steps = [];
+
+    function pairStep(target, eventName) {
+        return {
+            name: eventName,
+            run: function () {
+                _playAllRecord(state, eventName);
+                const oldPayload = state.displayed || state.current;
+                const oldTheme = themeFor(oldPayload);
+                const newTheme = themeFor(target);
+                _playAllApplyFilter(state);
+                const outPlan = _reducedMotion() ? []
+                    : _collectTransitionOut(oldTheme, all);
+                const inPlan = _reducedMotion() ? []
+                    : _collectTransitionIn(newTheme, all);
+                if (!outPlan.length) state.skipped.push(eventName + "-out");
+                if (!inPlan.length) state.skipped.push(eventName + "-in");
+                const pairMode = state.settings.transition;
+                const useOverlap = pairMode === "overlap" && outPlan.length > 0
+                    && !_reducedMotion()
+                    && _overlapSupported(oldTheme)
+                    && _overlapSupported(newTheme);
+                const plannedIn = _previewDuration(inPlan);
+                if (useOverlap) {
+                    const offset = _overlapOffset(newTheme);
+                    const vars = _snapshotRootThemeVars();
+                    const layer = _captureOverlapLayer(outPlan, "transition_out");
+                    _renderDisplay(target, true, all, null);
+                    state.displayed = target;
+                    _playAllApplyFilter(state);
+                    _playAllHideFocused(state, false);
+                    _playAllStartSustain(state, newTheme);
+                    let outTotal = 0;
+                    let actualOffset = offset;
+                    if (layer && _attachOverlapLayer(layer, vars)) {
+                        outTotal = _playAllPlayPlan(layer.targets, "out");
+                        if (state.scope === "slide") {
+                            _setContainersHidden(true);
+                        } else {
+                            _playAllHideFocused(state, true);
+                        }
+                    } else {
+                        actualOffset = 0;
+                    }
+                    let inTotal = 0;
+                    const token = _playAllSeq.token;
+                    const startIncoming = function (tok) {
+                        if (tok !== _playAllSeq.token || tok !== token) return;
+                        if (state.scope === "slide") {
+                            _setContainersHidden(false);
+                        } else {
+                            _playAllHideFocused(state, false);
+                        }
+                        _playAllApplyFilter(state);
+                        inTotal = _reducedMotion() ? 0
+                            : (_runAnimation("in", all) || 0);
+                        _playAllClearFilter();
+                    };
+                    if (actualOffset > 0) {
+                        _playAllSeq.schedule(actualOffset, startIncoming);
+                    } else {
+                        startIncoming(token);
+                    }
+                    const phaseTotal = Math.max(outTotal,
+                        actualOffset + (actualOffset > 0 ? plannedIn : inTotal));
+                    state._phaseTotal = phaseTotal;
+                    _playAllSeq.schedule(phaseTotal, function (tok) {
+                        if (tok !== _playAllSeq.token) return;
+                        _removeOverlapLayer();
+                        _playAllHideFocused(state, false);
+                        _playAllApplyFilter(state);
+                    });
+                } else {
+                    _playAllHideFocused(state, false);
+                    _playAllApplyFilter(state);
+                    const outTotal = _playAllPlayPlan(outPlan, "out");
+                    const token = _playAllSeq.token;
+                    const startIncoming = function (tok) {
+                        if (tok !== _playAllSeq.token || tok !== token) return;
+                        _playAllApplyFilter(state);
+                        _renderDisplay(target, true, all, null);
+                        state.displayed = target;
+                        _playAllApplyFilter(state);
+                        _playAllHideFocused(state, false);
+                        _playAllStartSustain(state, newTheme);
+                        if (!_reducedMotion()) _runAnimation("in", all);
+                        _playAllClearFilter();
+                    };
+                    if (outTotal > 0) {
+                        _playAllSeq.schedule(outTotal, startIncoming);
+                    } else {
+                        startIncoming(token);
+                    }
+                    state._phaseTotal = outTotal + plannedIn;
+                }
+                _playAllClearFilter();
+            },
+            duration: function () {
+                return (state._phaseTotal || 0) + 2000;
+            }
+        };
+    }
+
+    steps.push({
+        name: "blank",
+        run: function () {
+            _playAllRecord(state, "blank");
+            _playAllApplyFilter(state);
+            _renderDisplay(state.current, true, all, null);
+            _playAllHideFocused(state, true);
+            _playAllClearFilter();
+        },
+        duration: 1000
+    });
+    steps.push({
+        name: "entry",
+        run: function () {
+            _playAllRecord(state, "entry");
+            state.displayed = state.current;
+            _playAllApplyFilter(state);
+            _playAllHideFocused(state, false);
+            const theme = themeFor(state.current);
+            _playAllStartSustain(state, theme);
+            _playAllApplyFilter(state);
+            const total = _reducedMotion() ? 0
+                : (_runAnimation("entry", all) || 0);
+            _playAllClearFilter();
+            if (total <= 0) state.skipped.push("entry");
+            state._phaseTotal = total;
+        },
+        duration: function () { return state._phaseTotal || 0; }
+    });
+    steps.push({
+        name: "wait",
+        run: function () {
+            _playAllRecord(state, "wait");
+        },
+        duration: 2000
+    });
+    steps.push(pairStep(state.b, "transition-b"));
+    steps.push(pairStep(state.c, "transition-c"));
+    steps.push(pairStep(state.d, "transition-d"));
+    steps.push({
+        name: "exit",
+        run: function () {
+            _playAllRecord(state, "exit");
+            const theme = themeFor(state.displayed || state.current);
+            _playAllApplyFilter(state);
+            const plan = _reducedMotion() ? [] : _collectExit(theme);
+            if (!plan.length) state.skipped.push("exit");
+            const outTotal = _playAllPlayPlan(plan, "out");
+            const token = _playAllSeq.token;
+            const finishExit = function (tok) {
+                if (tok !== _playAllSeq.token || tok !== token) return;
+                _playAllStopSustain(state);
+                _playAllHideFocused(state, true);
+                _playAllClearFilter();
+            };
+            if (outTotal > 0) {
+                _playAllSeq.schedule(outTotal, finishExit);
+            } else {
+                finishExit(token);
+            }
+            state._phaseTotal = outTotal;
+            _playAllClearFilter();
+        },
+        duration: function () {
+            return (state._phaseTotal || 0) + 2000;
+        }
+    });
+    steps.push({
+        name: "restore",
+        run: function () {
+            _playAllRecord(state, "restore");
+            _playAllRestorePrior(state);
+            state.active = false;
+            state.step = null;
+        },
+        duration: 0
+    });
+    return steps;
+}
+
+function previewPlayAll(current, contentB, contentC, contentD, element, containerId) {
+    // Legacy four-argument calls (current, alternate, element, container)
+    // keep working: an explicit payload is an object, never a string.
+    if (arguments.length <= 4
+            && (contentC === null || contentC === undefined
+                || typeof contentC === "string")
+            && (contentD === null || contentD === undefined
+                || typeof contentD === "string")) {
+        containerId = contentD;
+        element = contentC;
+        contentC = null;
+        contentD = null;
+    }
+    const state = _rcPlayAll;
+    if (state.active) previewPlayAllStop();
+    _playAllSeq.cancel();
+    _playAllClearFilter();
+    _playAllStopSustain(state);
+    _removeOverlapLayer();
+    state.token++;
+    state.active = false;
+    state.events = [];
+    state.skipped = [];
+    state.timeline = [];
+    state.step = null;
+    state.current = current || null;
+    state.alternate = contentB || contentC || contentD || current || null;
+    state.b = contentB || state.alternate || current || null;
+    state.c = contentC || state.b || current || null;
+    state.d = contentD || state.c || state.b || current || null;
+    state.element = element || null;
+    state.container = containerId || null;
+    const theme = (current && current.theme_data) || {};
+    state.scope = (theme && theme.animation_scope === "slide")
+        ? "slide" : "container";
+    state.settings = Object.assign(_themeMotion(theme), {
+        overlap_in_offset_ms: _overlapOffset(theme)
+    });
+    state.displayed = state.current;
+    state.priorPayload = state.current;
+    state.priorPageHidden = !!(typeof stage !== "undefined" && stage
+        && stage.style && stage.style.visibility === "hidden");
+    state.priorHiddenContainers = [];
+    if (typeof document !== "undefined" && document.querySelectorAll) {
+        document.querySelectorAll(".rc-container.hidden").forEach(function (el) {
+            if (el.id) state.priorHiddenContainers.push(el.id);
+        });
+    }
+    state.sustains = [];
+    state.startedAt = _playAllNow();
+    state._phaseTotal = 0;
+    state.active = true;
+    state._steps = _playAllSteps(state);
+    _playAllSeq.active = true;
+    _playAllSeq.run = { kind: "playAll" };
+    _runSequencerSteps(_playAllSeq, state._steps, function (tok) {
+        if (tok !== _playAllSeq.token) return;
+        _playAllSeq.active = false;
+        _playAllSeq.run = null;
+    });
+    return previewPlayAllState();
 }
 
 function previewPlayAllStop() {
     const state = _rcPlayAll;
-    state.token++;
-    state.active = false;
-    if (state.timer) { clearTimeout(state.timer); state.timer = null; }
-    if (state.current) {
-        _cancelAllAnimations();
-        _renderDisplay(state.current, true, _previewLoopAll(), null);
-        _setPageHidden(false);
+    if (state.active) {
+        _playAllSeq.cancel();
+        _playAllRestorePrior(state);
+        state.active = false;
+        state.step = null;
     }
+    _playAllClearFilter();
     return previewPlayAllState();
 }
 
@@ -6854,256 +7227,6 @@ function previewPlayAllTheme(current, alternate) {
     const state = _rcPlayAll;
     if (current) state.current = current;
     if (alternate) state.alternate = alternate;
-    return previewPlayAllState();
-}
-
-function _playAllFilter(state) {
-    _previewElement = state.element;
-    _previewContainer = state.container;
-    setTimeout(function () {
-        _previewElement = null;
-        _previewContainer = null;
-    }, 0);
-}
-
-function _playAllSustainUnder(theme) {
-    // Sustain started underneath the governing animation: the governing
-    // play cancels it per element (visibility governed by Entry/Exit),
-    // and the shown step starts it again as the governing animation lifts.
-    _playAllFilter(_rcPlayAll);
-    _sustainTargets(theme).forEach(function (p) {
-        if (p.def) {
-            _playElementAnimation(p.el, p.def, {
-                kind: p.kind, phase: "sustain", iterations: Infinity });
-        }
-    });
-}
-
-function _playAllEntryPlan(theme) {
-    return _animationTargets(theme).filter(function (t) {
-        return t.anim && t.anim.entry;
-    });
-}
-
-function _playAllSteps(state) {
-    const all = _previewLoopAll();
-    const themeNow = function () { return state.current.theme_data; };
-    const altThemeNow = function () {
-        return (state.alternate && state.alternate.theme_data) || themeNow();
-    };
-    const steps = [];
-    steps.push({ name: "blank", run: function () {
-        _playAllFilter(state);
-        _renderDisplay(state.current, true, all, null);
-        _setPageHidden(true);
-        return 0;
-    }});
-    steps.push({ name: "entry", run: function () {
-        const theme = themeNow();
-        _playAllFilter(state);
-        _renderDisplay(state.current, true, all, null);
-        if (!_playAllEntryPlan(theme).length) {
-            state.skipped.push("entry");
-            _setPageHidden(false);
-            return 0;
-        }
-        _playAllSustainUnder(theme);
-        const total = _runAnimation("entry", all);
-        _setPageHidden(false);
-        return total || 0;
-    }});
-    steps.push({ name: "shown", run: function () {
-        const theme = themeNow();
-        _playAllFilter(state);
-        const plan = _sustainTargets(theme);
-        if (!plan.length) {
-            state.skipped.push("shown");
-            return 0;
-        }
-        _playAllSustainUnder(theme);
-        let dwell = 0;
-        plan.forEach(function (p) {
-            dwell = Math.max(dwell, _phaseDuration(p.def));
-        });
-        return dwell;
-    }});
-    // Replacement pair. Kind follows which slots exist (the sandbox
-    // simplification recorded in the canonical sequence document).
-    _playAllFilter(state);
-    const theme0 = themeNow();
-    const transOut0 = _collectTransitionOut(theme0, all);
-    const transIn0 = _collectTransitionIn(theme0, all);
-    if (transOut0.length || transIn0.length) {
-        const theme = themeNow();
-        const altTheme = altThemeNow();
-        const overlap = state.settings.transition === "overlap"
-            && !_reducedMotion() && _overlapSupported(theme)
-            && _overlapSupported(altTheme) && transOut0.length;
-        if (overlap) {
-            steps.push({ names: ["transition-out", "transition-in"],
-                         run: function () {
-                const st = previewReplay("transition_in", state.current,
-                                         state.alternate, state.element,
-                                         state.container);
-                return st.duration || 0;
-            }});
-        } else {
-            if (transOut0.length) {
-                steps.push({ name: "transition-out", run: function () {
-                    const theme = themeNow();
-                    _playAllFilter(state);
-                    _renderDisplay(state.current, true, all, null);
-                    _playAllSustainUnder(theme);
-                    const plan = _collectTransitionOut(theme, all);
-                    return _previewPlan(plan, "transition_out");
-                }});
-            } else {
-                state.skipped.push("transition-out");
-            }
-            if (transIn0.length) {
-                steps.push({ name: "transition-in", run: function () {
-                    _playAllFilter(state);
-                    _renderDisplay(state.alternate, true, all, null);
-                    _playAllSustainUnder(altThemeNow());
-                    return _runAnimation("in", all);
-                }});
-            } else {
-                state.skipped.push("transition-in");
-            }
-        }
-    } else {
-        _playAllFilter(state);
-        const exitPlan0 = _collectExit(theme0);
-        const entryPlan0 = _playAllEntryPlan(theme0);
-        if (state.settings.deck_steps === "instant") {
-            steps.push({ name: "deck-instant", run: function () {
-                _playAllFilter(state);
-                _renderDisplay(state.alternate, true, all, null);
-                _playAllSustainUnder(altThemeNow());
-                _setPageHidden(false);
-                return 0;
-            }});
-        } else if (exitPlan0.length || entryPlan0.length) {
-            const theme = themeNow();
-            const altTheme = altThemeNow();
-            const overlap = state.settings.in_out === "overlap"
-                && !_reducedMotion() && _overlapSupported(theme)
-                && _overlapSupported(altTheme) && exitPlan0.length;
-            if (overlap) {
-                steps.push({ names: ["out", "in"], run: function () {
-                    const theme = themeNow();
-                    _playAllFilter(state);
-                    const outPlan = _collectExit(theme);
-                    const offset = _overlapOffset(theme);
-                    const entryPlan = _playAllEntryPlan(theme).map(
-                        function (t) {
-                            return { el: t.el, kind: t.kind, anim: t.anim,
-                                     def: t.anim.entry
-                                         ? _resolveSlotDef(t.anim.entry,
-                                                           theme.animations || {},
-                                                           "in")
-                                         : null };
-                        });
-                    const total = Math.max(
-                        _previewDuration(outPlan, "out"),
-                        offset + _previewDuration(entryPlan, "entry"));
-                    _runOverlapPair(state.alternate, all, ["out", "in"],
-                                    outPlan, offset, "scripture", true);
-                    return total;
-                }});
-            } else {
-                if (exitPlan0.length) {
-                    steps.push({ name: "out", run: function () {
-                        const theme = themeNow();
-                        _playAllFilter(state);
-                        _renderDisplay(state.current, true, all, null);
-                        _playAllSustainUnder(theme);
-                        const plan = _collectExit(theme);
-                        return _previewPlan(plan, "out");
-                    }});
-                } else {
-                    state.skipped.push("out");
-                }
-                if (entryPlan0.length) {
-                    steps.push({ name: "in", run: function () {
-                        _playAllFilter(state);
-                        _renderDisplay(state.alternate, true, all, null);
-                        _playAllSustainUnder(altThemeNow());
-                        return _runAnimation("entry", all);
-                    }});
-                } else {
-                    state.skipped.push("in");
-                }
-            }
-        } else {
-            state.skipped.push("pair");
-        }
-    }
-    steps.push({ name: "exit", run: function () {
-        const theme = themeNow();
-        _playAllFilter(state);
-        _renderDisplay(state.current, true, all, null);
-        const plan = _collectExit(theme);
-        if (!plan.length) {
-            state.skipped.push("exit");
-            _setPageHidden(false);
-            return 0;
-        }
-        _playAllSustainUnder(theme);
-        _setPageHidden(false);
-        return _previewPlan(plan, "out");
-    }});
-    steps.push({ name: "blank", run: function () {
-        _stopSustain();
-        _cancelAllAnimations();
-        _playAllFilter(state);
-        _renderDisplay(state.current, true, all, null);
-        _setPageHidden(true);
-        return 0;
-    }});
-    return steps;
-}
-
-function _playAllRun(token, index) {
-    const state = _rcPlayAll;
-    if (token !== state.token || !state.active) return;
-    if (index >= state._steps.length) {
-        state.active = false;
-        state.step = null;
-        return;
-    }
-    const step = state._steps[index];
-    const names = step.names || [step.name];
-    names.forEach(function (name) { state.events.push(name); });
-    state.step = names[0];
-    const duration = step.run() || 0;
-    if (token !== state.token || !state.active) return;
-    if (duration > 0) {
-        state.timer = setTimeout(function () {
-            _playAllRun(token, index + 1);
-        }, duration);
-    } else {
-        _playAllRun(token, index + 1);
-    }
-}
-
-function previewPlayAll(current, alternate, element, containerId) {
-    const state = _rcPlayAll;
-    state.token++;
-    if (state.timer) { clearTimeout(state.timer); state.timer = null; }
-    state.active = true;
-    state.events = [];
-    state.skipped = [];
-    state.step = null;
-    state.current = current || null;
-    state.alternate = alternate || current || null;
-    state.element = element || null;
-    state.container = containerId || null;
-    const theme = current && current.theme_data;
-    state.settings = Object.assign(_themeMotion(theme), {
-        overlap_in_offset_ms: _overlapOffset(theme) });
-    state._steps = _playAllSteps(state);
-    _playAllRun(state.token, 0);
     return previewPlayAllState();
 }
 window.previewPlayAll = previewPlayAll;
@@ -7411,14 +7534,17 @@ class DisplayView(QWebEngineView):
               + json.dumps(alternate) + ")")
         self.page().runJavaScript(js)
 
-    def play_all_preview(self, current: dict, alternate: dict,
+    def play_all_preview(self, current: dict, content_b: dict | None = None,
+                         content_c: dict | None = None,
+                         content_d: dict | None = None,
                          element: str | None = None,
                          container: str | None = None):
-        """Run the AN7 Part B sandbox sequence in the page (Designer only)."""
+        """Run the AN14 Play all sequence in the page (Designer only)."""
         if not self._page_ready:
             return
         js = ("previewPlayAll(" + json.dumps(current) + ","
-              + json.dumps(alternate) + "," + json.dumps(element) + ","
+              + json.dumps(content_b) + "," + json.dumps(content_c) + ","
+              + json.dumps(content_d) + "," + json.dumps(element) + ","
               + json.dumps(container) + ")")
         self.page().runJavaScript(js)
 

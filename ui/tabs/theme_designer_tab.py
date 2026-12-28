@@ -432,20 +432,12 @@ class ThemeDesignerTab(QWidget):
              SampleState("very_long_word", "Long word"),
              SampleState("freeform", "Freeform")], "medium")
         self._samples.changed.connect(self._on_sample_changed)
-        # AN7 Part B: Play All sits with the preview controls under the
-        # Stage. It is a Designer-only sandbox demonstration (see
-        # docs/AN7_canonical_sequence.md), never real Display playback.
+        # AN14: Play all moved to the Animations pane; the Stage row keeps
+        # the sample selector and (until AN14 item 6 removes it) Slide fade.
         play_row = QHBoxLayout()
         play_row.setContentsMargins(0, 0, 0, 0)
         play_row.setSpacing(6)
         play_row.addWidget(self._samples, 1)
-        self._play_all_button = QPushButton("Play all")
-        self._play_all_button.setToolTip(
-            "Play the full slide lifecycle in the preview (demonstration)")
-        self._play_all_button.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._play_all_button.setFixedHeight(26)
-        self._play_all_button.clicked.connect(self._on_play_all_clicked)
-        play_row.addWidget(self._play_all_button, 0)
         # AN12 item 3: sandboxed slide-wide fade demo, Designer preview only.
         self._slide_demo_button = QPushButton("Slide fade")
         self._slide_demo_button.setToolTip(
@@ -486,6 +478,9 @@ class ThemeDesignerTab(QWidget):
             self._preview, self._animations_panel, self)
         self._animations_panel.replay_requested.connect(
             self._preview_manager.request_replay)
+        # AN14: the Animations pane's Play all button requests the sequence.
+        self._animations_panel.play_all_requested.connect(
+            self._on_play_all_clicked)
         self._animations_panel.block_selected.connect(
             self._on_animation_block_selected)
         # AN7 Part A: the phase being edited loops in the preview.

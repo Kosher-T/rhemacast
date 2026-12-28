@@ -199,11 +199,98 @@ class ThemePreview(QWidget):
     def stop_slide_demo(self):
         self._view.stop_slide_demo_preview()
 
+    def _theme_containers(self, payload: dict) -> list[dict]:
+        """Container records from a resolved payload theme, in theme order."""
+        theme = payload.get("theme_data") or {}
+        containers = theme.get("containers")
+        if not isinstance(containers, list):
+            legacy = theme.get("container")
+            containers = [legacy] if isinstance(legacy, dict) else []
+        return [c for c in containers if isinstance(c, dict)]
+
+    @staticmethod
+    def _container_slot(container: dict) -> str:
+        slot = str(container.get("slot") or "").strip()
+        return slot or "custom"
+
+    def _slide_pool_payload(self, current: dict, containers: list[dict],
+                            key: str) -> dict:
+        """Every container's field comes from its own pool at ``key``."""
+        fields = sample_library.payload_fields(key)
+        slots = {"custom": sample_library.sample_text("custom", key)}
+        for container in containers:
+            if str(container.get("type") or "none") == "custom":
+                slots[self._container_slot(container)] = (
+                    sample_library.sample_text("custom", key))
+        fields["slots"] = slots
+        payload = dict(current)
+        payload.update(fields)
+        payload["title"] = fields["deck_title"]
+        return payload
+
+    def _container_pool_payload(self, current: dict, focused: dict | None,
+                                key: str) -> dict:
+        """Only the focused container's field changes, from its own pool."""
+        payload = dict(current)
+        if not isinstance(focused, dict):
+            return payload
+        type_id = str(focused.get("type") or "none")
+        if type_id == "verse":
+            payload["text"] = sample_library.sample_text("verse", key)
+        elif type_id == "custom":
+            slots = dict(current.get("slots") or {})
+            slots[self._container_slot(focused)] = (
+                sample_library.sample_text("custom", key))
+            payload["slots"] = slots
+        elif type_id == "reference":
+            payload["reference"] = sample_library.sample_text(
+                "reference", key)
+        elif type_id == "translation":
+            payload["translation"] = sample_library.sample_text(
+                "translation", key)
+        elif type_id == "deck_title":
+            text = sample_library.sample_text("deck_title", key)
+            payload["deck_title"] = text
+            payload["title"] = text
+        return payload
+
+    def _play_all_payloads(self, container: str | None = None) -> list[dict]:
+        """A (current sample) and the fixed B, C, D samples for Play all.
+
+        B, C and D use the library's short, medium and long keys in that
+        fixed order. Slide scope changes every container from its own pool;
+        Container scope changes only the focused container and leaves all
+        other payload fields at the current sample.
+        """
+        current = self._payload(self._verse_key)
+        theme = current.get("theme_data") or {}
+        scope = ("slide" if str(theme.get("animation_scope")) == "slide"
+                 else "container")
+        containers = self._theme_containers(current)
+        keys = ("short", "medium", "long")
+        if scope == "slide":
+            return [current] + [
+                self._slide_pool_payload(current, containers, key)
+                for key in keys]
+        focused = None
+        focused_id = str(container or "")
+        for item in containers:
+            if str(item.get("id") or "") == focused_id:
+                focused = item
+                break
+        if focused is None and containers:
+            focused = containers[0]
+        return [current] + [
+            self._container_pool_payload(current, focused, key)
+            for key in keys]
+
     def play_all(self, element: str | None = None,
                  container: str | None = None):
-        """Run the AN7 Part B sandbox sequence (Designer preview only)."""
+        """Run the AN14 Play all sequence (Designer preview only)."""
+        current, content_b, content_c, content_d = self._play_all_payloads(
+            container)
         self._view.play_all_preview(
-            self._payload(self._verse_key), self._payload(self._alternate_key()),
+            current, content_b, content_c, content_d,
             element=element, container=container)
 
     def stop_play_all(self):

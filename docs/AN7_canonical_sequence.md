@@ -1,5 +1,10 @@
 # AN7 Part B: the canonical slide-lifecycle sequence (proposal)
 
+> AN14 note: ITEM 4 replaced this sandbox with the Play all button in the
+> Animations pane and the exact eight-step sequence described in
+> `tests/test_an14_play_all.py`. The historical proposal below is kept for
+> context only. The replacement uses its own `playAll` sequencer instance.
+
 Designer-only proposal for Kosher's sign-off. Nothing here is wired into
 real Display playback: no Display tab, cloak logic (A1) or deck-step
 logic (S12b) calls this. The Theme Designer's Play All sandbox

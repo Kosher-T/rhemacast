@@ -690,79 +690,6 @@ def _playall_log(renderer):
     return _drive(renderer, driver=driver, budget_ms=60000)
 
 
-@pytest.mark.parametrize(
-    "renderer",
-    __import__("tests.harness.display_page", fromlist=["RENDERERS"]).RENDERERS)
-def test_play_all_sequences_for_all_eight_combinations(renderer):
-    from tests.harness.display_page import CHROME
-
-    if CHROME is None:
-        pytest.skip("no Chrome installed")
-    log = _playall_log(renderer)
-    assert log["errors"]["errs"] == [], log["errors"]["errs"]
-
-    def state(label):
-        return log[label + "-state"]["state"]
-
-    def events(label):
-        return state(label)["events"]
-
-    # Entry plays, then Sustain governs the shown dwell in every case.
-    for label in ("c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8"):
-        assert log[label + "-entry"]["anims"] >= 1, (label, log[label + "-entry"])
-        assert log[label + "-entry"]["hidden"] is False, label
-        assert log[label + "-shown"]["anims"] >= 1, (label, log[label + "-shown"])
-        assert log[label + "-exit"]["anims"] >= 1, (label, log[label + "-exit"])
-
-    # The eight combinations (In/out x Transition x Deck steps).
-    assert events("c1") == ["blank", "entry", "shown", "transition-out",
-                            "transition-in", "exit", "blank"], events("c1")
-    assert events("c2") == ["blank", "entry", "shown", "deck-instant",
-                            "exit", "blank"], events("c2")
-    assert events("c3") == ["blank", "entry", "shown", "transition-out",
-                            "transition-in", "exit", "blank"], events("c3")
-    assert events("c4") == events("c3"), (events("c4"), events("c3"))
-    assert events("c5") == ["blank", "entry", "shown", "out", "in",
-                            "exit", "blank"], events("c5")
-    assert events("c6") == ["blank", "entry", "shown", "deck-instant",
-                            "exit", "blank"], events("c6")
-    assert events("c7") == events("c3"), (events("c7"), events("c3"))
-    assert events("c8") == events("c3"), (events("c8"), events("c3"))
-
-    # Overlap proofs: 216 ms into the pair (offset 200) the incoming leg
-    # (first opacity 0) has started; sequential cases have not started it.
-    def mid_calls(label):
-        return log[label + "-pair-mid-calls"]["calls"]
-
-    assert any(c["firstOpacity"] == "0" for c in mid_calls("c3")), mid_calls("c3")
-    assert any(c["firstOpacity"] == "0" for c in mid_calls("c5")), mid_calls("c5")
-    assert not any(c["firstOpacity"] == "0" for c in mid_calls("c1")), mid_calls("c1")
-
-    # Settings are echoed from the selected container's theme motion.
-    assert state("c3")["settings"]["transition"] == "overlap"
-    assert state("c3")["settings"]["in_out"] == "sequential"
-    assert state("c5")["settings"]["in_out"] == "overlap"
-    assert state("c6")["settings"]["deck_steps"] == "instant"
-
-    # While cloaked: no cloak beat in the lifecycle, so the visible
-    # sequence is identical and only the echoed setting differs.
-    assert events("wc-run") == events("wc-pause") == events("c1")
-    assert state("wc-run")["settings"]["sustain_when_cloaked"] == "run"
-    assert state("wc-pause")["settings"]["sustain_when_cloaked"] == "pause"
-
-    # None everything: all steps skipped, no stall, ends blank and idle.
-    none_state = state("none")
-    assert none_state["active"] is False, none_state
-    assert set(none_state["skipped"]) >= {"entry", "shown", "exit"}, none_state
-    assert log["none-state"]["hidden"] is True
-    assert log["none-state"]["anims"] == 0
-
-    # Every full case ends inactive on blank.
-    for label in ("c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8"):
-        assert state(label)["active"] is False, (label, state(label))
-        assert log[label + "-state"]["hidden"] is True, label
-
-
 def test_play_all_guard_nothing_shared_with_display_tabs():
     """Part B is a Designer sandbox: no Display/cloak/deck-step wiring."""
     from pathlib import Path
@@ -777,12 +704,17 @@ def test_play_all_guard_nothing_shared_with_display_tabs():
     # The Play All implementation itself never drives handlePayload's
     # live motion actions: it stays in the preview section.
     js = (root / "display/display.js").read_text(encoding="utf-8")
-    start = js.index("Play All: the canonical sequence as a sandbox")
+    start = js.index("Play All: the display sequence as a preview demonstration")
     end = js.index("window.previewPlayAll = previewPlayAll;", start)
     section = js[start:end]
     assert "handlePayload" not in section
-    assert "MotionState" not in section
-    assert "sandbox" in section.lower() or "demonstration" in section.lower()
+    assert "_displaySeq" not in section
+    assert "_motionState" not in section
+    assert "_prevPayload" not in section
+    assert '__makeSequencer("playAll")' not in section
+    assert '_makeSequencer("playAll")' in section
+    assert "_runSequencerSteps(_playAllSeq" in section
+    assert "demonstration" in section.lower()
 
 
 def test_manager_play_all_stops_focus_loop_and_vice_versa(qapp):
@@ -819,8 +751,10 @@ def test_tab_play_all_button_and_focus_cut(qapp, monkeypatch):
         tab._document.replace(_theme(), source=object())
         _settle(qapp)
         stub = tab._preview
-        QTest.mouseClick(tab._play_all_button, Qt.MouseButton.LeftButton,
-                         pos=tab._play_all_button.rect().center())
+        assert not hasattr(tab, "_play_all_button")
+        panel_button = tab._animations_panel.play_all_button()
+        QTest.mouseClick(panel_button, Qt.MouseButton.LeftButton,
+                         pos=panel_button.rect().center())
         _settle(qapp)
         assert stub.play_all_calls == [("text", "c1")], stub.play_all_calls
 

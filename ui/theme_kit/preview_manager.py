@@ -244,14 +244,24 @@ class PreviewManager(QObject):
             return
         self._theme = theme if isinstance(theme, dict) else {}
         phase = phase_for_paths(paths, self._theme)
+        if self._playing_all:
+            # AN14: editing stops Play all and restores the prior view, then
+            # the edited theme lands on that restored view. No replay is
+            # queued behind the stopped sequence.
+            self._stop_page_play_all()
+            self._pending_phase = None
+            self._pending_element = None
+            self._pending_container = None
+            self._last_phase = None
+            if hasattr(self._preview, "apply_theme_in_place"):
+                self._preview.apply_theme_in_place(self._theme, flush=flush)
+            else:
+                self._preview.apply_theme(self._theme)
+            return
         if hasattr(self._preview, "apply_theme_in_place"):
             self._preview.apply_theme_in_place(self._theme, flush=flush)
         else:
             self._preview.apply_theme(self._theme)
-        if self._playing_all:
-            if hasattr(self._preview, "refresh_play_all"):
-                self._preview.refresh_play_all()
-            return
         if self._focus_loop is not None:
             # The page loop owns replays now: refresh its payloads so the
             # next iteration picks edits up, and queue nothing behind it.
@@ -301,6 +311,10 @@ class PreviewManager(QObject):
             phase, element, container = request, None, None
         if not self._running or phase not in _PHASE_PRIORITY:
             return
+        if self._playing_all:
+            # AN14: a phase replay request stops Play all and restores the
+            # prior view before the requested replay starts.
+            self._stop_page_play_all()
         if self._focus_loop is not None:
             l_phase, l_element, l_container = self._focus_loop
             same = (phase == l_phase
@@ -406,6 +420,8 @@ class PreviewManager(QObject):
         self._debounce.stop()
         self._stop_page_loop()
         self._stop_page_slide_demo()
+        # AN14: Play all again stops and restores the previous run first.
+        self._stop_page_play_all()
         self._playing_all = True
         self._preview.play_all(element=element, container=container)
 
