@@ -139,3 +139,46 @@ def test_in_after_decloak_to_blank_replays_entry(tmp_path):
         page.wait(0.6)
         back = page.shot()
         assert _diff(blank, back) > 0, "In after decloak to blank did nothing"
+
+
+# ─── AN13: A1 guarantees under slide-wide animation scope ──────────────────
+
+SLIDE_ANIM_THEME = copy.deepcopy(ANIM_THEME)
+SLIDE_ANIM_THEME["schema_version"] = 3
+SLIDE_ANIM_THEME["animation_scope"] = "slide"
+SLIDE_ANIM_THEME["containers"][0]["blocks"]["text"].pop("animation", None)
+SLIDE_ANIM_THEME["slide_animation"] = {
+    "entry": {"type": "fade_in", "duration_ms": 300, "easing": "linear"},
+    "out": {"type": "fade_out", "duration_ms": 300, "easing": "linear"},
+}
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome/Chromium available")
+def test_cloak_during_slide_entry_blanks_at_once(tmp_path):
+    with Session(_page_html(SLIDE_ANIM_THEME), tmp_path) as page:
+        page.eval('__payload({text: "Jesus wept.", reference: "John 11:35",'
+                  ' translation: "KJV"})')
+        page.wait(0.05)  # mid slide entry
+        page.eval('handlePayload({action: "cloak"})')
+        page.wait(0.05)
+        blank = page.shot()
+        assert _all_equal(blank, _frames(page, 5)) == [0] * 5, (
+            "the slide entry kept painting behind the cloak")
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome/Chromium available")
+def test_slide_exit_ends_blank_and_in_returns(tmp_path):
+    with Session(_page_html(SLIDE_ANIM_THEME), tmp_path) as page:
+        page.eval('__payload({text: "Jesus wept.", reference: "John 11:35",'
+                  ' translation: "KJV"})')
+        page.wait(0.6)
+        content = page.shot()
+        page.eval('handlePayload({action: "out"})')
+        page.wait(0.6)
+        blank = page.shot()
+        assert _diff(content, blank) > 0, "the slide exit painted nothing"
+        assert _all_equal(blank, _frames(page, 5)) == [0] * 5
+        page.eval('handlePayload({action: "in"})')
+        page.wait(0.6)
+        back = page.shot()
+        assert _diff(blank, back) > 0, "In did not bring the content back"

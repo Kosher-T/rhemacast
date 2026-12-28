@@ -376,7 +376,7 @@ Each item uses this shape (an indented block, so it stays readable as text):
   stored inside a theme and written with `scope` present is refused
   by an older build's parser (unknown top-level key) and its slot
   dropped.
-- Ruled: open
+- Ruled: 2026-12-28 (AN13): theme SCHEMA_VERSION is bumped from 2 to 3. Every version-2 theme migrates additively to animation_scope "container" with slide_animation absent; no existing data is reinterpreted.
 
 ### AN12: stacking rule when slide and container animations share a phase
 
@@ -399,7 +399,7 @@ Each item uses this shape (an indented block, so it stays readable as text):
   out, incoming layer for Transition in), or slide animations are
   skipped during overlap pairs; that sub-choice rides with this
   ruling.
-- Ruled: open
+- Ruled: 2026-12-28 (AN13): moot. A theme uses either slide-wide or per-container animations, never both. The schema rejects a theme that carries both, so no stacking or compositing logic is built.
 
 ### AN12: do AN4 units translate to slide scope
 
@@ -417,7 +417,7 @@ Each item uses this shape (an indented block, so it stays readable as text):
   slide too) and treat a scene-ordered split reveal as a separate
   later proposal. Allowing the units and ignoring them would play
   the wrong motion silently.
-- Ruled: open
+- Ruled: 2026-12-28 (AN13): slide scope is restricted to unit whole. A slide-scope definition with any other unit is rejected by the parser, and a slide_animation slot whose resolved definition does not use unit whole is rejected by the schema.
 
 ### AN12: where slide slots live and how the Designer offers them
 
@@ -435,4 +435,67 @@ Each item uses this shape (an indented block, so it stays readable as text):
   renders one at a time, so per-container copies could disagree
   about the same stage; the chip row already means "which part
   animates". Neither is built in AN12 beyond the sandbox demo.
+- Ruled: 2026-12-28 (AN13): one theme-level slide_animation object using the same slot grammar as a container animation (entry, sustain, out, transition.in, transition.out). The Designer places a theme-level Container/Slide scope toggle above the phase cards; Slide replaces the Text/Border chips with one Slide Animation panel using the same phase rows.
+
+### AN13: ITEM 1 mutual exclusivity conflicts with ITEM 3 preserving dormant data
+
+- Where: `core/theme_schema.py` slide-scope validation and
+  `ui/widgets/theme_designer/animation_panel.py` `_on_scope_changed`.
+- Question: ITEM 1 requires the schema to reject a slide-scope theme that
+  still carries per-container animation data, while ITEM 3 requires the
+  Designer scope switch to keep existing per-container animation data dormant
+  instead of deleting it. The two requirements conflict on the same file.
+- Recommendation: choose one rule at save/validation time. One clean option
+  is a schema-owned dormant store (for example moving the old slots under a
+  versioned dormant key when the scope switches) so the active tree stays
+  mutually exclusive while the data survives a round trip. Until ruled, AN13
+  leaves the data in place in the container tree and rejects such a theme at
+  validation. Switching slide back to container also leaves slide_animation
+  in place, which the container-scope validation likewise rejects. No data is
+  deleted silently. Designers must not resolve this conflict by dropping a
+  scope's slots on save.
+- Ruled: open
+
+### AN13: slide slot grammar names
+
+- Where: `core/theme_schema.py` `slide_animation`, prompt wording versus the
+  existing container animation grammar.
+- Question: the AN13 prompt lists `entry`, `transition_in`, `transition_out`,
+  `sustain`, `exit` slots, while a container animation block uses
+  `entry`, `sustain`, `out`, `transition.in`, `transition.out` (AN9/AN10).
+- Recommendation: AN13 reuses the existing container grammar verbatim
+  (`out` for Exit, `transition.in` and `transition.out` for the pair) so the
+  same normalizer, ParamSpec machinery, phase cards and renderer collectors
+  apply unchanged. If a flat `exit`/`transition_in`/`transition_out` spelling
+  is wanted instead, it should be an explicit migration input rather than a
+  second grammar.
+- Ruled: open
+
+### AN13: slide_eligible on container-scoped built-ins
+
+- Where: `core/animation_builtins.py` and `core/animation_elements.py`.
+- Question: AN12 gave definitions a `scope` field and required scope `slide`
+  definitions to declare no elements, while AN13 asks for a `slide_eligible`
+  flag on definitions and says to mark fade/scale built-ins true. Existing
+  fade/scale built-ins are container-scoped because container themes already
+  use them.
+- Recommendation: keep the built-ins container-scoped and mark fade_in,
+  fade_out, scale_up and scale_down `slide_eligible: true`. The eligibility
+  flag is the real slide picker and schema gate; `scope` remains the AN12
+  definition-origin field. A slide slot therefore accepts a container-scoped
+  built-in only because it opted in and uses unit whole. Mark fade_up,
+  fade_down, slide_up and slide_down false because they are text-directed
+  motion, and mark typewriter, custom and border_draw_in/out false because
+  they are reveal, author-keyframe or border primitives.
+- Ruled: open
+
+### AN13: slide sustain has no built-in slide-eligible definition
+
+- Where: Slide Animation panel Sustain card and `core/animation_builtins.py`.
+- Question: no built-in declares role sustain, so the slide Sustain picker is
+  empty today.
+- Recommendation: keep the existing "Sustain has no animation to offer" item
+  open for both scopes; a user definition with role sustain, slide scope,
+  slide_eligible true and unit whole already validates and plays as the
+  renderer test proves.
 - Ruled: open

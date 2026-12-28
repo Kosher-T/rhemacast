@@ -300,3 +300,36 @@ def test_the_same_checks_detect_one_real_entry_fade(renderer):
     assert any(s["animations"] >= 1 for s in samples[:10]), samples
     assert len({s["hash"] for s in samples[:20]}) > 1, "fade not seen"
     assert log["errors"]["errs"] == []
+
+
+# ─── AN13: the same no-motion proof under slide animation scope ────────────
+
+SLIDE_NONE_THEME = copy.deepcopy(NO_KEYS_THEME)
+SLIDE_NONE_THEME["schema_version"] = 3
+SLIDE_NONE_THEME["animation_scope"] = "slide"
+SLIDE_NONE_THEME["slide_animation"] = {
+    "entry": None, "sustain": None, "out": None,
+    "transition": {"in": None, "out": None},
+}
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome/Chromium available")
+@pytest.mark.parametrize("renderer", RENDERERS)
+def test_a_slide_scope_theme_with_all_slide_slots_none_is_still(renderer):
+    log = _drive_still(renderer, SLIDE_NONE_THEME)
+    scan = log["scan"]["scan"]
+    assert scan["bad"] == [], scan["bad"]
+    assert scan["animations"] == 0, scan
+    samples = log["samples"]["samples"]
+    assert len(samples) == 22
+    assert all(s["animations"] == 0 for s in samples), samples
+    assert "The Lord is my shepherd" in samples[0]["text"], samples[0]
+    assert len({s["hash"] for s in samples[1:]}) == 1, [
+        s["hash"] for s in samples[1:]]
+    assert samples[20]["mutations"] == samples[1]["mutations"], samples[20]
+    assert samples[-1]["hash"] == samples[-2]["hash"]
+    motion_raf = [r for r in log["raf"]["raf"]
+                  if "_scheduleBorderShadowSync" not in r["stack"]]
+    assert motion_raf == [], motion_raf
+    assert log["timers"]["timers"] == [], log["timers"]["timers"]
+    assert log["errors"]["errs"] == []

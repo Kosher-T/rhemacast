@@ -438,3 +438,36 @@ def test_a_tab_payload_for_an_all_off_theme_is_still(qapp, monkeypatch):
     for label in _TRIGGERS:
         assert log[label]["maxAnims"] == 0, (label, log[label])
         assert log[label]["calls"] == 0, (label, log[label])
+
+# ─── AN13: the same all-off proof under slide animation scope ──────────────
+
+def _slide_all_off_theme(motion=None) -> dict:
+    theme = _all_off_theme(motion)
+    theme["schema_version"] = 3
+    theme["animation_scope"] = "slide"
+    theme["slide_animation"] = {
+        "entry": None, "sustain": None, "out": None,
+        "transition": {"in": None, "out": None},
+    }
+    return theme
+
+
+@pytest.mark.parametrize(
+    "renderer",
+    __import__("tests.harness.display_page", fromlist=["RENDERERS"]).RENDERERS)
+def test_an_all_off_slide_theme_never_moves_on_any_trigger(renderer):
+    from tests.harness.display_page import CHROME
+
+    if CHROME is None:
+        pytest.skip("no Chrome installed")
+    log = _trigger_log(renderer, _resolved(_slide_all_off_theme()),
+                       _resolved(_slide_all_off_theme({
+                           "in_out": "overlap", "transition": "overlap",
+                           "overlap_in_offset_ms": 200,
+                           "sustain_when_cloaked": "run",
+                           "deck_steps": "instant"})))
+    assert log["errors"]["errs"] == [], log["errors"]["errs"]
+    for label in _TRIGGERS:
+        entry = log[label]
+        assert entry["maxAnims"] == 0, (label, entry)
+        assert entry["calls"] == 0, (label, entry)
