@@ -354,3 +354,85 @@ Each item uses this shape (an indented block, so it stays readable as text):
   remove it in a later task once a service or two of live Parakeet
   operation has passed without falling back.
 - Ruled: open
+
+### AN12: does the slide scope need a schema version bump
+
+- Where: animation definitions (`core/animation_definitions.py`,
+  `FORMAT_VERSION` 1) and theme persistence
+  (`core/theme_schema.py`, `SCHEMA_VERSION` 2), for the slide-wide
+  scope proposed in `docs/SLIDE_WIDE_ANIMATIONS.md`.
+- Question: AN12 item 2 adds an optional `scope` field (default
+  container) and changes neither version. When slide slots become
+  persisted theme data (`slide_animation`) in a later wiring prompt,
+  should the theme schema version bump to 3 with a migration that
+  defaults absent slide slots to None, or stay at 2 with older builds
+  ignoring or dropping the new key?
+- Recommendation: decide at wiring time. Lean bump to 3 if
+  `slide_animation` persists in themes: an older build refusing a new
+  slide theme out loud beats silently dropping its slide slots on
+  another computer. The `scope` field alone does not need a bump
+  inside one build (built-ins ship with the code; absent scope keeps
+  its old meaning), with the known exposure that a user definition
+  stored inside a theme and written with `scope` present is refused
+  by an older build's parser (unknown top-level key) and its slot
+  dropped.
+- Ruled: open
+
+### AN12: stacking rule when slide and container animations share a phase
+
+- Where: the renderer phase collectors (`display/display.js`
+  `_animationTargets`, `_collectExit`, `_collectTransitionOut`,
+  `_runAnimation`, `_sustainTargets`) once slide scope is wired;
+  design in `docs/SLIDE_WIDE_ANIMATIONS.md`.
+- Question: when a slide-wide animation and per-container animations
+  are assigned to the same phase, what runs? Options: concurrent
+  (slide on the stage element first, containers over it, phase ends
+  at the longest), slide replaces containers for that phase, or
+  containers replace the slide.
+- Recommendation: concurrent, slide first. The scopes animate
+  different DOM nodes (stage vs container elements), WAAPI composes
+  ancestor and descendant animations, each slot keeps the meaning it
+  has alone, and None-means-off stays a complete description of a
+  phase. Replacement rules need suppression state and make one
+  scope's slots depend on the other's. The overlap pair needs
+  per-layer slide roots either way (outgoing layer for Transition
+  out, incoming layer for Transition in), or slide animations are
+  skipped during overlap pairs; that sub-choice rides with this
+  ruling.
+- Ruled: open
+
+### AN12: do AN4 units translate to slide scope
+
+- Where: `core/animation_definitions.py` `UNITS` (whole, line, word,
+  letter) and the reveal player's splitting
+  (`display/display.js` `_splitReveal`, `_revealGroups`), for
+  slide-scope definitions in `docs/SLIDE_WIDE_ANIMATIONS.md`.
+- Question: may a slide-scope definition declare unit line, word or
+  letter, or must slide scope be restricted to whole? Letter/word/
+  line are defined over one text element's content; a slide has no
+  text node of its own, so a slide unit would need a scene order
+  across containers that does not exist today.
+- Recommendation: restrict slide scope to whole in the parser (the
+  stage element is the one box; a param-mapped unit is rejected for
+  slide too) and treat a scene-ordered split reveal as a separate
+  later proposal. Allowing the units and ignoring them would play
+  the wrong motion silently.
+- Ruled: open
+
+### AN12: where slide slots live and how the Designer offers them
+
+- Where: theme schema (a new top-level `slide_animation` object
+  proposed in `docs/SLIDE_WIDE_ANIMATIONS.md`) and the Animations
+  panel element chips (`ui/widgets/theme_designer/`
+  `animation_panel.py`, `_element_chips`).
+- Question: should slide slots live once per theme (top-level
+  `slide_animation` with entry/sustain/out/transition, mirroring a
+  container's `animation`) or copied per container? And in the
+  Designer, a third "Slide" chip beside Text and Border in the
+  existing Animate row, or a separate picker?
+- Recommendation: once per theme, authored through a third Slide
+  chip in the existing row. The subject is the slide, which a theme
+  renders one at a time, so per-container copies could disagree
+  about the same stage; the chip row already means "which part
+  animates". Neither is built in AN12 beyond the sandbox demo.
+- Ruled: open
