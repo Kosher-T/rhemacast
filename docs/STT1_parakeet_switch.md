@@ -159,3 +159,26 @@ No blocker found. The one genuine shape difference from Whisper
 is decoder control (greedy RNN-T: no language, beam or
 temperature options), which the current call site does not use:
 `whisper_model.transcribe(audio_array)` passes no kwargs today.
+
+## 6. Item 1 done: dependency and model placement
+
+- Dependency: `transcribe-cpp==0.6.0` added to `requirements.txt`
+  (the version video_cutter pins; its native wheel pulls
+  `transcribe-cpp-native` with the ggml Vulkan/CPU backends).
+  Installed into RhemaCast's venv from the local pip cache, no
+  network needed.
+- Model: copied to `models/parakeet-unified-en-0.6b-Q8_0.gguf`
+  (731,357,568 bytes on disk, same byte size as the source),
+  following the existing `models/` convention for Vosk and
+  MiniLM. The directory is gitignored (`.gitignore:44`), so the
+  file is a local runtime asset, not a repository artifact: a
+  fresh setup copies the GGUF into `models/` by hand, exactly as
+  the Vosk and MiniLM folders got there. This differs from
+  Faster Whisper, whose `tiny.en` resolves from the HuggingFace
+  cache instead of a repo-local file.
+- Isolation proof (RhemaCast venv, standalone script, before any
+  app integration): model loads, reports `arch: parakeet`,
+  `variant: unified-en-0.6b`, backend `Vulkan1` (GTX 1650),
+  languages `('en',)`, native sample rate 16000, streaming
+  supported; transcribes the counting clip as
+  `One, two, three, four, five.`
