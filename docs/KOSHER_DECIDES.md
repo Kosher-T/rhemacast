@@ -44,6 +44,15 @@ Each item uses this shape (an indented block, so it stays readable as text):
   (Default / None / Custom) and its Char, Color, Blink and Hide rows. The
   registry is the single source and the chip only adds a mode switch. AN3
   removed only the duplicate Reveal, as instructed.
+- AN12 confirmation (2026-12-28): still duplicated, both copies live in
+  the same card. Card copy: `ui/theme_kit/animation_phase.py:357`
+  (build), `:1006` (sync), `:1044` (writes). ParamForm copy:
+  `ui/widgets/theme_designer/animation_panel.py:1166` excludes only
+  duration/easing/keyframes (`:81`), so `ui/widgets/theme_designer/`
+  `param_form.py` renders the Cursor section under the card. Both write
+  the same slot `cursor` dict. The card Hide field also steps by 100
+  against the definition's 50. Neither copy removed in AN12; full
+  evidence in `docs/AN12_typewriter_audit.md`.
 - Ruled: open
 
 ### Sustain has no animation to offer
@@ -187,6 +196,14 @@ Each item uses this shape (an indented block, so it stays readable as text):
   by the readout, by switching back to Duration and by previews that cannot
   measure the text. Playback always recomputes from the real text and speed,
   so it is never the source of truth.
+- AN12 confirmation (2026-12-28): behaviour verified in code, not changed.
+  `_speed_fields()` (`ui/theme_kit/animation_phase.py:738`) writes the
+  sample-derived `duration_ms` on every speed edit, snapped and clamped
+  at 3000 ms (`core/constants.py:259`); `_revealTotal`
+  (`display/display.js:3309`) ignores it in speed mode. The open question
+  stands: whether switching back to Duration mode should adopt this
+  sample-derived value or a duration measured from real text. Evidence in
+  `docs/AN12_typewriter_audit.md`.
 - Ruled: open
 
 ### Switching container stops a queued replay, not a playing one
