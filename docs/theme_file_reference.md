@@ -1,6 +1,6 @@
 # RhemaCast Theme File Property Reference
 
-**Schema version:** 2
+**Schema version:** 3
 **Authoritative code:** `core/theme_schema.py`
 **Shared-file resolver:** `core/theme_shared.py`
 **Renderer:** `display/display.js` and `ui/widgets/display_view.py`
@@ -41,7 +41,7 @@ Theme Designer.
 
 | Property | Type | Default | Rules |
 |---|---|---|---|
-| `schema_version` | integer | `1` when absent | Current version is `2`. Absent or `1` runs v1 migration. A value above `2` is fatal and returns `SAFE_THEME`. Numeric strings are accepted. |
+| `schema_version` | integer | `1` when absent | Current version is `3`. Absent or `1` runs v1 migration; version `2` migrates additively to `3` with `animation_scope: "container"`. A value above `3` is fatal and returns `SAFE_THEME`. Numeric strings are accepted. |
 | `name` | string | filename stem | Max 64. Must match `^[A-Za-z0-9][A-Za-z0-9 _.\-]{0,63}$`. Loader supplies the filename stem when the key is absent. |
 | `label` | string | prettified filename stem | Max 120. Human-facing theme name — this is the text every picker shows, and the Theme Designer's editable name field. Editing it never renames the file. Empty or absent falls back to the filename stem with `_`/`-` split into words and each word capitalised (`default_typewriter` → `Default Typewriter`). Duplicate labels stay legal; pickers add the ID in muted text to disambiguate. |
 | `description` | string | `""` | Max 500. Optional one-line blurb shown under the label in the Theme Designer's picker (truncated, never wrapped). |
@@ -51,6 +51,9 @@ Theme Designer.
 | `containers` | array | `[{"id":"main","type":"none"}]` | 1–16 containers. An object map is repaired to an array. More than 16 are truncated. Duplicate IDs get an `_index` suffix. |
 | `animations` | object | `{}` | Named animation definition library; see §3. Definitions are validated here and referenced by name from slots. |
 | `slide` | object | absent | Freeform presentation switches; see §1.2. |
+| `animation_scope` | enum | `container` | `container` or `slide`. The theme uses one animation scope: `containers[].animation` and `containers[].blocks.text.animation` for container scope, or `slide_animation` for slide scope. A hand-written theme with active data for both scopes is rejected. |
+| `slide_animation` | object | absent or `{}` | Slide-scope animation assignment (`entry`, `sustain`, `out`, `transition.in`, `transition.out`). Allowed only when `animation_scope` is `slide`. Every slot must resolve to a definition with `slide_eligible: true` and unit `whole`. |
+| `dormant_animations` | object | absent | Inactive-scope animation data owned by the schema and Designer scope switch. Validated with the same animation grammar, never rendered. Under `container` scope it may hold `slide` (a slide animation assignment); under `slide` scope it may hold `container` (an object keyed by container id, each with optional `animation` and `blocks.text.animation`). Storing active-scope data here is an error. |
 | `sort_order` | number | absent | Authoring-only ordering hint for pickers and the Theme Designer dropdown. Numeric strings are accepted; anything else is ignored. Lower values lead, and themes that define it sort ahead of themes that do not — those fall back to A→Z by resolved `label` (case-insensitive), then by ID. Read from the raw document and **not** part of the resolved theme, so it survives a designer save without affecting rendering. |
 
 Any other top-level key is dropped from the resolved theme and reported as a

@@ -454,7 +454,12 @@ Each item uses this shape (an indented block, so it stays readable as text):
   in place, which the container-scope validation likewise rejects. No data is
   deleted silently. Designers must not resolve this conflict by dropping a
   scope's slots on save.
-- Ruled: open
+- Ruled: 2026-12-28 (AN14): the schema owns a top-level
+  `dormant_animations` store. Switching scope moves the inactive scope's
+  data there, validates it with the same grammar, never renders it, and
+  restores it on the next switch. The active tree stays mutually exclusive,
+  so the ITEM 1 error remains for hand-written themes that put both in active
+  locations.
 
 ### AN13: slide slot grammar names
 

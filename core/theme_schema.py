@@ -2582,6 +2582,26 @@ def inline_animation_references(raw: Any, *, local: Optional[dict] = None,
     # AN13: slide-wide slots use the same slot grammar and reference form.
     if isinstance(data.get("slide_animation"), dict):
         walk(data["slide_animation"], "slide_animation")
+    # AN14: the inactive scope's store uses the same slot grammar and
+    # references, so it resolves and validates exactly like active data.
+    dormant = data.get("dormant_animations")
+    if isinstance(dormant, dict):
+        if isinstance(dormant.get("slide"), dict):
+            walk(dormant["slide"], "dormant_animations.slide")
+        stored = dormant.get("container")
+        if isinstance(stored, dict):
+            for cid, entry in stored.items():
+                if not isinstance(entry, dict):
+                    continue
+                walk(entry.get("animation"),
+                     f"dormant_animations.container.{cid}.animation")
+                blocks = entry.get("blocks")
+                if isinstance(blocks, dict):
+                    for block_id, block in blocks.items():
+                        if isinstance(block, dict):
+                            walk(block.get("animation"),
+                                 f"dormant_animations.container.{cid}."
+                                 f"blocks.{block_id}.animation")
     if isinstance(data.get("animations"), dict) and converted:
         data.pop("animations", None)
     return data, converted
@@ -2927,10 +2947,18 @@ def _validate_top(raw: dict, *, kind: str, name: str,
                 "slide")
             return {}
 
+    # AN14: the inactive scope's animation data lives in one schema-owned
+    # store. It is validated with the same grammar, never rendered, and the
+    # active scope's data is not allowed to duplicate inside it.
+    dormant = _validate_dormant_animations(
+        raw.get("dormant_animations"), scope, report=report)
+    if dormant:
+        out["dormant_animations"] = dormant
+
     unknown = set(raw) - {
         "schema_version", "name", "label", "description", "author",
         "canvas", "motion", "containers", "groups", "animations", "slide",
-        "animation_scope", "slide_animation",
+        "animation_scope", "slide_animation", "dormant_animations",
     }
     if unknown:
         report.note("", "ignoring unknown top-level keys", sorted(unknown))
@@ -3023,6 +3051,173 @@ def normalize_theme(raw: Any, kind: Optional[str] = None,
     return resolved, report
 
 
+def _validate_dormant_animations(raw: Any, scope: str, *,
+                                 report: ThemeReport) -> dict:
+    """Validate the inactive scope's store (AN14).
+
+    Only the inactive scope may be present: container scope may hold
+    ``slide`` data, slide scope may hold ``container`` data keyed by
+    container id. Storing active-scope data here is an error, so a theme can
+    never carry the same phase in both places.
+    """
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        report.error("dormant_animations",
+                     "dormant_animations must be an object",
+                     type(raw).__name__)
+        return {}
+    out: dict = {}
+    extra = set(raw) - {"slide", "container"}
+    if extra:
+        report.note("dormant_animations",
+                    "ignoring unknown dormant keys", sorted(extra))
+    raw_slide = raw.get("slide")
+    raw_container = raw.get("container")
+    if scope == "slide":
+        if raw_slide not in (None, {}, "none"):
+            report.error(
+                "dormant_animations.slide",
+                "active scope data cannot be stored in dormant_animations")
+        if raw_container is not None:
+            if not isinstance(raw_container, dict):
+                report.error("dormant_animations.container",
+                             "dormant container animations must be an object",
+                             type(raw_container).__name__)
+            else:
+                stored: dict = {}
+                for cid, entry in raw_container.items():
+                    path = f"dormant_animations.container.{cid}"
+                    if not isinstance(entry, dict):
+                        report.warn(path, "dormant container entry must be an "
+                                    "object", type(entry).__name__, "ignored")
+                        continue
+                    item: dict = {}
+                    if "animation" in entry:
+                        anim = normalize_animation_assignment(
+                            entry.get("animation"), path=f"{path}.animation",
+                            report=report,
+                            element=animation_elements.BORDER)
+                        if anim:
+                            item["animation"] = anim
+                    blocks = entry.get("blocks")
+                    if isinstance(blocks, dict):
+                        text = blocks.get("text")
+                        block = text.get("animation") \
+                            if isinstance(text, dict) else None
+                        if block is not None:
+                            banim = normalize_animation_assignment(
+                                block,
+                                path=f"{path}.blocks.text.animation",
+                                report=report,
+                                element=animation_elements.TEXT)
+                            if banim:
+                                item["blocks"] = {
+                                    "text": {"animation": banim}}
+                    extra_entry = set(entry) - {"animation", "blocks"}
+                    if extra_entry:
+                        report.note(path, "ignoring unknown dormant "
+                                    "container keys", sorted(extra_entry))
+                    if item:
+                        stored[str(cid)] = item
+                if stored:
+                    out["container"] = stored
+    else:
+        if raw_container not in (None, {}, "none"):
+            report.error(
+                "dormant_animations.container",
+                "active scope data cannot be stored in dormant_animations")
+        if raw_slide is not None:
+            if not isinstance(raw_slide, dict):
+                report.error("dormant_animations.slide",
+                             "dormant slide animation must be an object",
+                             type(raw_slide).__name__)
+            else:
+                normalized = normalize_animation_assignment(
+                    raw_slide, path="dormant_animations.slide",
+                    report=report, allow_split=False, element=None)
+                if normalized:
+                    out["slide"] = normalized
+    return out
+
+
+def animation_scope_edits(theme: dict, scope: str) -> list[tuple[tuple, Any]]:
+    """Path edits that switch ``theme`` to ``scope`` with nothing lost.
+
+    The active scope's data moves to ``dormant_animations`` and the inactive
+    scope's data moves back into its active location. Returns edits for
+    :meth:`ThemeDocument.set_many`, so a scope switch is one undo step.
+    """
+    if not isinstance(theme, dict):
+        return []
+    scope = "slide" if str(scope) == "slide" else "container"
+    current = "slide" if str(theme.get("animation_scope")) == "slide" \
+        else "container"
+    if scope == current:
+        return []
+    containers = theme.get("containers")
+    containers = containers if isinstance(containers, list) else []
+    dormant = theme.get("dormant_animations")
+    dormant = dormant if isinstance(dormant, dict) else {}
+    edits: list[tuple[tuple, Any]] = []
+    if scope == "slide":
+        stored: dict = {}
+        for index, container in enumerate(containers):
+            if not isinstance(container, dict):
+                continue
+            cid = str(container.get("id", ""))
+            item: dict = {}
+            anim = container.get("animation")
+            if isinstance(anim, dict) and anim:
+                item["animation"] = copy.deepcopy(anim)
+                edits.append((("containers", index, "animation"), None))
+            blocks = container.get("blocks")
+            block = blocks.get("text") if isinstance(blocks, dict) else None
+            banim = block.get("animation") if isinstance(block, dict) else None
+            if isinstance(banim, dict) and banim:
+                item["blocks"] = {"text": {
+                    "animation": copy.deepcopy(banim)}}
+                edits.append((("containers", index, "blocks", "text",
+                               "animation"), None))
+            if item:
+                stored[cid] = item
+        edits.append((("dormant_animations",),
+                      {"container": stored} if stored else None))
+        slide = dormant.get("slide")
+        if isinstance(slide, dict) and slide:
+            edits.append((("slide_animation",), copy.deepcopy(slide)))
+        else:
+            edits.append((("slide_animation",), None))
+        edits.append((("animation_scope",), "slide"))
+    else:
+        slide = theme.get("slide_animation")
+        new_dormant = {"slide": copy.deepcopy(slide)} \
+            if isinstance(slide, dict) and slide else None
+        edits.append((("slide_animation",), None))
+        stored = dormant.get("container")
+        if isinstance(stored, dict):
+            for index, container in enumerate(containers):
+                if not isinstance(container, dict):
+                    continue
+                item = stored.get(str(container.get("id", "")))
+                if not isinstance(item, dict):
+                    continue
+                anim = item.get("animation")
+                if isinstance(anim, dict) and anim:
+                    edits.append((("containers", index, "animation"),
+                                  copy.deepcopy(anim)))
+                blocks = item.get("blocks")
+                block = blocks.get("text") if isinstance(blocks, dict) else None
+                banim = block.get("animation") if isinstance(block, dict) \
+                    else None
+                if isinstance(banim, dict) and banim:
+                    edits.append((("containers", index, "blocks", "text",
+                                   "animation"), copy.deepcopy(banim)))
+        edits.append((("dormant_animations",), new_dormant))
+        edits.append((("animation_scope",), "container"))
+    return edits
+
+
 def _slide_slot_definitions(slot: Any):
     """Definition data behind one resolved slide slot, or None."""
     if not isinstance(slot, dict):
@@ -3039,16 +3234,25 @@ def _slide_slot_definitions(slot: Any):
 
 
 def _check_slide_animation(theme: dict, report: ThemeReport) -> bool:
-    """Validate resolved slide_animation slots (AN13).
+    """Validate resolved slide slots (AN13) and dormant slide data (AN14).
 
     A slide slot must resolve to a definition that declares slide_eligible
     and uses unit whole. Anything else is a validation error, never a silent
     drop or a retargeted animation.
     """
-    if theme.get("animation_scope") != "slide":
-        return True
-    slide = theme.get("slide_animation")
-    if not isinstance(slide, dict):
+    def check_assignment(slide: Any, path: str) -> bool:
+        if not isinstance(slide, dict):
+            return True
+        for key in ("entry", "sustain", "out"):
+            if key in slide and not check(slide.get(key),
+                                          f"{path}.{key}"):
+                return False
+        transition = slide.get("transition")
+        if isinstance(transition, dict):
+            for key in ("in", "out"):
+                if key in transition and not check(
+                        transition.get(key), f"{path}.transition.{key}"):
+                    return False
         return True
 
     def check(slot: Any, path: str) -> bool:
@@ -3078,17 +3282,14 @@ def _check_slide_animation(theme: dict, report: ThemeReport) -> bool:
             return False
         return True
 
-    for key in ("entry", "sustain", "out"):
-        if key in slide and not check(slide.get(key),
-                                      f"slide_animation.{key}"):
-            return False
-    transition = slide.get("transition")
-    if isinstance(transition, dict):
-        for key in ("in", "out"):
-            if key in transition and not check(
-                    transition.get(key),
-                    f"slide_animation.transition.{key}"):
-                return False
+    if theme.get("animation_scope") == "slide" \
+            and not check_assignment(theme.get("slide_animation"),
+                                     "slide_animation"):
+        return False
+    dormant = theme.get("dormant_animations")
+    if isinstance(dormant, dict) and not check_assignment(
+            dormant.get("slide"), "dormant_animations.slide"):
+        return False
     return True
 
 

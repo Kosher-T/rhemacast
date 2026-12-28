@@ -739,8 +739,10 @@ def test_scope_toggle_switches_to_slide_panel_and_preserves_container_data(qapp)
         assert panel.scope() == "slide"
         theme = panel.theme()
         assert theme["animation_scope"] == "slide"
-        # Dormant container animation data is not deleted by the switch.
-        existing = theme["containers"][0]["blocks"]["text"]["animation"]
+        # AN14: container data moves to the validated dormant store.
+        assert "animation" not in theme["containers"][0]["blocks"]["text"]
+        existing = theme["dormant_animations"]["container"]["main"][
+            "blocks"]["text"]["animation"]
         assert existing["entry"]["type"] == "fade_in"
         assert existing["entry"]["duration_ms"] == 400
         # Per-container element chips are replaced by the Slide panel.
@@ -768,11 +770,8 @@ def test_scope_toggle_switches_to_slide_panel_and_preserves_container_data(qapp)
         qapp.processEvents()
         theme = panel.theme()
         assert theme["slide_animation"]["entry"]["type"] == "fade_in"
-        assert theme["containers"][0]["blocks"]["text"]["animation"][
-            "entry"]["type"] == "fade_in"
-        # The container entry was never rewritten by the slide edit.
-        assert theme["containers"][0]["blocks"]["text"]["animation"][
-            "entry"]["duration_ms"] == 400
+        assert theme["dormant_animations"]["container"]["main"][
+            "blocks"]["text"]["animation"]["entry"]["duration_ms"] == 400
 
         # Switching back restores the per-container view and data.
         _click_option(qapp, panel.scope_chips(), "container")

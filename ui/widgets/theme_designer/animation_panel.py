@@ -270,7 +270,8 @@ class AnimationPanel(QWidget):
             if path[:1] == ("motion",):
                 self._sync_motion()
                 return
-            if path[:1] in (("animation_scope",), ("slide_animation",)):
+            if path[:1] in (("animation_scope",), ("slide_animation",),
+                            ("dormant_animations",)):
                 self._refresh_from_document()
                 return
             if "animation" in path:
@@ -348,10 +349,11 @@ class AnimationPanel(QWidget):
         if scope == self._theme_scope():
             return
         self._focused_reported = ()
-        # KOSHER-DECIDES: switching scope writes only animation_scope. Existing
-        # container or slide slots stay in the theme as dormant data; ITEM 1's
-        # mutual-exclusivity validation is the open conflict recorded there.
-        self._document.set(("animation_scope",), scope, source=self)
+        # AN14: move the inactive scope's data into the schema-owned dormant
+        # store and restore the other scope's data, as one undo step.
+        edits = schema.animation_scope_edits(
+            self._document.snapshot(), scope)
+        self._document.set_many(edits, source=self)
         self._theme = self._document.snapshot()
         self._sync_heading()
         self._rebuild()
