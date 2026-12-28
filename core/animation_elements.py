@@ -99,7 +99,8 @@ ANIMATION_ELEMENTS: dict[str, tuple[str, ...]] = {
     "scale_down": (TEXT, BORDER),
     "slide_up": (TEXT,),
     "slide_down": (TEXT,),
-    "typewriter": (TEXT,),
+    # AN12: typewriter declares its elements in its definition like a
+    # user animation would; supports() falls back to the definition.
     "custom": (TEXT, BORDER),
     "border_draw_in": (BORDER,),
     "border_draw_out": (BORDER,),
@@ -124,7 +125,20 @@ def get(element_id: str | None) -> Optional[ElementSpec]:
 
 
 def declared_slot_animations() -> dict[str, tuple[str, ...]]:
-    return dict(_ANIMATIONS)
+    """Static declarations plus what each definition declares itself."""
+    out = dict(_ANIMATIONS)
+    try:
+        from core.animation_definitions import definition_for
+        from core.animation_registry import ANIMATION_SPECS
+
+        for name in ANIMATION_SPECS:
+            if name not in out:
+                definition = definition_for(name)
+                if definition is not None:
+                    out[name] = tuple(definition.elements)
+    except Exception:  # a broken user file never breaks element lookup
+        pass
+    return out
 
 
 def slot_animations_for(element_id: str) -> tuple[str, ...]:
@@ -132,7 +146,7 @@ def slot_animations_for(element_id: str) -> tuple[str, ...]:
     from core.animation_registry import ANIMATION_SPECS
 
     return tuple(name for name in ANIMATION_SPECS
-                 if element_id in _ANIMATIONS.get(name, ()))
+                 if supports(name, element_id))
 
 
 def animations_for(element_id: str) -> tuple[str, ...]:

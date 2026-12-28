@@ -275,23 +275,9 @@ HELP: dict[str, str] = {
                                      "starts fast and settles; ease in starts "
                                      "slow; linear is even.",
 
-    # ── Typewriter parameters ────────────────────────────────────────────
-    "animation_param.typewriter.reveal": "What appears one piece at a time: "
-                                         "single characters or whole words.",
-    "animation_param.typewriter.cursor.enabled": "Shows a caret at the edge of "
-                                                 "the text while it types.",
-    "animation_param.typewriter.cursor.char": "The character used as the "
-                                              "caret. One or two characters.",
-    "animation_param.typewriter.cursor.color": "The caret colour. currentColor "
-                                               "follows the text colour.",
-    "animation_param.typewriter.cursor.blink_ms": "How long the caret stays on "
-                                                  "or off, in milliseconds. 0 "
-                                                  "keeps it steady.",
-    "animation_param.typewriter.cursor.hide_after_ms": "How long the caret "
-                                                       "stays after typing "
-                                                       "ends, in "
-                                                       "milliseconds, before "
-                                                       "it disappears.",
+    # Typewriter parameters carry their words in the definition
+    # (AN12): the registry lookup answers these keys, so no catalog
+    # entries repeat them here.
 
     # ── Split ────────────────────────────────────────────────────────────
     "split.by": "Whether the text is broken into lines or into words for the "

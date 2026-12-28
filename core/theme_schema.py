@@ -1236,9 +1236,13 @@ def validate_animation_definition(raw: Any, name: str, *, path: str,
             high = speed_entry.get("max", 200)
             step = speed_entry.get("step", 1)
             default = speed_entry.get("default", low)
-            out["speed"] = coerce_number(
-                raw.get("speed", default), default, low, high,
-                path=f"{path}.speed", report=report,
+            # The slot key is the definition's own timing param name
+            # (AN12); a legacy "speed" key still reads on load.
+            param_key = str(speed_entry.get("param") or "speed")
+            raw_speed = raw.get(param_key, raw.get("speed", default))
+            out[param_key] = coerce_number(
+                raw_speed, default, low, high,
+                path=f"{path}.{param_key}", report=report,
                 integer=float(step).is_integer(), label="speed")
 
     if definition is not None and portable is None \

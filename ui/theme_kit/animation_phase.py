@@ -651,9 +651,20 @@ class AnimationPhaseCard(QFrame):
         spec = self._spec()
         return list(spec.timing) if spec is not None else []
 
+    def _speed_param_key(self) -> str:
+        """The slot key for the speed-like timing value (AN12).
+
+        The definition names it in its timing entry; older slots used
+        the plain "speed" key, which still reads.
+        """
+        entry = self._speed_entry()
+        return str(entry.get("param") or "speed") if entry else "speed"
+
     def _stored_speed(self, data: Optional[dict] = None) -> Optional[float]:
         data = data if isinstance(data, dict) else self.effective()
-        value = data.get("speed")
+        value = data.get(self._speed_param_key())
+        if value is None:
+            value = data.get("speed")
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             return None
         return float(value)
@@ -729,14 +740,15 @@ class AnimationPhaseCard(QFrame):
         values: dict = {"timing_mode": entry["id"]}
         if entry.get("param"):
             if units and duration > 0:
-                values["speed"] = self._snap_speed(units / (duration / 1000.0))
+                values[str(entry["param"])] = self._snap_speed(
+                    units / (duration / 1000.0))
         elif speed and units:
             values["duration_ms"] = self._snap_duration(
                 units / speed * 1000.0)
         self._write_fields(values)
 
     def _speed_fields(self, speed: float) -> dict:
-        values: dict = {"speed": speed}
+        values: dict = {self._speed_param_key(): speed}
         units = self._sample_units()
         if units:
             values["duration_ms"] = self._snap_duration(units / speed * 1000.0)
@@ -786,7 +798,8 @@ class AnimationPhaseCard(QFrame):
         units = self._sample_units(data)
         if units and duration > 0:
             self._write_fields({
-                "speed": self._snap_speed(units / (duration / 1000.0))})
+                self._speed_param_key(): self._snap_speed(
+                    units / (duration / 1000.0))})
 
     def _sync_timing(self) -> None:
         if not self._body_built:

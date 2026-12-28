@@ -3592,13 +3592,25 @@ function _revealCursor(cfg) {
     return span;
 }
 
-function _revealTotal(def, units) {
-    // Speed mode: the real text's unit count decides the time, uncapped by
-    // the Duration box. Every other mode uses the stored Duration.
-    const speed = Number(def && def.speed);
-    if (def && def.timing_mode === "speed" && isFinite(speed) && speed > 0
-            && units > 0) {
-        return (units / speed) * 1000;
+function _revealTotal(def, units, definition) {
+    // Speed-like mode: the real text's unit count decides the time,
+    // uncapped by the Duration box. The mode id and its slot key come
+    // from the definition's timing list, never from a type name (AN12);
+    // a legacy "speed" key still reads. Every other mode uses Duration.
+    const hasTiming = definition && Array.isArray(definition.timing);
+    const timing = hasTiming ? definition.timing : [];
+    let entry = timing.find(function (item) {
+        return item && item.id === (def && def.timing_mode) && item.param;
+    });
+    if (!hasTiming && def && def.timing_mode === "speed") {
+        // Definitions written before timing travelled in motion data
+        // kept the one speed mode name; honour it as their entry.
+        entry = {param: "speed"};
+    }
+    if (entry && units > 0) {
+        let speed = Number(def[entry.param]);
+        if (!(isFinite(speed) && speed > 0)) speed = Number(def.speed);
+        if (isFinite(speed) && speed > 0) return (units / speed) * 1000;
     }
     return Math.max(0, def && def.duration_ms != null
         ? def.duration_ms : RC_ANIM_DEFAULTS.reveal_duration_ms);
@@ -3639,7 +3651,7 @@ function _playReveal(el, def, definition) {
     const groups = _revealGroups(spans, unit, definition);
     const cfg = def.cursor && def.cursor !== "none" ? def.cursor : null;
     const cursor = _revealCursor(cfg);
-    const total = _revealTotal(def, groups.length);
+    const total = _revealTotal(def, groups.length, definition);
     let shown = 0;
     let rafId = null;
     let interval = null;

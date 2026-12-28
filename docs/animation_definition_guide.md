@@ -66,7 +66,8 @@ is".
 | `label` | yes | The name people see, for example `Fade Up`. |
 | `help` | yes | One plain sentence describing the animation. It becomes the tooltip. |
 | `role` | yes | `in` (content arrives), `out` (content leaves) or `sustain` (content stays and loops). Entry and Transition in offer `in`, Exit and Transition out offer `out`, Sustain offers `sustain`. |
-| `elements` | yes | A list with `text`, `border` or both. Text is the words; Border is the box around them. |
+| `scope` | no | `container` (default; the animation acts on one container element) or `slide` (the whole slide; see `docs/SLIDE_WIDE_ANIMATIONS.md`). Files written before this field mean `container`. |
+| `elements` | yes for container scope | A list with `text`, `border` or both. Text is the words; Border is the box around them. A `slide` definition declares no elements (absent or empty) and its `unit` must be `whole`. |
 | `unit` | no | What is animated: `whole` (default), `line`, `word` or `letter`. You may let a parameter choose: `{"param": "reveal", "map": {"char": "letter", "word": "word"}}`. |
 | `order` | no | `forward` (default) or `reverse`: which unit goes first. |
 | `stagger_ms` | no | A gap between units, 0 to 2000. The whole animation still fits its Duration. |

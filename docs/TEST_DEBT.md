@@ -88,6 +88,32 @@ synchronously against the rAF-coalesced render. All 6 pass. The pixel
 guard (`test_a0_no_motion_pixels.py`, 3 failures with the same cause)
 was repaired the same way in AN8 and passes.
 
+## test_an2_tooltip.py (9, found in AN12)
+
+Verified pre-existing in AN12 by running the file on the untouched
+base (`git stash` of the AN12 changes): same 9 failures, tooltip popup
+never becomes visible in the offscreen harness (`_popup.isVisible()`
+and the follow-the-row geometry assertions). Unrelated to the AN12
+help catalog change; `test_an2_parameter_help.py` passes (10).
+
+| Test | Cause | Recommendation |
+|---|---|---|
+| `test_tip_does_not_cover_the_rows_own_control` and 8 siblings | Unknown; popup visibility/timing in the offscreen harness. Passed in the AN9 session, so something in the environment or shared widgets drifted since. | Investigate the tooltip popup show path offscreen; may be a real bug hiding behind a red file. |
+
+## test_an9_border_unify.py converted-template case (2, found in AN12)
+
+`test_the_converted_working_theme_is_still_with_every_phase_none` in
+both renderers. Verified pre-existing in AN12 on the untouched base:
+the test reads the working-tree `themes/template.json` (operator
+owned, modified outside these tasks), whose first container no longer
+carries the track shape the test converts from, so the converted entry
+is empty and the `border_draw_in` assertion fails before any renderer
+code runs. The other 12 tests in the file pass.
+
+| Test | Cause | Recommendation |
+|---|---|---|
+| `test_the_converted_working_theme_is_still_with_every_phase_none[both]` | Working-tree template drift (operator file), not committed code. | Rewrite to inject the reported track unconditionally into the in-memory copy, or pin the fixture; do not edit the operator template. |
+
 ## Totals
 
 | File | Pre-existing failures |
@@ -102,7 +128,9 @@ was repaired the same way in AN8 and passes.
 | test_theme_v2_migration.py | 6 |
 | test_theme_v2_shared.py | 1 |
 | test_a0_no_motion_dom.py | 0 (resolved in AN8) |
-| **Total** | **38** |
+| test_an2_tooltip.py | 9 (found in AN12, verified pre-existing) |
+| test_an9_border_unify.py | 2 (found in AN12, verified pre-existing) |
+| **Total** | **49** |
 
 ## Recommendation
 

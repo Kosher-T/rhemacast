@@ -34,7 +34,7 @@ from typing import Any, Iterable, Optional
 logger = logging.getLogger(__name__)
 
 __all__ = [
-    "Definition", "Issue", "FORMAT_VERSION", "PRIMITIVES", "UNITS",
+    "Definition", "Issue", "FORMAT_VERSION", "PRIMITIVES", "SCOPES", "UNITS",
     "builtin_data", "definition_for", "definitions", "load_definitions",
     "parse_definition", "reload_definitions", "user_directory",
 ]
@@ -52,6 +52,9 @@ UNITS = ("whole", "line", "word", "letter")
 
 ROLES = ("in", "out", "sustain")
 ELEMENTS = ("text", "border")
+#: What the animation acts on: one container's element box, or the
+#: whole slide. Absent in older files means "container" (AN12).
+SCOPES = ("container", "slide")
 ORDER = ("forward", "reverse")
 PARAM_TYPES = ("number", "enum", "bool", "color", "text", "easing",
                "keyframes")
@@ -62,8 +65,8 @@ _ID_RE = re.compile(r"^[a-z][a-z0-9_-]{0,47}$")
 _PARAM_RE = re.compile(r"^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*$")
 
 _TOP_KEYS = {
-    "format", "id", "label", "help", "role", "elements", "unit", "order",
-    "stagger_ms", "params", "custom", "timing", "tracks", "cursor",
+    "format", "id", "label", "help", "role", "scope", "elements", "unit",
+    "order", "stagger_ms", "params", "custom", "timing", "tracks", "cursor",
 }
 _PARAM_KEYS = {
     "id", "label", "type", "default", "min", "max", "step", "unit", "options",
@@ -100,6 +103,9 @@ class Definition:
     role: str
     elements: tuple[str, ...]
     tracks: tuple[dict, ...]
+    #: "container" (acts on one element box) or "slide" (the whole
+    #: slide; elements is then empty). AN12, docs/SLIDE_WIDE_ANIMATIONS.md.
+    scope: str = "container"
     unit: Any = "whole"
     order: str = "forward"
     stagger_ms: int = 0
@@ -132,10 +138,12 @@ class Definition:
         """What a slot must carry to play this definition anywhere."""
         return {
             "format": FORMAT_VERSION,
+            "scope": self.scope,
             "elements": list(self.elements),
             "unit": copy.deepcopy(self.unit),
             "order": self.order,
             "stagger_ms": self.stagger_ms,
+            "timing": [dict(entry) for entry in self.timing],
             "tracks": [dict(track) for track in self.tracks],
             "cursor": dict(self.cursor) if self.cursor else None,
         }
@@ -149,6 +157,7 @@ class Definition:
             "label": self.label,
             "help": self.help,
             "role": self.role,
+            "scope": self.scope,
             "elements": list(self.elements),
         })
         return data
@@ -512,8 +521,16 @@ def parse_definition(raw: Any, source: str = "definition"
     label = _text(problems, raw.get("label"), "label", max_length=60)
     help_text = _text(problems, raw.get("help"), "help", max_length=400)
     role = _choice(problems, raw.get("role"), "role", ROLES)
+    scope = _choice(problems, raw.get("scope", "container"), "scope", SCOPES)
     elements = raw.get("elements")
-    if not isinstance(elements, list) or not elements:
+    if scope == "slide":
+        # A slide animation is not attached to a container, so it
+        # declares no element (AN12 design, docs/SLIDE_WIDE_ANIMATIONS.md).
+        if elements not in (None, []):
+            problems.add("elements",
+                         "a slide definition declares no element")
+        elements = []
+    elif not isinstance(elements, list) or not elements:
         problems.add("elements", "needs at least one of text, border")
         elements = []
     else:
@@ -535,6 +552,12 @@ def parse_definition(raw: Any, source: str = "definition"
         unit = {"param": param, "map": dict(mapping or {})}
     else:
         unit = _choice(problems, unit, "unit", UNITS)
+    if scope == "slide" and unit != "whole":
+        # Letter/word/line split one text element's content; the slide
+        # has no text of its own, so slide scope plays the whole stage
+        # as one box (AN12 design docs/SLIDE_WIDE_ANIMATIONS.md).
+        problems.add("unit", "a slide definition plays the whole slide "
+                             "as one box; unit must be whole")
     order = _choice(problems, raw.get("order", "forward"), "order", ORDER)
     stagger = 0
     if "stagger_ms" in raw:
@@ -664,7 +687,8 @@ def parse_definition(raw: Any, source: str = "definition"
         return None, problems.items
     return Definition(
         id=definition_id, label=label, help=help_text, role=role,
-        elements=tuple(elements), tracks=tuple(tracks), unit=unit, order=order,
+        elements=tuple(elements), tracks=tuple(tracks), scope=scope,
+        unit=unit, order=order,
         stagger_ms=stagger, params=params, custom=tuple(custom),
         timing=tuple(timing), cursor=cursor, source=source,
         path=source if source.endswith(".json") else "",

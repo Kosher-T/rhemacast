@@ -38,7 +38,7 @@ __all__ = [
     "ParamSpec", "ROLE_IN", "ROLE_OUT", "ROLE_SUSTAIN", "SLOT_PARAMS",
     "UNITS", "cursor_defaults", "default_definition", "default_definitions",
     "definition_for", "js_constants", "param_for", "renderer_definitions",
-    "spec_from_definition",
+    "scope_for", "spec_from_definition",
     "role_fits", "role_for", "runtime_defaults", "runtime_defaults_js",
     "spec_for",
 ]
@@ -106,6 +106,8 @@ class AnimationSpec:
     keyframes: tuple[dict, ...] = ()
     #: ``in``, ``out`` or ``sustain``: what it does to the content.
     role: str = "in"
+    #: ``container`` (one element box) or ``slide`` (whole slide).
+    scope: str = "container"
     #: The cursor part this definition can use, or None.
     cursor: Optional[dict] = None
     #: Alternative timing modes (duration, speed), or ().
@@ -191,7 +193,8 @@ def _animation_spec(definition: _definitions.Definition) -> AnimationSpec:
     return AnimationSpec(
         type=definition.id, label=definition.label, help=definition.help,
         params=tuple(params), keyframes=tuple(definition.tracks),
-        role=definition.role, cursor=definition.cursor,
+        role=definition.role, scope=definition.scope,
+        cursor=definition.cursor,
         timing=tuple(definition.timing), definition=definition)
 
 
@@ -245,6 +248,12 @@ def role_for(animation_type: str) -> str:
     """The declared role of one animation, or "" for an unknown type."""
     spec = ANIMATION_SPECS.get(str(animation_type))
     return spec.role if spec is not None else ""
+
+
+def scope_for(animation_type: str) -> str:
+    """The declared scope of one animation, or "" for an unknown type."""
+    spec = ANIMATION_SPECS.get(str(animation_type))
+    return spec.scope if spec is not None else ""
 
 
 def role_fits(role: str, phase: str) -> bool:
