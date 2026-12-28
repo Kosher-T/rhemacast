@@ -1161,7 +1161,7 @@ function applyTheme(theme, slideFormat) {
     // v1-only): the content stack is the flex box (spec §4.4). Without this
     // the container falls back to `display:block`, body.valign does nothing,
     // and every migrated theme loses its vertical centering.
-    const isV2 = theme.schema_version === 2
+    const isV2 = theme.schema_version === 2 || theme.schema_version === 3
         || (Array.isArray(theme.containers) && theme.containers.some(
             c2 => c2 && typeof c2 === "object"
                 && (c2.blocks || typeof c2.body === "object")));
@@ -2562,7 +2562,9 @@ function _unsplitAll() {
 }
 
 function _layoutSplitUnits(theme) {
-    if (!theme || theme.schema_version !== 2) return;
+    if (!theme || (theme.schema_version !== 2 && theme.schema_version !== 3)) {
+        return;
+    }
     _animationTargets(theme).forEach(function (t) {
         const split = _splitConfig(t.anim);
         if (!split || !t.el) return;
@@ -3128,6 +3130,11 @@ function _definitionUnit(def) {
 }
 
 function _elementAllowed(definition, kind) {
+    if (kind === "slide") {
+        // AN13: slide scope offers only definitions that opted in. The
+        // eligibility flag is real data, not a naming convention.
+        return !!(definition && definition.slide_eligible === true);
+    }
     if (!definition || !Array.isArray(definition.elements)) return true;
     return definition.elements.indexOf(kind) !== -1;
 }
@@ -3495,6 +3502,8 @@ function _playElementAnimation(el, def, opts) {
 
     const definition = _definitionFor(def);
     if (!_elementAllowed(definition, kind)) return null;
+    if (kind === "slide" && (_definitionHas(definition, "reveal")
+            || _definitionHas(definition, "border"))) return null;
     if (_definitionHas(definition, "reveal")) {
         // A reveal only makes sense where content arrives, and never when the
         // block's text has been rebuilt as outlined SVG. An invalid context
@@ -3859,6 +3868,8 @@ let _previewContainer = null;
 
 function _elementRelevant(id, changed) {
     if (!changed) return false;
+    // A slide animation is relevant whenever any slide content changes.
+    if (id === "slide") return !!changed.any;
     const spec = _elementSpec(id);
     if (spec && spec.relevance === "any") return !!changed.any;
     return !!changed[id];
@@ -3909,6 +3920,27 @@ function _elementAnimation(c, blocks, spec) {
     return c.animation || null;
 }
 
+function _slideStageElement() {
+    if (typeof stage !== "undefined" && stage) return stage;
+    if (typeof document !== "undefined") {
+        return document.getElementById("stage") || document.body;
+    }
+    return null;
+}
+
+function _slideTarget(theme, rootEl) {
+    // AN13: only a theme that declared slide scope gets a slide target.
+    // A container-scope theme never reaches any slide-wide code path.
+    if (!theme || theme.animation_scope !== "slide") return null;
+    if (!theme.slide_animation || typeof theme.slide_animation !== "object") {
+        return null;
+    }
+    const el = rootEl || _slideStageElement();
+    if (!el) return null;
+    return { el: el, kind: "slide", anim: theme.slide_animation,
+             containerId: "" };
+}
+
 function _animationTargets(theme) {
     const out = [];
     if (!theme) return out;
@@ -3931,7 +3963,9 @@ function _animationTargets(theme) {
             }
         });
     });
-    let targets = out;
+    const slideTarget = (theme.animation_scope === "slide")
+        ? _slideTarget(theme, null) : null;
+    let targets = slideTarget ? [slideTarget].concat(out) : out;
     if (_previewElement) {
         targets = targets.filter(t => t.kind === _previewElement);
     }
@@ -3963,7 +3997,8 @@ function _collectExit(theme) {
     const plan = [];
     if (!theme) return plan;
     const anims = theme.animations || {};
-    if (theme.schema_version !== 2 && !Array.isArray(theme.containers)
+    if (theme.schema_version !== 2 && theme.schema_version !== 3
+        && !Array.isArray(theme.containers)
         && anims.display_exit && anims.display_exit.type) {
         plan.push({ el: container, def: anims.display_exit, kind: "container" });
         return plan;
@@ -3986,7 +4021,8 @@ function _runAnimation(phase, changed) {
     const anims = theme.animations || {};
 
     // Raw v1 payload that bypassed Python: keep the legacy phase names.
-    if (theme.schema_version !== 2 && !Array.isArray(theme.containers)) {
+    if (theme.schema_version !== 2 && theme.schema_version !== 3
+        && !Array.isArray(theme.containers)) {
         if (phase === "entry" && anims.display_enter) {
             _injectAnimStyle();
             _applyAnimation(container, anims.display_enter.type,
@@ -4043,7 +4079,8 @@ function _overlapOffset(theme) {
 function _overlapSupported(theme) {
     // v2 themes render into container elements this clone can freeze; a v1
     // theme keeps the sequential path.
-    return !!(theme && theme.schema_version === 2
+    return !!(theme && (theme.schema_version === 2
+        || theme.schema_version === 3)
         && Array.isArray(theme.containers));
 }
 
@@ -4092,10 +4129,16 @@ function _captureOverlapLayer(plan, phase) {
     clone.removeAttribute("aria-live");
     const targets = [];
     marks.forEach(function (m) {
-        const el = (typeof clone.querySelector === "function")
-            ? clone.querySelector("[" + m.attr + "]") : null;
+        let el = null;
+        if (m.kind === "slide") {
+            // The slide target acts on the layer root: outgoing on the
+            // cloned layer, incoming on the live stage.
+            el = clone;
+        } else if (typeof clone.querySelector === "function") {
+            el = clone.querySelector("[" + m.attr + "]");
+        }
         if (!el) return;
-        el.removeAttribute(m.attr);
+        try { el.removeAttribute(m.attr); } catch (e) {}
         targets.push({ el: el, def: m.def, kind: m.kind, anim: m.anim });
     });
     if (!targets.length) return null;
@@ -5448,7 +5491,9 @@ function _setContainersHidden(hidden) {
 
 function _sustainTargets(theme) {
     const plan = [];
-    if (!theme || theme.schema_version !== 2) return plan;
+    if (!theme || (theme.schema_version !== 2 && theme.schema_version !== 3)) {
+        return plan;
+    }
     _animationTargets(theme).forEach(function (t) {
         if (!t.anim) return;
         if (!t.anim.sustain) return;
@@ -6523,7 +6568,8 @@ if (document.fonts && document.fonts.ready) {
             invalidateOutlines();
             // Bundled faces land after the first fit; re-fit v2 min_height
             // panels so autosized text matches the final metrics.
-            if (_currentTheme && _currentTheme.schema_version === 2) {
+            if (_currentTheme && (_currentTheme.schema_version === 2
+                    || _currentTheme.schema_version === 3)) {
                 _autoFitPanels();
             }
             _layoutSplitUnits(_currentTheme);

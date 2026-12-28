@@ -261,3 +261,406 @@ def test_slide_slot_unit_check_rejects_non_whole_unit():
     }
     assert _check_slide_animation(theme, report) is False
     assert any("whole" in error for error in report.errors), report.errors
+
+
+# ─── item 2: renderer slide wiring ─────────────────────────────────────────
+
+def _slide_definition():
+    parsed, issues = animation_definitions.parse_definition({
+        "format": 1, "id": "mine_breathe", "label": "Breathe",
+        "help": "Breathe.", "role": "sustain", "scope": "slide",
+        "slide_eligible": True, "elements": [], "unit": "whole",
+        "params": {"duration_ms": {"default": 90}},
+        "tracks": [{"at": 0, "scale": 1}, {"at": 100, "scale": 1.02}],
+    })
+    assert issues == []
+    return parsed.stored_data()
+
+
+def _slide_theme(with_sustain=True, slot_duration=1000):
+    theme = {
+        "schema_version": 3, "name": "an13_slide", "animation_scope": "slide",
+        "canvas": {"width": 1920, "height": 1080,
+                   "background": "transparent"},
+        "containers": [{
+            "id": "verse", "type": "verse", "visible": True, "layer": 1,
+            "width": "100%", "height": "100%",
+            "position": {"anchor": "center"}, "opacity": 1,
+            "blocks": {"body": {"visible": True, "valign": "center",
+                                "gap": 12, "padding": 0},
+                       "text": {"visible": True, "size": 64,
+                                "color": "#ffffff", "line_height": 1.2,
+                                "text_align": "center"}},
+        }],
+        "slide_animation": {
+            "entry": {"type": "fade_in", "duration_ms": 120,
+                      "easing": "linear"},
+            "transition": {
+                "out": {"type": "fade_out", "duration_ms": 140,
+                        "easing": "linear"},
+                "in": {"type": "fade_in", "duration_ms": 180,
+                       "easing": "linear"}},
+            "out": {"type": "fade_out", "duration_ms": 220,
+                    "easing": "linear"},
+        },
+        "motion": {"in_out": "sequential", "transition": "sequential",
+                   "overlap_in_offset_ms": 200,
+                   "sustain_when_cloaked": "pause", "deck_steps": "out_in"},
+    }
+    if with_sustain:
+        theme["slide_animation"]["sustain"] = {
+            "type": "mine_breathe", "duration_ms": 90, "easing": "linear",
+            "definition": _slide_definition()}
+    return theme
+
+
+def _content_types_prefix():
+    from core import content_types
+    return ("window.__contentTypes = "
+            + json.dumps(content_types.renderer_registry()) + ";\n")
+
+
+SLIDE_WIRING_DRIVER = r"""
+window.__log = [];
+window.__errs = [];
+window.addEventListener("error", function (e) {
+  window.__errs.push(String(e.message) + " @" + e.lineno);
+});
+window.__calls = [];
+const __origAnimate = Element.prototype.animate;
+Element.prototype.animate = function (frames, opts) {
+  window.__calls.push({
+    id: this.id || "", tag: this.tagName,
+    duration: opts && opts.duration,
+    iterations: (opts && opts.iterations === Infinity) ? "inf"
+        : (opts && opts.iterations)
+  });
+  return __origAnimate.call(this, frames, opts);
+};
+window.__wait = function (ms) { return new Promise(r => setTimeout(r, ms)); };
+window.__mark = function (label) {
+  window.__log.push({label: label, calls: window.__calls.slice()});
+  window.__calls.length = 0;
+};
+window.__run = async function () {
+  try {
+    const theme = window.__theme;
+    const stage = document.getElementById("stage");
+    const disp = function (text, extra) {
+      handlePayload(Object.assign({
+        action: "display", content_types: window.__contentTypes,
+        theme_data: theme, text: text, reference: "1:1",
+        translation: "KJV"}, extra || {}));
+    };
+    // Entry, Sustain, Exit, entry replay.
+    disp("Jesus wept.", {kind: "scripture"});
+    window.__mark("entry");
+    window.__log.push({label: "entry-stage-anims",
+                       n: stage.getAnimations().length});
+    await window.__wait(320);
+    window.__mark("sustain");
+    window.__log.push({label: "sustain-stage-anims",
+                       n: stage.getAnimations().length});
+    handlePayload({action: "out"});
+    window.__mark("out");
+    await window.__wait(300);
+    handlePayload({action: "in"});
+    window.__mark("in");
+    await window.__wait(320);
+
+    // Same-deck step: Transition out then Transition in, in order.
+    handlePayload({action: "clear"}, true);
+    window.__calls.length = 0;
+    disp("Deck one", {kind: "freeform", deck_id: 7});
+    await window.__wait(320);
+    window.__calls.length = 0;
+    disp("Deck two", {kind: "freeform", deck_id: 7});
+    window.__mark("deck-start");
+    await window.__wait(100);
+    window.__mark("deck-mid");
+    await window.__wait(400);
+    window.__mark("deck-done");
+    window.__log.push({label: "errors", errs: window.__errs});
+  } catch (e) {
+    window.__errs.push("run: " + e + " " + (e && e.stack));
+    window.__log.push({label: "errors", errs: window.__errs});
+  }
+  const tag = document.createElement("script");
+  tag.type = "text/plain";
+  tag.setAttribute("data-rc", "log");
+  tag.textContent = JSON.stringify(window.__log);
+  document.body.appendChild(tag);
+};
+"""
+
+
+def _drive_driver(renderer, theme, driver, budget_ms=15000):
+    from tests.harness.display_page import _drive
+    full = _content_types_prefix() + driver
+    return _drive(renderer, theme=theme, driver=full, budget_ms=budget_ms)
+
+
+@pytest.mark.parametrize("renderer", [
+    "display/display.js", "ui/widgets/display_view.py"])
+def test_slide_scope_wires_entry_sustain_transition_exit_to_stage(renderer):
+    from tests.harness.display_page import CHROME
+    if CHROME is None:
+        pytest.skip("no Chrome installed")
+    log = _drive_driver(renderer, _slide_theme(), SLIDE_WIRING_DRIVER)
+    assert log["errors"]["errs"] == [], log["errors"]["errs"]
+
+    def stage_calls(label):
+        return [c for c in log[label]["calls"] if c["id"] == "stage"]
+
+    entry = stage_calls("entry")
+    assert any(c["duration"] == 120 and c["iterations"] != float("inf")
+               for c in entry), entry
+    # No container target is animated under slide scope.
+    assert all(c["id"] == "stage" for c in log["entry"]["calls"]), \
+        log["entry"]["calls"]
+
+    sustain = stage_calls("sustain")
+    assert any(c["iterations"] == "inf" and c["duration"] == 90
+               for c in sustain), sustain
+    assert log["sustain-stage-anims"]["n"] >= 1
+
+    out = stage_calls("out")
+    assert any(c["duration"] == 220 for c in out), out
+    replay = stage_calls("in")
+    assert any(c["duration"] == 120 for c in replay), replay
+
+    # Deck step: Transition out (140) then Transition in (180), both on stage.
+    deck = [c for label in ("deck-start", "deck-mid", "deck-done")
+            for c in log[label]["calls"] if c["id"] == "stage"]
+    durations = [c["duration"] for c in deck]
+    assert 140 in durations and 180 in durations, durations
+    assert durations.index(140) < durations.index(180), durations
+
+
+GUARD_DRIVER = r"""
+window.__log = [];
+window.__errs = [];
+window.addEventListener("error", function (e) {
+  window.__errs.push(String(e.message) + " @" + e.lineno);
+});
+window.__slideTargetCalls = 0;
+const __origSlide = window._slideTarget;
+window._slideTarget = function () {
+  window.__slideTargetCalls++;
+  return __origSlide.apply(this, arguments);
+};
+window.__wait = function (ms) { return new Promise(r => setTimeout(r, ms)); };
+window.__run = async function () {
+  try {
+    const theme = window.__theme;
+    window.__log.push({label: "slide-targets",
+                       n: _animationTargets(theme).filter(
+                         t => t.kind === "slide").length});
+    handlePayload({action: "display", kind: "scripture",
+                   content_types: window.__contentTypes, theme_data: theme,
+                   text: "Jesus wept.", reference: "John 11:35",
+                   translation: "KJV"});
+    const stage = document.getElementById("stage");
+    window.__log.push({label: "stage-anims",
+                       n: stage.getAnimations().length});
+    await window.__wait(250);
+    window.__log.push({label: "slide-target-calls",
+                       n: window.__slideTargetCalls});
+    window.__log.push({label: "errors", errs: window.__errs});
+  } catch (e) {
+    window.__errs.push("run: " + e + " " + (e && e.stack));
+    window.__log.push({label: "errors", errs: window.__errs});
+  }
+  const tag = document.createElement("script");
+  tag.type = "text/plain";
+  tag.setAttribute("data-rc", "log");
+  tag.textContent = JSON.stringify(window.__log);
+  document.body.appendChild(tag);
+};
+"""
+
+
+def _container_theme_with_stray_slide_data():
+    theme = _slide_theme(with_sustain=False)
+    theme["animation_scope"] = "container"
+    # A stray slide block is ignored because the theme declared container
+    # scope. This is the guard the schema normally rejects at load.
+    theme["containers"][0]["blocks"]["text"]["animation"] = {
+        "entry": {"type": "fade_in", "duration_ms": 120,
+                  "easing": "linear"}}
+    return theme
+
+
+@pytest.mark.parametrize("renderer", [
+    "display/display.js", "ui/widgets/display_view.py"])
+def test_container_scope_never_touches_slide_wide_code_path(renderer):
+    from tests.harness.display_page import CHROME
+    if CHROME is None:
+        pytest.skip("no Chrome installed")
+    log = _drive_driver(
+        renderer, _container_theme_with_stray_slide_data(), GUARD_DRIVER)
+    assert log["errors"]["errs"] == [], log["errors"]["errs"]
+    assert log["slide-targets"]["n"] == 0
+    assert log["stage-anims"]["n"] == 0
+    assert log["slide-target-calls"]["n"] == 0, log["slide-target-calls"]
+
+
+CLOAK_DRIVER = r"""
+window.__log = [];
+window.__errs = [];
+window.addEventListener("error", function (e) {
+  window.__errs.push(String(e.message) + " @" + e.lineno);
+});
+window.__wait = function (ms) { return new Promise(r => setTimeout(r, ms)); };
+window.__run = async function () {
+  try {
+    const theme = window.__theme;
+    handlePayload({action: "display", kind: "scripture",
+                   content_types: window.__contentTypes, theme_data: theme,
+                   text: "Jesus wept.", reference: "John 11:35",
+                   translation: "KJV"});
+    const stage = document.getElementById("stage");
+    await window.__wait(50);
+    const before = stage.getAnimations().length;
+    handlePayload({action: "cloak"});
+    await window.__wait(20);
+    const afterCloak = stage.getAnimations().length;
+    await window.__wait(200);
+    const later = stage.getAnimations().length;
+    window.__log.push({label: "cloak", before: before,
+                       afterCloak: afterCloak, later: later,
+                       visibility: stage.style.visibility,
+                       state: window.__rcMotionState.state});
+    // Uncloak and confirm no slide entry starts behind the cloak.
+    handlePayload({action: "uncloak", reveal: true});
+    await window.__wait(50);
+    window.__log.push({label: "uncloak",
+                       anims: stage.getAnimations().length,
+                       state: window.__rcMotionState.state});
+    window.__log.push({label: "errors", errs: window.__errs});
+  } catch (e) {
+    window.__errs.push("run: " + e + " " + (e && e.stack));
+    window.__log.push({label: "errors", errs: window.__errs});
+  }
+  const tag = document.createElement("script");
+  tag.type = "text/plain";
+  tag.setAttribute("data-rc", "log");
+  tag.textContent = JSON.stringify(window.__log);
+  document.body.appendChild(tag);
+};
+"""
+
+
+@pytest.mark.parametrize("renderer", [
+    "display/display.js", "ui/widgets/display_view.py"])
+def test_cloak_cancels_running_slide_wide_animation(renderer):
+    from tests.harness.display_page import CHROME
+    if CHROME is None:
+        pytest.skip("no Chrome installed")
+    theme = _slide_theme(with_sustain=False)
+    theme["slide_animation"]["entry"]["duration_ms"] = 1000
+    log = _drive_driver(renderer, theme, CLOAK_DRIVER)
+    assert log["errors"]["errs"] == [], log["errors"]["errs"]
+    cloak = log["cloak"]
+    assert cloak["before"] >= 1, cloak
+    assert cloak["afterCloak"] == 0, cloak
+    assert cloak["later"] == 0, cloak
+    assert cloak["visibility"] == "hidden", cloak
+    assert cloak["state"] == "cloaked", cloak
+    assert log["uncloak"]["anims"] == 0, log["uncloak"]
+
+
+ALL_OFF_DRIVER = r"""
+window.__log = [];
+window.__errs = [];
+window.addEventListener("error", function (e) {
+  window.__errs.push(String(e.message) + " @" + e.lineno);
+});
+window.__animateCalls = 0;
+const __origAnimate = Element.prototype.animate;
+Element.prototype.animate = function (frames, opts) {
+  window.__animateCalls++;
+  return __origAnimate.call(this, frames, opts);
+};
+window.__wait = function (ms) { return new Promise(r => setTimeout(r, ms)); };
+window.__trigger = async function (label, fn, ms) {
+  const start = window.__animateCalls;
+  fn();
+  let maxAnims = document.getAnimations().length;
+  const t0 = performance.now();
+  while (performance.now() - t0 < (ms || 220)) {
+    maxAnims = Math.max(maxAnims, document.getAnimations().length);
+    await window.__wait(20);
+  }
+  window.__log.push({label: label, maxAnims: maxAnims,
+                     calls: window.__animateCalls - start});
+};
+window.__run = async function () {
+  try {
+    const theme = window.__theme;
+    const disp = function (p) {
+      handlePayload(Object.assign({
+        action: "display", content_types: window.__contentTypes,
+        theme_data: theme}, p));
+    };
+    await window.__trigger("display", function () {
+      disp({kind: "scripture", text: "Jesus wept.", reference: "John 11:35",
+            translation: "KJV"});
+    });
+    await window.__trigger("change", function () {
+      disp({kind: "scripture", text: "The Lord is my shepherd.",
+            reference: "Psalm 23:1", translation: "KJV"});
+    });
+    await window.__trigger("deck", function () {
+      disp({kind: "freeform", text: "Deck one", deck_id: 7});
+    });
+    await window.__trigger("deck-next", function () {
+      disp({kind: "freeform", text: "Deck two", deck_id: 7});
+    });
+    await window.__trigger("out", function () {
+      handlePayload({action: "out"});
+    });
+    await window.__trigger("in", function () {
+      handlePayload({action: "in"});
+    });
+    await window.__trigger("cloak", function () {
+      handlePayload({action: "cloak"});
+    }, 150);
+    await window.__trigger("uncloak", function () {
+      handlePayload({action: "uncloak", reveal: true});
+    });
+    await window.__trigger("clear", function () {
+      handlePayload({action: "clear"});
+    }, 150);
+    window.__log.push({label: "errors", errs: window.__errs});
+  } catch (e) {
+    window.__errs.push("run: " + e + " " + (e && e.stack));
+    window.__log.push({label: "errors", errs: window.__errs});
+  }
+  const tag = document.createElement("script");
+  tag.type = "text/plain";
+  tag.setAttribute("data-rc", "log");
+  tag.textContent = JSON.stringify(window.__log);
+  document.body.appendChild(tag);
+};
+"""
+
+
+@pytest.mark.parametrize("renderer", [
+    "display/display.js", "ui/widgets/display_view.py"])
+def test_slide_scope_all_phases_none_plays_zero_animations(renderer):
+    from tests.harness.display_page import CHROME
+    if CHROME is None:
+        pytest.skip("no Chrome installed")
+    theme = _slide_theme(with_sustain=False)
+    theme["slide_animation"] = {
+        "entry": None, "sustain": None, "out": None,
+        "transition": {"in": None, "out": None},
+    }
+    log = _drive_driver(renderer, theme, ALL_OFF_DRIVER, budget_ms=20000)
+    assert log["errors"]["errs"] == [], log["errors"]["errs"]
+    triggers = ("display", "change", "deck", "deck-next", "out", "in",
+                "cloak", "uncloak", "clear")
+    for label in triggers:
+        assert log[label]["maxAnims"] == 0, (label, log[label])
+        assert log[label]["calls"] == 0, (label, log[label])
