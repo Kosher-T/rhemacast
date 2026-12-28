@@ -1283,10 +1283,9 @@ console.log(JSON.stringify({ warnings: warnings, missing: missing,
 
 @pytest.mark.parametrize("renderer", RENDERERS)
 def test_theme_deck_steps_play_transition_pair_inside_one_deck(renderer):
-    """AN10 rule 4: Prev/Next inside one deck plays Transition out then
+    """AN14: Prev/Next inside or across decks plays Transition out then
     Transition in (the deck_steps instant cut is retired; a cut is a
-    theme with both Transition phases None). Cross-deck jumps keep
-    the OUT/IN pair, untouched."""
+    theme with both Transition phases None)."""
     body = _MOTION_THEME + """
 const theme = motionTheme("deck", true);
 theme.motion = { deck_steps: "instant" };
@@ -1310,7 +1309,7 @@ console.log(JSON.stringify({
     assert res["inDeck"]["order"] == "sequential"
     assert res["state"] == "shown"
     assert res["animations"] == 0
-    assert res["crossDeck"]["phases"] == ["out", "in"]
+    assert res["crossDeck"]["phases"] == ["transition_out", "transition_in"]
 
 
 @pytest.mark.parametrize("renderer", RENDERERS)

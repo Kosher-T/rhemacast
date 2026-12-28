@@ -504,3 +504,21 @@ Each item uses this shape (an indented block, so it stays readable as text):
   slide_eligible true and unit whole already validates and plays as the
   renderer test proves.
 - Ruled: open
+
+### AN14: deck_steps and cross-deck Next/Previous pairing
+
+- Where: `display/display.js` and `ui/widgets/display_view.py`
+  `handlePayload`, `theme_file_reference.md` §3.4, and
+  `tests/test_display_js.py::test_theme_deck_steps_play_transition_pair_inside_one_deck`.
+- Question: AN10 kept cross-deck jumps on the OUT/IN pair and treated
+  `motion.deck_steps: instant` as a same-deck cut, while AN14 ITEM 2 says Next
+  and Previous play Transition out and in for Decks including crossing from
+  one deck to the next.
+- Recommendation: keep the schema key `deck_steps` for existing files, but
+  play the transition pair for every deck replacement, inside one deck or
+  crossing decks. A theme that wants a cut sets both transition slots to None.
+- Ruled: 2026-12-28 (AN14): all deck replacements (same or cross-deck) play
+  Transition out then Transition in, sequential or overlap per
+  `motion.transition`. `deck_steps` no longer changes the order or existence
+  of phases. The AN10 test expectation for cross-deck was updated to the
+  AN14 contract.

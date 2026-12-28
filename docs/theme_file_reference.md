@@ -143,28 +143,34 @@ uses the default object. An object supports:
 | `transition` | enum | `sequential` | `sequential` or `overlap`. `sequential` plays old content out, then new content in. `overlap` uses the same t=0 outgoing start and `motion.overlap_in_offset_ms` for the transition pair. |
 | `overlap_in_offset_ms` | integer | `200` | 0 to 2000 ms. Delay before the incoming phase starts while either ordering is `overlap`. `0` starts both phases together; values outside the range are clamped by `normalize_theme`. The incoming theme supplies the value; a theme without it falls back to `RC_ANIM_DEFAULTS.overlap_in_offset_ms` (200). It has no effect on sequential pairings. |
 | `sustain_when_cloaked` | enum | `pause` | `pause` stops sustain while cloaked; `run` keeps it alive behind the cloak so uncloak can reveal a mid-sustain frame. |
-| `deck_steps` | enum | `out_in` | `out_in` follows the normal pairing rule when Prev/Next moves within a deck. `instant` switches immediately when the old and new payloads have the same non-null `deck_id` and both are non-scripture; scripture pairs and cross-deck jumps are unaffected. |
+| `deck_steps` | enum | `out_in` | Retained authoring key. AN14 makes every deck replacement play the transition pair, so both values have no renderer effect; set the transition phases to None for an instant cut. |
 
 These defaults reproduce pre-setting behavior. Cloak is an instant blank and
 is independent of `out`; clear keeps the existing animated exit.
 
-**Pairing rule.** Replacing the live item compares display kinds
-(`scripture`, `freeform`, later `image`/`video`; unlabelled is `other`):
-scripture replaced by scripture plays `transition.out` on the old content and
-`transition.in` on the new, regardless of either theme. Every other pairing
-plays `out` on the old and `entry` on the new. A missing phase switches
-instantly — an exit or entry is never substituted for a transition, or the
-reverse. The incoming content's theme supplies the ordering (`motion.transition`
-for scripture pairs, `motion.in_out` for the rest); each phase's animation
-comes from the theme of the content that plays it. A display payload with no
-usable `kind` is stamped `other` at the WebSocket boundary rather than
-rejected, so legacy senders keep working and get the OUT/IN pairing.
+**Pairing rule.** Replacing the live item plays `transition.out` on the old
+content and `transition.in` on the new when both payloads are scripture, when
+both carry a non-null `deck_id` (inside one deck or crossing decks), or when
+the payload carries `motion_step` (Next/Previous). Every other pairing plays
+`out` on the old and `entry` on the new. A missing phase switches instantly;
+an exit or entry is never substituted for a transition, or the reverse. The
+incoming content's theme supplies the ordering (`motion.transition` for the
+transition pair, `motion.in_out` for the rest); each phase's animation comes
+from the theme of the content that plays it. A display payload with no usable
+`kind` is stamped `other` at the WebSocket boundary rather than rejected, so
+legacy senders keep working and get the OUT/IN pairing.
 
-**Deck stepping.** A freeform theme that sets `motion.deck_steps` to
-`instant` skips the OUT/IN pair when the incoming and outgoing payloads carry
-the same `deck_id`. This is evaluated by the display renderer, which sees the
-ids; the Python motion machine still settles to `shown` after publish. The
-default `out_in` keeps the ordinary pairing rule.
+**Deck stepping.** AN14 makes Prev/Next and every cross-deck replacement in a
+deck play the transition pair. `motion.deck_steps` remains accepted by the
+schema for existing files but the renderer no longer uses it for an instant
+cut. The Python motion machine still settles to `shown` after publish.
+
+**Sequencer.** The live Display owns one token-guarded sequencer. Every
+Entry, Exit, Transition pair, Sustain, Out, In, Clear and Cloak route through
+it. A new action cancels the running animation, applies its end state, then
+starts the new action; no callback from the old action can run. Cloak is
+instant and always overrides a running animation. A None slot starts no
+animation and adds no wait.
 
 **Overlap.** Both orderings accept `overlap`. The outgoing phase starts at
 t=0 on a frozen copy of the previous content. The incoming phase starts

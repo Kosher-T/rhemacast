@@ -5636,9 +5636,7 @@ function _changedSources(previous, current) {
     return changed;
 }
 
-function _renderDisplay(data, silent, changed, phase) {
-    _cancelAllAnimations();
-
+function _paintDisplay(data) {
     resetTheme();
     if (data.theme_data) {
         applyTheme(data.theme_data, data.slide_format);
@@ -5651,6 +5649,11 @@ function _renderDisplay(data, silent, changed, phase) {
     // feed _renderMultiContainers; no single-container renderer exists.
     _renderMultiContainers(data || {});
     _layoutSplitUnits(_currentTheme);
+}
+
+function _renderDisplay(data, silent, changed, phase) {
+    _cancelAllAnimations();
+    _paintDisplay(data);
 
     if (!silent) {
         const total = phase ? _runAnimation(phase, changed) : 0;
@@ -5853,9 +5856,437 @@ function _motionAllChanged() {
     return { any: true, text: true, border: true };
 }
 
+// ─── Deterministic sequencer ───────────────────────────────────────
+// One sequencer owns every animation start and cancel for one surface.
+// The live Display uses _displaySeq; Designer Play all gets a separate
+// instance from the same factory so neither can read the other's state.
+function _makeSequencer(name) {
+    const seq = {
+        name: name,
+        token: 0,
+        active: false,
+        run: null,
+        timers: new Set(),
+        tickers: new Set()
+    };
+    seq.clearTimers = function () {
+        seq.timers.forEach(function (id) { clearTimeout(id); });
+        seq.timers.clear();
+        seq.tickers.forEach(function (id) { clearInterval(id); });
+        seq.tickers.clear();
+    };
+    // A scheduled callback is bound to the token at schedule time. Any
+    // cancel or new action increments the token, so a stale callback can
+    // never run, even if a platform fires a timer late.
+    seq.schedule = function (delay, fn) {
+        const token = seq.token;
+        const wait = Math.max(0, Number(delay) || 0);
+        if (wait <= 0) {
+            if (token === seq.token) fn(token);
+            return null;
+        }
+        let id = null;
+        id = setTimeout(function () {
+            seq.timers.delete(id);
+            if (token === seq.token) fn(token);
+        }, wait);
+        seq.timers.add(id);
+        return id;
+    };
+    seq.every = function (ms, fn) {
+        const token = seq.token;
+        const wait = Math.max(1, Number(ms) || 1);
+        const id = setInterval(function () {
+            if (token === seq.token) fn(token);
+        }, wait);
+        seq.tickers.add(id);
+        return id;
+    };
+    seq.cancel = function (opts) {
+        const run = seq.run;
+        seq.token++;
+        seq.clearTimers();
+        seq.run = null;
+        seq.active = false;
+        if (seq.onCancel) seq.onCancel(run, opts || {});
+        return run;
+    };
+    return seq;
+}
+
+// Sequential step runner shared with Designer Play all. Each step may
+// delay before start, run synchronously, then wait its duration before
+// the next step. All waits use the sequencer's token-guarded schedule.
+function _runSequencerSteps(seq, steps, onDone) {
+    let index = 0;
+    function advance() {
+        if (index >= steps.length) {
+            seq.run = null;
+            seq.active = false;
+            if (onDone) onDone(seq.token);
+            return;
+        }
+        const step = steps[index++];
+        const token = seq.token;
+        const begin = function (tok) {
+            if (tok !== seq.token) return;
+            if (step.run) step.run(tok);
+            const duration = typeof step.duration === "function"
+                ? Number(step.duration()) || 0
+                : Number(step.duration) || 0;
+            if (duration > 0) {
+                seq.schedule(duration, function (nextTok) {
+                    if (nextTok === token) advance();
+                });
+            } else {
+                advance();
+            }
+        };
+        const delay = typeof step.delay === "function"
+            ? Number(step.delay()) || 0 : Number(step.delay) || 0;
+        if (delay > 0) {
+            seq.schedule(delay, begin);
+        } else {
+            begin(token);
+        }
+    }
+    advance();
+}
+
+const _displaySeq = _makeSequencer("display");
+_displaySeq.rawCancel = function (keepSustain) {
+    _cancelAllAnimations(!!keepSustain);
+};
+_displaySeq.onCancel = function (run, opts) {
+    // Cancel the running animation and apply its end state at once. The
+    // caller then starts the new action on that settled state.
+    _cancelAllAnimations(!!opts.keepSustain);
+};
+
+function _displaySequencerState() {
+    return {
+        name: _displaySeq.name,
+        token: _displaySeq.token,
+        active: _displaySeq.active,
+        run: _displaySeq.run ? _displaySeq.run.kind : null
+    };
+}
+if (typeof window !== "undefined") {
+    window.__rcDisplaySequencerState = _displaySequencerState;
+}
+
+function _displayPlayPlan(plan, phase) {
+    let total = 0;
+    (plan || []).forEach(function (p) {
+        if (!p || !p.def) return;
+        const played = _playElementAnimation(p.el, p.def,
+            { kind: p.kind, phase: phase });
+        if (played) total = Math.max(total, _phaseDuration(p.def, played));
+    });
+    return total;
+}
+
+function _displayHideAll() {
+    if (typeof container !== "undefined" && container) {
+        container.classList.add("hidden");
+        container.style.animation = "";
+    }
+    if (typeof document !== "undefined" && document.querySelectorAll) {
+        document.querySelectorAll(".rc-dynamic-container").forEach(function (el) {
+            el.classList.add("hidden");
+        });
+    }
+    _syncBorderShadowVisibility();
+}
+
+function _displayCommitPair(run) {
+    if (!run || run.renderedIncoming) return;
+    _displaySeq.rawCancel(false);
+    _paintDisplay(run.pending);
+    run.renderedIncoming = true;
+    _prevPayload = run.pending;
+    _currentKind = run.newKind;
+}
+
+function _displayApplyRunEnd(run) {
+    if (!run) return;
+    if (run.kind === "pair") {
+        _displayCommitPair(run);
+        _setPageHidden(false);
+        _setContainersHidden(false);
+        _motionState = "shown";
+        _startSustain(_currentTheme);
+    } else if (run.kind === "entry" || run.kind === "in") {
+        _setPageHidden(false);
+        _setContainersHidden(false);
+        _motionState = "shown";
+        _scheduleSustain(0);
+    } else if (run.kind === "exit") {
+        _stopSustain();
+        _setContainersHidden(true);
+        _motionState = "out";
+    } else if (run.kind === "clear") {
+        _stopSustain();
+        _displayHideAll();
+        _motionState = "empty";
+        _motionCovered = "empty";
+        _prevPayload = null;
+    }
+}
+
+// Latest action wins: stop the old run, settle its end state, clear the
+// sequencer and hand control to the new action.
+function _displayInterrupt() {
+    const run = _displaySeq.run;
+    _displaySeq.cancel({ keepSustain: true });
+    _displayApplyRunEnd(run);
+    _publishMotion();
+}
+
+function _displayStartEntry(data, changed, kind) {
+    const seq = _displaySeq;
+    const token = seq.token;
+    seq.run = { kind: "entry", pending: data, changed: changed,
+                newKind: kind, renderedIncoming: true };
+    seq.active = true;
+    _displaySeq.rawCancel(false);
+    _paintDisplay(data);
+    _prevPayload = data;
+    _currentKind = kind;
+    _setPageHidden(false);
+    _setContainersHidden(false);
+    _motionState = "shown";
+    const total = _reducedMotion() ? 0
+        : _runAnimation("entry", changed);
+    _publishMotion();
+    if (total > 0) {
+        seq.schedule(total, function () {
+            _displayFinishEntry(token, kind);
+        });
+    } else {
+        _displayFinishEntry(token, kind);
+    }
+}
+
+function _displayFinishEntry(token, kind) {
+    const seq = _displaySeq;
+    if (token !== seq.token) return;
+    seq.run = null;
+    seq.active = false;
+    _currentKind = kind;
+    _motionState = "shown";
+    _setPageHidden(false);
+    _setContainersHidden(false);
+    _scheduleSustain(0);
+    _publishMotion();
+}
+
+function _displayStartIn(kind) {
+    const seq = _displaySeq;
+    const token = seq.token;
+    seq.run = { kind: "in", pending: _prevPayload,
+                changed: _motionAllChanged(), newKind: kind,
+                renderedIncoming: true };
+    seq.active = true;
+    _setContainersHidden(false);
+    _setPageHidden(false);
+    _motionState = "shown";
+    const total = _reducedMotion() ? 0
+        : _runAnimation("entry", _motionAllChanged());
+    _publishMotion();
+    if (total > 0) {
+        seq.schedule(total, function () { _displayFinishEntry(token, kind); });
+    } else {
+        _displayFinishEntry(token, kind);
+    }
+}
+
+function _displayStartExit() {
+    const seq = _displaySeq;
+    const theme = _currentTheme || (_prevPayload && _prevPayload.theme_data);
+    const plan = _reducedMotion() ? [] : _collectExit(theme);
+    const run = { kind: "exit", pending: _prevPayload,
+                  newKind: _currentKind, renderedIncoming: true };
+    seq.run = run;
+    _motionState = "out";
+    const total = _displayPlayPlan(plan, "out");
+    _publishMotion();
+    if (total <= 0) {
+        seq.run = null;
+        seq.active = false;
+        _stopSustain();
+        _setContainersHidden(true);
+        _publishMotion();
+        return;
+    }
+    const token = seq.token;
+    seq.active = true;
+    seq.schedule(total, function () {
+        if (token !== seq.token || seq.run !== run) return;
+        seq.run = null;
+        seq.active = false;
+        if (_motionState === "out") {
+            _stopSustain();
+            _setContainersHidden(true);
+        }
+        _publishMotion();
+    });
+}
+
+function _displayStartOverlap(data, changed, phases, outPlan, offset, kind) {
+    const seq = _displaySeq;
+    const token = seq.token;
+    const run = seq.run;
+    const vars = _snapshotRootThemeVars();
+    const layer = _captureOverlapLayer(outPlan, phases[0]);
+    // Capture the old DOM first; then paint the target and start its
+    // Sustain base layer before any incoming phase.
+    _displaySeq.rawCancel(false);
+    _paintDisplay(data);
+    run.renderedIncoming = true;
+    _prevPayload = data;
+    _currentKind = kind;
+    _setPageHidden(false);
+    _setContainersHidden(false);
+    _motionState = "shown";
+    _startSustain(_currentTheme);
+
+    let outTotal = 0;
+    let actualOffset = offset;
+    if (layer && _attachOverlapLayer(layer, vars)) {
+        outTotal = _displayPlayPlan(layer.targets, "out");
+        _setContainersHidden(true);
+        _overlapInfo = { offset_ms: offset, outgoing: layer.targets.length,
+                         incoming: 0 };
+    } else {
+        actualOffset = 0;
+    }
+    const incomingPhase = phases[1] === "transition_in" ? "in" : "entry";
+    let inTotal = 0;
+
+    function startIncoming() {
+        if (token !== seq.token) return;
+        _setContainersHidden(false);
+        const before = _animatedEls.size;
+        inTotal = _reducedMotion() ? 0
+            : _runAnimation(incomingPhase, _motionAllChanged());
+        if (_overlapInfo) {
+            _overlapInfo.incoming = _animatedEls.size - before;
+            _publishMotion();
+        }
+        const total = Math.max(outTotal, actualOffset + inTotal);
+        const wait = Math.max(0, total - actualOffset);
+        const finish = function () {
+            if (token !== seq.token || seq.run !== run) return;
+            _removeOverlapLayer();
+            _displayFinishEntry(token, kind);
+        };
+        if (wait > 0) seq.schedule(wait, finish);
+        else finish();
+    }
+
+    if (actualOffset > 0) {
+        seq.schedule(actualOffset, startIncoming);
+    } else {
+        startIncoming();
+    }
+    _publishMotion();
+}
+
+function _displayStartPair(data, changed, phases, oldTheme, kind, motion, oldKind) {
+    const seq = _displaySeq;
+    const transitionPair = phases[0] === "transition_out";
+    const pairMode = transitionPair ? motion.transition : motion.in_out;
+    const overlap = pairMode === "overlap" && !_reducedMotion()
+        && _overlapSupported(data.theme_data || _currentTheme)
+        && _overlapSupported(oldTheme);
+    const offset = overlap
+        ? _overlapOffset(data.theme_data || _currentTheme) : 0;
+    _lastPlan = { old: oldKind || "other", new: kind, phases: phases.slice(),
+                  order: overlap ? "overlap" : "sequential",
+                  offset_ms: offset };
+    _motionState = "shown";
+    const run = { kind: "pair", pending: data, changed: changed,
+                  newKind: kind, phases: phases.slice(),
+                  renderedIncoming: false };
+    seq.run = run;
+    seq.active = true;
+    const outPlan = _reducedMotion() ? []
+        : (phases[0] === "transition_out"
+            ? _collectTransitionOut(oldTheme, changed)
+            : _collectExit(oldTheme));
+    _publishMotion();
+    if (overlap && outPlan.length) {
+        _displayStartOverlap(data, changed, phases, outPlan, offset, kind);
+        return;
+    }
+    // Sequential: outgoing plays over the old content while its Sustain
+    // base layer keeps running underneath.
+    const outTotal = _displayPlayPlan(outPlan, "out");
+    const token = seq.token;
+    function startIncoming() {
+        if (token !== seq.token) return;
+        _displayCommitPair(run);
+        _setPageHidden(false);
+        _setContainersHidden(false);
+        _motionState = "shown";
+        _startSustain(_currentTheme);
+        const incomingPhase = phases[1] === "transition_in" ? "in" : "entry";
+        const inTotal = _reducedMotion() ? 0
+            : _runAnimation(incomingPhase, _motionAllChanged());
+        _publishMotion();
+        if (inTotal > 0) {
+            seq.schedule(inTotal, function () {
+                _displayFinishEntry(token, kind);
+            });
+        } else {
+            _displayFinishEntry(token, kind);
+        }
+    }
+    if (outTotal > 0) seq.schedule(outTotal, startIncoming);
+    else startIncoming();
+}
+
+function _displayStartClear(silent) {
+    _displayInterrupt();
+    _stopSustain();
+    _motionState = "empty";
+    _motionCovered = "empty";
+    _currentKind = "other";
+    _kindUnlabelled = false;
+    _publishMotion();
+    if (silent || _reducedMotion()) {
+        _displayHideAll();
+        _prevPayload = null;
+        return;
+    }
+    const theme = _currentTheme || (_prevPayload && _prevPayload.theme_data);
+    const plan = _collectExit(theme);
+    const total = _displayPlayPlan(plan, "out");
+    _prevPayload = null;
+    if (total <= 0) {
+        _displayHideAll();
+        _displaySeq.rawCancel(false);
+        return;
+    }
+    const seq = _displaySeq;
+    const token = seq.token;
+    const run = { kind: "clear", pending: null,
+                  newKind: "other", renderedIncoming: true };
+    seq.run = run;
+    seq.active = true;
+    seq.schedule(total, function () {
+        if (token !== seq.token || seq.run !== run) return;
+        seq.run = null;
+        seq.active = false;
+        _displayHideAll();
+        seq.rawCancel(false);
+    });
+}
+
 function handlePayload(data, silent) {
     if (data.action === "cloak") {
-        _cancelAllAnimations();
+        _displayInterrupt();
         _stopSustain();
         _motionCovered = _motionState === "out" ? "out"
             : (_motionState === "empty" ? "empty" : "shown");
@@ -5896,81 +6327,23 @@ function handlePayload(data, silent) {
     if (data.action === "out") {
         if (_motionState === "cloaked" || _motionState === "out"
             || _motionState === "empty" || !_prevPayload) return;
-        // AN10 rule 3/item 5: Sustain keeps running underneath the
-        // exit and stops only when the exit completes (below).
-        _cancelAllAnimations(true);
-        const theme = _currentTheme || _prevPayload.theme_data;
-        const plan = _collectExit(theme);
-        let total = 0;
-        plan.forEach(function (p) {
-            if (p.def) {
-                const played = _playElementAnimation(p.el, p.def, { kind: p.kind, phase: "out" });
-                total = Math.max(total, _phaseDuration(p.def, played));
-            }
-        });
-        _motionState = "out";
-        if (!plan.length) {
-            _stopSustain();
-            _setContainersHidden(true);
-        } else {
-            // INVARIANT: exit is complete when the last target ends. The
-            // held final frame is cancelled, not left as residue, so a
-            // partial exit keyframe can never stay on the screen.
-            _exitHideTimer = setTimeout(function () {
-                _exitHideTimer = null;
-                if (_motionState === "out") {
-                    _stopSustain();
-                    _setContainersHidden(true);
-                }
-            }, total);
-        }
-        _publishMotion();
+        _displayInterrupt();
+        if (_motionState !== "shown" || !_prevPayload) return;
+        _displayStartExit();
         return;
     }
 
     if (data.action === "in") {
-        if (_motionState !== "out") return;
-        // Keep any Sustain still running under a half-played exit;
-        // _scheduleSustain below then leaves its timeline alone.
-        _cancelAllAnimations(true);
-        _setContainersHidden(false);
-        _setPageHidden(false);
-        _motionState = "entering";
-        const total = _runAnimation("entry", _motionAllChanged());
-        _motionState = "shown";
-        _scheduleSustain(total);
-        _publishMotion();
+        if (_motionState === "cloaked" || _motionState === "empty"
+            || !_prevPayload) return;
+        _displayInterrupt();
+        if (_motionState === "empty" || !_prevPayload) return;
+        _displayStartIn(_currentKind);
         return;
     }
 
     if (data.action === "clear") {
-        _cancelAllAnimations();
-        _stopSustain();
-        _motionState = "empty";
-        _motionCovered = "empty";
-        _currentKind = "other";
-        _kindUnlabelled = false;
-        _publishMotion();
-        if (silent) {
-            container.classList.add("hidden");
-            container.style.animation = "";
-            if (typeof document !== "undefined" && document.querySelectorAll) {
-                document.querySelectorAll(".rc-dynamic-container").forEach(el => el.classList.add("hidden"));
-            }
-            _syncBorderShadowVisibility();
-            _prevPayload = null;
-            return;
-        }
-        _runExitAnimation(() => {
-            container.classList.add("hidden");
-            container.style.animation = "";
-            if (typeof document !== "undefined" && document.querySelectorAll) {
-                document.querySelectorAll(".rc-dynamic-container").forEach(el => el.classList.add("hidden"));
-            }
-            _syncBorderShadowVisibility();
-            _cancelAllAnimations();
-        });
-        _prevPayload = null;
+        _displayStartClear(!!silent);
         return;
     }
 
@@ -5987,114 +6360,81 @@ function handlePayload(data, silent) {
             + "treating it as other (OUT/IN):", data.ref || data.reference || "");
     }
     _currentKind = declaredKind || "other";
+    const kind = _currentKind;
 
     if (_motionState === "cloaked") {
-        // Content staged behind the cloak: update the DOM silently so the
-        // eventual uncloak reveals it with no entry.
-        _renderDisplay(data, true, _changedSources(_prevPayload, data), null);
+        // Contents staged behind the cloak update silently so the eventual
+        // uncloak reveals them with no entry. Cloak still wins.
+        _displayInterrupt();
+        _stopSustain();
+        _displaySeq.rawCancel(false);
+        _paintDisplay(data);
         _prevPayload = data;
         _motionCovered = "shown";
-        // _renderDisplay always shows the container; the cloak must win.
         _setContainersHidden(true);
         _setPageHidden(true);
+        if (_themeMotion(_currentTheme).sustain_when_cloaked === "run") {
+            _startSustain(_currentTheme);
+        }
         _publishMotion();
         return;
     }
 
+    // Latest action wins: settle any running animation first, then compare
+    // against the settled content.
+    _displayInterrupt();
     const previous = _prevPayload;
-    // A display payload is a show command: it lifts the page-level blank that
-    // a decloak to blank left behind. The cloaked branch above returns first,
-    // so nothing is lifted while the cloak covers the screen.
-    _setPageHidden(false);
-    const changed = _changedSources(previous, data);
-    const kind = _currentKind;
     const oldKind = previous ? (previous.kind || previousKind || "other")
                              : previousKind;
+    _setPageHidden(false);
+    const changed = _changedSources(previous, data);
 
-    // AN10 rule 4: stepping inside one deck (same deck_id, neither side
-    // scripture) plays Transition out then Transition in, sequential,
-    // replacing the old OUT/IN pair and the deck_steps instant cut. A
-    // theme that wants a cut sets the Transition phases to None.
-    // Cross-deck jumps keep the OUT/IN pair below, untouched.
+    if (silent) {
+        _displaySeq.rawCancel(false);
+        _paintDisplay(data);
+        _prevPayload = data;
+        _motionState = "shown";
+        _setPageHidden(false);
+        _setContainersHidden(false);
+        _scheduleSustain(0);
+        _publishMotion();
+        return;
+    }
+
     const motion = _themeMotion(data.theme_data || _currentTheme);
-    const sameDeck = !!(previous && previous.action === "display"
+    const scripturePair = oldKind === "scripture" && kind === "scripture";
+    const deckPair = !!(previous && previous.action === "display"
         && previous.deck_id != null && data.deck_id != null
-        && String(previous.deck_id) === String(data.deck_id));
-    const deckPair = sameDeck && oldKind !== "scripture"
-        && kind !== "scripture";
+        && oldKind !== "scripture" && kind !== "scripture");
+    const stepPair = !!(previous && previous.action === "display"
+        && (previous.motion_step || data.motion_step));
+    const transitionPair = scripturePair || deckPair || stepPair;
 
-    // Pairing rule: scripture -> scripture and same-deck steps play
-    // transition out/in; every other pairing plays OUT then IN. No
-    // fallback between the two.
-    if (!silent && previous && previous.action === "display" && changed.any
+    if (previous && previous.action === "display" && changed.any
         && _motionState !== "out") {
-        // AN10 rule 3: Sustain keeps running under the outgoing phase.
-        _cancelAllAnimations(true);
         const oldTheme = _currentTheme || previous.theme_data;
-        const scripturePair = oldKind === "scripture" && kind === "scripture";
-        const phases = (scripturePair || deckPair)
+        const phases = transitionPair
             ? ["transition_out", "transition_in"]
             : ["out", "in"];
-        const pairMode = deckPair ? "sequential"
-            : (scripturePair ? motion.transition : motion.in_out);
-        const overlap = pairMode === "overlap" && !_reducedMotion()
-            && _overlapSupported(data.theme_data || _currentTheme)
-            && _overlapSupported(oldTheme);
-        const offset = overlap
-            ? _overlapOffset(data.theme_data || _currentTheme) : 0;
-        _lastPlan = { old: oldKind, new: kind, phases: phases.slice(),
-                      order: overlap ? "overlap" : "sequential",
-                      offset_ms: offset };
-        _publishMotion();
-        // Reduced motion skips the wait entirely: swap now and suppress
-        // the incoming phase. Normal playback keeps the authored timing.
-        const outPlan = _reducedMotion() ? [] : (phases[0] === "transition_out"
-            ? _collectTransitionOut(oldTheme, changed)
-            : _collectExit(oldTheme));
-        if (overlap && outPlan.length) {
-            _runOverlapPair(data, changed, phases, outPlan, offset, kind);
-            return;
-        }
-        let total = 0;
-        outPlan.forEach(function (p) {
-            if (p.def) {
-                const played = _playElementAnimation(p.el, p.def, { kind: p.kind, phase: "out" });
-                total = Math.max(total, _phaseDuration(p.def, played));
-            }
-        });
-        const token = _phaseToken;
-        const finish = function () {
-            _renderDisplay(data, false, changed, null);
-            // AN10 rule 3: the render just started Sustain on the new
-            // slide; the incoming phase plays over it and
-            // _scheduleSustain below leaves the running base alone.
-            const inTotal = phases[1] === "transition_in"
-                ? _runAnimation("in", _motionAllChanged())
-                : _runAnimation("entry", _motionAllChanged());
-            _motionState = "shown";
-            _currentKind = kind;
-            _publishMotion();
-            _scheduleSustain(inTotal);
-        };
-        if (total > 0) {
-            _phaseTimer = setTimeout(function () {
-                _phaseTimer = null;
-                if (token === _phaseToken) finish();
-            }, total);
-        } else {
-            finish();
-        }
+        _displayStartPair(data, changed, phases, oldTheme, kind, motion, oldKind);
         return;
     }
 
     // First content, a re-broadcast of the same content, or resync.
-    let phase = "entry";
-    if (_motionState === "out") {
-        phase = "entry";
-    } else if (previous && previous.action === "display") {
-        phase = null;
+    if (!previous || previous.action !== "display"
+        || _motionState === "out") {
+        _displayStartEntry(data, changed, kind);
+        return;
     }
-    _renderDisplay(data, silent, changed, phase);
+    // Same content: render silently, no phase animation, sustain stays live.
+    _displaySeq.rawCancel(false);
+    _paintDisplay(data);
+    _prevPayload = data;
+    _currentKind = kind;
+    _motionState = "shown";
+    _setContainersHidden(false);
+    _scheduleSustain(0);
+    _publishMotion();
 }
 
 function refreshPayload(data) {
@@ -6843,6 +7183,7 @@ window.previewSlideDemo = previewSlideDemo;
 window.previewSlideDemoStop = previewSlideDemoStop;
 window.previewSlideDemoState = previewSlideDemoState;
 
+connect();
 
 if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(() => {
