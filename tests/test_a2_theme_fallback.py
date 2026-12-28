@@ -86,7 +86,7 @@ def test_the_fallbacks_are_generated_from_the_registry_and_validate(
     from core.theme_schema import SCHEMA_VERSION, normalize_theme
     theme = builtin_themes.resolved(theme_id)
     resolved, report = normalize_theme(theme, name=theme_id)
-    assert SCHEMA_VERSION == 2
+    assert SCHEMA_VERSION == 3
     assert resolved["schema_version"] == SCHEMA_VERSION
     assert report.ok, report.errors
     container_types = {c["type"] for c in resolved["containers"]}

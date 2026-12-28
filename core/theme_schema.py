@@ -45,7 +45,8 @@ from core.animation_registry import (
     role_for,
 )
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
+ANIMATION_SCOPES = ("container", "slide")
 
 OVERFLOWS = ("hidden", "visible")
 VALIGNS = ("top", "center", "bottom")
@@ -2578,6 +2579,9 @@ def inline_animation_references(raw: Any, *, local: Optional[dict] = None,
     legacy = data.get("container")
     if isinstance(legacy, dict):
         walk(legacy.get("animation"), "container")
+    # AN13: slide-wide slots use the same slot grammar and reference form.
+    if isinstance(data.get("slide_animation"), dict):
+        walk(data["slide_animation"], "slide_animation")
     if isinstance(data.get("animations"), dict) and converted:
         data.pop("animations", None)
     return data, converted
@@ -2869,9 +2873,64 @@ def _validate_top(raw: dict, *, kind: str, name: str,
             "show_title": coerce_bool(slide.get("show_title", True), True,
                                       path="slide.show_title", report=report)
         }
+
+    # AN13: the theme chooses one animation scope for all of its phases.
+    # Container is the default so every pre-AN13 theme keeps its meaning.
+    scope = coerce_enum(raw.get("animation_scope", "container"),
+                        ANIMATION_SCOPES, "container",
+                        path="animation_scope", report=report)
+    out["animation_scope"] = scope
+    raw_slide_animation = raw.get("slide_animation")
+    if scope == "slide":
+        if raw_slide_animation is None:
+            raw_slide_animation = {}
+        if not isinstance(raw_slide_animation, dict):
+            report.error("slide_animation", "slide_animation must be an object",
+                         type(raw_slide_animation).__name__)
+            return {}
+        normalized_slide = normalize_animation_assignment(
+            raw_slide_animation, path="slide_animation", report=report,
+            allow_split=False, element=None)
+        out["slide_animation"] = normalized_slide
+        # Mutual exclusivity is a validation error, not a UI preference: a
+        # slide-scope theme may not also carry per-container animation data.
+        for index, container in enumerate(containers):
+            if not isinstance(container, dict):
+                continue
+            anim = container.get("animation")
+            if isinstance(anim, dict) and anim:
+                report.error(
+                    "animation_scope",
+                    "a slide-scope theme cannot also carry per-container "
+                    f"animation data (containers[{index}].animation)")
+                return {}
+            blocks = container.get("blocks")
+            if isinstance(blocks, dict):
+                for block_id, block in blocks.items():
+                    if not isinstance(block, dict):
+                        continue
+                    banim = block.get("animation")
+                    if isinstance(banim, dict) and banim:
+                        report.error(
+                            "animation_scope",
+                            "a slide-scope theme cannot also carry "
+                            "per-container animation data "
+                            f"(containers[{index}].blocks.{block_id}.animation)")
+                        return {}
+    else:
+        # A container-scope theme must not carry slide animation data. None
+        # and an empty object are treated as absent (migration default).
+        if raw_slide_animation not in (None, {}) and raw_slide_animation != "none":
+            report.error(
+                "slide_animation",
+                "slide_animation is only allowed when animation_scope is "
+                "slide")
+            return {}
+
     unknown = set(raw) - {
         "schema_version", "name", "label", "description", "author",
         "canvas", "motion", "containers", "groups", "animations", "slide",
+        "animation_scope", "slide_animation",
     }
     if unknown:
         report.note("", "ignoring unknown top-level keys", sorted(unknown))
@@ -2942,6 +3001,9 @@ def normalize_theme(raw: Any, kind: Optional[str] = None,
     if version <= 1:
         from core.theme_migrate import migrate_v1_to_v2
         data = migrate_v1_to_v2(data, kind=kind, report=report)
+    if version <= 2:
+        from core.theme_migrate import migrate_v2_to_v3
+        data = migrate_v2_to_v3(data, report=report)
 
     try:
         from core.theme_shared import resolve_shared
@@ -2956,7 +3018,78 @@ def normalize_theme(raw: Any, kind: Optional[str] = None,
         return _safe_copy(), report
     local = resolved.pop("_local_animations", {})
     _resolve_animation_refs(resolved, local, report)
+    if not _check_slide_animation(resolved, report):
+        return _safe_copy(), report
     return resolved, report
+
+
+def _slide_slot_definitions(slot: Any):
+    """Definition data behind one resolved slide slot, or None."""
+    if not isinstance(slot, dict):
+        return None
+    stored = slot.get("definition")
+    if isinstance(stored, dict):
+        return stored
+    typ = slot.get("type")
+    if not typ:
+        return None
+    from core.animation_registry import definition_for
+    definition = definition_for(str(typ))
+    return definition
+
+
+def _check_slide_animation(theme: dict, report: ThemeReport) -> bool:
+    """Validate resolved slide_animation slots (AN13).
+
+    A slide slot must resolve to a definition that declares slide_eligible
+    and uses unit whole. Anything else is a validation error, never a silent
+    drop or a retargeted animation.
+    """
+    if theme.get("animation_scope") != "slide":
+        return True
+    slide = theme.get("slide_animation")
+    if not isinstance(slide, dict):
+        return True
+
+    def check(slot: Any, path: str) -> bool:
+        if slot in (None, "", "none"):
+            return True
+        if not isinstance(slot, dict):
+            report.error(path, "slide animation slot must be an object")
+            return False
+        definition = _slide_slot_definitions(slot)
+        if definition is None:
+            report.error(path, "slide animation is unknown", slot.get("type"))
+            return False
+        if isinstance(definition, dict):
+            eligible = definition.get("slide_eligible") is True
+            unit = definition.get("unit", "whole")
+            typ = definition.get("id") or slot.get("type")
+        else:
+            eligible = bool(getattr(definition, "slide_eligible", False))
+            unit = getattr(definition, "unit", "whole")
+            typ = getattr(definition, "id", slot.get("type"))
+        if not eligible:
+            report.error(path, f"{typ} is not slide eligible")
+            return False
+        if unit != "whole":
+            report.error(path, f"{typ} must use unit whole for slide scope",
+                         unit)
+            return False
+        return True
+
+    for key in ("entry", "sustain", "out"):
+        if key in slide and not check(slide.get(key),
+                                      f"slide_animation.{key}"):
+            return False
+    transition = slide.get("transition")
+    if isinstance(transition, dict):
+        for key in ("in", "out"):
+            if key in transition and not check(
+                    transition.get(key),
+                    f"slide_animation.transition.{key}"):
+                return False
+    return True
 
 
 def _safe_copy() -> dict:
@@ -2995,7 +3128,8 @@ def _safe_theme() -> dict:
     })
     body = _body_defaults()
     return {
-        "schema_version": 2,
+        "schema_version": SCHEMA_VERSION,
+        "animation_scope": "container",
         "name": "SAFE_THEME",
         "label": "Safe fallback",
         "description": "Built-in fallback matching the shipped fullscreen theme.",

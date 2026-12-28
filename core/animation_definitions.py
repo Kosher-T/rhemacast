@@ -65,7 +65,8 @@ _ID_RE = re.compile(r"^[a-z][a-z0-9_-]{0,47}$")
 _PARAM_RE = re.compile(r"^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*$")
 
 _TOP_KEYS = {
-    "format", "id", "label", "help", "role", "scope", "elements", "unit",
+    "format", "id", "label", "help", "role", "scope", "slide_eligible",
+    "elements", "unit",
     "order", "stagger_ms", "params", "custom", "timing", "tracks", "cursor",
 }
 _PARAM_KEYS = {
@@ -106,6 +107,9 @@ class Definition:
     #: "container" (acts on one element box) or "slide" (the whole
     #: slide; elements is then empty). AN12, docs/SLIDE_WIDE_ANIMATIONS.md.
     scope: str = "container"
+    #: May this definition play on the whole slide? Built-in fade/scale
+    #: presets and user definitions that opt in. AN13.
+    slide_eligible: bool = False
     unit: Any = "whole"
     order: str = "forward"
     stagger_ms: int = 0
@@ -139,6 +143,7 @@ class Definition:
         return {
             "format": FORMAT_VERSION,
             "scope": self.scope,
+            "slide_eligible": self.slide_eligible,
             "elements": list(self.elements),
             "unit": copy.deepcopy(self.unit),
             "order": self.order,
@@ -158,6 +163,7 @@ class Definition:
             "help": self.help,
             "role": self.role,
             "scope": self.scope,
+            "slide_eligible": self.slide_eligible,
             "elements": list(self.elements),
         })
         return data
@@ -552,12 +558,18 @@ def parse_definition(raw: Any, source: str = "definition"
         unit = {"param": param, "map": dict(mapping or {})}
     else:
         unit = _choice(problems, unit, "unit", UNITS)
+    slide_eligible = raw.get("slide_eligible", False)
+    if not isinstance(slide_eligible, bool):
+        problems.add("slide_eligible", "must be true or false")
+        slide_eligible = False
     if scope == "slide" and unit != "whole":
         # Letter/word/line split one text element's content; the slide
         # has no text of its own, so slide scope plays the whole stage
         # as one box (AN12 design docs/SLIDE_WIDE_ANIMATIONS.md).
         problems.add("unit", "a slide definition plays the whole slide "
                              "as one box; unit must be whole")
+    elif slide_eligible and unit != "whole":
+        problems.add("unit", "a slide-eligible definition must use unit whole")
     order = _choice(problems, raw.get("order", "forward"), "order", ORDER)
     stagger = 0
     if "stagger_ms" in raw:
@@ -688,7 +700,7 @@ def parse_definition(raw: Any, source: str = "definition"
     return Definition(
         id=definition_id, label=label, help=help_text, role=role,
         elements=tuple(elements), tracks=tuple(tracks), scope=scope,
-        unit=unit, order=order,
+        slide_eligible=slide_eligible, unit=unit, order=order,
         stagger_ms=stagger, params=params, custom=tuple(custom),
         timing=tuple(timing), cursor=cursor, source=source,
         path=source if source.endswith(".json") else "",

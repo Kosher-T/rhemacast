@@ -108,6 +108,7 @@ class AnimationSpec:
     role: str = "in"
     #: ``container`` (one element box) or ``slide`` (whole slide).
     scope: str = "container"
+    slide_eligible: bool = False
     #: The cursor part this definition can use, or None.
     cursor: Optional[dict] = None
     #: Alternative timing modes (duration, speed), or ().
@@ -194,6 +195,7 @@ def _animation_spec(definition: _definitions.Definition) -> AnimationSpec:
         type=definition.id, label=definition.label, help=definition.help,
         params=tuple(params), keyframes=tuple(definition.tracks),
         role=definition.role, scope=definition.scope,
+        slide_eligible=definition.slide_eligible,
         cursor=definition.cursor,
         timing=tuple(definition.timing), definition=definition)
 

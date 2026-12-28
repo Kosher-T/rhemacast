@@ -31,7 +31,8 @@ def _resolve(raw, kind="scripture", name="probe"):
 
 def test_absent_schema_version_becomes_2_with_a_default_canvas():
     migrated = _migrate({"containers": {"main": {"x": 10, "y": 20, "text": {}}}})
-    assert migrated["schema_version"] == SCHEMA_VERSION == 2
+    assert migrated["schema_version"] == 2
+    assert SCHEMA_VERSION == 3
     assert migrated["canvas"] == {
         "width": 1920, "height": 1080,
         "background": "transparent",
@@ -402,7 +403,7 @@ def test_a_future_schema_version_bypasses_migration():
         {"schema_version": 9, "containers": {"main": {"text": {}}}},
         name="future")
     assert report.errors
-    assert resolved["schema_version"] == 2
+    assert resolved["schema_version"] == SCHEMA_VERSION
     assert resolved["containers"][0]["id"] == "main"   # safe theme
 
 

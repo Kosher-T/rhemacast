@@ -28,7 +28,7 @@ def test_minimal_theme_fills_documented_defaults():
         {"schema_version": 2, "containers": [{"id": "main"}]}, name="probe")
 
     assert report.ok and report.warnings == []
-    assert resolved["schema_version"] == SCHEMA_VERSION == 2
+    assert resolved["schema_version"] == SCHEMA_VERSION == 3
     assert resolved["name"] == "probe"
     assert resolved["label"] == "probe"
     assert resolved["canvas"] == {
@@ -208,7 +208,7 @@ def test_absent_schema_version_is_v1_and_migrates():
     resolved, _ = normalize_theme(copy.deepcopy(raw), kind="scripture",
                                   name="legacy")
 
-    assert resolved["schema_version"] == 2
+    assert resolved["schema_version"] == SCHEMA_VERSION
     assert isinstance(resolved["containers"], list)
     # A raw v1 theme never carried a schema_version; one must not appear on
     # the caller's dict either (purity).
@@ -218,13 +218,13 @@ def test_absent_schema_version_is_v1_and_migrates():
 def test_string_schema_version_is_coerced():
     resolved, report = normalize_theme(
         {"schema_version": "2", "containers": [{"id": "main"}]}, name="probe")
-    assert resolved["schema_version"] == 2
+    assert resolved["schema_version"] == SCHEMA_VERSION
     assert report.ok
 
 
 def test_future_schema_version_falls_back_to_the_safe_theme():
     resolved, report = normalize_theme(
-        {"schema_version": 3, "containers": [{"id": "future"}]}, name="future")
+        {"schema_version": 4, "containers": [{"id": "future"}]}, name="future")
 
     assert report.errors, "a future schema version must be reported"
     assert resolved == SAFE_THEME
@@ -234,7 +234,7 @@ def test_future_schema_version_falls_back_to_the_safe_theme():
 def test_invalid_schema_version_is_treated_as_v1():
     resolved, report = normalize_theme(
         {"schema_version": "banana", "containers": {"main": {}}}, name="probe")
-    assert resolved["schema_version"] == 2
+    assert resolved["schema_version"] == SCHEMA_VERSION
     assert any("schema_version" in entry for entry in report.warnings)
 
 
@@ -401,7 +401,7 @@ def test_safe_theme_is_one_typed_verse_container():
 def test_safe_theme_is_itself_valid_and_reports_nothing():
     resolved, report = normalize_theme(copy.deepcopy(SAFE_THEME), name="safe")
     assert report.ok and report.warnings == []
-    assert resolved["schema_version"] == 2
+    assert resolved["schema_version"] == SCHEMA_VERSION
     assert resolved["containers"][0]["id"] == "main"
 
 

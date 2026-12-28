@@ -526,6 +526,30 @@ def _apply_freeform_title(data: dict, containers: list,
             return
 
 
+# ─── v2 -> v3: slide-wide animation scope ───────────────────────────────────
+
+def migrate_v2_to_v3(raw: Any, *, report: Optional[ThemeReport] = None) -> dict:
+    """Pure additive default for AN13: every v2 theme is container scoped.
+
+    No existing data is reinterpreted. ``animation_scope`` is added only when
+    absent, so a theme that already names its scope keeps it. The theme's
+    containers and slots are copied unchanged. ``slide_animation`` is absent
+    for a container theme, which is the pre-AN13 behaviour.
+    """
+    if report is None:
+        report = ThemeReport()
+    if not isinstance(raw, dict):
+        return {}
+    data = copy.deepcopy(raw)
+    previous = data.get("schema_version")
+    data["schema_version"] = 3
+    if "animation_scope" not in data or data.get("animation_scope") in (None, ""):
+        data["animation_scope"] = "container"
+    if previous is not None and previous != 3:
+        report.note("schema_version", "migrated theme schema", previous)
+    return data
+
+
 # ─── Entry point ────────────────────────────────────────────────────────────
 
 
