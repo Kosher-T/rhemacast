@@ -185,7 +185,7 @@ def test_container_without_v2_geometry_is_read_only(qapp):
     assert panel._container() is None
 
 
-def test_builtin_typewriter_hides_unused_cursor_rows(qapp):
+def test_builtin_typewriter_has_no_cursor_rows(qapp):
     theme = _theme()
     theme["animations"]["soft"] = {"type": "typewriter", "duration_ms": 500,
                                    "cursor": "none"}
@@ -193,7 +193,9 @@ def test_builtin_typewriter_hides_unused_cursor_rows(qapp):
     panel = _panel(qapp, theme)
     card = panel.card("entry")
     qapp.processEvents()
-    # Read-only built-in: the cursor rows must not sit there labelled and empty.
+    # The cursor was removed (fade reveal): no cursor rows sit on the
+    # card, whether the stored slot says "none" or carries an old
+    # cursor object (ignored on load).
     assert card.tw_char_row.isHidden()
     assert card.tw_color_row.isHidden()
     assert card.tw_blink_row.isHidden()
@@ -207,8 +209,13 @@ def test_builtin_typewriter_hides_unused_cursor_rows(qapp):
     panel.load_theme(theme)
     qapp.processEvents()
     card = panel.card("entry")
-    assert not card.tw_char_row.isHidden()
-    assert not card.tw_hide_row.isHidden()
+    card.set_expanded(True)
+    qapp.processEvents()
+    # isVisible (ancestor-aware): the whole cursor host is gone for the
+    # built-in, whatever the stored slot carries.
+    assert not card.tw_char_row.isVisible()
+    assert not card.tw_hide_row.isVisible()
+    assert card.cursor_host.isHidden()
 
 
 def test_property_row_label_clears_the_reset_glyph(qapp):

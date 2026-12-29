@@ -19,14 +19,14 @@ from typing import Any
 LIBRARY_FILE = Path(__file__).with_name("sample_content.json")
 
 #: Fixed order used by tests and any walker that steps through the samples.
-SELECTION_ORDER = (
-    "short", "medium", "long", "very_long_word", "explicit_line_breaks",
-)
+#: Ties-and-samples Item 5: only what a real service shows (short, medium,
+#: long); the AN14 edge-case entries are deleted.
+SELECTION_ORDER = ("short", "medium", "long")
 
-#: Content type id -> pool name. "verse" and "custom" share one pool.
+#: Content type id -> pool name. Verse and custom have separate pools.
 TYPE_POOLS = {
-    "verse": "verse_custom",
-    "custom": "verse_custom",
+    "verse": "verse",
+    "custom": "custom",
     "reference": "reference",
     "translation": "translation",
     "deck_title": "deck_title",
@@ -39,9 +39,6 @@ SAMPLE_KEYS = {
     "medium": "medium",
     "longest": "long",
     "long": "long",
-    "very_long_word": "very_long_word",
-    "freeform": "explicit_line_breaks",
-    "explicit_line_breaks": "explicit_line_breaks",
 }
 
 
@@ -74,8 +71,6 @@ def sample_key(sample_id: str | None) -> str:
 
 
 def _value(pool: dict[str, Any], key: str) -> str:
-    if key in ("very_long_word", "explicit_line_breaks"):
-        return str(pool.get("edge_cases", {}).get(key, ""))
     return str(pool.get(key, ""))
 
 

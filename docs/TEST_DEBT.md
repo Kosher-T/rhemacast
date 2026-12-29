@@ -126,6 +126,59 @@ stall timing case.
 | `test_theme_kinds_split`, `test_slides_theme_lookup`, `test_one_text_block_per_container`, `test_slides_lyric_params`, `test_slides_has_no_translation_or_verse_num`, `test_slides_hides_title`, `test_scripture_themes_declare_new_keys_neutral` | Shipped/operator theme shapes drifted from the pins. | Rewrite against the current theme set or quarantine. |
 | `test_no_stall_above_a_frame_while_loading` | Timing-sensitive stall bound fails on this machine, base included. | Re-measure with a wider budget or drop the bound. |
 
+## test_group_ties.py dropdown cases (found in canvas-restore)
+
+Tie-creation tests drive a CompactDropdown and assert its popup
+becomes visible offscreen; the popup never shows (`_popup.isVisible()`
+false, "Failed to create grabbing popup" Qt warning), the same family
+as test_an2_tooltip above. Count varies run to run (1 to 6).
+Verified pre-existing during canvas-restore: the same tests fail
+identically on the pre-restore tree (82f6d17 worktree) and on the
+restored tree; geometry values under test are unaffected.
+
+| Test | Cause | Recommendation |
+|---|---|---|
+| `test_group_to_group_creates_the_group`, `test_container_to_container_creates_the_group` and siblings | Offscreen popup grab failure, timing-variable. | Fix the offscreen popup path once (shared with the tooltip entry above), then these should pass as they did in earlier sessions. |
+
+## test_a0_motion_guard.py (4, found in typewriter-fade)
+
+Verified pre-existing in typewriter-fade: the same 4 failures occur
+identically on the pre-change tree (f38f49b worktree). The allowlist
+no longer covers sequencer mechanisms (`_makeSequencer` timers,
+`_displayHideAll` inline animation clear), so both guard tests fail
+on both renderer copies. Not caused by the typewriter fade change
+(line numbers shift; the hits are all sequencer code).
+
+| Test | Cause | Recommendation |
+|---|---|---|
+| `test_only_allowlisted_entry_points_can_move_the_display[both]`, `test_the_allowlist_has_no_stale_entries[both]` | Stale ALLOWED list against AN14 sequencer mechanisms. | Re-audit the sequencer hits and refresh the allowlist with reasons. |
+
+## test_canvas_restore_geometry.py painted boxes (1 intermittent, found in typewriter-fade)
+
+`test_painted_boxes_at_longest_match_item5` reads stale initial
+painted rects (reference 83.84 wide instead of the longest-sample
+542): the wait loop accepts the first non-empty painted rects, which
+can be the pre-sample-change render. Fails identically on the
+pre-change tree (f38f49b worktree) and passed in the ties-and-samples
+session, so it is a settle-timing race, not a geometry change.
+
+| Test | Cause | Recommendation |
+|---|---|---|
+| `test_painted_boxes_at_longest_match_item5` | Painted-rects arrival race in the test's wait loop. | Wait for the longest-sample rects specifically (value-based settle), or lengthen the settle. |
+
+## test_theme_designer_stage4.py + test_theme_designer_stage.py (8, found in typewriter-fade)
+
+Verified pre-existing in typewriter-fade: the identical 8 failures
+occur on the pre-change tree (f38f49b worktree, same test names).
+Save/reload unknown-key and sidebar/drag cases; unrelated to the
+typewriter fade change. Extra drag failures seen once under load
+did not reproduce in either tree on re-run.
+
+| Test | Cause | Recommendation |
+|---|---|---|
+| `test_save_and_reload_keeps_unknown_keys`, `test_duplicate_and_delete_round_trip_unknowns`, `test_absent_float_rows_show_schema_defaults`, `test_split_editor_only_mounts_for_the_text_style` (stage4) | Unknown-key round-trip and split mounting broken on base. | Investigate as one unknown-key preservation bug. |
+| `test_resize_respects_min_and_max`, `test_hovering_a_rope_shows_its_stored_distance`, `test_body_fields_are_under_the_text_panel`, `test_the_sidebar_offers_canvas_container_and_group` (stage) | Stale panel/drag expectations on base. | Rewrite against current panel APIs. |
+
 ## Totals
 
 | File | Pre-existing failures |
@@ -142,8 +195,12 @@ stall timing case.
 | test_a0_no_motion_dom.py | 0 (resolved in AN8) |
 | test_an2_tooltip.py | 9 (found in AN12, verified pre-existing) |
 | test_an9_border_unify.py | 2 (found in AN12, verified pre-existing) |
+| test_group_ties.py | 6 max observed, variable (found in canvas-restore, verified pre-existing) |
+| test_a0_motion_guard.py | 4 (found in typewriter-fade, verified pre-existing) |
+| test_canvas_restore_geometry.py | 1 intermittent (found in typewriter-fade, verified pre-existing) |
+| test_theme_designer_stage4.py + test_theme_designer_stage.py | 8 (found in typewriter-fade, verified pre-existing) |
 | test_slides_theme.py + test_a7_deck_lazy.py | 8 (found in SYNTAX16, verified pre-existing) |
-| **Total** | **57** |
+| **Total** | **65** (64 deterministic + 1 intermittent) |
 
 ## Recommendation
 

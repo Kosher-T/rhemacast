@@ -215,7 +215,11 @@ def test_play_all_payloads_container_scope_changes_only_focused_container():
             library.sample_text(type_id, "short"),
             library.sample_text(type_id, "medium"),
             library.sample_text(type_id, "long"))
-        assert len({b[field], c[field], d[field]}) == 3
+        # INTENDED (canvas-restore): reference/translation restored to
+        # AN12 short texts, so they no longer vary across selections;
+        # verse/custom and deck_title still do.
+        if field in ("text", "deck_title"):
+            assert len({b[field], c[field], d[field]}) == 3
         for other_field in ("text", "reference", "translation",
                             "deck_title"):
             if other_field != field:
@@ -256,9 +260,16 @@ def test_play_all_payloads_slide_scope_changes_every_container_from_pool():
             "custom", key)
         assert payload["slots"]["custom"] == library.sample_text(
             "custom", key)
-    for field in ("text", "reference", "translation", "deck_title"):
+    # INTENDED (canvas-restore): AN12 sample texts restored; verse and
+    # deck_title still grow across selections, reference/translation
+    # are the short AN12 strings in every selection.
+    for field in ("text", "deck_title"):
         assert len({b[field], c[field], d[field]}) == 3
         assert len(b[field]) < len(c[field]) < len(d[field])
+    assert (b["translation"], c["translation"], d["translation"]) == (
+        "KJV", "KJV", "KJV")
+    assert (b["reference"], c["reference"], d["reference"]) == (
+        "JOHN 11:35", "JOHN 11:25-26", "SONG OF SOLOMON 2:10-12")
 
 
 def test_play_all_payloads_test_preview_call_passes_three_versions(qapp):

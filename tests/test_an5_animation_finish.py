@@ -131,9 +131,11 @@ def test_a_timing_animation_gets_the_mode_ui(qapp, probe):
 
 
 def test_switching_mode_keeps_the_sample_time(qapp, probe):
+    # The medium verse sample is 201 characters (ties Item 5), so
+    # 2500 ms at 80 chars/s keeps the sample-time round trip in range.
     panel, card = _panel(qapp, {
-        "type": "probe_timing", "duration_ms": 550, "reveal": "char",
-        "timing_mode": "duration", "speed": 20,
+        "type": "probe_timing", "duration_ms": 2500, "reveal": "char",
+        "timing_mode": "duration", "speed": 80,
     })
     before = card.duration.value()
     _click_chip(qapp, card.timing_chips, "speed")
@@ -153,8 +155,9 @@ def test_speed_snaps_clamps_and_writes_the_sample_duration(qapp, probe):
     qapp.processEvents()
     slot = panel.card("entry").value()
     assert slot["speed"] == 20
-    # "Jesus wept." is 11 characters at 20 per second.
-    assert 550 >= slot["duration_ms"] - 50, slot
+    # The medium verse sample (ties Item 5) is 201 characters; at
+    # 20 per second that is 10050 ms, clamped to the 3000 ms cap.
+    assert slot["duration_ms"] == 3000, slot
     card.speed.set_value(10_000, emit=True)
     qapp.processEvents()
     assert panel.card("entry").value()["speed"] == 100
@@ -213,10 +216,11 @@ window.__speedCase = function (label, text, speed, reveal) {
                   {param: "reveal", map: {char: "letter", word: "word"}})};
   window.__playSlot(text, slot);
   const spans = document.querySelectorAll(
-    "#rc-cont-main .verse-text [data-rc-tw] span");
+    '#rc-cont-main .verse-text [data-rc-tw-unit="1"]');
   const total = _runAnimation("entry", {any: true, text: true});
+  // Speed sets the spread; the run adds the default fade time.
   window.__log.push({label: label, units: spans.length, total: total,
-                     expected: spans.length / speed * 1000});
+                     expected: spans.length / speed * 1000 + 120});
   handlePayload({action: "clear"}, true);
 };
 window.__lineCase = function (duration) {
@@ -225,7 +229,7 @@ window.__lineCase = function (duration) {
   const el = window.__playSlot(
     "one two three four five six seven eight nine ten eleven twelve", slot);
   const spans = Array.from(
-    el.querySelectorAll("[data-rc-tw] span"));
+    el.querySelectorAll('[data-rc-tw-unit="1"]'));
   const tops = [];
   spans.forEach(span => {
     if (tops.indexOf(span.offsetTop) === -1) tops.push(span.offsetTop);
@@ -234,14 +238,14 @@ window.__lineCase = function (duration) {
   const lineOf = index => tops.indexOf(spans[index].offsetTop);
   window.__advance(duration / 2);
   const halfLines = Array.from(new Set(spans
-    .map((span, index) => span.style.visibility === "visible" ? lineOf(index) : -1)
+    .map((span, index) => Number(span.style.opacity || 0) > 0 ? lineOf(index) : -1)
     .filter(index => index >= 0))).sort((a, b) => a - b);
-  window.__advance(duration / 2);
-  const allAtEnd = spans.every(span => span.style.visibility === "visible");
+  window.__advance(duration / 2 + 120);
+  const allAtEnd = spans.every(span => Number(span.style.opacity || 0) >= 1);
   // Rewrap while it runs: the width changes, the reveal keeps its groups.
   const el2 = window.__playSlot(
     "one two three four five six seven eight nine ten eleven twelve", slot);
-  const spans2 = Array.from(el2.querySelectorAll("[data-rc-tw] span"));
+  const spans2 = Array.from(el2.querySelectorAll('[data-rc-tw-unit="1"]'));
   window.__advance(duration / 3);
   const linesBefore = new Set(spans2.map(span => span.offsetTop)).size;
   document.getElementById("rc-cont-main").style.width = "420px";
@@ -249,7 +253,7 @@ window.__lineCase = function (duration) {
   const linesAfter = new Set(spans2.map(span => span.offsetTop)).size;
   window.__advance(duration);
   const allAfterRewrap = spans2.every(
-    span => span.style.visibility === "visible");
+    span => Number(span.style.opacity || 0) >= 1);
   window.__log.push({label: "line", lines: lines, duration: duration,
                      halfLines: halfLines, allAtEnd: allAtEnd,
                      linesBefore: linesBefore, linesAfter: linesAfter,

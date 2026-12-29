@@ -236,10 +236,11 @@ window.__typewriterCase = function (duration) {
   });
   window.__starveFrames();
   window.__advance(duration - 1);
-  const spans = Array.from(el.querySelectorAll("[data-rc-tw] span"));
-  const before = spans.filter(s => s.style.visibility === "visible").length;
-  window.__advance(1);
-  const after = spans.filter(s => s.style.visibility === "visible").length;
+  const spans = Array.from(el.querySelectorAll('[data-rc-tw-unit="1"]'));
+  const before = spans.filter(s => Number(s.style.opacity || 0) > 0).length;
+  // The last unit starts at Duration and still fades (default 120 ms).
+  window.__advance(121);
+  const after = spans.filter(s => Number(s.style.opacity || 0) >= 1).length;
   window.__log.push({label: "typewriter@" + duration, type: "typewriter",
                      duration: duration, total: spans.length,
                      before: before, after: after});

@@ -480,8 +480,18 @@ def _apply_rect(container: dict, rect: dict[str, Any],
         height_changed = _moved(before, rect, "height")
         tied = tie_edge(position)
         if tied is not None and containers is not None:
-            target = resolve_scene(containers, canvas_size).get(
-                str(tied.get("target")))
+            scene_now = resolve_scene(containers, canvas_size)
+            target = scene_now.get(str(tied.get("target")))
+            if str(tied.get("targetKind") or "container") == "group":
+                # Ties absolute: a drag on a group-tied branch solves
+                # X/Y from the target subtree box, the same box the
+                # resolver measures the painted offset from.
+                _by_id, _ties, _reasons, _roots, _groups = group_tree(
+                    containers)
+                box = subtree_box_rect(str(tied.get("target")), _by_id,
+                                       _ties, _reasons, scene_now)
+                if box is not None:
+                    target = box
             if target is not None:
                 ax, ay = fractions(tied.get("anchor"))
                 tx, ty = fractions(tied.get("targetPoint")
@@ -727,6 +737,47 @@ def _tie_reasons(by_id: dict[str, dict], ties: dict[str, Optional[dict]]
             for member in seen[seen.index(node):]:
                 if ties.get(member) is not None:
                     reasons.setdefault(member, TIE_LOOP)
+
+    # Group-tie cycles between roots cannot be ordered trunk-first:
+    # report and refuse them like container loops. Roots here follow
+    # the same membership rule as _group_roots (group ties do not join).
+    local_roots: dict[str, str] = {}
+
+    def lroot(cid: str, seen=frozenset()) -> str:
+        edge = ties.get(cid)
+        if edge is None or cid in reasons or cid in seen \
+                or str(edge.get("targetKind") or "container") == "group":
+            return cid
+        return lroot(str(edge.get("target")), seen | {cid})
+
+    for cid in by_id:
+        local_roots[cid] = lroot(cid)
+    root_edges: dict[str, str] = {}
+    for cid, edge in ties.items():
+        if edge is not None and cid not in reasons \
+                and str(edge.get("targetKind") or "container") == "group" \
+                and local_roots.get(cid, cid) == cid:
+            root_edges[cid] = local_roots.get(
+                str(edge.get("target")), str(edge.get("target")))
+    state: dict[str, int] = {}
+    stack: list[str] = []
+
+    def visit(node: str) -> None:
+        state[node] = 1
+        stack.append(node)
+        nxt = root_edges.get(node)
+        if nxt is not None:
+            if state.get(nxt) == 1:
+                for member in stack[stack.index(nxt):]:
+                    reasons.setdefault(member, TIE_LOOP)
+            elif state.get(nxt) is None and nxt in root_edges:
+                visit(nxt)
+        stack.pop()
+        state[node] = 2
+
+    for node in list(root_edges):
+        if state.get(node) is None:
+            visit(node)
     return reasons
 
 
@@ -734,11 +785,15 @@ def _group_roots(by_id: dict[str, dict], ties: dict[str, Optional[dict]],
                  reasons: dict[str, str]) -> dict[str, str]:
     """The trunk of each container's group.
 
-    Every valid tie joins its target's group (Prompt L: the ``groupAlign``
-    switch is gone), so a container walks up until it reaches one that is not
-    tied — that one is the trunk and places the whole group. A tie that falls
-    back (missing target, loop) leaves the group: its container is its own
-    trunk, exactly as it renders without the tie.
+    Every valid CONTAINER tie joins its target's group (Prompt L: the
+    ``groupAlign`` switch is gone), so a container walks up until it reaches
+    one that is not container-tied — that one is the trunk and places the
+    whole group. A GROUP tie does not join (ties absolute: the branch
+    measures from the target group's final box, so it cannot also be a
+    member of that box); its container stays its own root and is placed
+    by the tie in ``resolve_scene``. A tie that falls back (missing
+    target, loop) leaves the group: its container is its own trunk,
+    exactly as it renders without the tie.
     """
     roots: dict[str, str] = {}
 
@@ -747,7 +802,8 @@ def _group_roots(by_id: dict[str, dict], ties: dict[str, Optional[dict]],
         if known is not None:
             return known
         edge = ties.get(cid)
-        if edge is not None and cid not in reasons:
+        if edge is not None and cid not in reasons \
+                and str(edge.get("targetKind") or "container") != "group":
             value = root(str(edge.get("target")))
         else:
             value = cid
@@ -799,7 +855,10 @@ def nested_groups(containers: list) -> dict[str, list[str]]:
     by_id, ties, reasons, _roots, _groups = group_tree(containers)
     children: dict[str, list[str]] = {}
     for node, edge in ties.items():
-        if edge is not None and node not in reasons:
+        # Ties absolute: group-tie branches are not members, so they
+        # never join the target group's subtree or frame here.
+        if edge is not None and node not in reasons \
+                and str(edge.get("targetKind") or "container") != "group":
             children.setdefault(str(edge.get("target")), []).append(node)
     found: dict[str, list[str]] = {}
     for cid in by_id:
@@ -815,7 +874,8 @@ def _subtree(by_id: dict[str, dict], ties: dict[str, Optional[dict]],
     """``cid`` and everything tied to it, as if its own tie were cut."""
     children: dict[str, list[str]] = {}
     for node, edge in ties.items():
-        if edge is not None and node not in reasons:
+        if edge is not None and node not in reasons \
+                and str(edge.get("targetKind") or "container") != "group":
             children.setdefault(str(edge.get("target")), []).append(node)
     members: list[str] = []
     stack = [cid]
@@ -934,6 +994,32 @@ def any_group_layout(containers: list, canvas_size: tuple[float, float],
     return group_layout(containers, canvas_size, trunk,
                         as_root=roots.get(str(trunk)) != str(trunk),
                         styles=styles)
+
+
+def subtree_box_rect(target: str, by_id: dict, ties: dict,
+                     reasons: dict, rects: dict,
+                     styles: Optional[dict] = None) -> Optional[dict]:
+    """Ties absolute: the box a group tie measures from.
+
+    The named container's container-tie subtree (itself plus every
+    container tied, directly or transitively, to it), from final
+    rects plus the named container's padding. Group-tie branches
+    are never members, so the box cannot depend on the branch.
+    """
+    members = _subtree(by_id, ties, reasons, str(target))
+    rs = [rects[m] for m in members if m in rects]
+    if not rs:
+        return None
+    style = (styles or {}).get(str(target))
+    style = style if isinstance(style, dict) else {}
+    pad = group_padding(by_id.get(str(target)) or {}, style)
+    min_x = min(float(r["x"]) for r in rs)
+    min_y = min(float(r["y"]) for r in rs)
+    max_x = max(float(r["x"]) + float(r["width"]) for r in rs)
+    max_y = max(float(r["y"]) + float(r["height"]) for r in rs)
+    return {"x": min_x - pad, "y": min_y - pad,
+            "width": (max_x - min_x) + pad * 2,
+            "height": (max_y - min_y) + pad * 2, "fill": False}
 
 
 def group_rect_from_scene(scene: dict[str, dict], layout: Optional[dict],
@@ -1204,6 +1290,37 @@ def resolve_scene(containers: list, canvas_size: tuple[float, float],
             # A lone container is its own group: exactly its own arithmetic,
             # legacy files included. A padded shared mat is placed by its
             # padded box, so the container sits `pad` inside that box.
+            # Ties absolute: a group-tied root is placed from the target
+            # group's final box (trunk groups first), never clamped back
+            # on canvas; off-canvas results stand.
+            group_edge = ties.get(root)
+            if group_edge is not None \
+                    and str(group_edge.get("targetKind")
+                            or "container") == "group" \
+                    and root not in reasons:
+                target_root = roots.get(
+                    str(group_edge.get("target")),
+                    str(group_edge.get("target")))
+                place(target_root)
+                grect = subtree_box_rect(str(group_edge.get("target")),
+                                         by_id, ties, reasons, rects,
+                                         styles)
+                if grect is not None:
+                    width, height = sizes[root]
+                    if pad and position_model(
+                            container.get("position")) is not None:
+                        outer = _tie_rect(grect, width + pad * 2,
+                                          height + pad * 2, group_edge)
+                        rects[root] = {"x": outer["x"] + pad,
+                                       "y": outer["y"] + pad,
+                                       "width": width, "height": height,
+                                       "fill": False}
+                    else:
+                        rects[root] = _tie_rect(grect, width, height,
+                                                group_edge)
+                    placing.discard(root)
+                    placed.add(root)
+                    return
             if pad and position_model(container.get("position")) is not None:
                 width, height = container_size(container, canvas)
                 box_x, box_y = resolve_origin(
@@ -1234,11 +1351,31 @@ def resolve_scene(containers: list, canvas_size: tuple[float, float],
             # The trunk's own position places its own box; the group box is
             # the union derived around that box. `min_x - pad` is the group
             # box's local offset from the trunk, so the trunk lands exactly on
-            # its own resolved origin and the branches follow.
+            # its own resolved origin and the branches follow. Ties
+            # absolute: a trunk carrying a group tie is placed from the
+            # target group's final box instead.
             trunk_width, trunk_height = sizes[root]
             trunk = by_id[root]
             trunk_position = trunk.get("position")
-            if position_model(trunk_position) is not None:
+            trunk_rect = None
+            group_edge = ties.get(root)
+            if group_edge is not None \
+                    and str(group_edge.get("targetKind")
+                            or "container") == "group" \
+                    and root not in reasons:
+                target_root = roots.get(
+                    str(group_edge.get("target")),
+                    str(group_edge.get("target")))
+                place(target_root)
+                grect = subtree_box_rect(str(group_edge.get("target")),
+                                         by_id, ties, reasons, rects,
+                                         styles)
+                if grect is not None:
+                    trunk_rect = _tie_rect(grect, trunk_width,
+                                           trunk_height, group_edge)
+            if trunk_rect is not None:
+                trunk_x, trunk_y = trunk_rect["x"], trunk_rect["y"]
+            elif position_model(trunk_position) is not None:
                 trunk_x, trunk_y = resolve_origin(
                     trunk_position, trunk_width, trunk_height, canvas)
             else:

@@ -54,6 +54,20 @@ Each item uses this shape (an indented block, so it stays readable as text):
   against the definition's 50. Neither copy removed in AN12; full
   evidence in `docs/AN12_typewriter_audit.md`.
 - Ruled: open
+- Update (typewriter-fade, 2026-12-29): Kosher ordered the cursor
+  removed entirely ("Remove the cursor and all its controls"), which
+  supersedes the keep-one-copy recommendation above. Both copies are
+  gone for the built-in typewriter: the definition carries no cursor
+  parameters or cursor part, the card's cursor host stays hidden
+  (its spec has no cursor part), and the renderer ignores a stored
+  cursor. The generic cursor-part machinery remains for user-defined
+  definitions that declare one, and the renderer now ignores those
+  too, so a user copy's cursor controls would show in the card yet do
+  nothing. Question for Kosher: delete the generic cursor part (card
+  host, schema validation, definition field) as well, or keep it for a
+  future reveal-style primitive that uses it?
+- Ruled: open (removal of the built-in cursor was ordered in the
+  typewriter-fade prompt; the generic machinery question is new)
 
 ### Sustain has no animation to offer
 
@@ -353,6 +367,91 @@ Each item uses this shape (an indented block, so it stays readable as text):
 - Recommendation: keep it for STT1 (compare/revert safety), then
   remove it in a later task once a service or two of live Parakeet
   operation has passed without falling back.
+- Ruled: open
+
+### Canvas restore: painted overlay moves boxes when content grows
+
+- Where: Theme Designer canvas overlay
+  (`ui/widgets/theme_designer/container_workspace.py` `_boxes`,
+  S8 `9bd782e` and S10 `bbef99c`, both pre-AN12), filed during the
+  canvas restore from AN12; evidence in `docs/CANVAS_RESTORE.md`.
+- Question: the overlay paints the renderer's grown (painted) rects,
+  so on the canvas a container's box moves and grows when its content
+  grows, and tied branches follow the grown target points. Stored
+  positions never change. AN12 already behaved this way; the AN14
+  sample library made it far more visible by giving reference and
+  translation long sample texts. Should the canvas keep painting
+  grown rects (S8 intent: the Designer frame matches what OBS shows,
+  and the in-app panes agree), or should the canvas paint nominal
+  stored rects only, so content changes never move a box on canvas
+  even when the live render grows it?
+- Recommendation: keep painted rects. Removing them breaks the
+  Designer/external rect parity and the S8/S10 growth tests, and the
+  tie arithmetic already preserves branch offsets on painted rects;
+  the AN14 regression was the sample texts, now restored to AN12
+  values. If Kosher wants nominal-only canvas boxes, that is a
+  deliberate S8 reversal to schedule separately, not part of this
+  restore.
+- Ruled: open
+
+### 3B audit: while-cloaked Play All coverage deleted in AN14
+
+- Where: `5eeb39b` deleted
+  `test_play_all_sequences_for_all_eight_combinations` from
+  `tests/test_an7_live_preview.py`; replacement coverage in
+  `tests/test_an14_play_all.py`. Audit in
+  `docs/CANVAS_RESTORE_3B_AUDIT.md`.
+- Question: the deleted test pinned the while-cloaked Play All
+  dimension (identical visible sequence under run/pause, with only
+  the echoed `sustain_when_cloaked` setting differing). The AN14
+  exact-sequence test covers sequential/overlap/none/slide/restore
+  but no while-cloaked case was found. Should that dimension be
+  restored as a test, or is it moot under the AN14 sequencer?
+- Recommendation: restore one while-cloaked case in
+  `test_an14_play_all.py` (run vs pause, same visible sequence) in a
+  later test-only change, unless the sequencer's cloak beats make
+  the old expectation wrong, in which case record the new expected
+  difference instead.
+- Ruled: open
+
+### 3B audit: CAT15 simplify narrowed setting and item-type derivation
+
+- Where: `82f6d17` in `core/gateways.py`
+  (`content_aware_transition_enabled` now only accepts "1") and
+  both renderer copies (`handlePayload` derives item type from
+  `payload.content` verse/slide only; the kind scripture/freeform
+  mapping and payload item_type field are gone).
+- Question: the simplify commit presents both as redundancy removal.
+  The app's own writer only writes "1"/"0" and
+  `build_display_payload` sets content, so app-written values are
+  unaffected. Not proven: a stored setting value of true/yes/on
+  (manual DB edit) no longer enables the toggle, and a payload that
+  arrives with kind scripture/freeform but no content verse/slide
+  (for example a restored snapshot saved before CAT15) no longer
+  forces overlap when types match. Are those losses acceptable, or
+  should the old derivations be restored?
+- Recommendation: accept for app-written values; restore the kind
+  mapping only if a kind-only publish path is shown to exist.
+  Leave as-is until Kosher rules; no code changed in 3B.
+- Ruled: open
+
+### Ties: next-content cycles by type, containers of a type share a field
+
+- Where: Theme Designer preview payloads
+  (`ui/widgets/theme_preview.py` `_payload`, Item 4 Next content),
+  filed during ties-and-samples.
+- Question: the preview payload is field-based per content type
+  (one text, one reference, one translation), so two containers of
+  the same type on one slide always show the same sample text, and
+  cycling one cycles both in the preview. The live renderer has the
+  same field shape, so per-container differing content for one type
+  cannot be previewed at all today. Should the preview gain
+  per-container content overrides, or is same-type-same-content the
+  accepted preview model (matching how a real payload fills every
+  container of a type)?
+- Recommendation: accept same-type-same-content (it matches the live
+  payload shape); revisit only if a theme ever needs two different
+  texts in two containers of one type on one slide.
 - Ruled: open
 
 ### AN12: does the slide scope need a schema version bump
@@ -686,4 +785,21 @@ Each item uses this shape (an indented block, so it stays readable as text):
   the first slide before the first divider, as v2 decks do.
 - Recommendation: accept both; the sample file
   `samples/syntax16_tagged_example.rcmd` uses canonical padding.
+- Ruled: open
+
+### Typewriter fade: the verse number fades with the text
+
+- Where: verse containers with verse numbers shown
+  (`display/display.js` `_splitReveal`; the number is a
+  `.verse-num` span inside the same text element), filed during
+  typewriter-fade.
+- Question: with a typewriter fade on a verse container, the verse
+  number is split into units and fades in exactly like the first
+  letters (pre-existing behavior, kept unchanged by the fade
+  rework). Should the number stay outside the units, for example
+  always visible, fading with the first unit as one piece, or
+  keeping its own fade treatment?
+- Recommendation: exclude the verse number from the units and let it
+  fade with the first unit (it is chrome around the text, not text).
+  Left as-is until Kosher rules; no code changed for this.
 - Ruled: open

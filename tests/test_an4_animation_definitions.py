@@ -38,7 +38,10 @@ def test_the_typewriter_is_expressed_as_data():
     assert typewriter.unit == {"param": "reveal",
                                "map": {"char": "letter", "word": "word"}}
     assert typewriter.unit_for({"reveal": "word"}) == "word"
-    assert typewriter.cursor is not None
+    assert typewriter.cursor is None
+    custom = {entry["id"]: entry for entry in typewriter.raw["custom"]}
+    assert custom["fade_ms"]["default"] == 120
+    assert not [key for key in custom if key.startswith("cursor.")]
     assert [track.get("reveal") for track in typewriter.tracks] == [0, 1]
     assert [mode["id"] for mode in typewriter.timing] == ["duration", "speed"]
     assert typewriter.param("easing")["default"] == "linear"
@@ -130,14 +133,20 @@ def test_duplicate_parameter_ids_are_errors():
 
 def test_numeric_parameter_bounds_must_agree():
     raw = _builtin("typewriter")
-    raw["custom"][4]["min"] = 500
-    raw["custom"][4]["max"] = 100
+    raw["custom"][1]["min"] = 500
+    raw["custom"][1]["max"] = 100
     assert any("min is greater" in issue for issue in _issues(raw))
 
 
 def test_a_cursor_parameter_must_exist_in_the_custom_list():
+    # Generic definition machinery: a user definition may still declare
+    # a cursor part; the parser records the reference as written.
     raw = _builtin("typewriter")
-    raw["cursor"]["char_param"] = "cursor.missing"
+    raw["cursor"] = {"enabled_param": "cursor.enabled",
+                     "char_param": "cursor.missing",
+                     "color_param": "cursor.color",
+                     "blink_param": "cursor.blink_ms",
+                     "hide_param": "cursor.hide_after_ms"}
     # The parser records the reference; the registry check reports it later.
     definition, issues = definitions.parse_definition(raw)
     assert issues == []
@@ -481,7 +490,7 @@ TYPEWRITER_USER = {
     "format": 1,
     "id": "typewriter",
     "label": "Typewriter",
-    "help": "Reveal the text character by character, with an optional caret.",
+    "help": "Fade the text in one letter or word at a time.",
     "role": "in",
     "elements": ["text"],
     "unit": {"param": "reveal", "map": {"char": "letter", "word": "word"}},
@@ -495,28 +504,11 @@ TYPEWRITER_USER = {
          "options": [{"value": "char", "label": "Character"},
                      {"value": "word", "label": "Word"}],
          "help": "Reveal one character or one word at a time."},
-        {"id": "cursor.enabled", "label": "Cursor", "type": "bool",
-         "section": "Cursor", "control": "chips", "default": True,
-         "help": "Show a caret while typing."},
-        {"id": "cursor.char", "label": "Character", "type": "text",
-         "section": "Cursor", "control": "text", "default": "\u258c",
-         "max_length": 2, "visible_if": {"param": "cursor.enabled",
-                                        "equals": True},
-         "help": "Glyph used as the caret."},
-        {"id": "cursor.color", "label": "Color", "type": "color",
-         "section": "Cursor", "control": "color", "default": "currentColor",
-         "visible_if": {"param": "cursor.enabled", "equals": True},
-         "help": "Caret colour; currentColor follows the text."},
-        {"id": "cursor.blink_ms", "label": "Blink", "type": "number",
-         "section": "Cursor", "control": "number", "default": 500,
-         "min": 0, "max": 2000, "step": 50, "unit": "ms",
-         "visible_if": {"param": "cursor.enabled", "equals": True},
-         "help": "Blink period; 0 = steady."},
-        {"id": "cursor.hide_after_ms", "label": "Hide after",
-         "type": "number", "section": "Cursor", "control": "number",
-         "default": 600, "min": 0, "max": 5000, "step": 50, "unit": "ms",
-         "visible_if": {"param": "cursor.enabled", "equals": True},
-         "help": "Keep the caret visible after typing ends."},
+        {"id": "fade_ms", "label": "Fade time", "type": "number",
+         "section": "Typewriter", "control": "number", "default": 120,
+         "min": 0, "max": 1000, "step": 10, "unit": "ms",
+         "help": "How long each letter or word takes to fade in. Units "
+                 "overlap, so the whole run lasts Duration plus Fade time."},
     ],
     "timing": [
         {"id": "duration", "label": "By duration"},
@@ -524,11 +516,6 @@ TYPEWRITER_USER = {
          "param": "speed", "count": "units", "min": 1, "max": 200,
          "step": 1},
     ],
-    "cursor": {"enabled_param": "cursor.enabled",
-               "char_param": "cursor.char",
-               "color_param": "cursor.color",
-               "blink_param": "cursor.blink_ms",
-               "hide_param": "cursor.hide_after_ms"},
     "tracks": [{"at": 0, "reveal": 0}, {"at": 100, "reveal": 1}],
 }
 
@@ -591,7 +578,7 @@ def test_a_new_animation_is_not_tied_to_the_builtins(tmp_path):
     assert "border" not in line_rise.elements
 
 
-def test_a_token_color_reaches_the_resolved_slot(tmp_path, monkeypatch):
+def test_a_stored_cursor_is_ignored_by_the_resolved_slot(tmp_path, monkeypatch):
     import json
 
     from core import theme_shared
@@ -613,7 +600,9 @@ def test_a_token_color_reaches_the_resolved_slot(tmp_path, monkeypatch):
         }
         resolved, report = normalize_theme(theme)
         slot = resolved["containers"][0]["blocks"]["text"]["animation"]["entry"]
-        assert slot["cursor"]["color"] == "#D4AF37", slot
+        # No cursor exists any more: the stored setting (token color
+        # included) never reaches the resolved slot.
+        assert "cursor" not in slot, slot
         assert report.warnings == [], report.warnings
     finally:
         theme_shared.clear_cache()

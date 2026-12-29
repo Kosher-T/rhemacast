@@ -1506,23 +1506,31 @@ def test_stylesheet_content_animation_is_allowlisted():
 
 
 @pytest.mark.parametrize("renderer", RENDERERS)
-def test_v2_typewriter_segments_keep_whitespace_with_preceding(renderer):
-    """Char reveal splits by grapheme; whitespace rides the preceding
-    segment so a line break appears with the word before it."""
+def test_v2_typewriter_tokens_keep_words_unbreakable(renderer):
+    """Fade reveal tokenizes into whitespace runs and word pieces; a
+    piece ends after a hyphen or slash (plain-text break points) and
+    nowhere else, so splitting by letter can never break a word."""
     body = """
 console.log(JSON.stringify({
-  chars: _revealSegments("Hi ya", "char"),
-  empty: _revealSegments("", "char"),
-  emoji: _revealSegments("A\\u{1F44D}\\u{1F3FD}B", "char"),
-  words: _revealSegments("Alpha beta  gamma", "word")
+  plain: _revealTokens("Hi ya"),
+  empty: _revealTokens(""),
+  emoji: _revealTokens("A\\u{1F44D}\\u{1F3FD}B"),
+  double: _revealTokens("Alpha beta  gamma"),
+  hyphen: _revealTokens("mother-in-law said"),
+  graphemes: _graphemes("A\\u{1F44D}\\u{1F3FD}B")
 }));
 """
     res = run(renderer, body)
-    assert res["chars"] == ["H", "i ", "y", "a"]
+    assert [t["text"] for t in res["plain"]] == ["Hi", " ", "ya"]
+    assert [t["space"] for t in res["plain"]] == [False, True, False]
     assert res["empty"] == []
+    assert [t["text"] for t in res["emoji"]] == ["A\U0001F44D\U0001F3FDB"]
+    assert [t["text"] for t in res["double"]] == [
+        "Alpha", " ", "beta", "  ", "gamma"]
+    assert [t["text"] for t in res["hyphen"]] == [
+        "mother-", "in-", "law", " ", "said"]
     # One grapheme cluster, not a surrogate pair plus a skin-tone codepoint.
-    assert res["emoji"] == ["A", "\U0001F44D\U0001F3FD", "B"]
-    assert res["words"] == ["Alpha ", "beta  ", "gamma"]
+    assert res["graphemes"] == ["A", "\U0001F44D\U0001F3FD", "B"]
 
 
 @pytest.mark.parametrize("renderer", RENDERERS)

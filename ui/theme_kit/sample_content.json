@@ -2,58 +2,56 @@
   "version": 1,
   "description": "Theme Designer preview samples only. Never loaded by the live Display path.",
   "license": "King James Version (public domain) or original self-written text",
-  "selection_order": ["short", "medium", "long", "very_long_word", "explicit_line_breaks"],
+  "selection_order": [
+    "short",
+    "medium",
+    "long"
+  ],
   "pools": {
-    "verse_custom": {
-      "applies_to": ["verse", "custom"],
-      "label": "Verse and custom text",
-      "short": "Rejoice.",
-      "medium": "The Lord is my shepherd; I shall not want.",
-      "long": "Good morning, and welcome to the Sunday gathering. Today we will read from the Gospel of John, share announcements for the coming week, and close with a time of prayer. Please silence your phones, sign the visitor book if you are new, and join us for refreshments in the hall after the service.",
-      "edge_cases": {
-        "very_long_word": "incomprehensibilities",
-        "explicit_line_breaks": "Sunday morning, we gather in Your presence.\nEvery heart is open; every voice is raised."
-      },
-      "contexts": {
-        "one_word": "Rejoice.",
-        "verse": "Jesus wept.",
-        "song_line": "Amazing grace, how sweet the sound.",
-        "announcement": "Sunday service begins at ten o'clock.",
-        "long_paragraph": "Good morning, and welcome to the Sunday gathering. Today we will read from the Gospel of John, share announcements for the coming week, and close with a time of prayer. Please silence your phones, sign the visitor book if you are new, and join us for refreshments in the hall after the service."
-      }
+    "verse": {
+      "applies_to": [
+        "verse"
+      ],
+      "label": "Verse (KJV)",
+      "short": "Jesus wept.",
+      "medium": "Jesus said unto her, I am the resurrection, and the life: he that believeth in me, though he were dead, yet shall he live: And whosoever liveth and believeth in me shall never die. Believest thou this?",
+      "long": "My beloved spake, and said unto me, Rise up, my love, my fair one, and come away. For, lo, the winter is past, the rain is over and gone; The flowers appear on the earth; the time of the singing of birds is come, and the voice of the turtle is heard in our land;"
+    },
+    "custom": {
+      "applies_to": [
+        "custom"
+      ],
+      "label": "Custom text",
+      "short": "Amazing grace, how sweet the sound.",
+      "medium": "Sunday service begins at ten o'clock. Please be seated, and silence your phones.",
+      "long": "Good morning, and welcome to the Sunday gathering. Today we will read from the Gospel of John, share announcements for the coming week, and close with a time of prayer."
     },
     "reference": {
-      "applies_to": ["reference"],
+      "applies_to": [
+        "reference"
+      ],
       "label": "Reference",
       "short": "JOHN 11:35",
-      "medium": "1 CORINTHIANS 13:4-7",
-      "long": "THE EPISTLE OF PAUL THE APOSTLE TO THE ROMANS 8:38-39",
-      "edge_cases": {
-        "very_long_word": "MAHERSHALALHASHBAZ 8:1",
-        "explicit_line_breaks": "JOHN 11:35\nKING JAMES VERSION"
-      }
+      "medium": "JOHN 11:25-26",
+      "long": "SONG OF SOLOMON 2:10-12"
     },
     "translation": {
-      "applies_to": ["translation"],
+      "applies_to": [
+        "translation"
+      ],
       "label": "Translation",
       "short": "KJV",
-      "medium": "KING JAMES VERSION",
-      "long": "KING JAMES VERSION (AUTHORIZED VERSION)",
-      "edge_cases": {
-        "very_long_word": "AuthorizedVersion",
-        "explicit_line_breaks": "KING JAMES\nVERSION"
-      }
+      "medium": "KJV",
+      "long": "KJV"
     },
     "deck_title": {
-      "applies_to": ["deck_title"],
+      "applies_to": [
+        "deck_title"
+      ],
       "label": "Deck title",
       "short": "Grace",
       "medium": "Sunday Morning Worship",
-      "long": "The Book of Romans: Grace for Every Day",
-      "edge_cases": {
-        "very_long_word": "Transfiguration",
-        "explicit_line_breaks": "Sunday Morning\nWorship Service"
-      }
+      "long": "The Book of Romans: Grace for Every Day"
     }
   }
 }

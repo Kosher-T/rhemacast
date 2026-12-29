@@ -79,7 +79,7 @@ def _pulse(duration: int = DURATIONS["sustain"]) -> dict:
 
 def _typewriter(duration: int) -> dict:
     return {"type": "typewriter", "duration_ms": duration,
-            "easing": "linear", "reveal": "char", "cursor": "none"}
+            "easing": "linear", "reveal": "char", "fade_ms": 120}
 
 
 def _theme(scope: str, order: str, slots: dict) -> dict:
@@ -229,7 +229,8 @@ def _phase_frames(entries: list, phase: str, content: str, selector: str,
              ("three-quarter", 0.75))
     if include_last:
         roles = roles + (("last", 1.0),)
-    total = len(reveal_text) if reveal_text is not None else None
+    total = (len([c for c in reveal_text if not c.isspace()])
+             if reveal_text is not None else None)
     for role, p in roles:
         ms = duration * p
         opacity, transform, visible, pixel, reveal = fn(p)
@@ -240,10 +241,16 @@ def _phase_frames(entries: list, phase: str, content: str, selector: str,
     return roles
 
 
-def _reveal_count(text: str, progress: float) -> int:
-    if progress >= 1.0:
-        return len(text)
-    return max(1, int(math.ceil(progress * len(text))))
+def _reveal_count(text: str, elapsed_ms: float, spread_ms: float) -> int:
+    # Fade reveal: unit i starts at i * D / (N - 1) and counts as shown
+    # once its start has passed (opacity > 0). Whitespace is not a unit.
+    units = [c for c in text if not c.isspace()]
+    n = len(units)
+    if n == 0:
+        return 0
+    if n == 1:
+        return 1 if elapsed_ms > 0 else 0
+    return sum(1 for i in range(n) if i * spread_ms / (n - 1) < elapsed_ms)
 
 
 def _scenario_manifest(name: str, cfg: dict, configs: dict) -> dict:
@@ -257,7 +264,8 @@ def _scenario_manifest(name: str, cfg: dict, configs: dict) -> dict:
     if reveal:
         target = "#rc-cont-c1 .verse-text"
 
-    entry_dur = 0 if none else DURATIONS["entry"]
+    # A reveal runs Duration plus its fade time (120 ms here).
+    entry_dur = 0 if none else DURATIONS["entry"] + (120 if reveal else 0)
     entry_start = float(WAITS["blank"])
     wait1_start = entry_start + entry_dur
     t_b = wait1_start + WAITS["shown"]
@@ -358,7 +366,8 @@ def _scenario_manifest(name: str, cfg: dict, configs: dict) -> dict:
 
             def entry_fn(p):
                 return (1.0, "none", True, 1.0,
-                        _reveal_count(reveal_full, p))
+                        _reveal_count(reveal_full, p * entry_dur,
+                                      DURATIONS["entry"]))
             _phase_frames(entries, "entry", texts["A"], target, entry_start,
                           entry_dur, entry_fn, reveal_text=reveal_full)
         elif scope == "slide":
@@ -663,10 +672,10 @@ window.__captureProof = function (selector) {
   const cs = getComputedStyle(el);
   const stage = document.getElementById("stage");
   const stageRect = stage ? stage.getBoundingClientRect() : null;
-  const revealSpans = document.querySelectorAll("[data-rc-tw] span");
+  const revealSpans = document.querySelectorAll('[data-rc-tw-unit="1"]');
   let shown = 0;
   revealSpans.forEach(function (span) {
-    if (span.style.visibility !== "hidden") shown++;
+    if (parseFloat(span.style.opacity || "0") > 0) shown++;
   });
   return {
     found: true,

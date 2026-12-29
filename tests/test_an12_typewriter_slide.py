@@ -172,9 +172,9 @@ def test_no_help_catalog_entries_for_typewriter():
               if key.startswith("animation_param.typewriter.")]
     assert leaked == []
     # The definition's own words serve instead.
-    expected = registry.spec_for("typewriter").param("cursor.char").help
+    expected = registry.spec_for("typewriter").param("fade_ms").help
     assert parameter_help.lookup(
-        "animation_param.typewriter.cursor.char") == expected
+        "animation_param.typewriter.fade_ms") == expected
 
 
 # ─── renamed timing entry (`pace`) end to end ──────────────────────────────
@@ -292,25 +292,25 @@ window.__case = function (label, text, slot, widthPx) {
     return document.querySelector("#rc-cont-main .verse-text");
   })();
   const spans = Array.from(el.querySelectorAll(
-    "[data-rc-tw] span:not(.rc-tw-cursor)"));
+    '[data-rc-tw-unit="1"]'));
   const cursors = el.querySelectorAll(".rc-tw-cursor").length;
   const tops = new Set(spans.map(s => s.offsetTop));
   // The publish above already started the one real play; its handle
   // reports the resolved total (speed totals included).
   let total = 0;
   _activeReveals.forEach(function (handle) { total = handle.total; });
-  const counts = [spans.filter(s => s.style.visibility === "visible").length];
+  const counts = [spans.filter(s => Number(s.style.opacity || 0) > 0).length];
   let spent = 0;
   [0.25, 0.5, 0.75, 1].forEach(function (frac) {
     const until = Math.round(total * frac);
     window.__advance(Math.max(0, until - spent));
     spent = until;
     counts.push(spans.filter(
-      s => s.style.visibility === "visible").length);
+      s => Number(s.style.opacity || 0) > 0).length);
   });
   window.__advance(100);
   const allEnd = spans.length > 0
-    && spans.every(s => s.style.visibility === "visible");
+    && spans.every(s => Number(s.style.opacity || 0) >= 1);
   window.__advance(700);
   window.__log.push({label: label, total: total, units: spans.length,
                      cursors: cursors, lines: tops.size, counts: counts,
@@ -408,7 +408,7 @@ def test_typewriter_parity_builtin_vs_user_copies(renderer):
         assert a["total"] == b["total"], (a_label, a, b)
         assert a["units"] == b["units"], (a_label, a, b)
         assert a["counts"] == b["counts"], (a_label, a, b)
-        assert a["cursors"] == b["cursors"] == 1, (a_label, a, b)
+        assert a["cursors"] == b["cursors"] == 0, (a_label, a, b)
         assert a["allEnd"] is True and b["allEnd"] is True, (a_label, a, b)
 
     # Per-line reveal really is line grouped in both.
@@ -419,7 +419,8 @@ def test_typewriter_parity_builtin_vs_user_copies(renderer):
     long_builtin, long_pace = pair("long-builtin", "long-pace")
     for entry in (long_builtin, long_pace):
         assert entry["total"] > 3000, entry
-        assert entry["total"] == entry["units"] / 10 * 1000, entry
+        # Speed sets the spread; the run then adds the default fade.
+        assert entry["total"] == entry["units"] / 10 * 1000 + 120, entry
     assert long_pace["counts"] == long_builtin["counts"], (
         long_builtin, long_pace)
 

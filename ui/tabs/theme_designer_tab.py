@@ -428,9 +428,7 @@ class ThemeDesignerTab(QWidget):
         self._samples = SampleInjector(
             [SampleState("shortest", "Shortest"),
              SampleState("medium", "Medium"),
-             SampleState("longest", "Longest"),
-             SampleState("very_long_word", "Long word"),
-             SampleState("freeform", "Freeform")], "medium")
+             SampleState("longest", "Longest")], "medium")
         self._samples.changed.connect(self._on_sample_changed)
         # AN14: Play all moved to the Animations pane; the Stage row keeps
         # only the sample content selector.
@@ -438,6 +436,17 @@ class ThemeDesignerTab(QWidget):
         play_row.setContentsMargins(0, 0, 0, 0)
         play_row.setSpacing(6)
         play_row.addWidget(self._samples, 1)
+        # Ties-and-samples Item 4: cycle preview content for the focused
+        # container/group (or everything when nothing is focused).
+        self._next_content_button = QPushButton("Next content")
+        self._next_content_button.setToolTip(
+            "Show the next sample content for the focused container, "
+            "group, or everything when nothing is focused")
+        self._next_content_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._next_content_button.setFixedHeight(26)
+        self._next_content_button.clicked.connect(
+            self._on_next_content_clicked)
+        play_row.addWidget(self._next_content_button, 0)
         center_layout.addLayout(play_row, 0)
 
         self._right_handle = ColumnHandle("right", self._body)
@@ -1116,6 +1125,45 @@ class ThemeDesignerTab(QWidget):
     def _on_block_selected(self, block: str) -> None:
         """Left Blocks tab chose an element; the panel follows it."""
         self._animations_panel.set_block(block)
+
+    def _on_next_content_clicked(self) -> None:
+        """Item 4: cycle sample content for the middle-pane focus.
+
+        Group focused: every container in it (nested groups included).
+        Container focused: only that container. Nothing focused: every
+        container on the slide. Each type advances in its own pool;
+        stored theme data is never written.
+        """
+        manager = getattr(self, "_preview_manager", None)
+        workspace = getattr(self, "_workspace", None)
+        document = getattr(self, "_document", None)
+        if manager is None or workspace is None or document is None:
+            return
+        containers = [c for c in document.containers()
+                      if isinstance(c, dict)]
+        by_id = {str(c.get("id")): c for c in containers}
+        group = ""
+        try:
+            group = str(workspace.canvas.selected_group() or "")
+        except Exception:
+            group = ""
+        if group:
+            from ui.widgets.theme_designer import container_geometry as geo
+
+            nested = geo.nested_groups(containers)
+            ids = nested.get(group) or [group]
+        elif getattr(workspace, "_selected_id", ""):
+            ids = [str(workspace._selected_id)]
+        else:
+            ids = [str(c.get("id")) for c in containers]
+        type_ids = []
+        for cid in ids:
+            container = by_id.get(str(cid))
+            if container is not None:
+                type_id = str(container.get("type") or "")
+                if type_id and type_id not in type_ids:
+                    type_ids.append(type_id)
+        manager.cycle_content(type_ids)
 
     def _on_play_all_clicked(self) -> None:
         """AN7 Part B: run the sandboxed full sequence for this container."""

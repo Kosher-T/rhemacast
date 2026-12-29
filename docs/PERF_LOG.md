@@ -21,6 +21,8 @@ inside the tab. Unless a row says otherwise, one warm-up run is discarded.
 | 2026-11-24 | Step 2c attempt 1: container-page rebind, group-root rows still conditional | working tree | Same harness; 10 runs after 1 warm-up; 300 ms drain | 149.3 | 156.0 (min 154.3, max 182.9); handler 80.3 — verse was a group root, so its structure still forced a rebuild | accepted |
 | 2026-11-24 | Step 2c final: uniform hidden group rows + container-page rebind (same click/harness) | working tree | Same harness; 10 runs after 1 warm-up; 300 ms drain | 156.0 | **38.6** (min 37.1, max 48.9); handler 8.6; 502 paints | accepted |
 
+| 2026-12-29 | Typewriter fade reveal, 900+ letter units, per-16 ms-frame handler cost (CDP controlled clock, Date.now around each virtual frame; derived 1.2 GHz value = measured x 3.4, never measured) | `feat/typewriter-fade` | `tests/test_typewriter_fade.py::test_perf_900_letters`, both renderer copies | old player not frame-measured (visibility steps) | median 0 ms, p95 1 ms per frame on this machine; derived at 1.2 GHz: median 0 ms, p95 3.4 ms | pending |
+
 Harness fidelity: this is not the real app window. Offscreen software painting
 left a 390-event repaint backlog; real GPU compositing may settle sooner, while
 the owner's stopwatch reading is over 2 s. The preview pipeline itself was not
