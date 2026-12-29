@@ -28,7 +28,7 @@ def content_aware_transition_enabled() -> bool:
         raw = get_setting(CONTENT_AWARE_SETTING_KEY, "0")
     except Exception:
         return False
-    return str(raw or "").strip().lower() in ("1", "true", "yes", "on")
+    return str(raw or "") == "1"
 
 _SCRIPTURE_MARKERS = (
     "book", "chapter", "verse", "verse_num", "translation", "version",
@@ -181,10 +181,6 @@ def build_display_payload(*, text: str, ref: str, version: str = "",
             content_types.DECKS if is_slide else content_types.SCRIPTURE,
             parts),
     }
-    if is_slide:
-        payload["item_type"] = "slide"
-    elif content == "verse":
-        payload["item_type"] = "verse"
     if not is_slide:
         payload.update({"book": book, "chapter": str(chapter),
                         "verse": str(verse)})

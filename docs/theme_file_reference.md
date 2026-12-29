@@ -152,10 +152,10 @@ is independent of `out`; clear keeps the existing animated exit.
 content and `transition.in` on the new when both payloads are scripture, when
 both carry a non-null `deck_id` (inside one deck or crossing decks), or when
 the payload carries `motion_step` (Next/Previous). With the General
-`Content-aware transition` setting on, matching incoming and visible
-`item_type` values also play the transition pair, forced to overlap with the
-existing overlap offset regardless of either theme's ordering setting. Every
-other pairing plays
+`Content-aware transition` setting on, matching incoming and visible content
+types (`verse` or `slide`) also play the transition pair, forced to overlap
+with the existing overlap offset regardless of either theme's ordering
+setting. Every other pairing plays
 `out` on the old and `entry` on the new. A missing phase switches instantly;
 an exit or entry is never substituted for a transition, or the reverse. The
 incoming content's theme supplies the ordering (`motion.transition` for the

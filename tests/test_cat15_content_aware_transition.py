@@ -143,7 +143,7 @@ function __slideTheme(name, outDur, inDur, opts) {
 function __payload(theme, text, itemType, extra) {
   const base = {
     action: "display", content_types: window.__contentTypes,
-    theme_data: theme, text: text, item_type: itemType,
+    theme_data: theme, text: text, content: itemType,
     content_aware_transition: true
   };
   if (itemType === "slide") {
@@ -629,7 +629,7 @@ def test_cat15_setting_toggle_persists_default_off(qapp, tmp_path, monkeypatch):
     w2.deleteLater()
 
 
-def test_cat15_payload_carries_item_type_and_setting(tmp_path, monkeypatch):
+def test_cat15_payload_carries_content_and_setting(tmp_path, monkeypatch):
     import core.database as db
     from core import gateways
 
@@ -638,17 +638,17 @@ def test_cat15_payload_carries_item_type_and_setting(tmp_path, monkeypatch):
     verse = gateways.build_display_payload(
         text="Jesus wept.", ref="[KJV] John 11:35", version="KJV",
         book="John", chapter="11", verse="35", content="verse")
-    assert verse["item_type"] == "verse"
+    assert verse["content"] == "verse"
     assert verse["content_aware_transition"] is False
     db.set_setting("display.content_aware_transition", "1")
     slide = gateways.build_display_payload(
         text="Slide text", ref="Deck", content="slide", deck_id=7,
         deck_title="Deck")
-    assert slide["item_type"] == "slide"
+    assert slide["content"] == "slide"
     assert slide["content_aware_transition"] is True
     again = gateways.retheme_payload(
-        slide, {"item_type": "slide"}, "slide", "template", {})
-    assert again["item_type"] == "slide"
+        slide, {}, "slide", "template", {})
+    assert again["content"] == "slide"
     assert again["content_aware_transition"] is True
 
 

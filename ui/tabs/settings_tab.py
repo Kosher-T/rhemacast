@@ -752,10 +752,9 @@ class SettingsTab(QWidget):
         self._content_aware_transition_check.setToolTip(
             "When the incoming item has the same type as the visible one, "
             "overlap Transition out (old theme) with Transition in (new theme).")
-        saved_transition = (get_setting(
-            "display.content_aware_transition", "0") or "").strip().lower()
+        from core.gateways import content_aware_transition_enabled
         self._content_aware_transition_check.setChecked(
-            saved_transition in ("1", "true", "yes", "on"))
+            content_aware_transition_enabled())
         self._content_aware_transition_check.toggled.connect(
             self._on_content_aware_transition_toggled)
         transition_row.addWidget(self._content_aware_transition_check)
@@ -1123,8 +1122,8 @@ class SettingsTab(QWidget):
     def _on_content_aware_transition_toggled(self, checked: bool):
         """Persist the content-aware transition toggle for the next publish."""
         from core.database import set_setting
-        set_setting("display.content_aware_transition",
-                    "1" if checked else "0")
+        from core.gateways import CONTENT_AWARE_SETTING_KEY
+        set_setting(CONTENT_AWARE_SETTING_KEY, "1" if checked else "0")
 
     def _on_song_nav_mode_changed(self):
         """Persist song section-hop display behavior (read live on each use)."""

@@ -5611,21 +5611,6 @@ function renderInlineColors(text) {
 
 // Source fields compared per block for transition triggering. A re-broadcast
 // with the same words (theme restyle, queue refresh) must stay silent.
-function _payloadItemType(payload) {
-    if (!payload) return "";
-    const explicit = typeof payload.item_type === "string"
-        ? payload.item_type.trim() : "";
-    if (explicit) return explicit;
-    const content = typeof payload.content === "string"
-        ? payload.content.trim() : "";
-    if (content === "slide") return "slide";
-    if (content === "verse") return "verse";
-    const kind = typeof payload.kind === "string" ? payload.kind.trim() : "";
-    if (kind === "scripture") return "verse";
-    if (kind === "freeform") return "slide";
-    return "";
-}
-
 function _payloadSources(payload) {
     const s = { text: "", reference: "", translation: "", title: "" };
     if (!payload || payload.action !== "display") return s;
@@ -6224,7 +6209,7 @@ function _displayStartPair(data, changed, phases, oldTheme, kind, motion, oldKin
     const seq = _displaySeq;
     const transitionPair = phases[0] === "transition_out";
     const pairMode = transitionPair ? motion.transition : motion.in_out;
-    const overlap = (forceOverlap === true || pairMode === "overlap")
+    const overlap = (forceOverlap || pairMode === "overlap")
         && !_reducedMotion()
         && _overlapSupported(data.theme_data || _currentTheme)
         && _overlapSupported(oldTheme);
@@ -6436,14 +6421,9 @@ function handlePayload(data, silent) {
         && oldKind !== "scripture" && kind !== "scripture");
     const stepPair = !!(previous && previous.action === "display"
         && (previous.motion_step || data.motion_step));
-    const contentAware = data.content_aware_transition === true
-        || data.content_aware_transition === 1
-        || data.content_aware_transition === "1"
-        || data.content_aware_transition === "true";
-    const visibleItemType = _payloadItemType(previous);
-    const incomingItemType = _payloadItemType(data);
-    const contentAwarePair = contentAware && !!visibleItemType
-        && incomingItemType === visibleItemType;
+    const contentAwarePair = data.content_aware_transition === true
+        && (data.content === "verse" || data.content === "slide")
+        && !!previous && previous.content === data.content;
     const transitionPair = contentAwarePair || scripturePair || deckPair
         || stepPair;
 
