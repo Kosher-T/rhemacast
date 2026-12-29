@@ -3632,19 +3632,26 @@ function _graphemes(text) {
     return Array.from(text);
 }
 
-function _revealSegments(text, reveal) {
+function _revealTokens(text) {
     const raw = String(text == null ? "" : text);
-    if (!raw) return [];
-    if (reveal === "word") {
-        return raw.match(/\s*\S+\s*|\s+/g) || [];
-    }
     const out = [];
-    _graphemes(raw).forEach(g => {
-        // Whitespace reveals with the preceding segment, so a line break
-        // appears at the moment the last word on the line does.
-        if (out.length && /^\s+$/.test(g)) out[out.length - 1] += g;
-        else out.push(g);
-    });
+    let i = 0;
+    while (i < raw.length) {
+        if (/\s/.test(raw[i])) {
+            let j = i;
+            while (j < raw.length && /\s/.test(raw[j])) j++;
+            out.push({text: raw.slice(i, j), space: true});
+            i = j;
+            continue;
+        }
+        let j = i;
+        while (j < raw.length && !/\s/.test(raw[j])) {
+            j++;
+            if (raw[j - 1] === "-" || raw[j - 1] === "/") break;
+        }
+        out.push({text: raw.slice(i, j), space: false});
+        i = j;
+    }
     return out;
 }
 
@@ -3658,10 +3665,14 @@ function _outlineConflict(el) {
     return false;
 }
 
-// Splits every text node under `el` into per-segment spans that reserve their
-// layout while hidden. Each original node is replaced by one wrapper span so
-// `restore()` can put the exact same node back — no innerHTML round-trip and
-// no loss of inline run markup.
+// Splits every text node under `el` into per-unit spans at opacity 0.
+// Layout first: the full text is in place before anything fades, and
+// each word piece sits in one nowrap span, so splitting by letter can
+// never break a word across lines and the wrapped layout is exactly
+// the unsplit layout autosize already measured. Whitespace stays a
+// plain text node between word pieces, as it was. Each original node
+// is replaced by one wrapper span so `restore()` can put the exact
+// same node back - no innerHTML round-trip, no loss of inline runs.
 function _splitReveal(el, reveal) {
     if (!el || typeof document.createTreeWalker !== "function"
         || typeof document.createTextNode !== "function") return null;
@@ -3685,17 +3696,35 @@ function _splitReveal(el, reveal) {
     nodes.forEach(textNode => {
         const parent = textNode.parentNode;
         if (!parent || typeof parent.replaceChild !== "function") return;
-        const segments = _revealSegments(textNode.nodeValue, reveal);
-        if (!segments.length) return;
+        const tokens = _revealTokens(textNode.nodeValue);
+        if (!tokens.length) return;
         const wrap = document.createElement("span");
         wrap.setAttribute("data-rc-tw", "1");
         wrap.style.display = "inline";
-        segments.forEach(seg => {
-            const span = document.createElement("span");
-            span.textContent = seg;
-            span.style.visibility = "hidden";
-            wrap.appendChild(span);
-            spans.push(span);
+        tokens.forEach(token => {
+            if (token.space) {
+                wrap.appendChild(document.createTextNode(token.text));
+                return;
+            }
+            const word = document.createElement("span");
+            word.setAttribute("data-rc-tw-word", "1");
+            word.style.whiteSpace = "nowrap";
+            if (reveal === "word") {
+                word.setAttribute("data-rc-tw-unit", "1");
+                word.style.opacity = "0";
+                word.textContent = token.text;
+                spans.push(word);
+            } else {
+                _graphemes(token.text).forEach(g => {
+                    const span = document.createElement("span");
+                    span.setAttribute("data-rc-tw-unit", "1");
+                    span.style.opacity = "0";
+                    span.textContent = g;
+                    word.appendChild(span);
+                    spans.push(span);
+                });
+            }
+            wrap.appendChild(word);
         });
         parent.replaceChild(wrap, textNode);
         records.push({ parent: parent, wrap: wrap, node: textNode });
@@ -3721,19 +3750,14 @@ function _splitReveal(el, reveal) {
     };
 }
 
-function _revealCursor(cfg) {
-    if (!cfg || cfg === "none") return null;
-    const span = document.createElement("span");
-    span.className = "rc-tw-cursor";
-    span.textContent = cfg.char || "\u258c";
-    // Zero-width so moving it along the reveal never reflows the line; the
-    // glyph overflows at the insertion point instead.
-    span.style.display = "inline-block";
-    span.style.width = "0";
-    span.style.overflow = "visible";
-    span.style.whiteSpace = "pre";
-    if (cfg.color && cfg.color !== "currentColor") span.style.color = cfg.color;
-    return span;
+// Fade time (ms): how long one unit takes to fade in. The stored
+// fade_ms key comes from the definition's Fade time parameter; slots
+// written before it existed fade over the default. Clamped to the
+// parameter range; an invalid value falls back to the default.
+function _fadeMs(def) {
+    const raw = def && def.fade_ms != null ? Number(def.fade_ms) : 120;
+    if (!isFinite(raw)) return 120;
+    return Math.min(1000, Math.max(0, raw));
 }
 
 function _revealTotal(def, units, definition) {
@@ -3786,6 +3810,11 @@ function _revealGroups(spans, unit, definition) {
 }
 
 function _playReveal(el, def, definition) {
+    // Layout first, opacity second: _splitReveal put the whole text in
+    // place at opacity 0 inside unbreakable word units, so autosize,
+    // line breaks and tie solving (already done for this render) stay
+    // exact. From here only opacity changes; nothing moves or resizes.
+    // There is no cursor: a stored cursor setting is simply ignored.
     if (!el || _reducedMotion()) return null;
     const unit = _definitionUnit(def);
     const split = _splitReveal(el, unit === "word" ? "word" : "char");
@@ -3793,63 +3822,68 @@ function _playReveal(el, def, definition) {
 
     const spans = split.spans;
     const groups = _revealGroups(spans, unit, definition);
-    const cfg = def.cursor && def.cursor !== "none" ? def.cursor : null;
-    const cursor = _revealCursor(cfg);
-    const total = _revealTotal(def, groups.length, definition);
-    let shown = 0;
+    // Duration D spreads the unit starts; each unit then fades for F.
+    // Unit i starts at i * D / (N - 1), so the total run is D + F: an
+    // intended exception to "Duration is the total run time". One
+    // unit starts at 0 and is full at F. Speed mode sets D from the
+    // real unit count, exactly as _revealTotal already resolved it.
+    const spread = _revealTotal(def, groups.length, definition);
+    const fade = _fadeMs(def);
+    const total = groups.length <= 1 ? fade : spread + fade;
+    const starts = groups.map(function (_group, index) {
+        return groups.length <= 1 ? 0
+            : (index * spread) / (groups.length - 1);
+    });
+    const progress = groups.map(function () { return -1; });
     let rafId = null;
-    let interval = null;
-    let cursorTimer = null;
     let finishTimer = null;
+    let cleanupTimer = null;
     let done = false;
+    let cleaned = false;
 
     const now = () => (typeof performance !== "undefined" && performance.now)
         ? performance.now() : Date.now();
 
-    function placeCursor(index) {
-        if (!cursor) return;
-        const ref = spans[Math.max(0, Math.min(spans.length - 1, index))];
-        const parent = ref && ref.parentNode;
-        if (!parent) return;
-        parent.insertBefore(cursor, ref.nextSibling);
-    }
-
     function cleanup() {
+        if (cleaned) return;
+        cleaned = true;
         if (rafId != null && typeof cancelAnimationFrame === "function") {
             cancelAnimationFrame(rafId);
         }
-        if (interval != null) clearInterval(interval);
-        if (cursorTimer != null) clearTimeout(cursorTimer);
         if (finishTimer != null) clearTimeout(finishTimer);
-        rafId = interval = cursorTimer = finishTimer = null;
-        if (cursor && cursor.parentNode) cursor.parentNode.removeChild(cursor);
+        if (cleanupTimer != null) clearTimeout(cleanupTimer);
+        rafId = finishTimer = cleanupTimer = null;
         split.restore();
         _activeReveals.delete(handle);
     }
 
-    function show(count) {
-        while (shown < count && shown < groups.length) {
-            groups[shown].forEach(index => {
-                if (spans[index]) spans[index].style.visibility = "visible";
+    function applyAt(elapsed) {
+        // Only units inside their fade window (or just finished) are
+        // written; settled units keep their last opacity untouched.
+        for (let g = 0; g < groups.length; g++) {
+            let p;
+            if (fade <= 0) p = elapsed >= starts[g] ? 1 : 0;
+            else {
+                p = (elapsed - starts[g]) / fade;
+                p = p < 0 ? 0 : (p > 1 ? 1 : p);
+            }
+            if (p === progress[g]) continue;
+            progress[g] = p;
+            const value = p >= 1 ? "1" : String(p);
+            groups[g].forEach(index => {
+                if (spans[index]) spans[index].style.opacity = value;
             });
-            shown++;
         }
-        const last = groups[Math.max(0, shown - 1)];
-        placeCursor(last ? last[last.length - 1] : 0);
     }
 
     function finish() {
         if (done) return;
         done = true;
-        show(groups.length);
-        if (interval != null) {
-            clearInterval(interval);
-            interval = null;
-        }
-        // Keep the cursor long enough to read, then unwrap back to plain text.
-        const hide = Math.max(0, cfg && cfg.hide_after_ms != null
-            ? cfg.hide_after_ms : 600);
-        cursorTimer = setTimeout(cleanup, hide);
+        applyAt(total);
+        // Unwrap back to the plain text nodes shortly after the last
+        // unit lands; the restored text is pixel-identical (opacity 1
+        // spans), so nothing moves when it happens.
+        cleanupTimer = setTimeout(cleanup, 50);
     }
 
     function tick(at) {
@@ -3860,27 +3894,8 @@ function _playReveal(el, def, definition) {
             finish();
             return;
         }
-        show(Math.max(1, Math.ceil(
-            (elapsed / Math.max(1, total)) * groups.length)));
+        applyAt(elapsed);
         rafId = requestAnimationFrame(tick);
-    }
-
-    if (cursor) {
-        placeCursor(0);
-        const blink = Math.max(0, cfg && cfg.blink_ms != null
-            ? cfg.blink_ms : 500);
-        if (blink > 0) {
-            let visible = true;
-            interval = setInterval(() => {
-                if (!cursor.parentNode) {
-                    clearInterval(interval);
-                    interval = null;
-                    return;
-                }
-                visible = !visible;
-                cursor.style.visibility = visible ? "visible" : "hidden";
-            }, blink);
-        }
     }
 
     const handle = {
@@ -3895,10 +3910,10 @@ function _playReveal(el, def, definition) {
     const started = now();
     _activeReveals.add(handle);
 
-    // rAF drives the smooth reveal, but an occluded or throttled page may
-    // starve it entirely (headless proves this). The hard finish timer keeps
-    // the animation decoration-only: the text is complete by its deadline
-    // even if no frame ever runs.
+    // rAF drives the fade, but an occluded or throttled page may starve
+    // it entirely (headless proves this). The hard finish timer keeps
+    // the animation decoration-only: the text is complete by its
+    // deadline even if no frame ever runs.
     if (total > 0) {
         finishTimer = setTimeout(finish, total);
     }
@@ -3909,6 +3924,7 @@ function _playReveal(el, def, definition) {
     }
     return handle;
 }
+
 
 function _playElementAnimation(el, def, opts) {
     opts = opts || {};
@@ -3975,11 +3991,17 @@ function _playElementAnimation(el, def, opts) {
 function _phaseDuration(def, played) {
     // Duration is the whole run, first change to last: never Delay plus it.
     // A player that resolved its own total (a speed-timed reveal) reports it.
+    // Exception: a reveal runs Duration plus its Fade time (the last
+    // unit starts at Duration and still has to fade), so a duration
+    // read without a played handle adds the fade. Speed-mode reveals
+    // need their unit count, so only a played handle knows those.
     if (played && typeof played.total === "number") {
         return Math.max(0, played.total);
     }
     if (!def) return 0;
-    return Math.max(0, def.duration_ms != null ? def.duration_ms : RC_ANIM_DEFAULTS.duration_ms);
+    let total = Math.max(0, def.duration_ms != null ? def.duration_ms : RC_ANIM_DEFAULTS.duration_ms);
+    if (_definitionHas(_definitionFor(def), "reveal")) total += _fadeMs(def);
+    return total;
 }
 
 // ─── Property tracks ───────────────────────────────────────────────
