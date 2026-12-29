@@ -11,52 +11,50 @@ import pytest
 from ui.theme_kit import sample_content
 
 
-def test_library_file_has_four_separate_pools_and_fixed_order():
+def test_library_file_has_five_separate_pools_and_fixed_order():
     raw = json.loads(sample_content.LIBRARY_FILE.read_text(encoding="utf-8"))
     assert raw["selection_order"] == list(sample_content.SELECTION_ORDER)
+    assert raw["selection_order"] == ["short", "medium", "long"]
     assert set(raw["pools"]) == {
-        "verse_custom", "reference", "translation", "deck_title",
+        "verse", "custom", "reference", "translation", "deck_title",
     }
-    assert raw["pools"]["verse_custom"]["applies_to"] == ["verse", "custom"]
+    assert raw["pools"]["verse"]["applies_to"] == ["verse"]
+    assert raw["pools"]["custom"]["applies_to"] == ["custom"]
     assert raw["pools"]["reference"]["applies_to"] == ["reference"]
     assert raw["pools"]["translation"]["applies_to"] == ["translation"]
     assert raw["pools"]["deck_title"]["applies_to"] == ["deck_title"]
     for name, pool in raw["pools"].items():
         assert pool["short"] and pool["medium"] and pool["long"], name
-        assert "\n" in pool["edge_cases"]["explicit_line_breaks"], name
-        assert len(pool["edge_cases"]["very_long_word"]) >= 10, name
-    # INTENDED (canvas-restore): short/medium/long texts are the AN12
-    # SAMPLE_VERSES values. The verse pool keeps strict length growth;
-    # reference and translation were short in every AN12 selection, so
-    # their lengths do not grow. Pin the restored strings directly.
-    verse = raw["pools"]["verse_custom"]
+        # Ties-and-samples Item 5: edge-case entries are deleted.
+        assert "edge_cases" not in pool, name
+    # INTENDED (ties-and-samples Item 5): verse/reference/translation
+    # triplets match by position (same passage), verse texts are the
+    # bundled KJV wording, translation names are the short app names.
+    verse = raw["pools"]["verse"]
     assert len(verse["short"]) < len(verse["medium"]) < len(verse["long"])
+    assert verse["short"] == "Jesus wept."
     assert raw["pools"]["reference"]["short"] == "JOHN 11:35"
-    assert raw["pools"]["reference"]["medium"] == "MATTHEW 3:11"
-    assert raw["pools"]["reference"]["long"] == "ESTHER 8:9"
+    assert raw["pools"]["reference"]["medium"] == "JOHN 11:25-26"
+    assert raw["pools"]["reference"]["long"] == "SONG OF SOLOMON 2:10-12"
     assert raw["pools"]["translation"]["short"] == "KJV"
     assert raw["pools"]["translation"]["medium"] == "KJV"
     assert raw["pools"]["translation"]["long"] == "KJV"
     assert "public domain" in raw["license"].lower()
 
 
-def test_verse_and_custom_share_one_pool_with_content_variety():
-    pool = sample_content.pool_for_type_data("verse")
-    assert sample_content.pool_for_type("custom") == "verse_custom"
-    assert sample_content.pool_for_type_data("custom") is pool
-    contexts = pool["contexts"]
-    # INTENDED (canvas-restore): the one_word context carries the AN12
-    # shortest sample ("Jesus wept."), so it is no longer space-free;
-    # the equality asserts below pin it to the pool's short text.
-    assert contexts["verse"] and contexts["song_line"]
-    assert contexts["announcement"]
-    assert len(contexts["long_paragraph"]) > len(contexts["announcement"])
-    assert pool["short"] == contexts["one_word"]
-    assert pool["long"] == contexts["long_paragraph"]
+def test_verse_and_custom_have_separate_pools():
+    verse = sample_content.pool_for_type_data("verse")
+    custom = sample_content.pool_for_type_data("custom")
+    assert sample_content.pool_for_type("verse") == "verse"
+    assert sample_content.pool_for_type("custom") == "custom"
+    assert custom is not verse
+    # Custom pool: song line, announcement, one short paragraph.
+    assert custom["short"] == "Amazing grace, how sweet the sound."
+    assert "ten o'clock" in custom["medium"]
+    assert len(custom["long"]) > len(custom["medium"])
 
 
-@pytest.mark.parametrize("sample_id", ["shortest", "medium", "longest",
-                                       "very_long_word", "freeform"])
+@pytest.mark.parametrize("sample_id", ["shortest", "medium", "longest"])
 def test_each_field_comes_from_its_own_pool(sample_id):
     fields = sample_content.payload_fields(sample_id)
     assert fields["text"] == sample_content.sample_text("verse", sample_id)

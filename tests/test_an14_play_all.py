@@ -269,7 +269,7 @@ def test_play_all_payloads_slide_scope_changes_every_container_from_pool():
     assert (b["translation"], c["translation"], d["translation"]) == (
         "KJV", "KJV", "KJV")
     assert (b["reference"], c["reference"], d["reference"]) == (
-        "JOHN 11:35", "MATTHEW 3:11", "ESTHER 8:9")
+        "JOHN 11:35", "JOHN 11:25-26", "SONG OF SOLOMON 2:10-12")
 
 
 def test_play_all_payloads_test_preview_call_passes_three_versions(qapp):

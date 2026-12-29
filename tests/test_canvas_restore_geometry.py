@@ -37,28 +37,28 @@ def qapp():
     return _QAPP
 
 
-# The AN12 Designer samples (SAMPLE_VERSES in ui/widgets/theme_preview.py
-# at 3916d99), per selection and content type.
-AN12_SAMPLES = {
+# Ties-and-samples Item 5 samples, per selection and content type:
+# matched KJV triplets (John 11:35, John 11:25-26, Song of Solomon
+# 2:10-12) copied from the bundled Bible. This supersedes the AN12
+# SAMPLE_VERSES values pinned here during the canvas restore.
+EXPECTED_SAMPLES = {
     "shortest": {"text": "Jesus wept.", "reference": "JOHN 11:35",
                  "translation": "KJV"},
     "medium": {
-        "text": ("I indeed baptize you with water unto repentance: but "
-                 "he that cometh after me is mightier than I, whose shoes "
-                 "I am not worthy to bear: he shall baptize you with the "
-                 "Holy Ghost, and with fire:"),
-        "reference": "MATTHEW 3:11", "translation": "KJV"},
+        "text": ("Jesus said unto her, I am the resurrection, and the "
+                 "life: he that believeth in me, though he were dead, "
+                 "yet shall he live: And whosoever liveth and "
+                 "believeth in me shall never die. Believest thou "
+                 "this?"),
+        "reference": "JOHN 11:25-26", "translation": "KJV"},
     "longest": {
-        "text": ('So the king called Haman the son of Hammedatha the '
-                 'Agagite, the Jew, and said: "The law has given Esther '
-                 'the house of Haman, and they have hanged him on the '
-                 'gallows, because he sought to lay a hand on the Jews. '
-                 'You yourself may write concerning the Jews, as you '
-                 'please, in the king\'s name, and seal it with the '
-                 'king\'s signet ring; for whatever is written in the '
-                 'king\'s name and sealed with the king\'s signet ring '
-                 'no one can revoke."'),
-        "reference": "ESTHER 8:9", "translation": "KJV"},
+        "text": ("My beloved spake, and said unto me, Rise up, my love, "
+                 "my fair one, and come away. For, lo, the winter is "
+                 "past, the rain is over and gone; The flowers appear "
+                 "on the earth; the time of the singing of birds is "
+                 "come, and the voice of the turtle is heard in our "
+                 "land;"),
+        "reference": "SONG OF SOLOMON 2:10-12", "translation": "KJV"},
 }
 
 
@@ -85,11 +85,11 @@ def _positions(theme: dict) -> dict:
 # ─── sample texts: the AN12 values the canvas behaviour rests on ───────────
 
 @pytest.mark.parametrize("sample_id", ["shortest", "medium", "longest"])
-def test_designer_sample_texts_match_an12(sample_id):
+def test_designer_sample_texts_match_item5(sample_id):
     from ui.theme_kit import sample_content
 
     fields = sample_content.payload_fields(sample_id)
-    expected = AN12_SAMPLES[sample_id]
+    expected = EXPECTED_SAMPLES[sample_id]
     assert fields["text"] == expected["text"]
     assert fields["reference"] == expected["reference"]
     assert fields["translation"] == expected["translation"]
@@ -141,7 +141,7 @@ def test_sample_switch_never_changes_stored_positions(qapp):
                 round(ref["y"] + ref["height"] - verse["y"], 2))
 
     baseline = offsets(raw)
-    for sample_id in ("shortest", "medium", "longest", "very_long_word"):
+    for sample_id in ("shortest", "medium", "longest"):
         fields = sample_content.payload_fields(sample_id)
         assert fields["text"]  # payload exists; geometry must not read it
         assert offsets(raw) == baseline, sample_id
@@ -265,11 +265,12 @@ def _settle(qapp, seconds):
         time.sleep(0.1)
 
 
-def test_painted_boxes_at_longest_match_an12(qapp):
+def test_painted_boxes_at_longest_match_item5(qapp):
     """INTENDED: the overlay paints grown rects (S8), so this pins the
-    AN12 painted sizes themselves, recorded on the AN12 tip with this
-    template copy. The AN14 sample texts moved reference to its 750
-    max width and translation to 400; AN12 painted 223 and 90.22."""
+    painted sizes for the current sample texts. Ties-and-samples
+    Item 5 replaced the texts (and the AN12 golden before it), so the
+    golden moved: Song of Solomon long verse paints verse 569 high
+    and its long reference 542 wide; translation stays 90.22."""
     from ui.tabs.theme_designer_tab import ThemeDesignerTab
 
     tab = ThemeDesignerTab()
@@ -291,9 +292,9 @@ def test_painted_boxes_at_longest_match_an12(qapp):
             time.sleep(0.2)
         _settle(qapp, 1.0)
         boxes = {b.id: b for b in tab._workspace._boxes()}
-        assert boxes["reference"].width == pytest.approx(223, abs=4)
+        assert boxes["reference"].width == pytest.approx(542, abs=4)
         assert boxes["translation"].width == pytest.approx(90.22, abs=2)
-        assert boxes["verse"].height == pytest.approx(850, abs=4)
+        assert boxes["verse"].height == pytest.approx(569, abs=4)
     finally:
         tab.close()
         tab.deleteLater()

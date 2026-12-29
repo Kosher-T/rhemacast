@@ -428,9 +428,7 @@ class ThemeDesignerTab(QWidget):
         self._samples = SampleInjector(
             [SampleState("shortest", "Shortest"),
              SampleState("medium", "Medium"),
-             SampleState("longest", "Longest"),
-             SampleState("very_long_word", "Long word"),
-             SampleState("freeform", "Freeform")], "medium")
+             SampleState("longest", "Longest")], "medium")
         self._samples.changed.connect(self._on_sample_changed)
         # AN14: Play all moved to the Animations pane; the Stage row keeps
         # only the sample content selector.
