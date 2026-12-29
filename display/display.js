@@ -3044,6 +3044,17 @@ function _cancelAllAnimations(keepSustain) {
 
 function _restingOpacity(el) {
     try {
+        const inline = el && el.style ? el.style.opacity : "";
+        if (inline !== "") {
+            const own = parseFloat(inline);
+            if (!isNaN(own)) return own;
+        }
+        // A running Sustain base layer is an animation, not the resting
+        // value. Reading computed opacity here would freeze base at the
+        // sustain sample and break every later phase that ends at base.
+        if (typeof _sustainAnims !== "undefined" && _sustainAnims.has(el)) {
+            return 1;
+        }
         const v = parseFloat(getComputedStyle(el).opacity);
         return isNaN(v) ? 1 : v;
     } catch (e) {

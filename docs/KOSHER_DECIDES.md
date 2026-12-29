@@ -545,3 +545,56 @@ Each item uses this shape (an indented block, so it stays readable as text):
   own `playAll` sequencer instance, and reads content from the Theme
   Designer sample library only. The old AN7 seven-event sandbox and its
   center button are removed.
+
+### AN14 ITEM 5: resting opacity while a Sustain base layer runs
+
+- Where: `display/display.js` and `ui/widgets/display_view.py`
+  `_restingOpacity`, used by keyframes that end at `opacity: "base"`.
+- Question: Play all starts Sustain at the same moment as Entry. Entry
+  `fade_up` resolved `base` with `getComputedStyle(el).opacity`, which read the
+  running Sustain animation sample (0.6) instead of the element's resting
+  opacity (1). Entry then ended at 0.6 and later phases inherited the wrong
+  value.
+- Recommendation: read the element's inline opacity first, ignore a running
+  Sustain base layer when resolving `base`, then fall back to computed style.
+- Ruled: 2026-12-28 (AN14 ITEM 5): fixed in both renderer copies. The manifest
+  keeps its computed base value of 1; it was not changed to match the capture.
+
+### AN14 ITEM 5: Slide scope stage layout transform in the manifest
+
+- Where: `tests/harness/an14_timing.py` and `tests/test_an14_timing_proof.py`.
+- Question: Slide animations target `#stage`, whose computed transform
+  includes the viewport fit scale, not an animation transform.
+- Recommendation: the manifest marks Slide `#stage` transform expectations as
+  `layout-unchanged`; the test compares against the same stage layout
+  transform measured before the phase frames. Opacity remains the value
+  computed from duration and easing.
+- Ruled: 2026-12-28 (AN14 ITEM 5): manifest records `layout-unchanged`, and
+  the test fails if the layout transform changes during Play all.
+
+### AN14 ITEM 5: reveal pixel expectation
+
+- Where: `tests/harness/an14_timing.py` container reveal scenario.
+- Question: A reveal changes character visibility, not element opacity.
+  Brightest pixel depends on glyph coverage; the first character alone can
+  peak below full white.
+- Recommendation: manifest sets `pixel_opacity: null` for reveal frames and
+  proves reveal with computed visibility count plus ink-growth ratio against
+  the full frame. Element opacity stays 1 from the manifest.
+- Ruled: 2026-12-28 (AN14 ITEM 5): reveal proof uses visibility count and
+  ink growth; all non-reveal frames compare brightest pixel to manifest
+  `pixel_opacity`.
+
+### AN14 ITEM 5: Slide overlap pixel expectation under Sustain
+
+- Where: Slide scope overlap transition in Play all.
+- Question: The outgoing overlap layer sits inside `#stage`. Before incoming
+  starts, the new Sustain base animation is the stage opacity under that
+  layer; the incoming phase then replaces stage opacity.
+- Recommendation: compute Slide overlap pixel expectation as
+  `out_layer_opacity * sustain_opacity(t - pair_start)` before incoming starts,
+  and as the incoming easing value from incoming start onward. Container
+  overlap keeps `max(out, in)` because its two text layers are separate.
+- Ruled: 2026-12-28 (AN14 ITEM 5): manifest uses the Slide-specific formula
+  and the test compares measured brightest pixel within the stated overlap
+  tolerance.

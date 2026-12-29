@@ -315,3 +315,14 @@ One row per throttled run from `tools/throttled_perf.py`.
 | 2026-12-24 | PERF0 proof: benchmark 1GHz-quota 2/3 | quota | 1 GHz | cpu.max 50000 100000 (50% of 1 core(s)) | 0 | 4.012 s | 19.1 MB | n/a |
 | 2026-12-24 | PERF0 proof: benchmark unthrottled 3/3 | none | n/a | none (unthrottled baseline) | 0 | 2.216 s | 19.4 MB | n/a |
 | 2026-12-24 | PERF0 proof: benchmark 1GHz-quota 3/3 | quota | 1 GHz | cpu.max 50000 100000 (50% of 1 core(s)) | 0 | 4.014 s | 19.1 MB | n/a |
+
+## AN14 timing proof measurements
+
+Harness measurements from `tests/test_an14_timing_proof.py` (headless Chrome
+via CDP; not a UI action, no before/after optimization claim):
+
+| Date | Measurement | Build / commit | Method | Result |
+|---|---|---|---|---|
+| 2026-12-28 | Frame proof, `display/display.js`, 6 scenarios | `an14/deterministic-animations` | pytest with controlled clock and CDP screenshots | 32.09 s |
+| 2026-12-28 | Frame proof, `ui/widgets/display_view.py`, 6 scenarios | `an14/deterministic-animations` | pytest with controlled clock and CDP screenshots | 32.97 s |
+| 2026-12-28 | Real-time proof, one unpaused Play all, `display/display.js` | `an14/deterministic-animations` | pytest wall clock, manifest tolerance 160 ms | 13.57 s first run, 13.68 s with start/end logging |
