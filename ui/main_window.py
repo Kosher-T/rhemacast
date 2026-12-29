@@ -953,6 +953,9 @@ class MainWindow(QMainWindow):
             if event.key() == Qt.Key.Key_Control and not event.isAutoRepeat():
                 self._end_song_nav_if_any()
                 self._maybe_release_focus_from_textbox()
+            if (getattr(self, "_out_in_key_down", False)
+                    and self._is_out_in_key(event)):
+                self._out_in_key_down = False
         elif event.type() == _QE.Type.KeyPress and not event.isAutoRepeat():
             # A Ctrl tap only counts when Ctrl was pressed ALONE: Ctrl+A
             # followed by Ctrl+C (select all, copy) must not read as a
@@ -1045,6 +1048,24 @@ class MainWindow(QMainWindow):
             if event.button() == Qt.MouseButton.LeftButton:
                 self._defocus_search_if_outside(obj)
         
+        # Out/In must not fire while the operator types in a text field, and
+        # its auto-repeat must never toggle a second time. Accepting the
+        # ShortcutOverride suppresses the QShortcut without eating the key.
+        if event.type() == _QE.Type.ShortcutOverride:
+            if self.isActiveWindow() and self._is_out_in_key(event):
+                if (self._text_input_focused()
+                        or event.isAutoRepeat()
+                        or getattr(self, "_out_in_key_down", False)):
+                    event.accept()
+                    return True
+                self._out_in_key_down = True
+        if event.type() == _QE.Type.KeyPress:
+            if (self.isActiveWindow()
+                    and event.isAutoRepeat()
+                    and self._is_out_in_key(event)
+                    and not self._text_input_focused()):
+                return True
+
         # Prevent QWebEngineView from consuming ShortcutOverride events
         # This allows QShortcut (parented to MainWindow) to work after Alt+Tab
         if event.type() == _QE.Type.ShortcutOverride:
@@ -1089,6 +1110,9 @@ class MainWindow(QMainWindow):
     def event(self, e):
         from PyQt6.QtCore import QEvent as _QE, QTimer
         from ui.widgets.hotkey_editor import KeyboardHandler
+
+        if e.type() == _QE.Type.WindowDeactivate:
+            self._out_in_key_down = False
 
         # After Alt+Tab or switching back, Qt doesn't restore keyboard focus
         # to MainWindow, so QShortcut (parented to self) won't fire until a
@@ -1472,6 +1496,35 @@ class MainWindow(QMainWindow):
                 and getattr(kh, "_target", None) is not None
                 and getattr(kh._target, "_capturing", False))
 
+    @staticmethod
+    def _text_input_focused() -> bool:
+        """True when focus is in a text field or a text-owning input."""
+        from PyQt6.QtWidgets import (
+            QAbstractSpinBox, QApplication, QComboBox, QLineEdit,
+            QPlainTextEdit, QTextEdit)
+        try:
+            widget = QApplication.focusWidget()
+        except RuntimeError:
+            return False
+        while widget is not None:
+            if isinstance(widget, (QLineEdit, QTextEdit, QPlainTextEdit,
+                                   QAbstractSpinBox, QComboBox)):
+                return True
+            try:
+                widget = widget.parentWidget()
+            except RuntimeError:
+                return False
+        return False
+
+    def _is_out_in_key(self, event) -> bool:
+        """True when this key event matches the configured Out/In binding."""
+        if self._hotkey_capture_active():
+            return False
+        combo = self._binding_combo("out_in_toggle")
+        if combo is None:
+            return False
+        return event.key() == combo[0] and event.modifiers() == combo[1]
+
     def _maybe_save_schedule_key(self, event) -> bool:
         """Ctrl+S saves the schedule — display tabs only. True if consumed.
 
@@ -1700,7 +1753,9 @@ class MainWindow(QMainWindow):
             tab.live_preview.clear_recall.emit()
 
     def _hotkey_out_in(self):
-        """F8: Out/In toggle on the active display tab's shared screen."""
+        """Out/In toggle on the active display tab's shared screen."""
+        if self._text_input_focused():
+            return
         tab = self._active_workspace_tab()
         if tab and hasattr(tab, "live_preview"):
             tab.live_preview.motion_toggle.emit()

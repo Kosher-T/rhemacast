@@ -326,3 +326,19 @@ via CDP; not a UI action, no before/after optimization claim):
 | 2026-12-28 | Frame proof, `display/display.js`, 6 scenarios | `an14/deterministic-animations` | pytest with controlled clock and CDP screenshots | 32.09 s |
 | 2026-12-28 | Frame proof, `ui/widgets/display_view.py`, 6 scenarios | `an14/deterministic-animations` | pytest with controlled clock and CDP screenshots | 32.97 s |
 | 2026-12-28 | Real-time proof, one unpaused Play all, `display/display.js` | `an14/deterministic-animations` | pytest wall clock, manifest tolerance 160 ms | 13.57 s first run, 13.68 s with start/end logging |
+
+## HOTKEY: In/Out Toggle
+
+Offscreen harness measurement of the main user action, pressing the Out/In
+hotkey (F8) on the SCRIPTURE tab with a live verse. 60 samples after one warmup,
+timing QTest.keyClick through event processing until the button label changes
+and the routed action is sent. Preview stayed unchanged (0 updates). The test
+`tests/test_out_in_hotkey.py::test_out_in_hotkey_ui_settles_under_a_generous_budget`
+guards the budget.
+
+| Date | Action | Build / commit | Method | Before (ms) | After (ms) | Accepted by owner |
+|---|---|---|---|---|---|---|
+| 2026-12-29 | Out/In hotkey F8 on SCRIPTURE live verse, 60 samples | `hotkey/out-in-toggle` before `e0f4703`, after hotkey fix working tree | offscreen pytest harness, real QTest key event, button label fixed point | first 5.24 / median 0.58 / p95 7.12; derived 1.2GHz median 1.98 / p95 24.22; preview 0 updates | first 5.27 / median 1.10 / p95 7.51; derived 1.2GHz median 3.75 / p95 25.55; preview 0 updates | pending |
+
+Correctness change only (text-field guard and auto-repeat guard); the extra
+event filter checks add about 0.5 ms median, under the 150 ms no-optimize line.
