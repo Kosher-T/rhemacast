@@ -270,11 +270,11 @@ def test_motion_is_reachable_with_either_chip(qapp):
     panel = _panel(qapp)
     for element in (elements.TEXT, elements.BORDER):
         _click_chip(qapp, panel, element)
-        for key in ("in_out", "transition", "deck_steps",
-                    "sustain_when_cloaked"):
+        for key in ("in_out", "transition", "sustain_when_cloaked"):
             control = panel.motion_control(key)
             assert control is not None, (element, key)
             assert control.isVisibleTo(panel), (element, key)
+        assert panel.motion_control("deck_steps") is None
         assert panel.motion_offset_field() is not None
     panel.deleteLater()
 

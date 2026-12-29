@@ -94,10 +94,6 @@ MOTION_ROWS = (
         ("sequential", "Sequential"),
         ("overlap", "Overlap"),
     )),
-    ("deck_steps", "Deck steps", (
-        ("out_in", "OUT then IN"),
-        ("instant", "Instant in one deck"),
-    )),
     ("sustain_when_cloaked", "While cloaked", (
         ("pause", "Pause sustain"),
         ("run", "Keep sustain running"),

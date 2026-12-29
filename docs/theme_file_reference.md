@@ -143,7 +143,7 @@ uses the default object. An object supports:
 | `transition` | enum | `sequential` | `sequential` or `overlap`. `sequential` plays old content out, then new content in. `overlap` uses the same t=0 outgoing start and `motion.overlap_in_offset_ms` for the transition pair. |
 | `overlap_in_offset_ms` | integer | `200` | 0 to 2000 ms. Delay before the incoming phase starts while either ordering is `overlap`. `0` starts both phases together; values outside the range are clamped by `normalize_theme`. The incoming theme supplies the value; a theme without it falls back to `RC_ANIM_DEFAULTS.overlap_in_offset_ms` (200). It has no effect on sequential pairings. |
 | `sustain_when_cloaked` | enum | `pause` | `pause` stops sustain while cloaked; `run` keeps it alive behind the cloak so uncloak can reveal a mid-sustain frame. |
-| `deck_steps` | enum | `out_in` | Retained authoring key. AN14 makes every deck replacement play the transition pair, so both values have no renderer effect; set the transition phases to None for an instant cut. |
+| `deck_steps` | enum | `out_in` | Retained authoring key; CAT15 removed the Theme Designer control and old themes carrying it still load. AN14 makes every deck replacement play the transition pair, so both values have no renderer effect; set the transition phases to None for an instant cut. |
 
 These defaults reproduce pre-setting behavior. Cloak is an instant blank and
 is independent of `out`; clear keeps the existing animated exit.
@@ -151,7 +151,11 @@ is independent of `out`; clear keeps the existing animated exit.
 **Pairing rule.** Replacing the live item plays `transition.out` on the old
 content and `transition.in` on the new when both payloads are scripture, when
 both carry a non-null `deck_id` (inside one deck or crossing decks), or when
-the payload carries `motion_step` (Next/Previous). Every other pairing plays
+the payload carries `motion_step` (Next/Previous). With the General
+`Content-aware transition` setting on, matching incoming and visible
+`item_type` values also play the transition pair, forced to overlap with the
+existing overlap offset regardless of either theme's ordering setting. Every
+other pairing plays
 `out` on the old and `entry` on the new. A missing phase switches instantly;
 an exit or entry is never substituted for a transition, or the reverse. The
 incoming content's theme supplies the ordering (`motion.transition` for the

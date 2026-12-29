@@ -264,7 +264,7 @@ def test_motion_controls_edit_theme_level_settings(qapp):
         "sustain_when_cloaked": "pause", "deck_steps": "instant",
     }
     panel = _panel(qapp, theme)
-    assert panel.motion_control("deck_steps").value() == "instant"
+    assert panel.motion_control("deck_steps") is None
     assert panel.motion_control("transition").value() == "overlap"
     assert panel.motion_offset_field().value() == 200
     assert not panel._motion_note.isHidden()
@@ -277,12 +277,11 @@ def test_motion_controls_edit_theme_level_settings(qapp):
     assert panel.theme()["motion"]["overlap_in_offset_ms"] == 350
     assert "350 ms" in panel._motion_note.text()
 
-    panel.motion_control("deck_steps").set_value("out_in", emit=True)
     panel.motion_control("transition").set_value("sequential", emit=True)
     panel.motion_control("sustain_when_cloaked").set_value("run", emit=True)
 
     motion = panel.theme()["motion"]
-    assert motion["deck_steps"] == "out_in"
+    assert motion["deck_steps"] == "instant"
     assert motion["transition"] == "sequential"
     assert motion["sustain_when_cloaked"] == "run"
     assert motion["overlap_in_offset_ms"] == 350
@@ -294,7 +293,5 @@ def test_motion_controls_show_defaults_when_theme_has_none(qapp):
     theme.pop("motion", None)
     panel = _panel(qapp, theme)
     assert panel.motion_control("in_out").value() == "sequential"
-    assert panel.motion_control("deck_steps").value() == "out_in"
+    assert panel.motion_control("deck_steps") is None
     assert panel.motion_offset_field().value() == 200
-    panel.motion_control("deck_steps").set_value("instant", emit=True)
-    assert panel.theme()["motion"]["deck_steps"] == "instant"

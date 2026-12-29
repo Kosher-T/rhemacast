@@ -246,14 +246,11 @@ HELP: dict[str, str] = {
     # ── Motion (the container's choreography) ────────────────────────────
     "motion.in_out": "How two slides that are not both Bible verses swap: a "
                      "verse slide and a deck slide, or deck slides from two "
-                     "different decks (and from one deck unless Deck steps "
-                     "is Instant). Sequential plays them one after the "
+                     "different decks. Sequential plays them one after the "
                      "other; Overlap shows both for a moment.",
     "motion.transition": "How two Bible verse slides swap: the old verse "
                          "slide leaves and the new one arrives. Every other "
                          "slide change uses In / out.",
-    "motion.deck_steps": "Moving between slides of the same deck: play the full "
-                         "exit then entry, or swap instantly.",
     "motion.sustain_when_cloaked": "What a looping Sustain animation does while "
                                    "the display is cloaked (hidden). Pause "
                                    "stops it; run keeps it going.",
@@ -329,10 +326,6 @@ OPTIONS: dict[str, dict[str, str]] = {
                       "new one comes in.",
         "overlap": "Overlap: the old slide starts leaving while the new one "
                    "comes in, so both show for a moment.",
-    },
-    "motion.deck_steps": {
-        "out_in": "Out then in: plays the exit, then the entry.",
-        "instant": "Instant: swaps with no exit or entry.",
     },
     "motion.sustain_when_cloaked": {
         "pause": "Pause: stops the looping animation while hidden.",
