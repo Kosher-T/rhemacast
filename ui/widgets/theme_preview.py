@@ -34,6 +34,9 @@ class ThemePreview(QWidget):
         super().__init__(parent)
         self._verse_key = verse_key
         self._theme_data: dict | None = None
+        # Ties-and-samples Item 4: per-type next-content cycle state.
+        # None means every type follows the selected sample, as before.
+        self._cycle_keys: dict[str, str] | None = None
         # ``aspect=None`` is the Stage: the page already fits the theme's own
         # canvas, so there is no fixed 16:9 wrapper to fight it.
         self._aspect = aspect
@@ -109,7 +112,31 @@ class ThemePreview(QWidget):
         kind = "scripture"
         # Each field comes from its own content pool. No pool's text passes
         # through another content type's API or fills another type's slot.
-        fields = sample_library.payload_fields(verse_key)
+        # Item 4: after Next content, types cycle independently; other
+        # payloads (alternate versions for replay/Play All) keep the
+        # plain per-selection fields.
+        try:
+            _cycled = bool(getattr(self, "_cycle_keys", None)) \
+                and verse_key == self._verse_key
+        except Exception:
+            # Uninitialized preview doubles in tests have no cycle state.
+            _cycled = False
+        if _cycled:
+            keys = self._cycle_keys
+            fields = {
+                "text": sample_library.sample_text(
+                    "verse", keys.get("verse", verse_key)),
+                "reference": sample_library.sample_text(
+                    "reference", keys.get("reference", verse_key)),
+                "translation": sample_library.sample_text(
+                    "translation", keys.get("translation", verse_key)),
+                "deck_title": sample_library.sample_text(
+                    "deck_title", keys.get("deck_title", verse_key)),
+                "slots": {"custom": sample_library.sample_text(
+                    "custom", keys.get("custom", verse_key))},
+            }
+        else:
+            fields = sample_library.payload_fields(verse_key)
         return {
             "action": "display",
             "kind": kind,
@@ -156,8 +183,32 @@ class ThemePreview(QWidget):
         """Swap the preview sample through the normal content-change path."""
         if theme_data is not None:
             self._theme_data = theme_data
+        if verse_key != self._verse_key:
+            # A fresh sample selection resets per-type cycling (Item 4).
+            self._cycle_keys = None
         self._verse_key = verse_key
         self._view.display_verse(self._payload(verse_key))
+
+    def cycle_content(self, type_ids) -> None:
+        """Item 4: advance each named type to its next pool sample.
+
+        Each container draws from its own pool in fixed order; types
+        not named keep their current sample. Repaints the current
+        sample with the cycled fields; stored theme data is untouched.
+        """
+        order = list(sample_library.SELECTION_ORDER)
+        if self._cycle_keys is None:
+            self._cycle_keys = {}
+        for type_id in type_ids:
+            type_id = str(type_id)
+            if type_id not in sample_library.TYPE_POOLS:
+                continue
+            current = self._cycle_keys.get(type_id) or (
+                sample_library.sample_key(self._verse_key))
+            index = order.index(current) if current in order else -1
+            self._cycle_keys[type_id] = order[(index + 1) % len(order)]
+        if self._theme_data is not None:
+            self._view.display_verse(self._payload(self._verse_key))
 
     def replay_phase(self, phase: str, element: str | None = None,
                      container: str | None = None):
@@ -302,6 +353,8 @@ class ThemePreview(QWidget):
 
     def set_verse(self, verse_key: str):
         """Switch to a different sample verse and redraw it."""
+        if verse_key != self._verse_key:
+            self._cycle_keys = None
         self._verse_key = verse_key
         if self._theme_data is not None:
             self.show_sample(verse_key)

@@ -412,6 +412,20 @@ class PreviewManager(QObject):
     def stop_play_all(self) -> None:
         self._stop_page_play_all()
 
+    # ── Ties-and-samples Item 4: next-content cycling ───────────────────
+    def cycle_content(self, type_ids) -> None:
+        """Advance the named types to their next pool sample in the preview.
+
+        Stops Play All first (its payloads are versions of the old
+        sample); a focused-phase loop keeps running and reloads the
+        cycled payloads at its boundaries. Stored theme data is
+        never touched: this only changes what the preview shows.
+        """
+        if not self._running or not hasattr(self._preview, "cycle_content"):
+            return
+        self._stop_page_play_all()
+        self._preview.cycle_content(type_ids)
+
     def set_visible(self, visible: bool) -> None:
         self._visible = bool(visible)
         if not self._visible:
