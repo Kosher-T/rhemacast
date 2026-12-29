@@ -7,27 +7,27 @@
     "verse_custom": {
       "applies_to": ["verse", "custom"],
       "label": "Verse and custom text",
-      "short": "Rejoice.",
-      "medium": "The Lord is my shepherd; I shall not want.",
-      "long": "Good morning, and welcome to the Sunday gathering. Today we will read from the Gospel of John, share announcements for the coming week, and close with a time of prayer. Please silence your phones, sign the visitor book if you are new, and join us for refreshments in the hall after the service.",
+      "short": "Jesus wept.",
+      "medium": "I indeed baptize you with water unto repentance: but he that cometh after me is mightier than I, whose shoes I am not worthy to bear: he shall baptize you with the Holy Ghost, and with fire:",
+      "long": "So the king called Haman the son of Hammedatha the Agagite, the Jew, and said: \"The law has given Esther the house of Haman, and they have hanged him on the gallows, because he sought to lay a hand on the Jews. You yourself may write concerning the Jews, as you please, in the king's name, and seal it with the king's signet ring; for whatever is written in the king's name and sealed with the king's signet ring no one can revoke.\"",
       "edge_cases": {
         "very_long_word": "incomprehensibilities",
         "explicit_line_breaks": "Sunday morning, we gather in Your presence.\nEvery heart is open; every voice is raised."
       },
       "contexts": {
-        "one_word": "Rejoice.",
+        "one_word": "Jesus wept.",
         "verse": "Jesus wept.",
         "song_line": "Amazing grace, how sweet the sound.",
         "announcement": "Sunday service begins at ten o'clock.",
-        "long_paragraph": "Good morning, and welcome to the Sunday gathering. Today we will read from the Gospel of John, share announcements for the coming week, and close with a time of prayer. Please silence your phones, sign the visitor book if you are new, and join us for refreshments in the hall after the service."
+        "long_paragraph": "So the king called Haman the son of Hammedatha the Agagite, the Jew, and said: \"The law has given Esther the house of Haman, and they have hanged him on the gallows, because he sought to lay a hand on the Jews. You yourself may write concerning the Jews, as you please, in the king's name, and seal it with the king's signet ring; for whatever is written in the king's name and sealed with the king's signet ring no one can revoke.\""
       }
     },
     "reference": {
       "applies_to": ["reference"],
       "label": "Reference",
       "short": "JOHN 11:35",
-      "medium": "1 CORINTHIANS 13:4-7",
-      "long": "THE EPISTLE OF PAUL THE APOSTLE TO THE ROMANS 8:38-39",
+      "medium": "MATTHEW 3:11",
+      "long": "ESTHER 8:9",
       "edge_cases": {
         "very_long_word": "MAHERSHALALHASHBAZ 8:1",
         "explicit_line_breaks": "JOHN 11:35\nKING JAMES VERSION"
@@ -37,8 +37,8 @@
       "applies_to": ["translation"],
       "label": "Translation",
       "short": "KJV",
-      "medium": "KING JAMES VERSION",
-      "long": "KING JAMES VERSION (AUTHORIZED VERSION)",
+      "medium": "KJV",
+      "long": "KJV",
       "edge_cases": {
         "very_long_word": "AuthorizedVersion",
         "explicit_line_breaks": "KING JAMES\nVERSION"

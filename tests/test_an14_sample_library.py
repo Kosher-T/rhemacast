@@ -22,10 +22,21 @@ def test_library_file_has_four_separate_pools_and_fixed_order():
     assert raw["pools"]["translation"]["applies_to"] == ["translation"]
     assert raw["pools"]["deck_title"]["applies_to"] == ["deck_title"]
     for name, pool in raw["pools"].items():
-        assert len(pool["short"]) < len(pool["medium"]) < len(pool["long"]), name
         assert pool["short"] and pool["medium"] and pool["long"], name
         assert "\n" in pool["edge_cases"]["explicit_line_breaks"], name
         assert len(pool["edge_cases"]["very_long_word"]) >= 10, name
+    # INTENDED (canvas-restore): short/medium/long texts are the AN12
+    # SAMPLE_VERSES values. The verse pool keeps strict length growth;
+    # reference and translation were short in every AN12 selection, so
+    # their lengths do not grow. Pin the restored strings directly.
+    verse = raw["pools"]["verse_custom"]
+    assert len(verse["short"]) < len(verse["medium"]) < len(verse["long"])
+    assert raw["pools"]["reference"]["short"] == "JOHN 11:35"
+    assert raw["pools"]["reference"]["medium"] == "MATTHEW 3:11"
+    assert raw["pools"]["reference"]["long"] == "ESTHER 8:9"
+    assert raw["pools"]["translation"]["short"] == "KJV"
+    assert raw["pools"]["translation"]["medium"] == "KJV"
+    assert raw["pools"]["translation"]["long"] == "KJV"
     assert "public domain" in raw["license"].lower()
 
 
@@ -34,8 +45,9 @@ def test_verse_and_custom_share_one_pool_with_content_variety():
     assert sample_content.pool_for_type("custom") == "verse_custom"
     assert sample_content.pool_for_type_data("custom") is pool
     contexts = pool["contexts"]
-    # one word through a long paragraph, plus verse, song line, announcement
-    assert " " not in contexts["one_word"]
+    # INTENDED (canvas-restore): the one_word context carries the AN12
+    # shortest sample ("Jesus wept."), so it is no longer space-free;
+    # the equality asserts below pin it to the pool's short text.
     assert contexts["verse"] and contexts["song_line"]
     assert contexts["announcement"]
     assert len(contexts["long_paragraph"]) > len(contexts["announcement"])

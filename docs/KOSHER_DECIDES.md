@@ -355,6 +355,31 @@ Each item uses this shape (an indented block, so it stays readable as text):
   operation has passed without falling back.
 - Ruled: open
 
+### Canvas restore: painted overlay moves boxes when content grows
+
+- Where: Theme Designer canvas overlay
+  (`ui/widgets/theme_designer/container_workspace.py` `_boxes`,
+  S8 `9bd782e` and S10 `bbef99c`, both pre-AN12), filed during the
+  canvas restore from AN12; evidence in `docs/CANVAS_RESTORE.md`.
+- Question: the overlay paints the renderer's grown (painted) rects,
+  so on the canvas a container's box moves and grows when its content
+  grows, and tied branches follow the grown target points. Stored
+  positions never change. AN12 already behaved this way; the AN14
+  sample library made it far more visible by giving reference and
+  translation long sample texts. Should the canvas keep painting
+  grown rects (S8 intent: the Designer frame matches what OBS shows,
+  and the in-app panes agree), or should the canvas paint nominal
+  stored rects only, so content changes never move a box on canvas
+  even when the live render grows it?
+- Recommendation: keep painted rects. Removing them breaks the
+  Designer/external rect parity and the S8/S10 growth tests, and the
+  tie arithmetic already preserves branch offsets on painted rects;
+  the AN14 regression was the sample texts, now restored to AN12
+  values. If Kosher wants nominal-only canvas boxes, that is a
+  deliberate S8 reversal to schedule separately, not part of this
+  restore.
+- Ruled: open
+
 ### AN12: does the slide scope need a schema version bump
 
 - Where: animation definitions (`core/animation_definitions.py`,
