@@ -615,3 +615,28 @@ Each item uses this shape (an indented block, so it stays readable as text):
 - Ruled: 2026-12-28 (AN14 ITEM 6): removed all Slide fade button, sandbox
   code, bridge methods, and tests. Real Slide Animation cards and
   `slide_animation` playback remain from AN13.
+
+### FIX14: previous gateway on screen when stepping deck <-> scripture
+
+- Where: `ui/tabs/presentation_tab.py` and `ui/tabs/slides_tab.py`
+  `_step_schedule`, `_on_schedule_double_click`, and `_broadcast_to_ws`;
+  `core/output_router.py` `broadcast_tab_payload`.
+- Question: when stepping from a deck item to a scripture item or back, should
+  the gateway that was showing keep its content on screen or be cleared?
+- Current behavior: in prioritized shared display mode, publishing the new
+  item calls `broadcast_tab_payload` for the item's gateway, which calls
+  `cloak_other_tabs` and clears the other gateway's active outputs. The
+  previous gateway is cleared and stays blank. In simultaneous display mode,
+  each gateway has its own output set and `broadcast_tab_payload` does not
+  cloak the other set. The previous gateway keeps its last content on screen
+  until something else publishes to it or the operator clears or cloaks it.
+- Recommendation: keep the mode-based behavior and make it explicit. In
+  shared display mode only one gateway can own the screen, so clearing the
+  previous gateway is correct and avoids a stale deck or verse appearing
+  under the new content. In simultaneous mode the two gateways are separate
+  screens, so stepping a mixed Schedule should not blank the other gateway;
+  operators can have a deck and a scripture visible at once. If the product
+  chooses one rule for both modes, prefer clearing the previous gateway on a
+  cross-type step, because a stale item left on a live screen is a higher risk
+  than an extra blank screen.
+- Ruled: open

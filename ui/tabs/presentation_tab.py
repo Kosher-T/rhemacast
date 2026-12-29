@@ -471,61 +471,44 @@ class PresentationTab(QWidget):
                        chapter: str = "", verse: str = "", output_id: str | None = None,
                        slide_format: dict | None = None,
                        content: str = "verse", deck_id: int | None = None,
-                       deck_title: str | None = None) -> dict:
+                       deck_title: str | None = None,
+                       theme_name: str | None = None) -> dict:
         """Build a display payload matching the WS broadcast format.
 
+        The shared gateway builder owns the payload shape for both item
+        types, so the same item published from either tab is identical.
         Slide text may carry inline color markup ([words: (#rrggbb)]). It is
         sent RAW here: sanitize_payload() HTML-escapes the payload for the
         wire, and display.js converts markers to <span> at render time.
         (Converting here would double-escape the spans into visible text.)
         """
-        from core import content_types
+        from core import gateways
         from core.theme_loader import resolve_theme, SCRIPTURE, FREEFORM
         output_id = output_id or self._main_output_id()
-        theme_name = self._themes_by_output.get(output_id, "template")
+        is_slide = content == "slide"
+        if theme_name is None:
+            if is_slide:
+                # Theme namespace follows item type: a slide uses the deck
+                # gateway's theme, never the scripture tab's map.
+                from core.outputs import main_output_for_tab
+                deck_oid = main_output_for_tab("SLIDES") or "4"
+                theme_name = gateways.gateway_output_theme(
+                    "SLIDES", deck_oid)
+            else:
+                theme_name = self._themes_by_output.get(output_id, "template")
+        fallback = "template"
         # Per-kind fallback: slide content never falls back app-wide to the
         # scripture theme. `kind` applies the one selection (selected while
         # eligible, another eligible theme, else the built-in fallback).
-        fallback = "template"
         theme_name, theme_data = resolve_theme(
             theme_name, fallback=fallback,
-            kind=FREEFORM if content == "slide" else SCRIPTURE)
-        is_slide = content == "slide"
-        reference = f"{book} {chapter}:{verse}" if book else ref
-        # The registry decides what each type may read: a slide writes Custom
-        # and Deck title, a verse writes verse, reference and translation.
-        parts = {
-            "text": text,
-            "reference": reference,
-            "translation": get_display_name(version) if version else "",
-            "slots": {"custom": text} if is_slide else {},
-            "deck_title": ((ref if deck_title is None else deck_title)
-                           if is_slide else ""),
-        }
-        payload = {
-            "action": "display",
-            "ref": ref,
-            "content": content,
-            # Display kind for motion pairing (scripture->scripture plays
-            # transitions; everything else plays OUT then IN). Unknown
-            # content is "other".
-            "kind": ("scripture" if content == "verse"
-                     else "freeform" if content == "slide" else "other"),
-            "theme": theme_name,
-            "theme_data": theme_data,
-            "content_types": content_types.renderer_registry(),
-            **content_types.content_fields(
-                content_types.DECKS if is_slide else content_types.SCRIPTURE,
-                parts),
-        }
-        if not is_slide:
-            payload.update({"book": book, "chapter": str(chapter),
-                            "verse": str(verse)})
-        if slide_format is not None:
-            payload["slide_format"] = slide_format
-        if deck_id is not None:
-            payload["deck_id"] = deck_id
-        return payload
+            kind=FREEFORM if is_slide else SCRIPTURE)
+        return gateways.build_display_payload(
+            text=text, ref=ref, version=version, book=book, chapter=chapter,
+            verse=verse, content=content, slide_format=slide_format,
+            deck_id=deck_id, deck_title=deck_title,
+            theme_name=theme_name, theme_data=theme_data,
+        )
 
     def _payload_for_display(self, data: dict, output_id: str | None = None) -> dict:
         """Build a display payload from a stored display dict (verse or slide)."""
@@ -562,6 +545,10 @@ class PresentationTab(QWidget):
         Left/Right to step through this deck's slides. Schedule items are
         stepped with Alt+Left / Alt+Right instead.
         """
+        if isinstance(sched_data, dict) and sched_data.get("item_type") not in (None, "slide"):
+            logger.error("Unknown schedule item type %r; refusing slide display",
+                         sched_data.get("item_type"))
+            return
         if not slides:
             return
         index = max(0, min(index, len(slides) - 1))
@@ -602,7 +589,7 @@ class PresentationTab(QWidget):
         self._display.publish_live(payload, self._current_display,
                                    self._display.live_sched_uid,
                                    self._display.live_from_schedule)
-        self._broadcast_to_ws(payload)
+        self._broadcast_to_ws(payload, self._current_display)
         logger.info(f"Slide display: {ref} ({index + 1}/{len(slides)})")
 
     def _step_schedule(self, delta: int):
@@ -625,7 +612,11 @@ class PresentationTab(QWidget):
         target = row + delta
         while 0 <= target < len(items):
             d = items[target]
-            if d.get("item_type") == "slide":
+            from core.gateways import gateway_for_item
+            gateway = gateway_for_item(d)
+            if gateway is None:
+                return
+            if gateway == "SLIDES":
                 slides = d.get("slides", [])
                 if slides:
                     idx = 0 if delta > 0 else len(slides) - 1
@@ -644,6 +635,10 @@ class PresentationTab(QWidget):
         Called when operator clicks 'Show' on a queue item.
         Updates live output only and broadcasts via WebSocket.
         """
+        from core.gateways import gateway_for_item
+        if gateway_for_item(data) is None:
+            return
+        data.setdefault("item_type", "verse")
         verse_text = data.get("text", "")
         book = data.get("book", "")
         chapter = data.get("chapter", "")
@@ -659,7 +654,7 @@ class PresentationTab(QWidget):
         payload = self._build_payload(verse_text, ref, version, book, chapter, verse_num)
         self._display.publish_live(payload, data, None, False)
 
-        self._broadcast_to_ws(payload)
+        self._broadcast_to_ws(payload, data)
         self._record_scripture_display(data)
 
 
@@ -676,6 +671,7 @@ class PresentationTab(QWidget):
         text = verse_data.get("text", "")
 
         verse_dict = {
+            "item_type": "verse",
             "text": text,
             "book": book,
             "chapter": verse_data["chapter"],
@@ -693,7 +689,7 @@ class PresentationTab(QWidget):
         self._display.publish_preview(payload, verse_dict)
 
         self._record_scripture_display(verse_dict)
-        self._broadcast_to_ws(payload)
+        self._broadcast_to_ws(payload, verse_dict)
 
         logger.info(f"Browser broadcast: {ref}")
 
@@ -718,6 +714,7 @@ class PresentationTab(QWidget):
                 text = verse_data.get("text", "")
                 ref = f"[{get_display_name(version)}] {book} {chapter}:{verse}"
                 verse_dict = {
+                    "item_type": "verse",
                     "text": text,
                     "book": book,
                     "chapter": chapter,
@@ -731,7 +728,7 @@ class PresentationTab(QWidget):
                 payload = self._build_payload(text, ref, version, book, chapter, verse)
                 self._display.publish_live(payload, verse_dict, None, False)
                 self._record_scripture_display(verse_dict)
-                self._broadcast_to_ws(payload)
+                self._broadcast_to_ws(payload, verse_dict)
                 logger.info(f"Translation broadcast (live ref): {ref}")
                 return
         self._on_browser_broadcast(version)
@@ -748,6 +745,7 @@ class PresentationTab(QWidget):
         ref = f"[{get_display_name(version)}] {book} {chapter}:{verse}"
 
         verse_dict = {
+            "item_type": "verse",
             "text": text,
             "book": book,
             "chapter": chapter,
@@ -761,7 +759,7 @@ class PresentationTab(QWidget):
         self._display.publish_live(payload, verse_dict, None, False)
         self._display.publish_preview(payload, verse_dict)
         self._record_scripture_display(verse_dict)
-        self._broadcast_to_ws(payload)
+        self._broadcast_to_ws(payload, verse_dict)
         logger.info(f"Navigator push: {ref}")
 
     def _on_translation_changed(self, version: str):
@@ -771,6 +769,7 @@ class PresentationTab(QWidget):
     def _on_search_to_schedule(self, data: dict):
         """Add a search result verse to the schedule."""
         item_data = {
+            "item_type": "verse",
             "ref": f"{data.get('book', '')} {data.get('chapter', '')}:{data.get('verse_num', '')}".strip(),
             "book": data.get("book", ""),
             "chapter": data.get("chapter", ""),
@@ -797,6 +796,7 @@ class PresentationTab(QWidget):
 
         ref = f"[{get_display_name(version)}] {book} {chapter}:{verse}"
         self._current_preview = {
+            "item_type": "verse",
             "text": text,
             "book": book,
             "chapter": chapter,
@@ -829,6 +829,7 @@ class PresentationTab(QWidget):
         ref = f"[{get_display_name(version)}] {book} {chapter}:{verse_num}"
 
         verse_dict = {
+            "item_type": "verse",
             "text": text,
             "book": book,
             "chapter": chapter,
@@ -842,7 +843,7 @@ class PresentationTab(QWidget):
 
         payload = self._build_payload(text, ref, version, book, chapter, verse_num)
         self._display.publish_live(payload, verse_dict, None, False)
-        self._broadcast_to_ws(payload)
+        self._broadcast_to_ws(payload, verse_dict)
         self._record_scripture_display(verse_dict)
         logger.info(f"Search → live: {ref} [{version}]")
 
@@ -866,6 +867,7 @@ class PresentationTab(QWidget):
         # Also update preview with the verse data in the badge's translation
         ref = f"[{get_display_name(version)}] {book} {chapter}:{verse}"
         self._current_preview = {
+            "item_type": "verse",
             "text": text,
             "book": book,
             "chapter": chapter,
@@ -895,6 +897,7 @@ class PresentationTab(QWidget):
         ref = f"[{get_display_name(version)}] {book} {chapter}:{verse_num}"
 
         verse_dict = {
+            "item_type": "verse",
             "text": text,
             "book": book,
             "chapter": chapter,
@@ -908,7 +911,7 @@ class PresentationTab(QWidget):
 
         payload = self._build_payload(text, ref, version, book, chapter, verse_num)
         self._display.publish_live(payload, verse_dict, None, False)
-        self._broadcast_to_ws(payload)
+        self._broadcast_to_ws(payload, verse_dict)
         self._record_scripture_display(verse_dict)
         logger.info(f"Badge → live: {ref}")
 
@@ -963,6 +966,7 @@ class PresentationTab(QWidget):
         text = verse_data.get("text", "")
         ref = f"[{get_display_name(code)}] {book} {chapter}:{verse}"
         verse_dict = {
+            "item_type": "verse",
             "text": text,
             "book": book,
             "chapter": chapter,
@@ -979,7 +983,7 @@ class PresentationTab(QWidget):
         payload = self._build_payload(text, ref, code, book, chapter, verse)
         self._display.publish_live(payload, verse_dict, None, False)
         self._display.publish_preview(payload, verse_dict)
-        self._broadcast_to_ws(payload)
+        self._broadcast_to_ws(payload, verse_dict)
         self._record_scripture_display(verse_dict)
         logger.info(f"History → live: {ref}")
 
@@ -994,6 +998,7 @@ class PresentationTab(QWidget):
         text = verse_data.get("text", "")
 
         self._current_preview = {
+            "item_type": "verse",
             "text": text,
             "book": book,
             "chapter": verse_data["chapter"],
@@ -1023,6 +1028,9 @@ class PresentationTab(QWidget):
             return
 
         data = self._current_preview
+        from core.gateways import gateway_for_item
+        if gateway_for_item(data) is None:
+            return
 
         # ── Slide preview ──
         if data.get("item_type") == "slide":
@@ -1070,7 +1078,7 @@ class PresentationTab(QWidget):
                                    self._display.live_from_schedule)
 
         self._record_scripture_display(data)
-        self._broadcast_to_ws(payload)
+        self._broadcast_to_ws(payload, data)
 
 
         logger.info(f"Preview pushed to live: {ref}")
@@ -1156,18 +1164,18 @@ class PresentationTab(QWidget):
         """Out plays exit and holds; In replays entry from that frame."""
         if self._display.cloaked:
             return
-        from core.outputs import shared_display_enabled
         from core.output_router import send_action
         machine = self._display.motion
         actions = (machine.out() if machine.toggle_target == "out"
                    else machine.enter())
-        # The content's owner drives its own output set (shared display can
-        # be showing a deck while the operator stands in SCRIPTURE).
-        owner = self._display.content_owner_key()
+        gateway = self._display_gateway()
+        if gateway is None:
+            self._sync_motion_button()
+            return
         for action in actions:
             # Operator live view renders the same action, then OBS.
             self.live_preview.live_view.motion(action["action"])
-            send_action(owner, action, scope_all=False)
+            send_action(gateway, action, scope_all=False)
         self._sync_motion_button()
 
     def _cloak_now(self):
@@ -1180,8 +1188,9 @@ class PresentationTab(QWidget):
         self._set_cloak(True)
         from core.outputs import shared_display_enabled
         from core.output_router import send_action
-        send_action("SCRIPTURE", {"action": "cloak"},
-                    scope_all=shared_display_enabled())
+        gateway = self._display_gateway()
+        send_action(gateway or "SCRIPTURE", {"action": "cloak"},
+                    scope_all=shared_display_enabled() or gateway is None)
         logger.info("Display cloaked")
 
     def _uncloak_now(self):
@@ -1192,14 +1201,15 @@ class PresentationTab(QWidget):
         uncloak keeps the exit frame and reveals nothing.
         """
         from core.output_router import send_action
+        stored = self._display.matching_live_output_payload()
+        gateway = self._display_gateway(stored)
         if self._display.motion.covered_name != "shown":
             self._set_cloak(False)
-            send_action("SCRIPTURE",
+            send_action(gateway or "SCRIPTURE",
                         {"action": "uncloak", "reveal": False},
-                        scope_all=False)
+                        scope_all=gateway is None)
             logger.info("Display uncloaked to blank (Out was held)")
             return
-        stored = self._display.matching_live_output_payload()
         payload = stored
         if payload is None and self._current_display:
             payload = self._payload_for_display(self._current_display)
@@ -1211,10 +1221,12 @@ class PresentationTab(QWidget):
                                        self._display.live_from_schedule)
             silent = dict(payload)
             silent["silent"] = True
-            # Stage only this tab's own set; other sets stay blank.
+            # Stage only the showing gateway's set; other sets stay blank.
+            if gateway is not None:
+                send_action(gateway, silent, scope_all=False)
         self._set_cloak(False)
-        send_action("SCRIPTURE", {"action": "uncloak", "reveal": True},
-                    scope_all=False)
+        send_action(gateway or "SCRIPTURE", {"action": "uncloak", "reveal": True},
+                    scope_all=gateway is None)
         if self._current_display:
             logger.info("Display uncloaked")
 
@@ -1241,7 +1253,7 @@ class PresentationTab(QWidget):
             self._display.publish_live(payload, self._current_display,
                                         self._display.live_sched_uid,
                                         self._display.live_from_schedule)
-            self._broadcast_to_ws(payload)
+            self._broadcast_to_ws(payload, self._current_display)
 
     def _main_output_id(self) -> str:
         """This set's main output, tolerating test harnesses that build the
@@ -1302,7 +1314,7 @@ class PresentationTab(QWidget):
                 self._display.publish_live(payload, self._current_display,
                                            self._display.live_sched_uid,
                                            self._display.live_from_schedule)
-            self._broadcast_to_ws(payload)
+            self._broadcast_to_ws(payload, self._current_display)
             logger.info(f"Output {output_id} theme double-clicked: {theme_name}, live re-rendered")
         else:
             logger.info(f"Output {output_id} theme double-clicked: {theme_name} (no live verse)")
@@ -1489,6 +1501,7 @@ class PresentationTab(QWidget):
         ref = f"[{get_display_name(version)}] {book} {chapter}:{verse_num}"
 
         self._current_display = {
+            "item_type": "verse",
             "text": text,
             "book": book,
             "chapter": chapter,
@@ -1499,7 +1512,7 @@ class PresentationTab(QWidget):
 
         payload = self._build_payload(text, ref, version, book, chapter, verse_num)
         self._display.publish_live(payload, self._current_display, None, False)
-        self._broadcast_to_ws(payload)
+        self._broadcast_to_ws(payload, self._current_display)
 
         if skip_navigator:
             # Highlight + scroll (ensure visible) + update navigator inputs, but no translation switch
@@ -1514,21 +1527,22 @@ class PresentationTab(QWidget):
 
     def _display_schedule_item(self, item: dict):
         """Display a schedule item on the live output only (verse or slide deck)."""
-        if item.get("item_type") == "slide":
+        from core.gateways import gateway_for_item, scripture_parts_from_item
+        gateway = gateway_for_item(item)
+        if gateway is None:
+            return
+        if gateway == "SLIDES":
             slides = item.get("slides", [])
             self._apply_slide_display(item, item.get("name") or item.get("ref", ""), slides, 0)
             return
 
-        ref = item.get("ref", "")
         text = item.get("text", "")
-        version = item.get("translation", "")
-
-        reference = ref.split("] ", 1)[1] if "] " in ref else ref
-        parts = reference.rsplit(":", 1)
-        book_chapter = parts[0] if len(parts) == 2 else reference
-        verse = parts[1] if len(parts) == 2 else ""
-        book = book_chapter.rsplit(" ", 1)[0] if " " in book_chapter else book_chapter
-        chapter = book_chapter.rsplit(" ", 1)[1] if " " in book_chapter else ""
+        parts = scripture_parts_from_item(item)
+        ref = parts["ref"]
+        book = parts["book"]
+        chapter = parts["chapter"]
+        verse = parts["verse"]
+        version = parts["version"]
 
         # Keep the operator's navigator in sync when stepping through the schedule
         if book and chapter and verse and version:
@@ -1538,6 +1552,7 @@ class PresentationTab(QWidget):
         self._current_from_schedule = True
 
         self._current_display = {
+            "item_type": "verse",
             "text": text,
             "book": book,
             "chapter": chapter,
@@ -1552,14 +1567,18 @@ class PresentationTab(QWidget):
                                    self._display.live_from_schedule)
 
         self._record_scripture_display(self._current_display)
-        self._broadcast_to_ws(payload)
+        self._broadcast_to_ws(payload, self._current_display)
 
     def _on_schedule_click(self, data: dict):
         """Single-click schedule item: navigate to verse in browser + update preview."""
+        from core.gateways import gateway_for_item, scripture_parts_from_item
+        gateway = gateway_for_item(data)
+        if gateway is None:
+            return
         theme = data.get("theme", "template")
 
         # ── Slide deck item ──
-        if data.get("item_type") == "slide":
+        if gateway == "SLIDES":
             slides = data.get("slides", [])
             if not slides:
                 return
@@ -1592,17 +1611,19 @@ class PresentationTab(QWidget):
             return
 
         # ── Verse item (existing behavior) ──
-        ref = data.get("ref", "")
-        book = data.get("book", "")
-        chapter = data.get("chapter", "")
-        verse = data.get("verse", "")
+        parts = scripture_parts_from_item(data)
+        ref = parts["ref"]
+        book = parts["book"]
+        chapter = parts["chapter"]
+        verse = parts["verse"]
         text = data.get("text", "")
-        version = data.get("translation", "")
+        version = parts["version"]
 
         # Navigate browser to this verse
         self.browser_panel.navigate_to_reference(book, chapter, verse, translation=version)
 
         self._current_preview = {
+            "item_type": "verse",
             "text": text,
             "book": book,
             "chapter": chapter,
@@ -1610,7 +1631,6 @@ class PresentationTab(QWidget):
             "version": version
         }
 
-        from core.theme_loader import get_theme
         saved_theme = self._current_theme
         self._current_theme = theme
         payload = self._build_payload(text, ref, version, book, chapter, verse)
@@ -1620,10 +1640,14 @@ class PresentationTab(QWidget):
 
     def _on_schedule_double_click(self, data: dict):
         """Double-click schedule item: navigate to verse + push to live with its frozen theme."""
+        from core.gateways import gateway_for_item, scripture_parts_from_item
+        gateway = gateway_for_item(data)
+        if gateway is None:
+            return
         theme = data.get("theme", "template")
 
         # ── Slide deck item ──
-        if data.get("item_type") == "slide":
+        if gateway == "SLIDES":
             slides = data.get("slides", [])
             if not slides:
                 return
@@ -1636,12 +1660,13 @@ class PresentationTab(QWidget):
             return
 
         # ── Verse item (existing behavior) ──
-        ref = data.get("ref", "")
-        book = data.get("book", "")
-        chapter = data.get("chapter", "")
-        verse = data.get("verse", "")
+        parts = scripture_parts_from_item(data)
+        ref = parts["ref"]
+        book = parts["book"]
+        chapter = parts["chapter"]
+        verse = parts["verse"]
         text = data.get("text", "")
-        version = data.get("translation", "")
+        version = parts["version"]
 
         # Navigate browser to this verse
         self.browser_panel.navigate_to_reference(book, chapter, verse, translation=version)
@@ -1650,6 +1675,7 @@ class PresentationTab(QWidget):
         self._current_from_schedule = True
 
         self._current_display = {
+            "item_type": "verse",
             "text": text,
             "book": book,
             "chapter": chapter,
@@ -1660,7 +1686,6 @@ class PresentationTab(QWidget):
         # Double-click push removes the cloak (one of its two exits).
         self._set_cloak(False)
 
-        from core.theme_loader import get_theme
         saved_theme = self._current_theme
         self._current_theme = theme
         payload = self._build_payload(text, ref, version, book, chapter, verse)
@@ -1669,7 +1694,7 @@ class PresentationTab(QWidget):
                                    self._display.live_sched_uid,
                                    self._display.live_from_schedule)
         self._record_scripture_display(self._current_display)
-        self._broadcast_to_ws(payload)
+        self._broadcast_to_ws(payload, self._current_display)
         self._arm_schedule_ring()
         logger.info(f"Schedule live: {ref} (theme: {theme})")
 
@@ -1766,86 +1791,86 @@ class PresentationTab(QWidget):
             return slots.get("custom", ""), payload.get("deck_title", "")
         return payload.get("text", ""), ""
 
+    def _display_gateway(self, payload: dict | None = None) -> str | None:
+        """Gateway for what is on live, chosen from the item's type."""
+        from core.gateways import gateway_for_item
+        data = self._display.live_data
+        live = self._display.live_payload
+        if not data and not live and not payload:
+            return None
+        return gateway_for_item(data, payload or live)
+
     def _broadcast_to_ws(self, payload: dict, data: dict | None = None,
                            preserve_theme: bool = False,
-                           scope_all: bool = False):
+                           scope_all: bool = False) -> bool:
         """
-        Send a display payload to all connected outputs via WebSocket.
-        Each output receives the payload with its own theme applied.
-        For non-theme-specific payloads (like clear), sends as-is to all.
+        Send a display payload through the gateway chosen by item type.
+        Each output receives the payload with its own gateway theme applied.
+        The tab this press came from never selects the gateway.
 
         Restore paths pass preserve_theme=True: the stored per-output theme
-        snapshots win over this tab's theme map, so a push originating in
-        the other tab is replayed exactly.
+        snapshots win over the tab theme map, so content pushed by the other
+        tab is replayed exactly.
         """
         from core.database import log_live_payload
+        from core.gateways import (GATEWAY_ITEM, gateway_for_item,
+                                   gateway_outputs, resolve_gateway_theme,
+                                   retheme_payload)
+        gateway = gateway_for_item(data, payload)
+        if gateway is None:
+            return False
+        item_type = GATEWAY_ITEM[gateway]
         # History: anything hitting live gets documented (display + clear),
         # independent of whether a WS loop is up for OBS.
-        kind = None
-        if data is not None and data.get("item_type") == "slide":
-            kind = "slide"
+        kind = "slide" if item_type == "slide" else None
         log_live_payload(payload, kind=kind)
         try:
+            outputs = list(gateway_outputs(gateway))
+            themed_outputs = {}
             if payload.get("action") != "clear":
+                prefs = self._themes_by_output if gateway == "SCRIPTURE" else None
                 if preserve_theme:
-                    themed_outputs = self._display.matching_live_output_payloads()
-                    for output_id in self._themes_by_output:
-                        if output_id not in themed_outputs:
-                            text, deck_title = self._rebuild_parts(payload)
-                            themed_outputs[output_id] = self._build_payload(
-                                text,
-                                deck_title or payload.get("ref", ""),
-                                payload.get("translation", ""),
-                                payload.get("book", ""),
-                                payload.get("chapter", ""),
-                                payload.get("verse", ""),
-                                output_id=output_id,
-                                slide_format=payload.get("slide_format"),
-                                content=payload.get("content", "verse"),
-                                deck_id=payload.get("deck_id"),
-                                deck_title=deck_title,
-                            )
-                else:
-                    text, deck_title = self._rebuild_parts(payload)
+                    stored = self._display.matching_live_output_payloads()
+                    allowed = {str(oid) for oid in outputs}
                     themed_outputs = {
-                        output_id: self._build_payload(
-                            text,
-                            deck_title or payload.get("ref", ""),
-                            payload.get("translation", ""),
-                            payload.get("book", ""),
-                            payload.get("chapter", ""),
-                            payload.get("verse", ""),
-                            output_id=output_id,
-                            slide_format=payload.get("slide_format"),
-                            # Contract: re-theming must preserve content
-                            # identity — a slide rebroadcast stays a slide.
-                            content=payload.get("content", "verse"),
-                            deck_id=payload.get("deck_id"),
-                            deck_title=deck_title,
-                        )
-                        for output_id in self._themes_by_output
+                        oid: payload for oid, payload in stored.items()
+                        if str(oid) in allowed
                     }
-                    # Even a muted/behind-cloak push advances the model, so its
-                    # per-output themes become the next restore's authority.
+                    for output_id in outputs:
+                        if output_id not in themed_outputs:
+                            theme_name, theme_data = resolve_gateway_theme(
+                                gateway, output_id, prefs)
+                            themed_outputs[output_id] = retheme_payload(
+                                payload, data, item_type, theme_name, theme_data)
+                else:
+                    for output_id in outputs:
+                        theme_name, theme_data = resolve_gateway_theme(
+                            gateway, output_id, prefs)
+                        themed_outputs[output_id] = retheme_payload(
+                            payload, data, item_type, theme_name, theme_data)
+                    # Even a muted/behind-cloak push advances the model, so
+                    # its per-output themes become the next restore's
+                    # authority.
                     self._display.remember_live_output_payloads(themed_outputs)
 
-            # OBS fan-out goes through the output router: this tab's own
-            # set only (never the other tab's), plus cross-set cloaking in
-            # prioritized mode. Gated pushes still advance only the model.
+            # OBS fan-out goes through the output router: only the gateway's
+            # own active set, plus cross-set cloaking in prioritized mode.
             from core.output_router import (
                 broadcast_tab_payload, clear_tab_outputs)
             if self._obs_gated(payload):
-                return  # cloaked: OBS holds its blank, model advances.
+                return False  # cloaked: OBS holds its blank, model advances.
             if payload.get("action") == "clear":
                 if scope_all:
                     from core.output_router import clear_all_outputs
                     clear_all_outputs()
                 else:
-                    clear_tab_outputs("SCRIPTURE")
+                    clear_tab_outputs(gateway)
             else:
-                broadcast_tab_payload("SCRIPTURE", themed_outputs)
+                broadcast_tab_payload(gateway, themed_outputs)
+            return True
         except Exception as e:
             logger.error(f"Failed to initiate WebSocket broadcast: {e}")
+            return False
 
     # ── Schedule Filing ──────────────────────────────────────────────
 

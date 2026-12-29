@@ -273,8 +273,12 @@ class DisplayState(QObject):
 
         This is the ONLY writer of ``live_snapshot``. Every live reader goes
         through it, so a draft edit cannot reach the display by aliasing.
+        The item type travels with the snapshot: a snapshot is always a
+        slide deck, and restoring or stepping it keeps that type.
         """
         from core.live_snapshot import publish_live_snapshot
+        if isinstance(deck, dict) and "item_type" not in deck:
+            deck = {**deck, "item_type": "slide"}
         self.live_snapshot = publish_live_snapshot(deck, index)
         return self.live_snapshot
 
@@ -307,7 +311,8 @@ class DisplayState(QObject):
             # changed (navigation keeps the same object); a verse push makes
             # Scripture the source. No tab keeps its own copy.
             if data.get("item_type") == "slide" and data.get("slides"):
-                incoming = {"id": data.get("deck_id"),
+                incoming = {"item_type": "slide",
+                            "id": data.get("deck_id"),
                             "title": data.get("deck_title") or "",
                             "slides": data.get("slides"),
                             "format": data.get("slide_format")}

@@ -63,6 +63,10 @@ class ScheduleModel(QObject):
 
     @staticmethod
     def _stamp(data: dict) -> dict:
+        # The item type travels with every schedule item, including a
+        # legacy saved item that predates item_type (stamped from shape).
+        from core.gateways import stamp_item_type
+        stamp_item_type(data)
         if "_sched_uid" not in data:
             data["_sched_uid"] = uuid.uuid4().hex
         return data
