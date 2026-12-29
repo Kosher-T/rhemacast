@@ -187,9 +187,10 @@ def test_presentation_rebroadcast_preserves_slide_identity(qapp, tmp_path, monke
                     if payload.get("action") == "clear")
     themed = [(payload, oid) for payload, oid in sent
               if payload.get("action") != "clear"]
-    # Prioritized default: the other sets cloak first, own set follows.
-    assert clears == ["10", "4", "5", "6", "7", "8", "9"], clears
-    assert sorted(oid for _, oid in themed) == ["1", "2", "3"]
+    # FIX14: a slide belongs to the deck gateway whatever tab pressed
+    # it, so the scripture sets cloak and the deck sets receive it.
+    assert clears == ["1", "10", "2", "3", "7", "8", "9"], clears
+    assert sorted(oid for _, oid in themed) == ["4", "5", "6"]
     for payload, _oid in themed:
         assert payload["content"] == "slide"
         assert payload["deck_id"] == 7
