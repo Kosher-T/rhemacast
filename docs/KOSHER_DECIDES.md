@@ -377,6 +377,7 @@ Each item uses this shape (an indented block, so it stays readable as text):
   by an older build's parser (unknown top-level key) and its slot
   dropped.
 - Ruled: 2026-12-28 (AN13): theme SCHEMA_VERSION is bumped from 2 to 3. Every version-2 theme migrates additively to animation_scope "container" with slide_animation absent; no existing data is reinterpreted.
+- Ruled: 2026-12-29 (Kosher): confirmed; theme SCHEMA_VERSION is 3 with the additive version-2 migration.
 
 ### AN12: stacking rule when slide and container animations share a phase
 
@@ -400,6 +401,7 @@ Each item uses this shape (an indented block, so it stays readable as text):
   skipped during overlap pairs; that sub-choice rides with this
   ruling.
 - Ruled: 2026-12-28 (AN13): moot. A theme uses either slide-wide or per-container animations, never both. The schema rejects a theme that carries both, so no stacking or compositing logic is built.
+- Ruled: 2026-12-29 (Kosher): stacking is superseded: the scopes are mutually exclusive. A theme uses either slide-wide or per-container animations, never both.
 
 ### AN12: do AN4 units translate to slide scope
 
@@ -418,6 +420,7 @@ Each item uses this shape (an indented block, so it stays readable as text):
   later proposal. Allowing the units and ignoring them would play
   the wrong motion silently.
 - Ruled: 2026-12-28 (AN13): slide scope is restricted to unit whole. A slide-scope definition with any other unit is rejected by the parser, and a slide_animation slot whose resolved definition does not use unit whole is rejected by the schema.
+- Ruled: 2026-12-29 (Kosher): confirmed; slide scope is restricted to unit whole.
 
 ### AN12: where slide slots live and how the Designer offers them
 
@@ -436,6 +439,7 @@ Each item uses this shape (an indented block, so it stays readable as text):
   about the same stage; the chip row already means "which part
   animates". Neither is built in AN12 beyond the sandbox demo.
 - Ruled: 2026-12-28 (AN13): one theme-level slide_animation object using the same slot grammar as a container animation (entry, sustain, out, transition.in, transition.out). The Designer places a theme-level Container/Slide scope toggle above the phase cards; Slide replaces the Text/Border chips with one Slide Animation panel using the same phase rows.
+- Ruled: 2026-12-29 (Kosher): confirmed; one theme-level slide_animation object and the Container/Slide scope toggle above the phase cards.
 
 ### AN13: ITEM 1 mutual exclusivity conflicts with ITEM 3 preserving dormant data
 
@@ -460,6 +464,7 @@ Each item uses this shape (an indented block, so it stays readable as text):
   restores it on the next switch. The active tree stays mutually exclusive,
   so the ITEM 1 error remains for hand-written themes that put both in active
   locations.
+- Ruled: 2026-12-29 (Kosher): confirmed; the schema-owned `dormant_animations` store resolves the conflict. The active scope tree stays mutually exclusive and the inactive scope is validated but never rendered.
 
 ### AN13: slide slot grammar names
 
@@ -522,6 +527,10 @@ Each item uses this shape (an indented block, so it stays readable as text):
   `motion.transition`. `deck_steps` no longer changes the order or existence
   of phases. The AN10 test expectation for cross-deck was updated to the
   AN14 contract.
+- Ruled: 2026-12-29 (Kosher): confirmed for AN14. The AN14 deck_steps ruling
+  is replaced by CAT15 ITEM 2: the Theme Designer Deck steps control is
+  removed, old themes carrying deck_steps still load, and deck_steps has no
+  renderer effect.
 
 
 ### AN14: Play all scope and the AN7 share-nothing guard
@@ -545,6 +554,7 @@ Each item uses this shape (an indented block, so it stays readable as text):
   own `playAll` sequencer instance, and reads content from the Theme
   Designer sample library only. The old AN7 seven-event sandbox and its
   center button are removed.
+- Ruled: 2026-12-29 (Kosher): confirmed.
 
 ### AN14 ITEM 5: resting opacity while a Sustain base layer runs
 
@@ -559,6 +569,7 @@ Each item uses this shape (an indented block, so it stays readable as text):
   Sustain base layer when resolving `base`, then fall back to computed style.
 - Ruled: 2026-12-28 (AN14 ITEM 5): fixed in both renderer copies. The manifest
   keeps its computed base value of 1; it was not changed to match the capture.
+- Ruled: 2026-12-29 (Kosher): confirmed.
 
 ### AN14 ITEM 5: Slide scope stage layout transform in the manifest
 
@@ -571,6 +582,7 @@ Each item uses this shape (an indented block, so it stays readable as text):
   computed from duration and easing.
 - Ruled: 2026-12-28 (AN14 ITEM 5): manifest records `layout-unchanged`, and
   the test fails if the layout transform changes during Play all.
+- Ruled: 2026-12-29 (Kosher): confirmed.
 
 ### AN14 ITEM 5: reveal pixel expectation
 
@@ -584,6 +596,7 @@ Each item uses this shape (an indented block, so it stays readable as text):
 - Ruled: 2026-12-28 (AN14 ITEM 5): reveal proof uses visibility count and
   ink growth; all non-reveal frames compare brightest pixel to manifest
   `pixel_opacity`.
+- Ruled: 2026-12-29 (Kosher): confirmed.
 
 ### AN14 ITEM 5: Slide overlap pixel expectation under Sustain
 
@@ -598,6 +611,7 @@ Each item uses this shape (an indented block, so it stays readable as text):
 - Ruled: 2026-12-28 (AN14 ITEM 5): manifest uses the Slide-specific formula
   and the test compares measured brightest pixel within the stated overlap
   tolerance.
+- Ruled: 2026-12-29 (Kosher): confirmed.
 
 ### AN14 ITEM 6: remove the AN12 Slide fade button and sandbox
 
@@ -615,6 +629,7 @@ Each item uses this shape (an indented block, so it stays readable as text):
 - Ruled: 2026-12-28 (AN14 ITEM 6): removed all Slide fade button, sandbox
   code, bridge methods, and tests. Real Slide Animation cards and
   `slide_animation` playback remain from AN13.
+- Ruled: 2026-12-29 (Kosher): confirmed.
 
 ### FIX14: previous gateway on screen when stepping deck <-> scripture
 
