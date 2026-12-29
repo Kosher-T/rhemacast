@@ -260,16 +260,20 @@ def test_a3_old_files_case_table():
 def test_a4_cycle_cases():
     trunk = _c("trunk", 0, 0, 200, 200)
     m = _tie("m", "trunk", kind="group")
-    # member tied to its own group's box
-    assert g.tie_cycle_reason([trunk, m], "m", "trunk", target_kind="group")
-    print("reject member->own group box")
+    # Ties absolute (canvas-restore): a group-tie branch does not join
+    # the target group, so m measures from the trunk-only box and this
+    # is well-defined, not a cycle. (Was rejected when group ties
+    # joined the group and measured from a box containing themselves.)
+    assert not g.tie_cycle_reason([trunk, m], "m", "trunk", target_kind="group")
+    print("accept external branch -> trunk group box")
 
     A = _c("A")
     B = _c("B", 300, 0, 200, 200)
     conts = [_tie("A", "B", kind="group"), B, _tie("bmem", "B", 10, 10)]
-    # A tied to B's box while a member of B is tied to A
-    assert g.tie_cycle_reason(conts, "A", "B", target_kind="group")
-    print("reject A->B box with member->A")
+    # A external to B's box; bmem container-tied inside it. No cycle:
+    # B's box depends on B and bmem only, A depends on that finished box.
+    assert not g.tie_cycle_reason(conts, "A", "B", target_kind="group")
+    print("accept A->B box with bmem inside B")
 
     t = _c("t", 0, 0, 200, 200)
     br = _tie("br", "t", 10, 10)

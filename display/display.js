@@ -730,16 +730,24 @@ function _resolveScene(containers, canvasW, canvasH, hidden, styles) {
             });
         }
     });
-    // Groups (Prompt L): every valid tie joins its target's group, so a
-    // container walks up until it reaches one that is not tied — that one is
-    // the trunk and places the whole group. A tie that falls back (missing
-    // target, loop) leaves the group, exactly as it renders without the tie.
+    // Groups: every valid CONTAINER tie joins its target's group, so a
+    // container walks up until it reaches one that is not container-tied —
+    // that one is the trunk and places the whole group. A GROUP tie does
+    // not join: the branch keeps its own root and is placed by its trunk
+    // in place() from the target group's final box (ties absolute: the
+    // painted offset from the group box must equal the stored x/y, so the
+    // branch cannot also be a member of the box it measures from).
+    // A tie that falls back (missing target, loop) leaves the group,
+    // exactly as it renders without the tie.
     const roots = {};
     const rootOf = id => {
         if (roots[id] != null) return roots[id];
         const edge = ties[id];
         let root = id;
-        if (edge && !errors[id]) root = rootOf(String(edge.target));
+        if (edge && !errors[id]
+                && (edge.targetKind || "container") !== "group") {
+            root = rootOf(String(edge.target));
+        }
         roots[id] = root;
         return root;
     };
@@ -748,6 +756,39 @@ function _resolveScene(containers, canvasW, canvasH, hidden, styles) {
     ids.forEach(id => {
         const root = roots[id];
         (groups[root] = groups[root] || []).push(id);
+    });
+    // Group-tie cycles between roots (A's trunk group-tied to group B and
+    // B's back to A) cannot be ordered trunk-first: report and refuse
+    // them like container loops instead of silently downgrading.
+    const groupRootEdges = {};
+    ids.forEach(id => {
+        const edge = ties[id];
+        if (edge && (edge.targetKind || "container") === "group"
+                && !errors[id] && roots[id] === id) {
+            groupRootEdges[id] = roots[String(edge.target)]
+                || String(edge.target);
+        }
+    });
+    const _rootState = {};
+    const _rootStack = [];
+    const _visitRoot = node => {
+        _rootState[node] = 1;
+        _rootStack.push(node);
+        const nxt = groupRootEdges[node];
+        if (nxt != null) {
+            if (_rootState[nxt] === 1) {
+                _rootStack.slice(_rootStack.indexOf(nxt)).forEach(m => {
+                    errors[m] = "Tie would create a loop";
+                });
+            } else if (_rootState[nxt] == null && groupRootEdges[nxt] != null) {
+                _visitRoot(nxt);
+            }
+        }
+        _rootStack.pop();
+        _rootState[node] = 2;
+    };
+    Object.keys(groupRootEdges).forEach(function (rootId) {
+        if (_rootState[rootId] == null) _visitRoot(rootId);
     });
     const local = {};
     const localRect = id => {
@@ -799,6 +840,43 @@ function _resolveScene(containers, canvasW, canvasH, hidden, styles) {
         return {left: minX - pad, top: minY - pad,
                 width: (maxX - minX) + pad * 2, height: (maxY - minY) + pad * 2};
     };
+
+    // Ties absolute: a group tie measures from the named container's
+    // container-tie subtree box (final member rects plus padding), so
+    // the branch is never inside the box it measures from.
+    const _subtreeBox = targetId => {
+        const children = {};
+        ids.forEach(id => {
+            const e = ties[id];
+            if (e && !errors[id]
+                    && (e.targetKind || "container") !== "group") {
+                const t = String(e.target);
+                (children[t] = children[t] || []).push(id);
+            }
+        });
+        const memberIds = [];
+        const seen = {};
+        const stack = [String(targetId)];
+        while (stack.length) {
+            const node = stack.pop();
+            if (seen[node]) continue;
+            seen[node] = true;
+            memberIds.push(node);
+            (children[node] || []).forEach(function (child) {
+                stack.push(child);
+            });
+        }
+        const rs = memberIds.map(m => rects[m]).filter(Boolean);
+        if (!rs.length) return null;
+        const minX = Math.min.apply(null, rs.map(r => r.left));
+        const minY = Math.min.apply(null, rs.map(r => r.top));
+        const maxX = Math.max.apply(null, rs.map(r => r.left + r.width));
+        const maxY = Math.max.apply(null, rs.map(r => r.top + r.height));
+        const pad = _groupPaddingFor(byId[targetId], styleOf(targetId));
+        return {left: minX - pad, top: minY - pad,
+                width: (maxX - minX) + pad * 2, height: (maxY - minY) + pad * 2};
+    };
+
     // Where a group that stores its own position puts its box. A `"group"`
     // driver still wins for old files so they do not jump on load. `null`
     // means the group is placed by its trunk (Prompt O): the trunk's own box
@@ -818,7 +896,9 @@ function _resolveScene(containers, canvasW, canvasH, hidden, styles) {
                     && !placing[targetRoot]) {
                 place(targetRoot);
                 let targetRect = rects[targetId];
-                if (edge.targetKind === "group") targetRect = _groupBoxRect(targetRoot);
+                if (edge.targetKind === "group") {
+                    targetRect = _subtreeBox(targetId) || targetRect;
+                }
                 if (targetRect) {
                     const box = _tiePosition(edge, targetRect, boxW, boxH);
                     return {left: box.left, top: box.top};
@@ -840,6 +920,33 @@ function _resolveScene(containers, canvasW, canvasH, hidden, styles) {
             // A lone container is its own group. A padded shared mat is
             // placed by its padded box, so the container sits `pad` inside it.
             const size = sizes[root];
+            const groupEdge = ties[root];
+            if (groupEdge
+                    && (groupEdge.targetKind || "container") === "group"
+                    && !errors[root]) {
+                // Ties absolute: a group-tied root is placed from the
+                // target group's final box (trunk groups first), never
+                // clamped back on canvas; off-canvas results stand.
+                const troot = roots[String(groupEdge.target)]
+                    || String(groupEdge.target);
+                place(troot);
+                const grect = _subtreeBox(String(groupEdge.target));
+                if (grect) {
+                    if (pad && isModel(node.position)) {
+                        const p = _tiePosition(groupEdge, grect,
+                                               size.w + pad * 2,
+                                               size.h + pad * 2);
+                        rects[root] = {left: p.left + pad, top: p.top + pad,
+                                       width: size.w, height: size.h};
+                    } else {
+                        rects[root] = _tiePosition(groupEdge, grect,
+                                                   size.w, size.h);
+                    }
+                    delete placing[root];
+                    placed[root] = true;
+                    return;
+                }
+            }
             if (pad && isModel(node.position)) {
                 const p = _computePosition(node.position, size.w + pad * 2,
                                            size.h + pad * 2, canvasW, canvasH);
@@ -876,10 +983,26 @@ function _resolveScene(containers, canvasW, canvasH, hidden, styles) {
         let origin = groupOrigin(root, boxW, boxH);
         if (!origin) {
             // Prompt O: the trunk's own position places its own box; the group
-            // box is the union derived around it.
+            // box is the union derived around it. Ties absolute: a trunk
+            // carrying a group tie is placed from the target group's
+            // final box instead, so its painted offset holds at any size.
             const tsize = sizes[root];
-            const tp = _computePosition(byId[root].position, tsize.w, tsize.h,
-                                        canvasW, canvasH);
+            let tp = null;
+            const groupEdge = ties[root];
+            if (groupEdge
+                    && (groupEdge.targetKind || "container") === "group"
+                    && !errors[root]) {
+                const troot = roots[String(groupEdge.target)]
+                    || String(groupEdge.target);
+                place(troot);
+                const grect = _subtreeBox(String(groupEdge.target));
+                if (grect) tp = _tiePosition(groupEdge, grect,
+                                             tsize.w, tsize.h);
+            }
+            if (!tp) {
+                tp = _computePosition(byId[root].position, tsize.w, tsize.h,
+                                      canvasW, canvasH);
+            }
             origin = {left: tp.left + minX - pad, top: tp.top + minY - pad};
         }
         memberIds.forEach(id => {
@@ -1618,7 +1741,10 @@ function _nestedGroups(scene) {
     const children = {};
     Object.keys(byId).forEach(function (id) {
         const edge = _tieEdge(byId[id].position);
-        if (edge && byId[String(edge.target)]) {
+        // Ties absolute: a group-tie branch is not a member of the
+        // target group, so it never joins its frame or subtree here.
+        if (edge && (edge.targetKind || "container") !== "group"
+                && byId[String(edge.target)]) {
             const target = String(edge.target);
             (children[target] = children[target] || []).push(id);
         }
