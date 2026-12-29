@@ -380,6 +380,47 @@ Each item uses this shape (an indented block, so it stays readable as text):
   restore.
 - Ruled: open
 
+### 3B audit: while-cloaked Play All coverage deleted in AN14
+
+- Where: `5eeb39b` deleted
+  `test_play_all_sequences_for_all_eight_combinations` from
+  `tests/test_an7_live_preview.py`; replacement coverage in
+  `tests/test_an14_play_all.py`. Audit in
+  `docs/CANVAS_RESTORE_3B_AUDIT.md`.
+- Question: the deleted test pinned the while-cloaked Play All
+  dimension (identical visible sequence under run/pause, with only
+  the echoed `sustain_when_cloaked` setting differing). The AN14
+  exact-sequence test covers sequential/overlap/none/slide/restore
+  but no while-cloaked case was found. Should that dimension be
+  restored as a test, or is it moot under the AN14 sequencer?
+- Recommendation: restore one while-cloaked case in
+  `test_an14_play_all.py` (run vs pause, same visible sequence) in a
+  later test-only change, unless the sequencer's cloak beats make
+  the old expectation wrong, in which case record the new expected
+  difference instead.
+- Ruled: open
+
+### 3B audit: CAT15 simplify narrowed setting and item-type derivation
+
+- Where: `82f6d17` in `core/gateways.py`
+  (`content_aware_transition_enabled` now only accepts "1") and
+  both renderer copies (`handlePayload` derives item type from
+  `payload.content` verse/slide only; the kind scripture/freeform
+  mapping and payload item_type field are gone).
+- Question: the simplify commit presents both as redundancy removal.
+  The app's own writer only writes "1"/"0" and
+  `build_display_payload` sets content, so app-written values are
+  unaffected. Not proven: a stored setting value of true/yes/on
+  (manual DB edit) no longer enables the toggle, and a payload that
+  arrives with kind scripture/freeform but no content verse/slide
+  (for example a restored snapshot saved before CAT15) no longer
+  forces overlap when types match. Are those losses acceptable, or
+  should the old derivations be restored?
+- Recommendation: accept for app-written values; restore the kind
+  mapping only if a kind-only publish path is shown to exist.
+  Leave as-is until Kosher rules; no code changed in 3B.
+- Ruled: open
+
 ### AN12: does the slide scope need a schema version bump
 
 - Where: animation definitions (`core/animation_definitions.py`,
