@@ -141,6 +141,68 @@ def resolve_gateway_theme(gateway: str, output_id: str,
     return resolve_theme(name, fallback="template", kind=kind)
 
 
+def _target_slot_key(container: dict) -> str:
+    return str(container.get("slot") or "custom").strip() or "custom"
+
+
+def _match_target_container(name: str, containers: list) -> dict | None:
+    """SYNTAX16: a tag name matches a theme container by label, then
+    id, then slot, ignoring case and outer spaces."""
+    wanted = str(name or "").strip().lower()
+    if not wanted:
+        return None
+    for key in ("label", "id", "slot"):
+        for container in containers:
+            if isinstance(container, dict) and \
+                    str(container.get(key) or "").strip().lower() == wanted:
+                return container
+    return None
+
+
+def resolve_slide_targets(text: str, targets: dict,
+                          theme_data: dict | None) -> tuple[dict, list]:
+    """Route tagged slide text for one output theme (SYNTAX16 Item 2).
+
+    Only Custom containers receive text, under their slot key. A
+    missing name or a non-Custom container hides its text and is
+    listed in the warnings; text is never moved to another
+    container. Every other Custom slot is explicitly emptied so the
+    renderer's default-slot fallback cannot leak text into it.
+    """
+    containers = [c for c in ((theme_data or {}).get("containers") or [])
+                  if isinstance(c, dict)]
+    slots: dict[str, str] = {"custom": text or ""}
+    warnings: list[str] = []
+    for name, target_text in (targets or {}).items():
+        container = _match_target_container(name, containers)
+        if container is not None and container.get("type") == "custom":
+            slots[_target_slot_key(container)] = target_text or ""
+        else:
+            warnings.append(str(name))
+    for container in containers:
+        if container.get("type") == "custom":
+            slots.setdefault(_target_slot_key(container), "")
+    return slots, warnings
+
+
+def unresolved_target_names(slides: list, theme_data: dict | None) -> list:
+    """Tag names in a deck that this theme cannot show (import warnings)."""
+    containers = [c for c in ((theme_data or {}).get("containers") or [])
+                  if isinstance(c, dict)]
+    names: list[str] = []
+    seen: set[str] = set()
+    for slide in slides or []:
+        for name in ((slide or {}).get("targets") or {}):
+            key = str(name).strip().lower()
+            if not key or key in seen:
+                continue
+            seen.add(key)
+            container = _match_target_container(name, containers)
+            if container is None or container.get("type") != "custom":
+                names.append(str(name))
+    return names
+
+
 def build_display_payload(*, text: str, ref: str, version: str = "",
                           book: str = "", chapter: str = "", verse: str = "",
                           content: str = "verse",
@@ -148,7 +210,8 @@ def build_display_payload(*, text: str, ref: str, version: str = "",
                           deck_id: int | None = None,
                           deck_title: str | None = None,
                           theme_name: str = "template",
-                          theme_data: dict | None = None) -> dict:
+                          theme_data: dict | None = None,
+                          targets: dict | None = None) -> dict:
     """The one display payload shape for both item types.
 
     Both tabs call this, so the same item published from either tab has
@@ -159,11 +222,17 @@ def build_display_payload(*, text: str, ref: str, version: str = "",
     is_slide = content == "slide"
     reference = (ref if is_slide or not (book and chapter and verse)
                  else f"{book} {chapter}:{verse}")
+    target_warnings: list[str] = []
+    if is_slide and targets is not None:
+        slots, target_warnings = resolve_slide_targets(
+            text, targets, theme_data)
+    else:
+        slots = {"custom": text} if is_slide else {}
     parts = {
         "text": text,
         "reference": reference,
         "translation": get_display_name(version) if version else "",
-        "slots": {"custom": text} if is_slide else {},
+        "slots": slots,
         "deck_title": ((ref if deck_title is None else deck_title)
                        if is_slide else ""),
     }
@@ -181,6 +250,10 @@ def build_display_payload(*, text: str, ref: str, version: str = "",
             content_types.DECKS if is_slide else content_types.SCRIPTURE,
             parts),
     }
+    if targets is not None:
+        payload["targets"] = targets
+    if target_warnings:
+        payload["target_warnings"] = target_warnings
     if not is_slide:
         payload.update({"book": book, "chapter": str(chapter),
                         "verse": str(verse)})
@@ -219,7 +292,7 @@ def retheme_payload(payload: dict, data: dict | None, item_type: str,
             text=text, ref=ref, version="", content="slide",
             slide_format=slide_format, deck_id=deck_id,
             deck_title=deck_title, theme_name=theme_name,
-            theme_data=theme_data,
+            theme_data=theme_data, targets=payload.get("targets"),
         )
 
     text = payload.get("text")

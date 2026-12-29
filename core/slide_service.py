@@ -29,8 +29,16 @@ def _now_iso() -> str:
 
 
 def _slides_to_fts_text(slides: list[dict]) -> str:
-    """Concatenate slide texts for FTS indexing (markup stripped)."""
-    return " \n ".join(strip_inline_markup(s.get("text", "")) for s in slides)
+    """Concatenate slide texts for FTS indexing (markup stripped).
+
+    Tagged text stays searchable even where a theme cannot show it.
+    """
+    parts = []
+    for slide in slides:
+        parts.append(strip_inline_markup(slide.get("text", "")))
+        for target_text in (slide.get("targets") or {}).values():
+            parts.append(strip_inline_markup(target_text or ""))
+    return " \n ".join(parts)
 
 
 def section_run_starts(slides: list[dict]) -> list[int]:
@@ -343,7 +351,8 @@ def _row_to_deck(row: sqlite3.Row) -> dict:
 
 # ── Import / Reparse ────────────────────────────────────────────────────────
 
-def import_txt(path: str, tags: str | None = None) -> list[dict]:
+def import_txt(path: str, tags: str | None = None,
+               theme_data: dict | None = None) -> list[dict]:
     """
     Read txt file at path and create deck(s).
 
@@ -369,6 +378,14 @@ def import_txt(path: str, tags: str | None = None) -> list[dict]:
         parsed_songs = [p for p in parsed_songs if p["title"] or p["slides"]]
     if not parsed_songs or not raw.strip():
         return []
+
+    def _attach_warnings(deck, song):
+        if deck is not None and theme_data is not None:
+            from core.gateways import unresolved_target_names
+
+            deck["_target_warnings"] = unresolved_target_names(
+                song["slides"], theme_data)
+        return deck
 
     # All txt imports are keyed by abspath#<index> so files can grow/shrink
     # between 1 and N songs without orphaning decks.
@@ -396,13 +413,13 @@ def import_txt(path: str, tags: str | None = None) -> list[dict]:
         if deck_id:
             d = update_deck(deck_id, raw_text=raw, tags=tags, source_path=target)
             _cleanup({d["id"]} if d else set())
-            return [d] if d else []
+            return [_attach_warnings(d, song)] if d else []
         d = create_deck_from_slides(
             title=song["title"], slides=song["slides"],
             source_path=target, raw_text=raw, tags=tags,
         )
         _cleanup({d["id"]})
-        return [d]
+        return [_attach_warnings(d, song)]
 
     # ── Multi-song ──
     decks: list[dict] = []
@@ -414,20 +431,20 @@ def import_txt(path: str, tags: str | None = None) -> list[dict]:
             raw_text=chunks[i],
             tags=tags,
         )
-        decks.append(deck)
+        decks.append(_attach_warnings(deck, song))
 
     _cleanup({d["id"] for d in decks})
     return decks
 
 
 def import_all_txts(directory: str | None = None) -> list[dict]:
-    """Import every .txt in directory (default data/slides). Returns list of decks."""
+    """Import every .txt/.rcmd in directory (default data/slides)."""
     directory = directory or _SLIDES_DIR
     if not os.path.isdir(directory):
         return []
     decks = []
     for fname in sorted(os.listdir(directory)):
-        if fname.lower().endswith(".txt"):
+        if fname.lower().endswith((".txt", ".rcmd")):
             path = os.path.join(directory, fname)
             try:
                 decks.extend(import_txt(path))

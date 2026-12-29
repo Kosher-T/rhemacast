@@ -472,7 +472,8 @@ class PresentationTab(QWidget):
                        slide_format: dict | None = None,
                        content: str = "verse", deck_id: int | None = None,
                        deck_title: str | None = None,
-                       theme_name: str | None = None) -> dict:
+                       theme_name: str | None = None,
+                       targets: dict | None = None) -> dict:
         """Build a display payload matching the WS broadcast format.
 
         The shared gateway builder owns the payload shape for both item
@@ -507,7 +508,7 @@ class PresentationTab(QWidget):
             text=text, ref=ref, version=version, book=book, chapter=chapter,
             verse=verse, content=content, slide_format=slide_format,
             deck_id=deck_id, deck_title=deck_title,
-            theme_name=theme_name, theme_data=theme_data,
+            theme_name=theme_name, theme_data=theme_data, targets=targets,
         )
 
     def _payload_for_display(self, data: dict, output_id: str | None = None) -> dict:
@@ -521,6 +522,7 @@ class PresentationTab(QWidget):
                 slide_format=data.get("slide_format"),
                 content="slide",
                 deck_id=data.get("deck_id"),
+                targets=data.get("targets") or None,
                 deck_title=(data.get("deck_title")
                             or ref.split(" · ")[0]),
             )
@@ -570,6 +572,7 @@ class PresentationTab(QWidget):
             "deck_title": title,
             "section": section,
             "slide_format": slide_format,
+            "targets": slide.get("targets") or None,
             "deck_id": (sched_data.get("deck_id")
                         if isinstance(sched_data, dict) else None),
             "slides": slides,
@@ -584,7 +587,8 @@ class PresentationTab(QWidget):
             self._set_cloak(False)
         payload = self._build_payload(text, ref, "", slide_format=slide_format,
                                         content="slide", deck_id=deck_id,
-                                        deck_title=title)
+                                        deck_title=title,
+                                        targets=slide.get("targets") or None)
         # Publish to shared state (renders in every tab's live view)
         self._display.publish_live(payload, self._current_display,
                                    self._display.live_sched_uid,
@@ -1595,6 +1599,7 @@ class PresentationTab(QWidget):
                 "deck_title": title,
                 "section": section,
                 "slide_format": data.get("format"),
+                "targets": slide.get("targets") or None,
                 "slides": slides,
                 "slide_index": 0,
             }
@@ -1604,7 +1609,8 @@ class PresentationTab(QWidget):
             payload = self._build_payload(slide.get("text", ""), ref, "",
                                           slide_format=data.get("format"),
                                           content="slide",
-                                          deck_id=data.get("deck_id"))
+                                          deck_id=data.get("deck_id"),
+                                          targets=slide.get("targets") or None)
             self._current_theme = saved_theme
             self._display.publish_preview(payload, self._current_preview)
             logger.info(f"Schedule preview (slide): {ref}")

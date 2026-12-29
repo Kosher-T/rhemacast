@@ -558,19 +558,46 @@ class DeckListPanel(QWidget):
 
     def _on_import(self):
         paths, _ = QFileDialog.getOpenFileNames(
-            self, "Import slide txt files", "", "Text files (*.txt);;All files (*)"
+            self, "Import slide txt files", "",
+            "Text files (*.txt *.rcmd);;All files (*)"
         )
         if not paths:
             return
         from core.slide_service import import_txt
-        imported, failed = [], []
+        # SYNTAX16: tag names are checked against the main slides
+        # output theme; unmatched or non-Custom names stay stored
+        # but hidden, and are listed in a warning.
+        theme_data = None
+        try:
+            from core.gateways import resolve_gateway_theme
+            from core.outputs import main_output_for_tab
+
+            _name, theme_data = resolve_gateway_theme(
+                "SLIDES", main_output_for_tab("SLIDES") or "4")
+        except Exception:
+            theme_data = None
+        imported, failed, warned = [], [], []
         for path in paths:
             try:
-                imported.extend(import_txt(path))
+                decks = import_txt(path, theme_data=theme_data)
+                imported.extend(decks)
+                for deck in decks:
+                    names = deck.get("_target_warnings") or []
+                    if names:
+                        warned.append(
+                            f"{path}\nNo matching Custom container "
+                            f"for: {', '.join(names)} "
+                            "(kept in the deck, not shown)")
             except Exception as e:
                 logger.error(f"Failed to import {path}: {e}")
                 failed.append((path, str(e)))
         self.refresh(keep_selection=False)
+        if warned:
+            dialogs.warning(
+                self, "Container tags not shown",
+                "Some tagged text has no matching Custom container "
+                "in the slides theme and will stay hidden:\n\n"
+                + "\n\n".join(warned))
         if failed:
             detail = "\n\n".join(f"{p}\n{err}" for p, err in failed)
             dialogs.warning(self, "Import Failed", f"Some files could not be imported:\n\n{detail}")

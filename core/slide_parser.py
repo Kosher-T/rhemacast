@@ -77,7 +77,92 @@ import re
 logger = logging.getLogger(__name__)
 
 _TITLE_RE = re.compile(r"^[#%]\s*(.+?)\s*$")
-_SECTION_RE = re.compile(r"^\*\s*(.+?)\s*$")
+# SYNTAX16 Item 1: a section line starts and ends with a single
+# asterisk (*Chorus*). The old form without the trailing asterisk
+# (*Chorus) still parses, so old files and stored decks keep
+# working. A line starting with two asterisks is never a section.
+_SECTION_RE = re.compile(r"^\*(?!\*)\s*(.+?)\s*\*?\s*$")
+# SYNTAX16 Item 2: a container tag at the start of a line,
+# [!container-name] followed by the first line of its text.
+_TAG_RE = re.compile(r"^\[!([^\]]+)\][ \t]?(.*)$")
+
+def _unescape_leading_asterisk(line: str) -> str:
+    """A content line starting `\*` shows a literal leading asterisk.
+
+    `\\*` (two backslashes) shows a literal backslash-asterisk, so
+    export escapes are reversible. Indentation is preserved.
+    """
+    stripped = line.lstrip(" \t")
+    indent = line[:len(line) - len(stripped)]
+    if stripped.startswith("\\\\*") or stripped.startswith("\\*"):
+        return indent + stripped[1:]
+    return line
+
+
+def _escape_leading_asterisk(line: str) -> str:
+    """Inverse of _unescape_leading_asterisk, for export."""
+    stripped = line.lstrip(" \t")
+    indent = line[:len(line) - len(stripped)]
+    if stripped.startswith("*") or stripped.startswith("\\*"):
+        return indent + "\\" + stripped
+    return line
+
+
+def _escape_content_lines(text: str) -> str:
+    return "\n".join(_escape_leading_asterisk(line)
+                     for line in text.split("\n"))
+
+
+def _split_targets(lines: list) -> tuple[str, dict | None]:
+    """Split one slide's content lines into default text and tag targets.
+
+    A tag counts only at the very start of a line; its text runs to
+    the next tag, a section boundary (the None sentinel the bordered
+    parser inserts) or the end of the slide, blank lines included.
+    The same name twice joins with a blank line. Returns
+    (default_text, None) when no valid tag appears, so untagged
+    slides keep the exact v2 shape.
+    """
+    default: list[str] = []
+    buckets: dict[str, list] = {}
+    current: str | None = None
+    found = False
+    for line in lines:
+        if line is None:
+            current = None
+            continue
+        match = _TAG_RE.match(line)
+        if match and match.group(1).strip():
+            name = match.group(1).strip()
+            key = name.lower()
+            found = True
+            if key not in buckets:
+                buckets[key] = [name, []]
+            buckets[key][1].append([match.group(2)])
+            current = key
+            continue
+        if current is None:
+            default.append(line)
+        else:
+            buckets[current][1][-1].append(line)
+    plain = [line for line in lines if line is not None]
+    if not found:
+        return "\n".join(plain).strip("\n"), None
+    targets: dict[str, str] = {}
+    for name, occurrences in buckets.values():
+        parts = ["\n".join(occ).strip("\n") for occ in occurrences]
+        parts = [part for part in parts if part != ""]
+        targets[name] = "\n\n".join(parts)
+    return "\n".join(default).strip("\n"), targets
+
+
+def _make_slide(section, content_lines, marker) -> dict:
+    text, targets = _split_targets(content_lines)
+    slide = {"section": section, "text": text, "marker": marker}
+    if targets is not None:
+        slide["targets"] = targets
+    return slide
+
 
 # Inline run: [display text (k=v; k=v)] — text has no brackets; the params
 # group holds no parens. Legacy [text: (#hex)] matches this shape too and is
@@ -762,9 +847,21 @@ def _slide_block(slides: list[dict], idx: int) -> str:
         # would inherit the value above on re-parse.
         lines.append("*")
     elif slide_owns_marker(slides, idx) and section:
-        lines.append(f"*{section}")
+        lines.append(f"*{section}*")
     text = (slide.get("text", "") or "").strip("\n")
-    lines.append(text)
+    targets = slide.get("targets") or {}
+    if text or not targets:
+        lines.append(_escape_content_lines(text))
+    # SYNTAX16 Item 2: re-emit tags verbatim (hidden text included)
+    # after the default text, in stored order.
+    for name, target_text in targets.items():
+        body = (target_text or "").strip("\n")
+        body_lines = body.split("\n") if body else [""]
+        first = body_lines[0]
+        head = f"[!{name}]"
+        lines.append(f"{head} {first}" if first else head)
+        for extra in body_lines[1:]:
+            lines.append(_escape_leading_asterisk(extra))
     return "\n".join(lines)
 
 
@@ -798,7 +895,7 @@ def prune_empty_slides(slides: list[dict]) -> list[dict]:
         text = (slide.get("text") or "").strip()
         section = (slide.get("section") or "").strip() \
             if slide_owns_marker(rows, i) else ""
-        if text or section:
+        if text or section or slide.get("targets"):
             keep.append(slide)
     return keep
 
@@ -862,7 +959,13 @@ def _divider_indices(lines: list[str]) -> list[int]:
         if line.strip() != _DIVIDER:
             continue
         before = i == 0 or _is_blank_line(lines[i - 1])
-        after = i == n - 1 or _is_blank_line(lines[i + 1])
+        # SYNTAX16: the example shape puts a section (or tag/title)
+        # line straight after the divider with no blank padding;
+        # that still counts as padded on the after side.
+        after = (i == n - 1 or _is_blank_line(lines[i + 1])
+                 or _SECTION_RE.match(lines[i + 1])
+                 or _TAG_RE.match(lines[i + 1])
+                 or _TITLE_RE.match(lines[i + 1]))
         if before and after:
             out.append(i)
     return out
@@ -924,18 +1027,18 @@ def _parse_bordered(lines: list[str], fmt: dict) -> dict:
                 in_header = False
                 marker_owned = True
                 current_section = None
+                content.append(None)
                 continue
             if _SECTION_RE.match(line):
                 in_header = False
                 marker_owned = True
                 m = _SECTION_RE.match(line)
                 current_section = m.group(1).strip() if m else None
+                content.append(None)
                 continue
             in_header = False
-            content.append(line.rstrip())
-        text = "\n".join(content).strip("\n")
-        slides.append({"section": current_section, "text": text,
-                       "marker": marker_owned})
+            content.append(_unescape_leading_asterisk(line.rstrip()))
+        slides.append(_make_slide(current_section, content, marker_owned))
 
     return {"title": title or "", "slides": slides, "format": fmt}
 
@@ -957,10 +1060,9 @@ def _parse_legacy(lines: list[str], fmt: dict) -> dict:
         nonlocal current_lines, marker_pending
         if not current_lines:
             return
-        text = "\n".join(current_lines).strip("\n")
-        if text:
-            slides.append({"section": current_section, "text": text,
-                           "marker": marker_pending})
+        slide = _make_slide(current_section, current_lines, marker_pending)
+        if slide["text"] or slide.get("targets"):
+            slides.append(slide)
             marker_pending = False
         current_lines = []
 
@@ -1006,7 +1108,7 @@ def _parse_legacy(lines: list[str], fmt: dict) -> dict:
             continue
 
         in_header = False
-        current_lines.append(line.rstrip())
+        current_lines.append(_unescape_leading_asterisk(line.rstrip()))
 
     flush_slide()
 
@@ -1021,8 +1123,12 @@ def parse_slide_txt(raw: str) -> dict:
     - Deck format: leading 'k=v; k=v' line(s) before the title (size, bold,
       color, italics, case) → format dict; later lines win per key.
     - Title: first line matching ^[#%]\\s*(.+?)\\s*$ → title. Later #/% lines ignored.
-    - Section: line matching ^\\*\\s*(.+?)\\s*$ → sticky section for following
-      slides. A bare `*` clears it. In bordered files `*` never splits.
+    - Section: `*Name*` (old `*Name` still parses) → sticky section for
+      following slides. A bare `*` clears it. In bordered files sections
+      never split. A `**` line is content; `\\*` is a literal asterisk.
+    - Container tags (SYNTAX16): `[!name]` at the start of a content line
+      routes the following lines to that named container; stored as
+      slide["targets"], resolved per output theme at display time.
     - Border (new format): a `---` line with a blank line on each side splits
       slides (`\\n\\n---\\n\\n` canonical; extra padding accepted).
       Inside a slide every newline is content spacing, preserved verbatim.

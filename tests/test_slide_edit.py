@@ -83,7 +83,7 @@ def test_slides_body_to_txt_carries_markers():
         {"section": "V1", "text": "b", "marker": False},
     ]
     body = slides_body_to_txt(slides)
-    assert body == "*V1\na\n\n---\n\nb"
+    assert body == "*V1*\na\n\n---\n\nb"
     reparsed = parse_slide_txt(f"# T\n\n\n{body}\n")["slides"]
     assert [(s["section"], s["text"]) for s in reparsed] == [
         ("V1", "a"), ("V1", "b")]

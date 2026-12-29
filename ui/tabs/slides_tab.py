@@ -318,7 +318,8 @@ class SlidesTab(QWidget):
                        is_slide: bool = True, deck_id: int | None = None,
                        book: str = "", chapter: str = "",
                        verse: str = "", resolved: tuple | None = None,
-                       deck_title: str | None = None) -> dict:
+                       deck_title: str | None = None,
+                       targets: dict | None = None) -> dict:
         from core import gateways
         output_id = output_id or self._main_output_id()
         if resolved is None:
@@ -333,7 +334,7 @@ class SlidesTab(QWidget):
             verse=verse, content="slide" if is_slide else "verse",
             slide_format=slide_format, deck_id=deck_id,
             deck_title=deck_title, theme_name=theme_name,
-            theme_data=theme_data,
+            theme_data=theme_data, targets=targets,
         )
 
     def _payload_for_display(self, data: dict, output_id: str | None = None) -> dict:
@@ -344,6 +345,7 @@ class SlidesTab(QWidget):
                                        "", output_id,
                                        slide_format=data.get("slide_format"),
                                        deck_id=data.get("deck_id"),
+                                       targets=data.get("targets"),
                                        deck_title=self._deck_title_for(
                                            data, output_id))
         # Verse display dicts carry a prebuilt ref — or book/chapter parts
@@ -675,6 +677,7 @@ class SlidesTab(QWidget):
             "deck_id": deck.get("id"),
             "deck_title": title,
             "slide_format": deck.get("format") or None,
+            "targets": slide.get("targets") or None,
             "slides": slides,
             "slide_index": index,
         }
@@ -683,7 +686,7 @@ class SlidesTab(QWidget):
         payload = self._build_payload(
             data["text"], title_line, "",
             slide_format=data["slide_format"], deck_id=data.get("deck_id"),
-            resolved=resolved,
+            resolved=resolved, targets=data.get("targets"),
             deck_title=self._deck_title_for(data, resolved=resolved))
         if live:
             # A fresh live send (click, schedule, recall…) cancels any
