@@ -18,6 +18,17 @@ logger = logging.getLogger(__name__)
 ITEM_TYPES = ("verse", "slide")
 ITEM_GATEWAY = {"verse": "SCRIPTURE", "slide": "SLIDES"}
 GATEWAY_ITEM = {"SCRIPTURE": "verse", "SLIDES": "slide"}
+CONTENT_AWARE_SETTING_KEY = "display.content_aware_transition"
+
+
+def content_aware_transition_enabled() -> bool:
+    """Whether the General content-aware transition toggle is on."""
+    try:
+        from core.database import get_setting
+        raw = get_setting(CONTENT_AWARE_SETTING_KEY, "0")
+    except Exception:
+        return False
+    return str(raw or "").strip().lower() in ("1", "true", "yes", "on")
 
 _SCRIPTURE_MARKERS = (
     "book", "chapter", "verse", "verse_num", "translation", "version",
@@ -162,6 +173,7 @@ def build_display_payload(*, text: str, ref: str, version: str = "",
         "content": content,
         "kind": ("scripture" if content == "verse"
                  else "freeform" if is_slide else "other"),
+        "content_aware_transition": content_aware_transition_enabled(),
         "theme": theme_name,
         "theme_data": theme_data if theme_data is not None else {},
         "content_types": content_types.renderer_registry(),
@@ -169,6 +181,10 @@ def build_display_payload(*, text: str, ref: str, version: str = "",
             content_types.DECKS if is_slide else content_types.SCRIPTURE,
             parts),
     }
+    if is_slide:
+        payload["item_type"] = "slide"
+    elif content == "verse":
+        payload["item_type"] = "verse"
     if not is_slide:
         payload.update({"book": book, "chapter": str(chapter),
                         "verse": str(verse)})

@@ -743,6 +743,25 @@ class SettingsTab(QWidget):
         font_title.setStyleSheet(SECTION_LABEL_STYLE)
         font_layout.addWidget(font_title)
 
+        transition_row = QHBoxLayout()
+        transition_row.setSpacing(12)
+        self._content_aware_transition_check = QCheckBox(
+            "Content-aware transition")
+        self._content_aware_transition_check.setStyleSheet(
+            f"color: {SLATE_300}; font-size: 13px; font-weight: 600;")
+        self._content_aware_transition_check.setToolTip(
+            "When the incoming item has the same type as the visible one, "
+            "overlap Transition out (old theme) with Transition in (new theme).")
+        saved_transition = (get_setting(
+            "display.content_aware_transition", "0") or "").strip().lower()
+        self._content_aware_transition_check.setChecked(
+            saved_transition in ("1", "true", "yes", "on"))
+        self._content_aware_transition_check.toggled.connect(
+            self._on_content_aware_transition_toggled)
+        transition_row.addWidget(self._content_aware_transition_check)
+        transition_row.addStretch()
+        font_layout.addLayout(transition_row)
+
         # Slide Navigation Behavior (Ctrl+Left/Right section-hop)
         row5 = QHBoxLayout()
         row5.setSpacing(12)
@@ -1100,6 +1119,12 @@ class SettingsTab(QWidget):
         refresh()
         parent_layout.addWidget(card)
         return controls
+
+    def _on_content_aware_transition_toggled(self, checked: bool):
+        """Persist the content-aware transition toggle for the next publish."""
+        from core.database import set_setting
+        set_setting("display.content_aware_transition",
+                    "1" if checked else "0")
 
     def _on_song_nav_mode_changed(self):
         """Persist song section-hop display behavior (read live on each use)."""
