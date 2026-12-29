@@ -1,10 +1,8 @@
 # Slide-wide animation scope: design proposal (AN12 item 1)
 
-Status: proposal for Kosher's review. Nothing here is wired into the
-live Display tabs, Cloak, or deck-step playback. AN12 implements only
-the `scope` field on definitions (item 2, container scope) and a
-Designer-preview sandbox demonstration (item 3). Real wiring is a
-later prompt.
+Status: historical AN12 proposal. AN13 wired real slide scope and the
+theme-level `slide_animation` slots. AN14 item 6 removed the temporary
+AN12 Designer-preview sandbox demonstration and its Slide fade button.
 
 ## The question the scope answers
 
@@ -285,8 +283,8 @@ Reasoning for Kosher:
   through the user-file path. Slide definitions then parse but are
   offered and played nowhere: the element registry has no slide
   element, so no card offers them and no collector targets the stage.
-- Item 3 adds one fade demonstration inside the AN7 Designer preview
-  sandbox only, behind the same guard pattern as Play All.
+- Item 3 added one fade demonstration inside the Designer preview
+  sandbox only; AN14 item 6 removed that demonstration and button.
 - Wiring (target collection in live playback, Cloak obligations,
   overlap layer roots, Designer Slide chip, schema version ruling)
   is deferred to a later prompt after review of this document.

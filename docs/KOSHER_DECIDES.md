@@ -598,3 +598,20 @@ Each item uses this shape (an indented block, so it stays readable as text):
 - Ruled: 2026-12-28 (AN14 ITEM 5): manifest uses the Slide-specific formula
   and the test compares measured brightest pixel within the stated overlap
   tolerance.
+
+### AN14 ITEM 6: remove the AN12 Slide fade button and sandbox
+
+- Where: `ui/tabs/theme_designer_tab.py`, `ui/theme_kit/preview_manager.py`,
+  `ui/widgets/theme_preview.py`, `ui/widgets/display_view.py`,
+  `display/display.js`, and `tests/test_an12_typewriter_slide.py`.
+- Question: AN12 item 3 added a temporary Designer-only Slide fade
+  demonstration (`_slide_demo_button`, `play_slide_demo`, `_rcSlideDemo`,
+  `previewSlideDemo`). AN13 wired real slide_animation playback, and AN14
+  item 6 removes the demonstration.
+- Recommendation: delete the button, its handler, the PreviewManager
+  state and methods, the preview bridge methods, the renderer sandbox
+  functions and exports from both copies, and the AN12 item 3 tests and
+  stubs. Do not keep compatibility aliases.
+- Ruled: 2026-12-28 (AN14 ITEM 6): removed all Slide fade button, sandbox
+  code, bridge methods, and tests. Real Slide Animation cards and
+  `slide_animation` playback remain from AN13.

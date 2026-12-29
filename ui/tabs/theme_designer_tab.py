@@ -433,19 +433,11 @@ class ThemeDesignerTab(QWidget):
              SampleState("freeform", "Freeform")], "medium")
         self._samples.changed.connect(self._on_sample_changed)
         # AN14: Play all moved to the Animations pane; the Stage row keeps
-        # the sample selector and (until AN14 item 6 removes it) Slide fade.
+        # only the sample content selector.
         play_row = QHBoxLayout()
         play_row.setContentsMargins(0, 0, 0, 0)
         play_row.setSpacing(6)
         play_row.addWidget(self._samples, 1)
-        # AN12 item 3: sandboxed slide-wide fade demo, Designer preview only.
-        self._slide_demo_button = QPushButton("Slide fade")
-        self._slide_demo_button.setToolTip(
-            "Preview a whole-slide fade in the preview (demonstration)")
-        self._slide_demo_button.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._slide_demo_button.setFixedHeight(26)
-        self._slide_demo_button.clicked.connect(self._on_slide_demo_clicked)
-        play_row.addWidget(self._slide_demo_button, 0)
         center_layout.addLayout(play_row, 0)
 
         self._right_handle = ColumnHandle("right", self._body)
@@ -1132,13 +1124,6 @@ class ThemeDesignerTab(QWidget):
         if manager is None or panel is None:
             return
         manager.play_all(panel.element(), panel.container_id())
-
-    def _on_slide_demo_clicked(self) -> None:
-        """AN12 item 3: run the sandboxed slide-wide fade demo."""
-        manager = getattr(self, "_preview_manager", None)
-        if manager is None:
-            return
-        manager.play_slide_demo()
 
     def _on_animation_focus_changed(self, phase, element, container) -> None:
         """AN7: loop the phase being edited; stop looping when focus leaves."""
