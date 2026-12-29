@@ -142,26 +142,23 @@ def test_duration_bounds_come_from_the_registry(name):
     assert high["duration_ms"] == param.maximum
 
 
-def test_cursor_bounds_come_from_the_registry():
+def test_fade_time_bounds_come_from_the_registry():
     base = reg.default_definition("typewriter")
-    blink = reg.param_for("typewriter", "cursor.blink_ms")
-    hide = reg.param_for("typewriter", "cursor.hide_after_ms")
+    fade = reg.param_for("typewriter", "fade_ms")
 
-    out, _ = _embedded(
-        {**base, "cursor": {**base["cursor"], "blink_ms": blink.maximum + 99,
-                            "hide_after_ms": hide.maximum + 99}},
-        type_name="typewriter")
-    assert out["cursor"]["blink_ms"] == blink.maximum
-    assert out["cursor"]["hide_after_ms"] == hide.maximum
+    out, _ = _embedded({**base, "fade_ms": fade.maximum + 99},
+                       type_name="typewriter")
+    assert out["fade_ms"] == fade.maximum
+    out, _ = _embedded({**base, "fade_ms": fade.minimum - 1},
+                       type_name="typewriter")
+    assert out["fade_ms"] == fade.minimum
 
 
-def test_cursor_char_respects_the_registry_length():
-    base = reg.default_definition("typewriter")
-    limit = reg.param_for("typewriter", "cursor.char").max_length
-    out, _ = _embedded(
-        {**base, "cursor": {**base["cursor"], "char": "ABC"}},
-        type_name="typewriter")
-    assert len(out["cursor"]["char"]) <= limit
+def test_typewriter_has_no_cursor_anywhere():
+    spec = reg.ANIMATION_SPECS["typewriter"]
+    assert spec.cursor is None
+    assert not [p for p in spec.params if p.key.startswith("cursor.")]
+    assert "cursor" not in reg.default_definition("typewriter")
 
 
 # ─── enums ──────────────────────────────────────────────────────────────────
@@ -211,16 +208,17 @@ def test_form_builds_every_registered_parameter(qapp):
 
 
 def test_form_uses_chips_under_eight_options_and_dropdown_above(qapp):
-    from ui.theme_kit import ChipSelect, CompactDropdown
+    from ui.theme_kit import ChipSelect
 
     form = _form("typewriter")
     assert isinstance(form.control_for("reveal"), ChipSelect)
-    assert isinstance(form.control_for("cursor.enabled"), ChipSelect) is False
+    assert form.control_for("fade_ms") is not None
+    assert form.control_for("cursor.enabled") is None
 
 
 def test_form_bounds_are_the_registry_bounds(qapp):
     form = _form("typewriter")
-    for key in ("duration_ms", "cursor.blink_ms", "cursor.hide_after_ms"):
+    for key in ("duration_ms", "fade_ms"):
         param = form.param(key)
         assert (param.minimum, param.maximum) == (
             reg.param_for("typewriter", key).minimum,
@@ -228,13 +226,37 @@ def test_form_bounds_are_the_registry_bounds(qapp):
 
 
 def test_form_honours_visible_if(qapp):
-    form = _form("typewriter")
-    assert not form.row_for("cursor.char").isHidden()
-    form.set_value("cursor.enabled", False)
-    assert form.row_for("cursor.char").isHidden()
-    assert form.row_for("cursor.blink_ms").isHidden()
-    form.set_value("cursor.enabled", True)
-    assert not form.row_for("cursor.char").isHidden()
+    # A throwaway definition with a conditional parameter (the generic
+    # machinery, independent of any built-in's own parameter list).
+    from core import animation_definitions
+
+    raw = {
+        "format": 1, "id": "probe_visible", "label": "Probe",
+        "help": "A probe.", "role": "in", "elements": ["text"],
+        "unit": "whole",
+        "params": {"duration_ms": {"default": 500},
+                   "easing": {"default": "linear"}},
+        "custom": [
+            {"id": "enabled", "label": "Enabled", "type": "bool",
+             "control": "chips", "default": True, "help": "On."},
+            {"id": "level", "label": "Level", "type": "number",
+             "control": "number", "default": 5, "min": 0, "max": 10,
+             "visible_if": {"param": "enabled", "equals": True},
+             "help": "Only when enabled."},
+        ],
+        "tracks": [{"at": 0, "opacity": 0}, {"at": 100, "opacity": 1}],
+    }
+    definition, issues = animation_definitions.parse_definition(raw)
+    assert issues == []
+    from ui.widgets.theme_designer.param_form import ParamForm
+
+    form = ParamForm(reg.spec_from_definition(definition))
+    _FORMS.append(form)
+    assert not form.row_for("level").isHidden()
+    form.set_value("enabled", False)
+    assert form.row_for("level").isHidden()
+    form.set_value("enabled", True)
+    assert not form.row_for("level").isHidden()
 
 
 def test_form_preserves_unknown_keys(qapp):

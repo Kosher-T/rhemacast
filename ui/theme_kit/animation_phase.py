@@ -1027,6 +1027,10 @@ class AnimationPhaseCard(QFrame):
         self.tw_title.setText(spec.label if spec is not None else "")
         self.cursor_host.setVisible(has_cursor and self._cursor_part_enabled)
         if not (has_cursor and self._cursor_part_enabled):
+            for row in (self.tw_cursor_row, self.tw_char_row,
+                        self.tw_color_row, self.tw_blink_row,
+                        self.tw_hide_row):
+                row.setVisible(False)
             return
         cursor = self._cursor_data(data)
         # The help catalog is keyed by the definition, so a user animation's
@@ -1040,6 +1044,7 @@ class AnimationPhaseCard(QFrame):
         for widget in (self.tw_cursor, self.tw_char,
                        self.tw_color, self.tw_blink, self.tw_hide):
             widget.setEnabled(True)
+        self.tw_cursor_row.setVisible(True)
         self.tw_cursor.set_value(self._cursor_mode())
         custom_visible = self._cursor_mode() == "custom"
         for row, widget in ((self.tw_char_row, self.tw_char),

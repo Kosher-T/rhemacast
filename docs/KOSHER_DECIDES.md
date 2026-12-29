@@ -54,6 +54,20 @@ Each item uses this shape (an indented block, so it stays readable as text):
   against the definition's 50. Neither copy removed in AN12; full
   evidence in `docs/AN12_typewriter_audit.md`.
 - Ruled: open
+- Update (typewriter-fade, 2026-12-29): Kosher ordered the cursor
+  removed entirely ("Remove the cursor and all its controls"), which
+  supersedes the keep-one-copy recommendation above. Both copies are
+  gone for the built-in typewriter: the definition carries no cursor
+  parameters or cursor part, the card's cursor host stays hidden
+  (its spec has no cursor part), and the renderer ignores a stored
+  cursor. The generic cursor-part machinery remains for user-defined
+  definitions that declare one, and the renderer now ignores those
+  too, so a user copy's cursor controls would show in the card yet do
+  nothing. Question for Kosher: delete the generic cursor part (card
+  host, schema validation, definition field) as well, or keep it for a
+  future reveal-style primitive that uses it?
+- Ruled: open (removal of the built-in cursor was ordered in the
+  typewriter-fade prompt; the generic machinery question is new)
 
 ### Sustain has no animation to offer
 
@@ -739,4 +753,21 @@ Each item uses this shape (an indented block, so it stays readable as text):
   chooses one rule for both modes, prefer clearing the previous gateway on a
   cross-type step, because a stale item left on a live screen is a higher risk
   than an extra blank screen.
+- Ruled: open
+
+### Typewriter fade: the verse number fades with the text
+
+- Where: verse containers with verse numbers shown
+  (`display/display.js` `_splitReveal`; the number is a
+  `.verse-num` span inside the same text element), filed during
+  typewriter-fade.
+- Question: with a typewriter fade on a verse container, the verse
+  number is split into units and fades in exactly like the first
+  letters (pre-existing behavior, kept unchanged by the fade
+  rework). Should the number stay outside the units, for example
+  always visible, fading with the first unit as one piece, or
+  keeping its own fade treatment?
+- Recommendation: exclude the verse number from the units and let it
+  fade with the first unit (it is chrome around the text, not text).
+  Left as-is until Kosher rules; no code changed for this.
 - Ruled: open

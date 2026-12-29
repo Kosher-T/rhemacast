@@ -144,10 +144,11 @@ def test_typewriter_on_text_reveals_it(renderer):
     theme["containers"][0]["blocks"]["text"]["animation"] = {"entry": "typing"}
     log = _run(renderer, theme)
     start = log["start"]
-    # The typewriter reveals spans with rAF, so the proof is the wrapped
-    # spans and a partial text, not a WAAPI animation.
+    # Fade reveal, layout first: the wrapped units exist and the whole
+    # final text is already in the DOM at opacity 0 (no partial text,
+    # no cursor splitting a word). Proof is the units, not WAAPI.
     assert start["twSpans"] > 0, start
-    assert start["text"].strip() != "35 Jesus wept.", start
+    assert start["text"].strip() == "35 Jesus wept.", start
 
 
 @pytest.mark.parametrize("renderer", RENDERERS)

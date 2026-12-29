@@ -449,7 +449,8 @@ def test_builtin_animations_are_complete_definitions():
         assert definition["duration_ms"] > 0
     assert BUILTIN_ANIMATIONS["typewriter"]["duration_ms"] == 900
     assert BUILTIN_ANIMATIONS["typewriter"]["reveal"] == "char"
-    assert BUILTIN_ANIMATIONS["typewriter"]["cursor"]["char"]
+    assert BUILTIN_ANIMATIONS["typewriter"]["fade_ms"] == 120
+    assert "cursor" not in BUILTIN_ANIMATIONS["typewriter"]
     assert BUILTIN_ANIMATIONS["custom"]["keyframes"][0]["at"] == 0
 
 

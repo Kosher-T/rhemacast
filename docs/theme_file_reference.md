@@ -101,7 +101,7 @@ definitions**. Local wins.
 | `easing` | enum / string | `ease-out` (`linear` for typewriter) | all | `ease-out`, `ease-in`, `ease-in-out`, `linear`, `spring`, `smooth`, or a `cubic-bezier(a,b,c,d)` string. |
 | `keyframes` | array | preset frames | custom only | 2–8 frames. Required for `custom`; presets with keyframes are dropped; typewriter ignores and warns. |
 | `reveal` | enum | `char` | typewriter | `char` or `word`. |
-| `cursor` | object / string | default cursor | typewriter | `"none"`, `"default"`, or a cursor object; see §3.3. |
+| `fade_ms` | integer | `120` | typewriter | 0–1000, step 10 (clamped). How long one letter or word takes to fade in; see §3.3. |
 
 Built-in names: `fade_in`, `fade_out`, `fade_up`, `fade_down`, `scale_up`,
 `scale_down`, `slide_up`, `slide_down`, `typewriter`. Presets generate their
@@ -123,17 +123,23 @@ otherwise incompatible.
 | `rotate` | number | `0` | Degrees, −1080–1080. |
 | `blur` | length / `"base"` | `0` | 0–60 px. `"base"` uses the element's resting blur. |
 
-### 3.3 Typewriter cursor
+### 3.3 Typewriter fade reveal
 
-`cursor: "none"` disables the cursor. `cursor: "default"` or an omitted cursor
-uses the default object. An object supports:
+The whole slide is laid out with the full text in place at opacity 0
+(autosize, line breaks and tie solving already settled), then units
+fade in. Only opacity changes during the reveal: nothing moves or
+resizes, and splitting by letter never breaks a word across lines
+(each word sits in one unbreakable unit; a hyphen or slash keeps its
+plain-text break point).
 
-| Property | Type | Default | Rules |
-|---|---|---|---|
-| `char` | string | `▌` | Max 2 characters; empty falls back to `▌`. |
-| `color` | color | `currentColor` | `currentColor` or a validated color; `@palette` expands. |
-| `blink_ms` | integer | `500` | 0–2000. |
-| `hide_after_ms` | integer | `600` | 0–5000. |
+Units are letters or words, per the `reveal` setting. With N units,
+Duration D and fade time F (`fade_ms`), unit i starts at
+i x D / (N - 1) and fades for F, so the total run is D + F: an
+intended exception to "Duration is the total run time". One unit
+starts at 0 and is full at F. Speed timing sets D from the real unit
+count as before, and the fade still adds on top. There is no cursor:
+a stored `cursor` setting on an old theme loads and is ignored (the
+resolved slot carries no `cursor` key).
 
 ### 3.4 `motion` — ordering and cloak policy
 
@@ -991,7 +997,7 @@ Rules:
   theme → shared animations → built-in.
 - `@name` expands in block `color`, canvas/`container_background`/`background`
   (container) paints, `border.color`, `box_shadow.color`, the color component
-  of `text_outline`, and animation cursor colors. It is **not** expanded inside
+  of `text_outline`. It is **not** expanded inside
   gradient strings or shadow strings.
 - Missing/broken shared files are treated as empty; unresolved references fall
   back to the field default with a warning.

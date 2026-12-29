@@ -239,7 +239,9 @@ def test_keyframe_css_values_cannot_smuggle_functions():
     assert report.warnings
 
 
-def test_typewriter_cursor_char_is_capped_and_color_is_validated():
+def test_typewriter_stored_cursor_is_ignored():
+    # The cursor was removed (fade reveal): an old stored cursor, even a
+    # malicious one, loads without reaching the resolved slot at all.
     resolved, report = normalize_theme({
         "schema_version": 2,
         "animations": {"ty": {
@@ -249,10 +251,9 @@ def test_typewriter_cursor_char_is_capped_and_color_is_validated():
         "containers": [{"id": "main", "type": "verse",
                         "blocks": {"text": {"animation": {"entry": "ty"}}}}],
     }, name="evil")
-    cursor = resolved["containers"][0]["blocks"]["text"]["animation"]["entry"]["cursor"]
-    assert cursor["char"] == "<s"
-    assert cursor["color"] == "currentColor"
-    assert report.warnings
+    entry = resolved["containers"][0]["blocks"]["text"]["animation"]["entry"]
+    assert "cursor" not in entry, entry
+    assert entry["fade_ms"] == 120
 
 
 def test_shared_references_must_be_identifiers():
