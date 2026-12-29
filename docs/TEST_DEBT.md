@@ -114,6 +114,20 @@ code runs. The other 12 tests in the file pass.
 |---|---|---|
 | `test_the_converted_working_theme_is_still_with_every_phase_none[both]` | Working-tree template drift (operator file), not committed code. | Rewrite to inject the reported track unconditionally into the in-memory copy, or pin the fixture; do not edit the operator template. |
 
+## test_group_ties.py dropdown cases (found in canvas-restore)
+
+Tie-creation tests drive a CompactDropdown and assert its popup
+becomes visible offscreen; the popup never shows (`_popup.isVisible()`
+false, "Failed to create grabbing popup" Qt warning), the same family
+as test_an2_tooltip above. Count varies run to run (1 to 6).
+Verified pre-existing during canvas-restore: the same tests fail
+identically on the pre-restore tree (82f6d17 worktree) and on the
+restored tree; geometry values under test are unaffected.
+
+| Test | Cause | Recommendation |
+|---|---|---|
+| `test_group_to_group_creates_the_group`, `test_container_to_container_creates_the_group` and siblings | Offscreen popup grab failure, timing-variable. | Fix the offscreen popup path once (shared with the tooltip entry above), then these should pass as they did in earlier sessions. |
+
 ## Totals
 
 | File | Pre-existing failures |
@@ -130,7 +144,8 @@ code runs. The other 12 tests in the file pass.
 | test_a0_no_motion_dom.py | 0 (resolved in AN8) |
 | test_an2_tooltip.py | 9 (found in AN12, verified pre-existing) |
 | test_an9_border_unify.py | 2 (found in AN12, verified pre-existing) |
-| **Total** | **49** |
+| test_group_ties.py | 6 max observed, variable (found in canvas-restore, verified pre-existing) |
+| **Total** | **55** |
 
 ## Recommendation
 
