@@ -114,6 +114,18 @@ code runs. The other 12 tests in the file pass.
 |---|---|---|
 | `test_the_converted_working_theme_is_still_with_every_phase_none[both]` | Working-tree template drift (operator file), not committed code. | Rewrite to inject the reported track unconditionally into the in-memory copy, or pin the fixture; do not edit the operator template. |
 
+## test_slides_theme.py (7) and test_a7_deck_lazy.py (1), found in SYNTAX16
+
+Verified pre-existing in SYNTAX16: identical failures on the
+pre-change tree (8f45675 worktree). Slides theme lookup assertions
+(themes on disk no longer match the pinned shapes) and one frame
+stall timing case.
+
+| Test | Cause | Recommendation |
+|---|---|---|
+| `test_theme_kinds_split`, `test_slides_theme_lookup`, `test_one_text_block_per_container`, `test_slides_lyric_params`, `test_slides_has_no_translation_or_verse_num`, `test_slides_hides_title`, `test_scripture_themes_declare_new_keys_neutral` | Shipped/operator theme shapes drifted from the pins. | Rewrite against the current theme set or quarantine. |
+| `test_no_stall_above_a_frame_while_loading` | Timing-sensitive stall bound fails on this machine, base included. | Re-measure with a wider budget or drop the bound. |
+
 ## Totals
 
 | File | Pre-existing failures |
@@ -130,7 +142,8 @@ code runs. The other 12 tests in the file pass.
 | test_a0_no_motion_dom.py | 0 (resolved in AN8) |
 | test_an2_tooltip.py | 9 (found in AN12, verified pre-existing) |
 | test_an9_border_unify.py | 2 (found in AN12, verified pre-existing) |
-| **Total** | **49** |
+| test_slides_theme.py + test_a7_deck_lazy.py | 8 (found in SYNTAX16, verified pre-existing) |
+| **Total** | **57** |
 
 ## Recommendation
 

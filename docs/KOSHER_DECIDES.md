@@ -655,3 +655,35 @@ Each item uses this shape (an indented block, so it stays readable as text):
   cross-type step, because a stale item left on a live screen is a higher risk
   than an extra blank screen.
 - Ruled: open
+
+### SYNTAX16: tag name matching order and shared slots
+
+- Where: `core/gateways.py` `resolve_slide_targets`, filed during
+  SYNTAX16 Item 2.
+- Question: the spec says names match "the theme's container
+  names", but a container has three names (label, id, slot).
+  Implemented: label first, then id, then slot, ignoring case and
+  outer spaces. Also, two Custom containers sharing one slot key
+  cannot be told apart by the payload model: a tag matching one of
+  them by label fills the shared slot, so both show the text.
+- Recommendation: keep label-first matching (labels are the
+  operator-visible names); accept shared-slot twins showing the
+  same text (they already share a slot today). Revisit only if a
+  theme needs two different texts in two containers sharing a slot.
+- Ruled: open
+
+### SYNTAX16: divider directly before a section line
+
+- Where: `core/slide_parser.py` `_divider_indices`, filed during
+  SYNTAX16 Item 1.
+- Question: v2 required blank padding after a `---` divider. The
+  SYNTAX16 example puts a section line directly after `---`, so a
+  section, tag, or title line also counts as padding on the after
+  side. A `---` content line directly before such a line in an old
+  file would now split where it used to stay text. A leading `---`
+  at file start still makes the header-only first segment a slide
+  (exact v2 parse, pinned by existing tests), so files should put
+  the first slide before the first divider, as v2 decks do.
+- Recommendation: accept both; the sample file
+  `samples/syntax16_tagged_example.rcmd` uses canonical padding.
+- Ruled: open
