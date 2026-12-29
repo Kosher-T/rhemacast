@@ -3632,6 +3632,9 @@ function _graphemes(text) {
     return Array.from(text);
 }
 
+// Splits a text run into whitespace runs and word pieces. A piece ends
+// after a hyphen or slash, where plain text also allows a line break;
+// everywhere else the piece is one unbreakable word.
 function _revealTokens(text) {
     const raw = String(text == null ? "" : text);
     const out = [];
