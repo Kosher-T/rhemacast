@@ -421,6 +421,25 @@ Each item uses this shape (an indented block, so it stays readable as text):
   Leave as-is until Kosher rules; no code changed in 3B.
 - Ruled: open
 
+### Ties: next-content cycles by type, containers of a type share a field
+
+- Where: Theme Designer preview payloads
+  (`ui/widgets/theme_preview.py` `_payload`, Item 4 Next content),
+  filed during ties-and-samples.
+- Question: the preview payload is field-based per content type
+  (one text, one reference, one translation), so two containers of
+  the same type on one slide always show the same sample text, and
+  cycling one cycles both in the preview. The live renderer has the
+  same field shape, so per-container differing content for one type
+  cannot be previewed at all today. Should the preview gain
+  per-container content overrides, or is same-type-same-content the
+  accepted preview model (matching how a real payload fills every
+  container of a type)?
+- Recommendation: accept same-type-same-content (it matches the live
+  payload shape); revisit only if a theme ever needs two different
+  texts in two containers of one type on one slide.
+- Ruled: open
+
 ### AN12: does the slide scope need a schema version bump
 
 - Where: animation definitions (`core/animation_definitions.py`,
