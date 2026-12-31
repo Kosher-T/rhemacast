@@ -286,7 +286,7 @@ if (document.fonts && document.fonts.load) {
 }
 const WS_HOST = window.location.hostname || "127.0.0.1";
 const OUTPUT_ID = new URLSearchParams(window.location.search).get("output") || "1";
-const WS_URL = `ws://${WS_HOST}:8765?output=${OUTPUT_ID}`;
+const WS_URL = `ws://${WS_HOST}:8765?output=${OUTPUT_ID}&client=app`;
 const RECONNECT_DELAY = 2000;
 
 let socket = null;

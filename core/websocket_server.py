@@ -7,6 +7,7 @@ Each output receives its own theme via targeted broadcast.
 """
 
 import asyncio
+import datetime
 import html
 import json
 import logging
@@ -53,6 +54,93 @@ current_display_state: Dict[str, Dict[str, Any]] = {
 
 # Display directory path
 DISPLAY_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "display")
+
+
+# Per-client metadata keyed by the websocket object: who connected,
+# from where, when. Logged on connect/disconnect (Item 0) and used to
+# tell in-app views apart from external display browsers.
+_client_meta: Dict[Any, Dict[str, Any]] = {}
+
+
+def _peer_process(remote) -> str:
+    """Best-effort pid/comm for a loopback peer via /proc (Linux only).
+
+    The kernel knows which local process holds the socket; the server
+    side can match the peer port in /proc/net/tcp to a socket inode and
+    then to an owner. Foreign peers and missing /proc degrade to "".
+    """
+    try:
+        ip, port = str(remote[0]), int(remote[1])
+    except Exception:
+        return ""
+    if ip not in ("127.0.0.1", "::1", "localhost"):
+        return ""
+    try:
+        inode = None
+        for line in open("/proc/net/tcp", encoding="utf-8").readlines()[1:]:
+            cols = line.split()
+            rem = cols[2]
+            if int(rem.rsplit(":", 1)[1], 16) == port:
+                inode = cols[9]
+                break
+        if inode is None:
+            return ""
+        target = f"socket:[{inode}]"
+        for pid in filter(str.isdigit, os.listdir("/proc")):
+            fd_dir = f"/proc/{pid}/fd"
+            try:
+                for fd in os.listdir(fd_dir):
+                    if os.readlink(os.path.join(fd_dir, fd)) == target:
+                        comm = open(f"/proc/{pid}/comm",
+                                    encoding="utf-8").read().strip()
+                        return f"{pid}/{comm}"
+            except OSError:
+                continue
+    except Exception:
+        return ""
+    return ""
+
+
+def _describe_client(websocket, output_id: str) -> Dict[str, Any]:
+    """Identify one connection: in-app view or external browser.
+
+    In-app views connect with ``client=app`` (ui/widgets/display_view.py)
+    and carry a QtWebEngine user agent; OBS/external browsers do
+    neither. Fakes in tests may lack request/headers entirely.
+    """
+    request = getattr(websocket, "request", None)
+    path = getattr(request, "path", "") or ""
+    params: Dict[str, Any] = {}
+    if "?" in path:
+        try:
+            params = parse_qs(urlparse(path).query)
+        except Exception:
+            params = {}
+    headers = getattr(request, "headers", None) or {}
+    try:
+        user_agent = str(headers.get("User-Agent", "") or "")
+    except Exception:
+        user_agent = ""
+    remote = getattr(websocket, "remote_address", None)
+    is_app = (params.get("client", [""])[0] == "app"
+              or "QtWebEngine" in user_agent)
+    return {
+        "output": output_id,
+        "kind": "app" if is_app else "external",
+        "user_agent": user_agent,
+        "remote": remote,
+        "time": datetime.datetime.now().isoformat(timespec="seconds"),
+        "process": _peer_process(remote),
+    }
+
+
+def _client_log_line(verb: str, meta: Dict[str, Any], total: int) -> str:
+    remote = meta.get("remote")
+    addr = f"{remote[0]}:{remote[1]}" if remote else "-"
+    return (f"WS client {verb} output={meta['output']} kind={meta['kind']} "
+            f"addr={addr} process={meta.get('process') or '-'} "
+            f"ua={meta.get('user_agent') or '-'} time={meta['time']} "
+            f"total={total}")
 
 
 def get_connected_client_count() -> int:
@@ -171,10 +259,12 @@ async def ws_handler(websocket):
     if not is_valid_output(output_id):
         output_id = "1"
 
+    meta = _describe_client(websocket, output_id)
+    _client_meta[websocket] = meta
     connected_clients[output_id].add(websocket)
     _clients_seen += 1
     total = get_connected_client_count()
-    logger.info(f"WS client connected to output {output_id}. Total: {total}")
+    logger.info(_client_log_line("connected", meta, total))
 
     try:
         # Push current state for this output on connect
@@ -188,7 +278,8 @@ async def ws_handler(websocket):
     finally:
         connected_clients[output_id].discard(websocket)
         total = get_connected_client_count()
-        logger.info(f"WS client disconnected from output {output_id}. Total: {total}")
+        logger.info(_client_log_line(
+            "disconnected", _client_meta.pop(websocket, meta), total))
 
 
 async def health_handler(request: web.Request) -> web.Response:
