@@ -6676,6 +6676,7 @@ function handlePayload(data, silent) {
         return;
     }
     // Same content: render silently, no phase animation, sustain stays live.
+    _lastPlan = null;
     _displaySeq.rawCancel(false);
     _paintDisplay(data);
     _prevPayload = data;
