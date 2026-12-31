@@ -803,6 +803,15 @@ Each item uses this shape (an indented block, so it stays readable as text):
   written); keep the title fallback until a sender without ids is
   shown to matter, then require ids at the sender boundary instead.
 - Ruled: open
+- Update (deck-id fix): Kosher ruled the title fallback not
+  acceptable (decks can share a title). Removed: same-deck now
+  requires equal deck_id on both payloads, a deck payload without
+  an id logs a console error and is treated as a different deck,
+  and the remaining senders that omitted the id (legacy schedule
+  items without the field, resolved by exact title+content match;
+  the Lite Designer preview payload) now send it. Lite previews of
+  unsaved new decks still have no id to send and will log the error
+  per render until saved; accept or silence that path at ruling.
 
 ### Typewriter fade: the verse number fades with the text
 

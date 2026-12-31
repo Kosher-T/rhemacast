@@ -6480,14 +6480,16 @@ function _animationTrigger(previous, data, changed, oldKind, kind) {
         return {kind: "pair", phases: transition.phases,
                 overlap: awareSameType};
     }
+    if (to.type === "deck" && to.id == null) {
+        // A deck payload must carry its deck_id (every sender in the
+        // app now does). Titles are never identity: two decks can
+        // share one. Log it and treat the deck as a different source.
+        console.error("RhemaCast: deck payload without deck_id: ",
+                      data.ref || data.deck_title || "");
+    }
     if (from.type === "deck" && to.type === "deck") {
-        // Same deck when both ids are known and equal; when a sender
-        // lost the id on one side, the deck title still identifies
-        // the deck (sections of one deck share it), so a section
-        // crossing is a Transition however the slide was sent.
-        const sameDeck = (from.id != null && to.id != null)
-            ? from.id === to.id
-            : !!(from.title && to.title && from.title === to.title);
+        const sameDeck = from.id != null && to.id != null
+            && from.id === to.id;
         if (sameDeck) {
             return {kind: "pair", phases: transition.phases,
                     overlap: awareSameType};

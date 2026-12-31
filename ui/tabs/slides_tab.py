@@ -937,6 +937,18 @@ class SlidesTab(QWidget):
 
     # ── Schedule handlers (mirror SCRIPTURE behavior) ───────────────────────
 
+    @staticmethod
+    def _schedule_deck_id(data: dict, slides: list) -> int | None:
+        """deck_id for a schedule item, resolving legacy items saved
+        before the field existed by title plus exact slide content."""
+        deck_id = data.get("deck_id")
+        if deck_id is not None:
+            return deck_id
+        from core.slide_service import find_deck_id_for_slides
+
+        title = data.get("name") or data.get("ref") or data.get("deck_title")
+        return find_deck_id_for_slides(title, slides)
+
     def _on_schedule_click(self, data: dict):
         from core.gateways import gateway_for_item, scripture_parts_from_item
         gateway = gateway_for_item(data)
@@ -946,7 +958,7 @@ class SlidesTab(QWidget):
             slides = data.get("slides", [])
             if slides:
                 self._show_slide(
-                    {"id": data.get("deck_id"), "title": data.get("name") or data.get("ref", ""),
+                    {"id": self._schedule_deck_id(data, slides), "title": data.get("name") or data.get("ref", ""),
                      "slides": slides, "format": data.get("format")},
                     0, live=False,
                 )
@@ -964,7 +976,7 @@ class SlidesTab(QWidget):
             slides = data.get("slides", [])
             if slides:
                 self._show_slide(
-                    {"id": data.get("deck_id"), "title": data.get("name") or data.get("ref", ""),
+                    {"id": self._schedule_deck_id(data, slides), "title": data.get("name") or data.get("ref", ""),
                      "slides": slides, "format": data.get("format")},
                     0, live=True, sched_data=data,
                     uncloak=self._may_decloak("schedule"), publish=True,
@@ -1086,7 +1098,7 @@ class SlidesTab(QWidget):
             return
         if data.get("item_type") == "slide":
             self._show_slide(
-                {"id": data.get("deck_id"), "title": data.get("deck_title", ""),
+                {"id": self._schedule_deck_id(data, data.get("slides", [])), "title": data.get("deck_title", ""),
                  "slides": data.get("slides", []), "format": data.get("slide_format")},
                 data.get("slide_index", 0), live=True, uncloak=may_decloak,
                 publish=True,

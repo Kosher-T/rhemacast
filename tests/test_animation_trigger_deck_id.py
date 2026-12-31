@@ -143,11 +143,11 @@ def test_legacy_schedule_item_without_deck_id_resolves_it(qapp, tab):
     tab._on_schedule_click(item)
     qapp.processEvents()
     _settle(qapp, 0.5)
-    # Preview send happened; pushing it live carries the resolved id.
-    _push = tab._display.live_payload
-    tab._show_slide(
-        {"id": item.get("deck_id"), "title": "Hymn",
-         "slides": deck_a["slides"]}, 0, live=True, publish=True)
+    # The preview send already carries the resolved id.
+    preview_payload = tab._display.preview_payload or {}
+    assert preview_payload.get("deck_id") == deck_a["id"], preview_payload
+    # And pushing that preview live (double-click push path) keeps it.
+    tab._on_preview_double_click()
     qapp.processEvents()
     _settle(qapp, 0.5)
     payload = _last_payload(tab)

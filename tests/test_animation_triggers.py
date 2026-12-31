@@ -279,11 +279,14 @@ def test_trigger_table(renderer):
         assert end["durations"] == ([in_dur] if in_dur else []) \
             or (in_dur is None and end["durations"] == []), (label, entry)
 
-    # same deck, any section: Transition, both settings, id or no id.
-    for label in ("same-deck-section-off", "same-deck-section-no-id-on-b",
+    # same deck, any section: Transition, both settings.
+    check("same-deck-section-off", "transition_out+transition_in",
+          DUR["trans_out"], DUR["trans_in"])
+    # A deck payload without deck_id is never the same deck (no title
+    # fallback): awareness OFF gives Exit then Entry.
+    for label in ("same-deck-section-no-id-on-b",
                   "same-deck-section-no-id-on-a"):
-        check(label, "transition_out+transition_in",
-              DUR["trans_out"], DUR["trans_in"])
+        check(label, "out+in", DUR["exit"], DUR["entry"])
     # deck A to a different deck: OFF = Exit then Entry.
     check("deck-a-to-b-off", "out+in", DUR["exit"], DUR["entry"])
     # ON = Transition (overlap when the theme supports it).
