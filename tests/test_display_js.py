@@ -1050,8 +1050,9 @@ console.log(JSON.stringify({ scripturePair, scriptureToFreeform, freeformToScrip
     assert res["scripturePair"]["phases"] == ["transition_out", "transition_in"]
     assert res["scriptureToFreeform"]["phases"] == ["out", "in"]
     assert res["freeformToScripture"]["phases"] == ["out", "in"]
-    assert res["unlabelled"]["phases"] == ["out", "in"]
-    assert res["unlabelled"]["old"] == "scripture"
+    # FINAL RULE: scripture to an unlabelled/other payload is an
+    # unlisted pairing: NOTHING plays (the content still swaps).
+    assert res["unlabelled"] is None
 
 
 @pytest.mark.parametrize("renderer", RENDERERS)
@@ -1274,10 +1275,12 @@ console.log(JSON.stringify({ warnings: warnings, missing: missing,
     assert res["missing"]["plan"] is None
     assert res["labelled"]["kind"] == "scripture"
     assert res["labelled"]["unlabelled"] is False
-    assert res["labelled"]["plan"]["phases"] == ["out", "in"]
+    # FINAL RULE: other -> scripture and scripture -> other are
+    # unlisted pairings: NOTHING plays, content still swaps.
+    assert res["labelled"]["plan"] is None
     assert res["stamped"]["kind"] == "other"
     assert res["stamped"]["unlabelled"] is True
-    assert res["stamped"]["plan"]["phases"] == ["out", "in"]
+    assert res["stamped"]["plan"] is None
     assert sum("no kind" in w for w in res["warnings"]) == 2
 
 
@@ -1309,7 +1312,9 @@ console.log(JSON.stringify({
     assert res["inDeck"]["order"] == "sequential"
     assert res["state"] == "shown"
     assert res["animations"] == 0
-    assert res["crossDeck"]["phases"] == ["transition_out", "transition_in"]
+    # FINAL RULE: a different deck with awareness OFF is Exit, then
+    # Entry (awareness ON would be a Transition).
+    assert res["crossDeck"]["phases"] == ["out", "in"]
 
 
 @pytest.mark.parametrize("renderer", RENDERERS)

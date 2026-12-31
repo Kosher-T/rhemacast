@@ -195,6 +195,21 @@ at box lookup).
 | `test_theme_designer_group_align.py::test_editing_one_group_style_field_is_one_revision` | Float compare 0.0 vs 0.25 on base. | Investigate the style-field write. |
 | `test_highlight_alignment.py::test_min_max_and_no_flip` | Red on parent at box lookup; on the fix branch it reaches the stored-width assert (width 1 after extreme shrink). | Re-pin min-size clamp semantics for extreme handle drags. |
 
+## Slides-clear and prev/next semantics (2 + crash flake, 1), found in animation-triggers
+
+Verified pre-existing in animation-triggers: identical results on
+the parent tree (edf4b2d worktree). `test_slides_clear.py` shows
+the same 2 failures at the same positions on both trees and
+segfaults intermittently in WebEngine teardown on both.
+`test_prev_next_semantics.py::test_slides_tab_deck_boundary_does_not_step_schedule`
+fails on both trees: its `_FakeDisplay` double lacks the
+`live_snapshot` attribute the tab now reads.
+
+| Test | Cause | Recommendation |
+|---|---|---|
+| `test_slides_clear.py` (2 failures + intermittent segfault) | Stale expectations plus offscreen WebEngine teardown crash. | Separate the 2 real failures from the crash; fix the fake/teardown path. |
+| `test_slides_tab_deck_boundary_does_not_step_schedule` | Test double missing `live_snapshot`. | Add the attribute to the fake. |
+
 ## Totals
 
 | File | Pre-existing failures |
@@ -217,7 +232,8 @@ at box lookup).
 | test_theme_designer_stage4.py + test_theme_designer_stage.py | 8 (found in typewriter-fade, verified pre-existing) |
 | test_slides_theme.py + test_a7_deck_lazy.py | 8 (found in SYNTAX16, verified pre-existing) |
 | Canvas-edit adjacent (s6b 3, drag popups 1, group align 1, highlight 1) | 6 (found in canvas fix, verified pre-existing) |
-| **Total** | **71** (70 deterministic + 1 intermittent) |
+| Slides-clear (2) + prev/next boundary (1) | 3 (found in animation-triggers, verified pre-existing) |
+| **Total** | **74** (73 deterministic + 1 intermittent) |
 
 ## Recommendation
 

@@ -323,19 +323,29 @@ window.__record("order", out);
     assert len(res) == 8
     for key, item in res.items():
         order = key.split("-")[0]
-        assert item["plan"]["phases"] == ["transition_out", "transition_in"], (key, item)
+        # ANIMATION TRIGGERS FINAL RULE: the deck payloads here
+        # alternate deck_id 7 -> 8 (cross-deck) with awareness OFF,
+        # so decks play Exit then Entry; scripture pairs Transition.
+        if key.endswith("-deck"):
+            assert item["plan"]["phases"] == ["out", "in"], (key, item)
+        else:
+            assert item["plan"]["phases"] == ["transition_out",
+                                              "transition_in"], (key, item)
         assert item["plan"]["order"] == order, (key, item)
+        # Incoming phase name: "in" for Transition, "entry" after Exit.
+        incoming = "entry" if key.endswith("-deck") else "in"
         phases = [c["phase"] for c in item["all"]
-                  if c["phase"] in ("out", "in")]
+                  if c["phase"] in ("out", "in", "entry")]
         assert phases[0] == "out", (key, phases)
-        assert "in" in phases, (key, phases)
+        assert incoming in phases, (key, phases)
         if order == "sequential":
             # The incoming phase starts only after the 100 ms out phase.
-            assert "in" not in [c["phase"] for c in item["mid"]], (key, item["mid"])
+            assert incoming not in [c["phase"] for c in item["mid"]], \
+                (key, item["mid"])
         else:
             # Overlap starts the incoming phase at the 30 ms offset, while
             # the outgoing phase is still inside its 100 ms duration.
-            assert "in" in [c["phase"] for c in item["mid"]], (key, item["mid"])
+            assert incoming in [c["phase"] for c in item["mid"]], (key, item["mid"])
         assert "B" in item["final"], (key, item)
         assert item["state"] == "shown", (key, item)
         assert item["seq"]["active"] is False, (key, item)

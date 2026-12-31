@@ -88,11 +88,13 @@ def _theme():
 
 DRIVER = r"""
 window.__durations = function () {
-  const el = document.querySelector("#rc-cont-main .verse-text");
-  if (!el || !el.getAnimations) return [];
-  return el.getAnimations()
+  // Document-wide: an overlap outgoing phase plays on the cloned
+  // layer, not on the incoming element.
+  if (!document.getAnimations) return [];
+  return document.getAnimations()
     .filter(a => a.playState === "running")
-    .map(a => Math.round(a.effect.getTiming().duration));
+    .map(a => Math.round(a.effect.getTiming().duration))
+    .sort((x, y) => x - y);
 };
 window.__state = function () {
   const dyn = document.querySelector("#rc-cont-main");
