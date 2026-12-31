@@ -2578,6 +2578,8 @@ class LiteDesigner(QWidget):
             "theme_data": theme_data,
             "slide_format": self._format or None,
         }
+        if self._deck_id is not None:
+            payload["deck_id"] = self._deck_id
         self._preview.display_verse(payload)
 
     # ─── save / reset / close ───────────────────────────────────────

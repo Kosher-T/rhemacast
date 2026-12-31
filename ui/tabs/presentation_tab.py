@@ -539,6 +539,18 @@ class PresentationTab(QWidget):
             ref = data.get("ref", "")
         return self._build_payload(data.get("text", ""), ref, version, book, chapter, verse_num, output_id=output_id)
 
+    @staticmethod
+    def _schedule_deck_id(data: dict, slides: list) -> int | None:
+        """deck_id for a schedule item, resolving legacy items saved
+        before the field existed by title plus exact slide content."""
+        deck_id = data.get("deck_id")
+        if deck_id is not None:
+            return deck_id
+        from core.slide_service import find_deck_id_for_slides
+
+        title = data.get("name") or data.get("ref") or data.get("deck_title")
+        return find_deck_id_for_slides(title, slides)
+
     def _apply_slide_display(self, sched_data: dict | None, deck_title: str,
                              slides: list, index: int, uncloak: bool = False):
         """Display a single slide of a deck on live + broadcast.
@@ -574,14 +586,19 @@ class PresentationTab(QWidget):
             "slide_format": slide_format,
             "targets": slide.get("targets") or None,
             "deck_id": (sched_data.get("deck_id")
-                        if isinstance(sched_data, dict) else None),
+                        if isinstance(sched_data, dict) else None)
+            or self._schedule_deck_id(
+                sched_data if isinstance(sched_data, dict) else {},
+                slides),
             "slides": slides,
             "slide_index": index,
         }
         self._is_cleared = False
 
         deck_id = (sched_data.get("deck_id")
-                     if isinstance(sched_data, dict) else None)
+                     if isinstance(sched_data, dict) else None) \
+            or self._schedule_deck_id(
+                sched_data if isinstance(sched_data, dict) else {}, slides)
         if uncloak:
             # Double-click push removes the cloak (one of its two exits).
             self._set_cloak(False)
@@ -1609,7 +1626,8 @@ class PresentationTab(QWidget):
             payload = self._build_payload(slide.get("text", ""), ref, "",
                                           slide_format=data.get("format"),
                                           content="slide",
-                                          deck_id=data.get("deck_id"),
+                                          deck_id=self._schedule_deck_id(
+                                              data, slides),
                                           targets=slide.get("targets") or None)
             self._current_theme = saved_theme
             self._display.publish_preview(payload, self._current_preview)

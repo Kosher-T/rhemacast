@@ -787,6 +787,32 @@ Each item uses this shape (an indented block, so it stays readable as text):
   `samples/syntax16_tagged_example.rcmd` uses canonical padding.
 - Ruled: open
 
+### Animation triggers: Clear is instant; deck identity fallback
+
+- Where: `display/display.js` `_displayStartClear` and
+  `_animationTrigger`, filed during animation-triggers.
+- Question: the final rule lists Clear under NOTHING, so Clear now
+  hides instantly instead of playing the theme's Exit slot first
+  (the Out button still plays Exit, and In replays Entry). Also,
+  when a slide payload arrives without `deck_id` on one side, the
+  renderer falls back to deck_title equality to recognise the same
+  deck; two different decks sharing a title would then read as one
+  source. All current tab senders and the retheme path carry
+  `deck_id`, so the fallback only covers foreign/legacy senders.
+- Recommendation: accept instant Clear (matches the table as
+  written); keep the title fallback until a sender without ids is
+  shown to matter, then require ids at the sender boundary instead.
+- Ruled: open
+- Update (deck-id fix): Kosher ruled the title fallback not
+  acceptable (decks can share a title). Removed: same-deck now
+  requires equal deck_id on both payloads, a deck payload without
+  an id logs a console error and is treated as a different deck,
+  and the remaining senders that omitted the id (legacy schedule
+  items without the field, resolved by exact title+content match;
+  the Lite Designer preview payload) now send it. Lite previews of
+  unsaved new decks still have no id to send and will log the error
+  per render until saved; accept or silence that path at ruling.
+
 ### Typewriter fade: the verse number fades with the text
 
 - Where: verse containers with verse numbers shown

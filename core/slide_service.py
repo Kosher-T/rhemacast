@@ -349,6 +349,42 @@ def _row_to_deck(row: sqlite3.Row) -> dict:
     }
 
 
+def find_deck_id_for_slides(title: str | None, slides: list) -> int | None:
+    """Resolve a deck id for schedule items saved before deck_id existed.
+
+    Matches by title plus exact slide content, so two decks sharing a
+    title stay distinct. Returns None when nothing matches.
+    """
+    if not slides:
+        return None
+    wanted = [(s.get("section"), s.get("text"), s.get("marker", False),
+               s.get("targets") or None) for s in slides
+              if isinstance(s, dict)]
+    init_db()
+    conn = get_connection()
+    try:
+        if title:
+            rows = conn.execute(
+                "SELECT id, slides_json FROM slide_decks WHERE title = ?",
+                (title,)).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT id, slides_json FROM slide_decks").fetchall()
+    finally:
+        conn.close()
+    for row in rows:
+        try:
+            stored = json.loads(row["slides_json"] or "[]")
+        except Exception:
+            continue
+        have = [(s.get("section"), s.get("text"), s.get("marker", False),
+                 s.get("targets") or None) for s in stored
+                if isinstance(s, dict)]
+        if have == wanted:
+            return int(row["id"])
+    return None
+
+
 # ── Import / Reparse ────────────────────────────────────────────────────────
 
 def import_txt(path: str, tags: str | None = None,

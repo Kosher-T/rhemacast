@@ -6412,6 +6412,8 @@ function _displayStartPair(data, changed, phases, oldTheme, kind, motion, oldKin
 }
 
 function _displayStartClear(silent) {
+    // FINAL RULE: Clear is NOTHING. No Exit phase plays; the screen
+    // is hidden at once, exactly like a silent clear always was.
     _displayInterrupt();
     _stopSustain();
     _motionState = "empty";
@@ -6419,33 +6421,91 @@ function _displayStartClear(silent) {
     _currentKind = "other";
     _kindUnlabelled = false;
     _publishMotion();
-    if (silent || _reducedMotion()) {
-        _displayHideAll();
-        _prevPayload = null;
-        return;
-    }
-    const theme = _currentTheme || (_prevPayload && _prevPayload.theme_data);
-    const plan = _collectExit(theme);
-    const total = _displayPlayPlan(plan, "out");
+    _displayHideAll();
     _prevPayload = null;
-    if (total <= 0) {
-        _displayHideAll();
-        _displaySeq.rawCancel(false);
-        return;
+    _displaySeq.rawCancel(false);
+}
+
+// ANIMATION TRIGGERS FINAL RULE: one decision decides Entry, Exit,
+// Transition or NOTHING from what is visible on this output and what
+// is coming in. A deck is one source; all scripture is one source; a
+// section is never a source. Which button, key, tab or queue sent it
+// does not matter, and no other code may start these three phases on
+// the live path (the Out/In actions keep their own Exit/Entry replay,
+// Clear is NOTHING, silent and cloak-staged sends paint silently).
+//
+//   same deck, any section        Transition
+//   scripture to scripture        Transition
+//   deck A to a different deck    awareness ON: Transition (overlap)
+//                                 awareness OFF: Exit, then Entry
+//   deck to scripture or reverse  Exit, then Entry
+//   anything else                 NOTHING
+function _triggerSource(payload, kindHint) {
+    if (!payload) return {type: "none"};
+    const kind = payload.kind || kindHint || "";
+    const content = payload.content || "";
+    if (kind === "scripture" || content === "verse") {
+        return {type: "scripture"};
     }
-    const seq = _displaySeq;
-    const token = seq.token;
-    const run = { kind: "clear", pending: null,
-                  newKind: "other", renderedIncoming: true };
-    seq.run = run;
-    seq.active = true;
-    seq.schedule(total, function () {
-        if (token !== seq.token || seq.run !== run) return;
-        seq.run = null;
-        seq.active = false;
-        _displayHideAll();
-        seq.rawCancel(false);
-    });
+    if (content === "slide" || kind === "freeform"
+        || payload.deck_id != null || payload.deck_title != null
+        || payload.slots) {
+        return {
+            type: "deck",
+            id: payload.deck_id != null ? String(payload.deck_id) : null,
+            title: payload.deck_title || "",
+        };
+    }
+    return {type: "other"};
+}
+
+function _animationTrigger(previous, data, changed, oldKind, kind) {
+    const transition = {kind: "pair",
+                        phases: ["transition_out", "transition_in"],
+                        overlap: false};
+    if (!previous || previous.action !== "display") {
+        return {kind: "entry"};
+    }
+    if (!changed || !changed.any) {
+        return {kind: "nothing"};
+    }
+    const from = _triggerSource(previous, oldKind);
+    const to = _triggerSource(data, kind);
+    // CAT15 rule kept: awareness ON with the same item type forces
+    // the overlap form of a Transition, whatever the theme's order.
+    const awareSameType = data.content_aware_transition === true
+        && previous.content === data.content
+        && (data.content === "verse" || data.content === "slide");
+    if (from.type === "scripture" && to.type === "scripture") {
+        return {kind: "pair", phases: transition.phases,
+                overlap: awareSameType};
+    }
+    if (to.type === "deck" && to.id == null) {
+        // A deck payload must carry its deck_id (every sender in the
+        // app now does). Titles are never identity: two decks can
+        // share one. Log it and treat the deck as a different source.
+        console.error("RhemaCast: deck payload without deck_id: ",
+                      data.ref || data.deck_title || "");
+    }
+    if (from.type === "deck" && to.type === "deck") {
+        const sameDeck = from.id != null && to.id != null
+            && from.id === to.id;
+        if (sameDeck) {
+            return {kind: "pair", phases: transition.phases,
+                    overlap: awareSameType};
+        }
+        if (awareSameType) {
+            return {kind: "pair",
+                    phases: ["transition_out", "transition_in"],
+                    overlap: true};
+        }
+        return {kind: "pair", phases: ["out", "in"], overlap: false};
+    }
+    if ((from.type === "scripture" && to.type === "deck")
+        || (from.type === "deck" && to.type === "scripture")) {
+        return {kind: "pair", phases: ["out", "in"], overlap: false};
+    }
+    return {kind: "nothing"};
 }
 
 function handlePayload(data, silent) {
@@ -6566,26 +6626,29 @@ function handlePayload(data, silent) {
     }
 
     const motion = _themeMotion(data.theme_data || _currentTheme);
-    const scripturePair = oldKind === "scripture" && kind === "scripture";
-    const deckPair = !!(previous && previous.action === "display"
-        && previous.deck_id != null && data.deck_id != null
-        && oldKind !== "scripture" && kind !== "scripture");
-    const stepPair = !!(previous && previous.action === "display"
-        && (previous.motion_step || data.motion_step));
-    const contentAwarePair = data.content_aware_transition === true
-        && (data.content === "verse" || data.content === "slide")
-        && !!previous && previous.content === data.content;
-    const transitionPair = contentAwarePair || scripturePair || deckPair
-        || stepPair;
+    // FINAL RULE: the one trigger decision. Every live send path goes
+    // through _animationTrigger; nothing else picks phases here.
+    const decision = _animationTrigger(previous, data, changed, oldKind, kind);
 
     if (previous && previous.action === "display" && changed.any
         && _motionState !== "out") {
+        if (decision.kind === "nothing") {
+            // Anything else (and any unlisted pairing): the new
+            // content paints at once, no phase plays.
+            _lastPlan = null;
+            _displaySeq.rawCancel(false);
+            _paintDisplay(data);
+            _prevPayload = data;
+            _currentKind = kind;
+            _motionState = "shown";
+            _setContainersHidden(false);
+            _scheduleSustain(0);
+            _publishMotion();
+            return;
+        }
         const oldTheme = _currentTheme || previous.theme_data;
-        const phases = transitionPair
-            ? ["transition_out", "transition_in"]
-            : ["out", "in"];
-        _displayStartPair(data, changed, phases, oldTheme, kind, motion, oldKind,
-                          contentAwarePair);
+        _displayStartPair(data, changed, decision.phases, oldTheme, kind,
+                          motion, oldKind, decision.overlap === true);
         return;
     }
 
