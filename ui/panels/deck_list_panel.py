@@ -170,6 +170,49 @@ class DeckCardDelegate(QStyledItemDelegate):
         return size if isinstance(size, QSize) else super().sizeHint(option, index)
 
 
+class _TocRow(QWidget):
+    """One section row in the ToC page.
+
+    Click versus double click reuses the app's existing handling
+    (SlideCard): a press emits at once with no disambiguation delay,
+    and the double-click event adds nothing. A ToC double click is
+    therefore exactly a single click again, never the live card's
+    double-click action, and it never decloaks.
+    """
+
+    clicked_row = pyqtSignal(int)
+
+    def __init__(self, name: str, first_index: int, parent=None):
+        super().__init__(parent)
+        self._toc_name = name
+        self._toc_index = first_index
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(8, 5, 8, 5)
+        self._label = QLabel(name)
+        self._label.setStyleSheet(
+            f"color: {SLATE_400}; font-size: 12px; font-weight: 600; "
+            f"background: transparent; border: none;")
+        self._label.setToolTip(name)
+        layout.addWidget(self._label)
+        layout.addStretch(1)
+
+    def mousePressEvent(self, event) -> None:
+        # Same pattern as SlideCard: accept the press so the base
+        # double-click re-press cannot emit a phantom extra click.
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.clicked_row.emit(self._toc_index)
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def mouseDoubleClickEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            event.accept()
+            return
+        super().mouseDoubleClickEvent(event)
+
+
 class DeckListPanel(QWidget):
     """Deck library: header, search, scrollable cards, action footer."""
 
@@ -181,6 +224,7 @@ class DeckListPanel(QWidget):
     deck_edit_requested = pyqtSignal(int)  # deck_id → open Lite Designer
     deck_slide_updated = pyqtSignal(int, int)  # deck_id, slide index edited
     decks_changed = pyqtSignal()
+    toc_section_clicked = pyqtSignal(int)  # first slide index of a section
     output_theme_changed = pyqtSignal(str, str)
     outputs_changed = pyqtSignal(list)  # active output ids after add/remove
     output_theme_double_clicked = pyqtSignal(str, str)
@@ -215,7 +259,8 @@ class DeckListPanel(QWidget):
         from ui.panels.text_tabs import build_text_tab_row
         tab_row, self._page_tabs, tab_buttons = build_text_tab_row(
             [("decks", "Decks", "Deck library"),
-             ("outputs", "Outputs", "Per-output display themes")],
+             ("outputs", "Outputs", "Per-output display themes"),
+             ("toc", "ToC", "Table of contents of the live deck")],
             checked_key="decks")
         self._decks_tab_btn = tab_buttons["decks"]
         self._outputs_tab_btn = tab_buttons["outputs"]
@@ -254,6 +299,23 @@ class DeckListPanel(QWidget):
         from ui.widgets.scrollable import scrollable
         outputs_layout.addWidget(scrollable(self._outputs_themes), 1)
         self._pages.addWidget(self._outputs_page)
+
+        # ── ToC page: sections of the LIVE deck, in order ──
+        self._toc_page = QWidget()
+        toc_layout = QVBoxLayout(self._toc_page)
+        toc_layout.setContentsMargins(0, 0, 0, 0)
+        toc_layout.setSpacing(0)
+        self._toc_box = QWidget()
+        self._toc_layout = QVBoxLayout(self._toc_box)
+        self._toc_layout.setContentsMargins(0, 0, 0, 0)
+        self._toc_layout.setSpacing(0)
+        self._toc_layout.addStretch(1)
+        toc_layout.addWidget(scrollable(self._toc_box), 1)
+        self._pages.addWidget(self._toc_page)
+        self._toc_jobs: list[tuple[str, int]] = []
+        self._toc_pos = 0
+        self._toc_gen = 0
+        self._toc_fingerprint: tuple | None = None
 
         # ── Search ──
         self.search_box = QLineEdit()
@@ -356,8 +418,69 @@ class DeckListPanel(QWidget):
         self.refresh()
 
     def _switch_page(self, index: int):
-        """Flip between the Decks list and the Outputs theme columns."""
+        """Flip between the Decks list, Outputs themes and the ToC."""
         self._pages.setCurrentIndex(index)
+
+    # ── ToC: sections of the live deck ─────────────────────────────────────
+
+    def set_live_deck(self, deck: dict | None) -> None:
+        """Point the ToC at the deck in the LIVE queue (never preview).
+
+        Rebuilt when a deck is pushed live and built lazily like the
+        queues (first rows now, the rest in idle slices); a newer
+        deck cancels the old build via the generation counter. No
+        live deck: empty. A same-content deck is a no-op.
+        """
+        slides = (deck or {}).get("slides") or []
+        fingerprint = (deck.get("id"), deck.get("title"), len(slides),
+                       tuple((s.get("section"), s.get("text"))
+                             for s in slides if isinstance(s, dict))) \
+            if deck else ()
+        if fingerprint == self._toc_fingerprint:
+            return
+        self._toc_fingerprint = fingerprint
+        self._toc_gen += 1
+        # Clear existing rows (keep the trailing stretch).
+        while self._toc_layout.count() > 1:
+            item = self._toc_layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.setParent(None)
+                widget.deleteLater()
+        jobs: list[tuple[str, int]] = []
+        current = object()
+        for index, slide in enumerate(slides):
+            if not isinstance(slide, dict):
+                continue
+            section = slide.get("section")
+            if section is not None and section != current:
+                jobs.append((str(section), index))
+                current = section
+            elif section is None:
+                current = None
+        self._toc_jobs = jobs
+        self._toc_pos = 0
+        gen = self._toc_gen
+        self._build_toc_rows(20)
+        if self._toc_pos < len(self._toc_jobs):
+            QTimer.singleShot(0, lambda: self._build_toc_more(gen))
+
+    def _build_toc_rows(self, count: int) -> None:
+        stretch = self._toc_layout.count() - 1
+        end = min(len(self._toc_jobs), self._toc_pos + count)
+        while self._toc_pos < end:
+            name, index = self._toc_jobs[self._toc_pos]
+            self._toc_pos += 1
+            row = _TocRow(name, index, self._toc_box)
+            row.clicked_row.connect(self.toc_section_clicked.emit)
+            self._toc_layout.insertWidget(stretch, row)
+
+    def _build_toc_more(self, gen: int) -> None:
+        if gen != self._toc_gen:
+            return
+        self._build_toc_rows(20)
+        if self._toc_pos < len(self._toc_jobs):
+            QTimer.singleShot(0, lambda: self._build_toc_more(gen))
 
     def showEvent(self, event):
         super().showEvent(event)

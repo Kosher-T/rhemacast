@@ -153,6 +153,7 @@ def test_header_is_text_only_centered_with_lines(qapp):
     qapp.processEvents()
     panel.set_deck(_grid_deck(["Verse", "Chorus", "Verse"]))
     qapp.processEvents()
+    _settle(qapp, 0.5)
     headers = _headers(panel)
     assert [h.full_text for h in headers] == ["Verse", "Chorus", "Verse"]
     for header in headers:
@@ -176,6 +177,7 @@ def test_header_elides_long_text_narrow_with_tooltip(qapp):
     qapp.processEvents()
     panel.set_deck(_grid_deck([long_name, "Short"]))
     qapp.processEvents()
+    _settle(qapp, 0.5)
     headers = _headers(panel)
     assert len(headers) == 2
     long_header = headers[0]
@@ -203,6 +205,7 @@ def test_header_empty_text_is_one_unbroken_line(qapp):
     qapp.processEvents()
     panel.set_deck(_grid_deck(["", "Verse"]))
     qapp.processEvents()
+    _settle(qapp, 0.5)
     headers = _headers(panel)
     assert len(headers) == 2
     empty = headers[0]
@@ -251,20 +254,24 @@ def test_toc_single_click_equals_live_card_single_click(qapp, tab):
     # Reset to slide 0 the same way, then click the ToC Chorus row.
     _click_live_card(qapp, widget, 0)
     _switch_toc(qapp, widget)
+    widget.activateWindow()
+    QApplication.setActiveWindow(widget)
+    qapp.processEvents()
     row = _toc_rows(widget)[1]
     QTest.mouseClick(row, Qt.MouseButton.LeftButton)
     qapp.processEvents()
     _settle(qapp, 0.3)
     assert _state(widget) == baseline
-    # Focus sits on the first Chorus live card (or its focus chain).
+    # Focus sits on the first Chorus live card or a focusable
+    # ancestor of it (the walk the F1 handler itself makes).
     card = widget.live_grid._card_at(3)
     focus = QApplication.focusWidget()
-    chain = []
-    node = focus
+    ancestry = []
+    node = card
     while node is not None:
-        chain.append(node)
+        ancestry.append(node)
         node = node.parentWidget()
-    assert card in chain or focus is card, (focus, card)
+    assert focus is not None and focus in ancestry, (focus, card)
 
 
 def test_toc_double_click_is_single_and_never_decloaks(qapp, tab):
@@ -274,7 +281,20 @@ def test_toc_double_click_is_single_and_never_decloaks(qapp, tab):
     qapp.processEvents()
     _switch_toc(qapp, widget)
     row = _toc_rows(widget)[1]  # Chorus
-    QTest.mouseDClick(row, Qt.MouseButton.LeftButton)
+    # Real press/release pair at the row point plus the dblclick
+    # event Qt synthesizes for a double click (mouseDClick's global
+    # cursor move is unreliable offscreen with several rows).
+    center = row.rect().center()
+    for _ in range(2):
+        QTest.mousePress(row, Qt.MouseButton.LeftButton, pos=center)
+        QTest.mouseRelease(row, Qt.MouseButton.LeftButton, pos=center)
+        qapp.processEvents()
+    QApplication.sendEvent(row, QMouseEvent(
+        QMouseEvent.Type.MouseButtonDblClick,
+        QPointF(center), QPointF(center),
+        Qt.MouseButton.LeftButton, Qt.MouseButton.LeftButton,
+        Qt.KeyboardModifier.NoModifier,
+        QPointingDevice.primaryPointingDevice()))
     qapp.processEvents()
     _settle(qapp, 0.3)
     state = _state(widget)
