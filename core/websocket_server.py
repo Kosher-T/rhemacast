@@ -76,26 +76,25 @@ def _peer_process(remote) -> str:
     if ip not in ("127.0.0.1", "::1", "localhost"):
         return ""
     try:
-        inode = None
+        inodes = []
         for line in open("/proc/net/tcp", encoding="utf-8").readlines()[1:]:
             cols = line.split()
-            rem = cols[2]
-            if int(rem.rsplit(":", 1)[1], 16) == port:
-                inode = cols[9]
-                break
-        if inode is None:
-            return ""
-        target = f"socket:[{inode}]"
-        for pid in filter(str.isdigit, os.listdir("/proc")):
-            fd_dir = f"/proc/{pid}/fd"
-            try:
-                for fd in os.listdir(fd_dir):
-                    if os.readlink(os.path.join(fd_dir, fd)) == target:
-                        comm = open(f"/proc/{pid}/comm",
-                                    encoding="utf-8").read().strip()
-                        return f"{pid}/{comm}"
-            except OSError:
-                continue
+            if int(cols[2].rsplit(":", 1)[1], 16) == port:
+                inodes.append(cols[9])
+        # A stale TIME_WAIT entry can share the peer port; try every
+        # matching inode until one resolves to a live owner.
+        for inode in inodes:
+            target = f"socket:[{inode}]"
+            for pid in filter(str.isdigit, os.listdir("/proc")):
+                fd_dir = f"/proc/{pid}/fd"
+                try:
+                    for fd in os.listdir(fd_dir):
+                        if os.readlink(os.path.join(fd_dir, fd)) == target:
+                            comm = open(f"/proc/{pid}/comm",
+                                        encoding="utf-8").read().strip()
+                            return f"{pid}/{comm}"
+                except OSError:
+                    continue
     except Exception:
         return ""
     return ""
