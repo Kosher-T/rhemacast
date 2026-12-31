@@ -235,14 +235,13 @@ def test_group_drag_applies_delta_at_painted_right_edge(qapp, tab):
     _press(qapp, surface, start)
     assert surface._drag is not None and surface._drag.get("kind") == "group", \
         surface._drag
+    origin = surface._drag["rect"]
+    # The snapshot is the nominal group union (verse is its leftmost
+    # nominal member at x=689), not the painted union (x=60).
+    assert origin.x() == pytest.approx(_nominal(tab)["verse"][0], abs=3)
     _move_to(qapp, surface, start + _design_delta(surface, 30, 20))
-    # Group drag origin is the nominal group rect (verse is its
-    # leftmost nominal member), not the painted union.
-    nominal_before = _nominal(tab)
-    assert surface._drag["live"].x() == pytest.approx(
-        nominal_before["verse"][0] + 30, abs=3)
-    assert surface._drag["live"].y() == pytest.approx(
-        nominal_before["verse"][1] + 20, abs=3)
+    assert surface._drag["live"].x() == pytest.approx(origin.x() + 30, abs=3)
+    assert surface._drag["live"].y() == pytest.approx(origin.y() + 20, abs=3)
     _release(qapp, surface, start + _design_delta(surface, 30, 20))
     after = _stored(tab)
     assert after["verse"]["position"]["canvas"]["x"] - \

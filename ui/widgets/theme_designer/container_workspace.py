@@ -252,19 +252,31 @@ class ContainerWorkspace(QWidget):
             self.strip.set_selected("")
             self.text_panel.set_selected_container("")
 
+    def _drag_active(self) -> bool:
+        surface = getattr(getattr(self, "canvas", None), "surface", None)
+        return bool(surface is not None
+                    and getattr(surface, "_drag", None) is not None)
+
     def _boxes(self) -> list[ContainerBox]:
         size = self._canvas()
         containers = self._containers()
         # One scene pass: a tied box is drawn where its target puts it, and a
         # group-driven trunk is drawn where its group position puts it.
         scene = geometry.resolve_scene(containers, size, styles=self._groups())
-        painted = getattr(self, "_painted_rects", {})
+        # INVARIANT (canvas drag snapshot): while a drag is active, late
+        # painted results never rebuild the boxes under the pointer. The
+        # drag reads its press-time nominal snapshot; the overlay follows
+        # the preview model until release.
+        painted = {} if self._drag_active() else \
+            getattr(self, "_painted_rects", {})
         boxes = []
         for container in containers:
             if not isinstance(container, dict):
                 continue
             cid = str(container.get("id", ""))
             rect = scene.get(cid) or geometry.container_rect(container, size)
+            nominal = (float(rect["x"]), float(rect["y"]),
+                       float(rect["width"]), float(rect["height"]))
             # S8: the renderer's grown rect wins. The overlay must show the
             # frame OBS shows, not the stored nominal height.
             shape = painted.get(cid)
@@ -279,6 +291,7 @@ class ContainerWorkspace(QWidget):
                 layer=int(container.get("layer") or 0),
                 visible=bool(container.get("visible", True)),
                 fill=bool(rect.get("fill")),
+                nominal=nominal,
             ))
         return boxes
 
@@ -295,8 +308,13 @@ class ContainerWorkspace(QWidget):
         containers = self._containers()
         size = self._canvas()
         styles = self._groups()
-        scene = geometry.resolve_scene(containers, size, styles=styles)
-        painted = getattr(self, "_painted_rects", {})
+        scene_nominal = geometry.resolve_scene(containers, size,
+                                               styles=styles)
+        scene = scene_nominal
+        # Same drag freeze as _boxes: late painted results never move
+        # the group frame under an active drag.
+        painted = {} if self._drag_active() else \
+            getattr(self, "_painted_rects", {})
         if painted:
             scene = dict(scene)
             for cid, shape in painted.items():
@@ -316,6 +334,11 @@ class ContainerWorkspace(QWidget):
                 exclude=self._renderer_empty if painted else None)
             if rect is None:
                 continue
+            # The drag origin snapshot: the same union over nominal
+            # rects, so a group drag starts from stored geometry.
+            rect_nominal = geometry.group_rect_from_scene(
+                scene_nominal, layout, trunk, use_scene=True,
+                exclude=self._renderer_empty if painted else None)
             position = (by_id.get(trunk) or {}).get("position")
             edge = geometry.tie_edge(position)
             style = styles.get(trunk) if isinstance(styles, dict) else None
@@ -323,6 +346,7 @@ class ContainerWorkspace(QWidget):
             found[trunk] = {
                 "members": list(members),
                 "rect": rect,
+                "rect_nominal": rect_nominal,
                 "anchor": geometry._position_anchor(position or {}),
                 "axis": str(edge.get("axis") or "x") if edge is not None
                 else "",

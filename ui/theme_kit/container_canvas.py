@@ -56,7 +56,13 @@ _HANDLE_CURSORS = {
 
 @dataclass
 class ContainerBox:
-    """One container as the canvas needs it (design pixels)."""
+    """One container as the canvas needs it (design pixels).
+
+    ``nominal`` carries the stored-geometry rect (the scene
+    resolution before any painted/grown substitution): a drag starts
+    from that snapshot and applies only the pointer delta, so grown
+    (painted) sizes can never leak into the document through a drag.
+    """
 
     id: str
     label: str = ""
@@ -67,12 +73,14 @@ class ContainerBox:
     layer: int = 0
     visible: bool = True
     fill: bool = False
+    nominal: tuple | None = None
 
     @classmethod
     def from_any(cls, item: Any) -> "ContainerBox":
         if isinstance(item, ContainerBox):
             return item
         if isinstance(item, dict):
+            nominal = item.get("nominal")
             return cls(
                 id=str(item.get("id", "")),
                 label=str(item.get("label", "")),
@@ -83,6 +91,9 @@ class ContainerBox:
                 layer=int(item.get("layer", 0) or 0),
                 visible=bool(item.get("visible", True)),
                 fill=bool(item.get("fill", False)),
+                nominal=(tuple(float(v) for v in nominal[:4])
+                         if isinstance(nominal, (list, tuple))
+                         and len(nominal) >= 4 else None),
             )
         raise TypeError(f"unsupported container box: {item!r}")
 

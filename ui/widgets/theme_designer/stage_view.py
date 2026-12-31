@@ -964,8 +964,21 @@ class StageSurface(QWidget):
                 self.update()
         event.accept()
 
+    def _group_drag_rect(self, trunk: str) -> Optional[QRectF]:
+        """The press-time snapshot a group drag starts from: the nominal
+        (stored-geometry) group rect when the workspace supplied one,
+        else the painted design rect. Painting and hit-testing keep
+        using _group_design_rect; only the drag reads nominal."""
+        group = self._groups.get(str(trunk))
+        if isinstance(group, dict):
+            rect = group.get("rect_nominal")
+            if isinstance(rect, dict):
+                return QRectF(float(rect["x"]), float(rect["y"]),
+                              float(rect["width"]), float(rect["height"]))
+        return self._group_design_rect(trunk)
+
     def _begin_group_drag(self, trunk: str, position: QPointF) -> None:
-        rect = self._group_design_rect(trunk)
+        rect = self._group_drag_rect(trunk)
         if rect is None:
             return
         group = self._groups.get(trunk) or {}
@@ -1003,14 +1016,19 @@ class StageSurface(QWidget):
 
     def _begin_drag(self, box: ContainerBox, mode: str, handle: str,
                     position: QPointF) -> None:
+        # INVARIANT: the drag origin is the fresh nominal snapshot from
+        # the document scene, never the painted (grown) rect the
+        # overlay shows. Only the pointer movement is applied to it.
+        origin = QRectF(*box.nominal) if getattr(box, "nominal", None) \
+            else QRectF(box.x, box.y, box.width, box.height)
         self._drag = {
             "id": box.id,
             "mode": mode,
             "handle": handle,
             "start": self._design_point(position),
             "start_screen": QPointF(position),
-            "rect": QRectF(box.x, box.y, box.width, box.height),
-            "live": QRectF(box.x, box.y, box.width, box.height),
+            "rect": QRectF(origin),
+            "live": QRectF(origin),
             "changed": False,
             # PERF: candidates once per drag, never per mouse move. The
             # dragged box itself is never a target.
@@ -1147,13 +1165,23 @@ class StageSurface(QWidget):
         for box in self._boxes:
             if box.id in excluded or not box.visible or box.fill:
                 continue
+            # Snap targets live in the same nominal space as the drag
+            # origin, so a grown neighbour cannot pull the drag by its
+            # growth amount.
+            if getattr(box, "nominal", None):
+                nx, ny, nw, nh = box.nominal
+            else:
+                nx, ny, nw, nh = box.x, box.y, box.width, box.height
             lines.extend(snapping.lines_for_rect(
-                {"x": box.x, "y": box.y, "width": box.width,
-                 "height": box.height}, "containers"))
+                {"x": nx, "y": ny, "width": nw,
+                 "height": nh}, "containers"))
         for trunk, group in self._groups.items():
             if trunk in set(exclude_groups or ()):
                 continue
             rect = group.get("rect") if isinstance(group, dict) else None
+            if isinstance(group, dict) and isinstance(
+                    group.get("rect_nominal"), dict):
+                rect = group["rect_nominal"]
             if not isinstance(rect, dict) or not group.get("visible", True):
                 continue
             lines.extend(snapping.lines_for_rect(rect, "groups"))
@@ -1258,7 +1286,27 @@ class StageSurface(QWidget):
         if origin_screen is not None \
                 and (QPointF(position) - origin_screen).manhattanLength() \
                 < _DRAG_THRESHOLD_PX:
+            # Below the press threshold the drag is exactly at its
+            # snapshot. Returning here after a real move must UNDO the
+            # in-flight delta, never freeze it: a release at the press
+            # point commits nothing, however far the pointer travelled.
+            if drag.get("_past_threshold"):
+                origin: QRectF = drag["rect"]
+                drag["live"] = QRectF(origin)
+                drag["changed"] = False
+                drag.pop("delta", None)
+                drag["_past_threshold"] = False
+                if drag.get("kind") == "group":
+                    self.group_preview.emit(drag["id"], {"dx": 0.0, "dy": 0.0})
+                elif drag["mode"] == "move":
+                    self.move_preview.emit(drag["id"], 0.0, 0.0)
+                else:
+                    self.preview.emit(drag["id"], {
+                        "x": origin.x(), "y": origin.y(),
+                        "width": origin.width(), "height": origin.height()})
+                self.update()
             return
+        drag["_past_threshold"] = True
         point = self._design_point(position)
         start = drag["start"]
         origin: QRectF = drag["rect"]

@@ -179,6 +179,22 @@ did not reproduce in either tree on re-run.
 | `test_save_and_reload_keeps_unknown_keys`, `test_duplicate_and_delete_round_trip_unknowns`, `test_absent_float_rows_show_schema_defaults`, `test_split_editor_only_mounts_for_the_text_style` (stage4) | Unknown-key round-trip and split mounting broken on base. | Investigate as one unknown-key preservation bug. |
 | `test_resize_respects_min_and_max`, `test_hovering_a_rope_shows_its_stored_distance`, `test_body_fields_are_under_the_text_panel`, `test_the_sidebar_offers_canvas_container_and_group` (stage) | Stale panel/drag expectations on base. | Rewrite against current panel APIs. |
 
+## Canvas-edit adjacent suites (s6b 3, drag popups 1, group align 1, highlight 1), found in canvas fix
+
+Verified pre-existing in the canvas-edit fix: identical failures on
+the parent tree (d2db3cc worktree, run before the fix was applied).
+Nominal-cap font expectations, offscreen tooltip popup visibility
+(one further popup case is timing-variable), one group-style float
+compare, and the min/max resize case (fails earlier on the parent,
+at box lookup).
+
+| Test | Cause | Recommendation |
+|---|---|---|
+| `test_s6b_nominal_cap.py` (3 of 4) | Nominal-cap expectations drifted from current fit behaviour. | Rewrite against current autosize. |
+| `test_theme_designer_drag_popups.py::test_a_tooltip_event_during_a_drag_is_ignored_but_hover_still_works` (+1 timing-variable sibling observed on parent) | Offscreen tooltip popup never visible. | Fix offscreen popup path once. |
+| `test_theme_designer_group_align.py::test_editing_one_group_style_field_is_one_revision` | Float compare 0.0 vs 0.25 on base. | Investigate the style-field write. |
+| `test_highlight_alignment.py::test_min_max_and_no_flip` | Red on parent at box lookup; on the fix branch it reaches the stored-width assert (width 1 after extreme shrink). | Re-pin min-size clamp semantics for extreme handle drags. |
+
 ## Totals
 
 | File | Pre-existing failures |
@@ -200,7 +216,8 @@ did not reproduce in either tree on re-run.
 | test_canvas_restore_geometry.py | 1 intermittent (found in typewriter-fade, verified pre-existing) |
 | test_theme_designer_stage4.py + test_theme_designer_stage.py | 8 (found in typewriter-fade, verified pre-existing) |
 | test_slides_theme.py + test_a7_deck_lazy.py | 8 (found in SYNTAX16, verified pre-existing) |
-| **Total** | **65** (64 deterministic + 1 intermittent) |
+| Canvas-edit adjacent (s6b 3, drag popups 1, group align 1, highlight 1) | 6 (found in canvas fix, verified pre-existing) |
+| **Total** | **71** (70 deterministic + 1 intermittent) |
 
 ## Recommendation
 
