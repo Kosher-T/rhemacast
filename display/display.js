@@ -5479,6 +5479,23 @@ function renderInlineColors(text) {
 function _payloadSources(payload) {
     const s = { text: "", reference: "", translation: "", title: "" };
     if (!payload || payload.action !== "display") return s;
+    // Slides carry their body in slots, never payload.text, and
+    // their ref embeds the section ("Title · Section"). A section
+    // is invisible to the display: neither the ref nor the section
+    // word in it may register as a content change. The slots body
+    // (what the renderer actually paints) is the text source.
+    const slots = payload.slots && typeof payload.slots === "object"
+        ? payload.slots : null;
+    if (payload.content === "slide" || slots) {
+        if (slots) {
+            s.text = Object.keys(slots).sort().map(
+                key => slots[key] == null ? "" : String(slots[key])
+            ).join("\n");
+        } else if (payload.text != null) {
+            s.text = String(payload.text);
+        }
+        return s;
+    }
     s.text = payload.text == null ? "" : String(payload.text);
     s.title = payload.title == null ? "" : String(payload.title);
     if (payload.reference != null) {
