@@ -714,6 +714,11 @@ class ThemeDocument(QObject):
                                         float(rect["y"]), canvas, containers)
             style.pop("position", None)
             style.pop("positionDriver", None)
+            # The legacy canvas (the point the group box was aligned to) is
+            # the new referent; the grid validates it against the real box.
+            legacy_canvas = stored.get("canvas")
+            if isinstance(legacy_canvas, dict) and legacy_canvas:
+                style["canvas"] = copy.deepcopy(legacy_canvas)
             if not style:
                 groups.pop(trunk, None)
         # Every container keeps its rect. A group-box target can change shape

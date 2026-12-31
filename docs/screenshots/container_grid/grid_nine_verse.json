@@ -1,0 +1,16 @@
+{
+  "strip": "/home/itorousa/Documents/Code/rhemacast/docs/screenshots/container_grid/grid_nine_verse.png",
+  "title": "grid nine states verse + reference + translation",
+  "agent_viewed": false,
+  "frames": [
+    "clicked top_left -> drawn top_left",
+    "clicked top -> drawn top",
+    "clicked top_right -> drawn top_right",
+    "clicked left -> drawn left",
+    "clicked center -> drawn center",
+    "clicked right -> drawn right",
+    "clicked bottom_left -> drawn bottom_left",
+    "clicked bottom -> drawn bottom",
+    "clicked bottom_right -> drawn bottom_right"
+  ]
+}

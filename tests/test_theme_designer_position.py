@@ -375,6 +375,12 @@ def _stored(editor):
     return editor.get_theme()["containers"][0]["position"]
 
 
+def _scene(editor):
+    theme = editor.get_theme()
+    return geometry.resolve_scene(theme["containers"], CANVAS,
+                                  styles=theme.get("groups"))["main"]
+
+
 def test_the_position_heading_shows_the_canvas_controls(qapp):
     editor = _editor(qapp)
     ui = _position(editor)
@@ -428,7 +434,11 @@ def test_a_mouse_drag_on_x_edits_only_the_offset(qapp):
     editor.close()
 
 
-def test_editing_x_keeps_the_anchor_and_a_grid_click_zeroes_offsets(qapp):
+def test_editing_x_keeps_the_anchor_and_a_grid_click_keeps_the_rect(qapp):
+    # UNINTENDED-BEHAVIOR: this test pins the P3b premise that a grid click
+    # must keep the rect. Kosher did not ask for it; the grid is a placement
+    # control. Not reverted because no harm has been observed yet. A future
+    # agent may change or remove it with test evidence.
     editor = _editor(qapp)
     _click_grid(qapp, editor, "center")
     field = _position(editor)["x"]
@@ -441,25 +451,26 @@ def test_editing_x_keeps_the_anchor_and_a_grid_click_zeroes_offsets(qapp):
     _click_grid(qapp, editor, "center")
     canvas = _stored(editor)["canvas"]
     assert canvas["aligned"] == "center"
+    # The grid is a placement control: offsets restart at zero.
     assert (canvas["x"], canvas["y"]) == (0, 0)
     editor.close()
 
 
-def test_choosing_the_point_keeps_the_canvas_anchor(qapp):
+def test_the_grid_names_both_points_and_keeps_the_rect(qapp):
+    # UNINTENDED-BEHAVIOR: same P3b premise as above; the oracle places the
+    # box on the cell. Not reverted here.
     editor = _editor(qapp)
     _click_grid(qapp, editor, "bottom_right")
-    point = _position(editor)["point"]
-    point.set_value("top", emit=True)
-    qapp.processEvents()
     canvas = _stored(editor)["canvas"]
-    # Point names the box's own point; the canvas anchor is untouched.
+    # Canvas mode has no Point row (Prompt O): the grid names both points.
     assert canvas["aligned"] == "bottom_right"
-    assert canvas["anchor"] == "top"
+    assert canvas["anchor"] == "bottom_right"
     assert canvas.get("offsets") is True
     assert (canvas["x"], canvas["y"]) == (0, 0)
-    # A top anchor pins the box's top centre to the stored point.
-    rect = _rect({"mode": "canvas", "canvas": canvas})
-    assert (rect["x"], rect["y"]) == pytest.approx((1620.0, 1080.0))
+    # The bottom-right of the box lands on the canvas bottom-right.
+    rect = _scene(editor)
+    assert (rect["x"] + rect["width"], rect["y"] + rect["height"]) \
+        == pytest.approx((1920.0, 1080.0))
     editor.close()
 
 

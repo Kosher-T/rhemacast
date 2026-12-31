@@ -1884,6 +1884,11 @@ def _validate_group_style(raw: Any, *, trunk: str, default_layer: int,
         out["backdrop"] = _coerce_filter(raw["backdrop"], "none",
                                          path=f"{path}.backdrop",
                                          report=report)
+    if "canvas" in raw:
+        # The group's grid referent: which virtual point of the group box X/Y
+        # name. It is not a position: the group is placed by its trunk.
+        out["canvas"] = _validate_canvas_position(
+            raw["canvas"], path=f"{path}.canvas", report=report)
     if "padding" in raw:
         out["padding"] = coerce_length(
             raw["padding"], 0, path=f"{path}.padding", report=report,
