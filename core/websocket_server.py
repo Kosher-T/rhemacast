@@ -34,9 +34,10 @@ _server_loop: Optional[asyncio.AbstractEventLoop] = None
 # not start" (caution) — both have a client count of zero.
 _server_ready = False
 
-# Counts every accepted client, including one that connects and drops between
-# UI polls. Lets the connection monitor tell "nothing has ever connected"
-# apart from "the display link was lost".
+# Counts every accepted EXTERNAL client (in-app views excluded),
+# including one that connects and drops between UI polls. Lets the
+# connection monitor tell "nothing has ever connected" apart from
+# "the display link was lost".
 _clients_seen = 0
 
 # Per-output state: {oid: {websocket, ...}} — built from the output
@@ -142,14 +143,32 @@ def _client_log_line(verb: str, meta: Dict[str, Any], total: int) -> str:
             f"total={total}")
 
 
+def _is_external(websocket) -> bool:
+    """True unless this socket identified itself as an in-app view.
+
+    Sockets registered before meta tracking (test fakes) count as
+    external, matching the pre-tracking behaviour.
+    """
+    meta = _client_meta.get(websocket) if isinstance(
+        _client_meta, dict) else None
+    return meta is None or meta.get("kind") == "external"
+
+
 def get_connected_client_count() -> int:
-    """Expose telemetry to UI thread — total across all outputs."""
-    return sum(len(clients) for clients in connected_clients.values())
+    """External display clients only, across all outputs.
+
+    In-app views (live/preview panes, Designer preview) identify
+    themselves and are excluded from the count the UI shows as
+    "Browser: Connected (N)", though they still receive payloads.
+    """
+    return sum(1 for clients in connected_clients.values()
+               for websocket in clients if _is_external(websocket))
 
 
 def get_output_client_counts() -> Dict[str, int]:
-    """Per-output client counts."""
-    return {oid: len(clients) for oid, clients in connected_clients.items()}
+    """Per-output external client counts (the displayed count)."""
+    return {oid: sum(1 for websocket in clients if _is_external(websocket))
+            for oid, clients in connected_clients.items()}
 
 
 def is_server_ready() -> bool:
@@ -259,9 +278,27 @@ async def ws_handler(websocket):
         output_id = "1"
 
     meta = _describe_client(websocket, output_id)
+    if meta["kind"] == "external":
+        # One external client, counted once: a reconnect from the
+        # same address with the same user agent replaces its stale
+        # half-open socket instead of counting twice.
+        remote = meta.get("remote") or (None, None)
+        for stale in list(connected_clients[output_id]):
+            other = _client_meta.get(stale) or {}
+            if other.get("kind") != "external":
+                continue
+            other_remote = other.get("remote") or (None, None)
+            if (other_remote[0] == remote[0]
+                    and other.get("user_agent") == meta["user_agent"]):
+                connected_clients[output_id].discard(stale)
+                _client_meta.pop(stale, None)
+                try:
+                    await stale.close()
+                except Exception:
+                    pass
+        _clients_seen += 1
     _client_meta[websocket] = meta
     connected_clients[output_id].add(websocket)
-    _clients_seen += 1
     total = get_connected_client_count()
     logger.info(_client_log_line("connected", meta, total))
 
