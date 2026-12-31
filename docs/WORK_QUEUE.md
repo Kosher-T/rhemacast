@@ -339,6 +339,7 @@ Not attributable to S11.
 | `m1_batch1::test_expand_state_survives_a_container_switch` | `StopIteration` finding the row after the switch | "S11x: expand state row lookup after a container switch" |
 | `highlight_alignment::test_min_max_and_no_flip` | stored width 1.0 (same model as resize) | "S11x: min/max clamp for the highlight box" |
 | `phase9_ui` x5 | `CYAN_400` NameError at `ui/panels/queue_panel.py:52` (2), missing `MainWindow.shortcut_display`, `SchedulePanel.add_item` signature, one predictive-input assertion | "S11x: repair the five phase9 content failures" |
+| `phase9_ui` x5 | FIXED `91c906f` + `0752624`: queue rows raised `NameError` (colour imports); the hotkey and schedule tests matched to the current models; the predictive test shows its widget so the QuickVerse digit recorder stands down. File 9 pass, each target 5/5 | - |
 | `roundtrip` x2 | fixture builds the removed multi-block container format | "S12x: rewrite the roundtrip fixture for one type per container" |
 | `s3b_autosize_order::test_lazy_off_not_built_on_built` | widget is built eagerly | "S11x: autosize_order lazy build" |
 
@@ -434,6 +435,7 @@ Confirmed data-level theme `blocks.text.text_transform="upper"` in removed `defa
 - **Show title:** `_add_slide_options` was `_kind==FREEFORM`; since `kind` removed, shown always. S12 says no kind checks; whether show-title should remain freeform-only is ambiguous; we chose always shown. Classification derived cannot gate it without scanning containers, which S12 doesn't require.
 - **Legacy `slide` / `motion` keys:** stored only if already present; renderer uses `motion`, `slide`, `slide_format`; no kind; not removing because visible behavior can't be proven. Slides still sent. `_add_slide_options` show title preserved.
 - **Payload kind vs theme classification:** we don't feed `classify()` into renderer payload kind; hardcode `kind="scripture"` in ThemePreview, `kind="freeform"` in Lite, `kind="freeform" if is_slide else "scripture"` in Slides. Renderer no longer reads theme `kind`, but motion pairing still reads payload kind. We don't claim removing `kind=scripture/freeform` payload literals.
+- **Payload kind vs theme classification:** we don't feed `classify()` into renderer payload kind; hardcode `kind="scripture"` in ThemePreview, `kind="freeform"` in Lite, `kind="freeform" if is_slide else "scripture"` in Slides. Renderer no longer reads theme `kind`, but motion pairing still reads payload kind. We don't claim removing `kind=scripture/freeform` payload literals. 
 - **Legacy v1 migration:** retained `SCRIPTURE`, `FREEFORM`, `kind` input for `migrate_v1_to_v2`, `_migrate_*`, output stripped. No stored output kind. Content adapters retained.
 - **S11 in-flight tests + other dirty:** not touched; conflict with S12 delete tests possible. User said another agent; we did rewrite a few tests matching removed bundled refs; list git status.
 
@@ -445,6 +447,9 @@ Confirmed data-level theme `blocks.text.text_transform="upper"` in removed `defa
 - Saving: `strip_obsolete_keys`, `create_theme`, `migrate_v1_to_v2`, `normalize_theme`, `_validate_top`, `_validate_container` no output `kind`.
 - `save_theme` `subdir` no kind folder; new files root `themes/` unless caller passes subdir. No per-kind folder choice. `_THEMES_DIR` no `SCRIPTURE/FREEFORM` directory. `_is_theme_path`. `get_themes_by_kind`. `get_theme_kind`. `ThemeRef.kind`. `ThemeCatalog`.
 - `_renderMultiContainers`.
+- Saving: `strip_obsolete_keys`, `create_theme`, `migrate_v1_to_v2`, `normalize_theme`, `_validate_top`, `_validate_container` no output `kind`. 
+- `save_theme` `subdir` no kind folder; new files root `themes/` unless caller passes subdir. No per-kind folder choice. `_THEMES_DIR` no `SCRIPTURE/FREEFORM` directory. `_is_theme_path`. `get_themes_by_kind`. `get_theme_kind`. `ThemeRef.kind`. `ThemeCatalog`. 
+- `_renderMultiContainers`. 
 
 ## `not confirmed`
 Full matrix; Qt `_renderDisplay` per-param in both; screenshots not viewed; frames 0-9+30; 60 idle; pixel-unchanged; source `bible.xml` exact `text-transform` if user's XML outside checkout; no real app. `not confirmed`, not claimed.
@@ -452,3 +457,4 @@ Pre-existing failures list from S11 (`test_display_js test_v2_block_visibility_t
 
 ## Git status / branch
 Branch `s12/one-theme`. No push. No `git stash`. S12 commits `24460db`, `a6dd9c2`, `271b23a`, `544a378`, `7b227ee`. Final `git status`, `git log`, `git diff`, byte check printed at end.
+Branch `s12/one-theme`. No push. No `git stash`. S12 commits `24460db`, `a6dd9c2`, `271b23a`, `544a378`, `7b227ee`. Final `git status`, `git log`, `git diff`, byte check printed at end. 

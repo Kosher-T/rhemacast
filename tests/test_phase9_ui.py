@@ -102,7 +102,14 @@ def test_predictive_scripture_input(qtbot, qapp):
     qtbot.addWidget(widget)
     
     book_input = widget.book_input
-    
+    # The app-wide QuickVerse recorder owns bare digit presses unless a text
+    # input holds focus, and an unshown widget never becomes the focus
+    # widget. Show it and put the caret in the book field, as a real
+    # operator's window would.
+    widget.show()
+    book_input.setFocus()
+    qapp.processEvents()
+
     # Type 'e'
     qtbot.keyClicks(book_input, 'e')
     assert book_input.text() == "Ecclesiastes" or book_input.text() == "Exodus" or book_input.text() == "Esther" or book_input.text() == "Ephesians" or book_input.text() == "Ezra" or book_input.text() == "Ezekiel"
@@ -123,8 +130,13 @@ def test_predictive_scripture_input(qtbot, qapp):
 def test_hotkey_default_bindings(qapp):
     """Verify F1-F12 defaults are loaded at boot."""
     mw = qapp.main_window
-    assert mw.shortcut_display.key().toString() == "F5"
-    assert mw.shortcut_clear.key().toString() == "F6"
+    # Hotkeys are action-id -> key sequence now (no per-action QShortcut
+    # attributes); the F5/F6 "display"/"clear" actions were removed and the
+    # F-keys belong to out/in (F8) and transcription (F7).
+    assert mw._hotkey_bindings["toggle_transcription"] == "F7"
+    assert mw._hotkey_bindings["out_in_toggle"] == "F8"
+    # Defaults are not just stored: each has a live QShortcut on the window.
+    assert {"F7", "F8"} <= {s.key().toString() for s in mw._shortcuts}
 
 def test_hotkey_override_persistence():
     """Customize a hotkey binding; verify it saves and overrides config on next boot."""
@@ -133,12 +145,16 @@ def test_hotkey_override_persistence():
 
 def test_drag_and_drop_schedule(qtbot):
     """Verify schedule list updates with correct item data."""
-    panel = SchedulePanel()
+    # Panels are views over ScheduleModel: items are dicts, and the panel
+    # takes the dict (a private model keeps this test off the app's).
+    from core.schedule_model import ScheduleModel
+    panel = SchedulePanel(model=ScheduleModel())
     qtbot.addWidget(panel)
-    
-    panel.add_item("Genesis 1:1", "NIV", "In the beginning", "default")
+
+    panel.add_item({"ref": "Genesis 1:1", "translation": "NIV",
+                    "text": "In the beginning", "theme": "default"})
     items = panel.get_schedule()
-    
+
     assert len(items) == 1
     assert items[0]["ref"] == "Genesis 1:1"
     assert items[0]["translation"] == "NIV"

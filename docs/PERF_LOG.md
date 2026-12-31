@@ -344,3 +344,20 @@ guards the budget.
 
 Correctness change only (text-field guard and auto-repeat guard); the extra
 event filter checks add about 0.5 ms median, under the 150 ms no-optimize line.
+Prompt S11 (QtWebEngine test memory and process hygiene; measured offscreen with `tools/proc_watch.py`, `RHEMACAST_PROC_WATCH=1`; pending owner acceptance):
+
+| Date | File / run | Before peak RSS, children left | After peak RSS, children left | Why |
+|---|---|---|---|---|
+| 2026-12-08 | `test_s8_live_state.py` | 2317 MB, 14 | 529 MB, 0 | page teardown: close, deleteLater, flush |
+| 2026-12-08 | `test_s9_width_growth.py` | 3165 MB, 20 | 559 MB, 0 | same |
+| 2026-12-08 | `test_theme_switch.py` | 1379 MB, 4 | 637 MB, 0 | same |
+| 2026-12-08 | `test_s10_group_growth.py` | 1424 MB, 1 | 1418 MB, 0 | renderer closed; the rest is Chrome's floor |
+| 2026-12-08 | `test_s10_text_outline.py` | 1425 MB, 1 | 1450 MB, 0 | temp Chrome profile now removed |
+| 2026-12-08 | all 34 WebEngine files, one pytest process | 1498 MB peak at 33 percent (crashed run) | 3741 MB peak, 7 children | not under the 3 GB target: 2257 MB is the Python heap, so run files one at a time |
+| 2026-12-08 | `test_theme_designer_theme_selector.py` | not measured | 439 MB, 0 | target-file verification |
+| 2026-12-08 | `test_theme_designer_stage.py` | not measured | 110 MB, 0 | target-file verification |
+| 2026-12-08 | `test_theme_designer_m1_batch1.py` | not measured | 273 MB, 0 | target-file verification |
+| 2026-12-08 | `test_theme_container_geometry.py` | not measured | 1399 MB peak (7 children), 0 left | one Chrome per page test |
+| 2026-12-08 | `test_highlight_alignment.py` | not measured | 1527 MB peak (5 children), 0 left | one Chrome per page test |
+| 2026-12-08 | `test_phase9_ui.py` | aborted (SIGABRT) | 2784 MB peak (2 children), 0 left | the full app boots now (torch/faiss dominate) |
+| 2026-12-08 | `test_theme_v2_designer_roundtrip.py` | not measured | 125 MB, 0 | target-file verification |

@@ -16,7 +16,7 @@ from PyQt6.QtCore import Qt, pyqtSignal
 
 from ui.styles import (
     PANEL_BODY_STYLE, QUEUE_ITEM_STYLE, SHOW_BTN_STYLE, REJECT_BTN_STYLE,
-    SLATE_300, SLATE_600,
+    SLATE_300, SLATE_500, SLATE_600, CYAN_400,
 )
 from ui.tokens import (
     TEXT_MUTED, TYPE_CAPTION, WEIGHT_SEMIBOLD,

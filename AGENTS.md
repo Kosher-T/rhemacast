@@ -125,7 +125,33 @@ Shutdown cascade: poison pills pushed through Queue A → B → DB queue.
 - Service manager tests use `autouse` fixture to reset global `threading.Event` state
 - No CI pipeline — tests run locally only
 - Fuzzy BM25 + FAISS must be rebuilt together from `FUZZY_TRANSLATIONS` or fingerprint tests fail: `python data/bible/build_bm25.py --fuzzy --translations NLT,BIBLE_ENGLISH_MSG,BSB,AMP,NIV` then `python data/bible/build_faiss.py` (needs HF cache for MiniLM; ~17 min encode)
-- `test_phase9_ui.py` boots the full app and aborts headless (native QtWebEngine crash) — excluded from local runs
+- `test_phase9_ui.py` boots the full app headless: it needs
+  `AA_ShareOpenGLContexts` set before the QApplication, a program name in
+  argv and `QT_OPENGL=software` (all set in the file). It still has five
+  content failures unrelated to the boot (a `CYAN_400` NameError in
+  `ui/panels/queue_panel.py:52`, a renamed `MainWindow.shortcut_display`,
+  the `SchedulePanel.add_item` signature, and one predictive-input
+  assertion)
+
+### Testing WebEngine
+
+- One QtWebEngine profile (Qt's default; never make a new one) and one view
+  per test. `tests/harness/webengine.py` is the only place that closes them:
+  `close_view` / `close_widget` stop child timers, close, `deleteLater` and
+  flush, so the test file leaves zero `QtWebEngineProcess` renderers behind
+- Never `time.sleep` for a page load or a frame: wait for a condition (a
+  page-loaded flag, a paint serial, `Stage._pending_pos` clearing) with a
+  timeout and a message. Bind fixed ports only through `free_port()`
+- One Chrome entry point for every harness: `run_chrome()` / `chrome_session()`
+  in the same module, with a hard timeout, a process-group kill in `finally`
+  and the temp profile removed in `finally`. Do not start `chrome` yourself
+- The 34 WebEngine-touching files are run one file at a time. The whole set in
+  one pytest process peaked at 3.7 GB (2.3 GB Python), which is too close to
+  the 4 GB limit; a chunked run is the safe shape
+- `tools/proc_watch.py tests/test_a.py tests/test_b.py` prints peak RSS and
+  children left per file. `RHEMACAST_PROC_WATCH=1` turns on the per-test
+  conftest fixture; `RHEMACAST_PROC_WATCH_STRICT=1` fails a test that leaves
+  more than one renderer
 
 ## Gotchas
 
