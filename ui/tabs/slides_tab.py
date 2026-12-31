@@ -248,6 +248,8 @@ class SlidesTab(QWidget):
         # Only the preview strip offers slide editing — never the live one.
         self.preview_grid.slide_edit_requested.connect(self.deck_panel.open_slide_editor)
         self.deck_panel.deck_slide_updated.connect(self._on_deck_slide_updated)
+        self.deck_panel.toc_section_clicked.connect(
+            self._on_toc_section_clicked)
 
         # Preview strip → preview screen; double-click → live
         self.preview_grid.slide_clicked.connect(self._on_preview_slide_clicked)
@@ -596,6 +598,29 @@ class SlidesTab(QWidget):
             return a.get("source_path") == b.get("source_path")
         return a.get("slides") is not None and a.get("slides") is b.get("slides")
 
+    def _on_toc_section_clicked(self, index: int) -> None:
+        """A ToC click is exactly a single click on that live card.
+
+        It goes through the live grid's own card-clicked handler
+        (selection, scroll into view, lazy build on demand, push to
+        live without decloaking) and then puts focus on the card, so
+        the Double Click hotkey acts on it exactly as after clicking
+        the card itself. It can do nothing that click cannot.
+        """
+        self.live_grid._on_card_clicked(index)
+        card = self.live_grid._card_at(index)
+        if card is not None:
+            # Focus sits on the card (or its nearest focusable
+            # ancestor, the same walk the F1 hotkey handler makes),
+            # so F1 afterwards acts on this card exactly as after a
+            # real click on the card itself.
+            node = card
+            while node is not None:
+                if node.focusPolicy() != Qt.FocusPolicy.NoFocus:
+                    node.setFocus(Qt.FocusReason.MouseFocusReason)
+                    break
+                node = node.parentWidget()
+
     def _sync_grid(self, grid, deck: dict, index: int, title: str, force: bool = False):
         """Show index on a strip WITHOUT rebuilding when the cards are current.
 
@@ -616,6 +641,10 @@ class SlidesTab(QWidget):
         else:
             grid.set_deck(deck, select_index=index)
             grid.set_title(title)
+        if grid is self.live_grid:
+            # The ToC lists the LIVE queue's sections, rebuilt when a
+            # deck is pushed live (fingerprint-guarded inside).
+            self.deck_panel.set_live_deck(deck)
 
     def _set_cloak(self, on: bool):
         """Single funnel for cloak transitions (toggle or double-click
@@ -830,6 +859,8 @@ class SlidesTab(QWidget):
                 grid.clear()
                 grid.set_title("PREVIEW" if grid is self.preview_grid else "LIVE")
                 setattr(self, attr, None)
+                if grid is self.live_grid:
+                    self.deck_panel.set_live_deck(None)
         if self._current_display is None:
             self._is_cleared = True
 

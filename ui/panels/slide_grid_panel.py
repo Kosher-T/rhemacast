@@ -13,9 +13,10 @@ Contract (see ui/panels/README.md):
 import logging
 
 from PyQt6.QtWidgets import (
-    QWidget, QVBoxLayout, QLabel, QFrame,
-    QScrollArea, QGridLayout, QGraphicsOpacityEffect,
+    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QFrame,
+    QScrollArea, QGridLayout, QGraphicsOpacityEffect, QSizePolicy,
 )
+from PyQt6.QtGui import QFontMetrics
 from PyQt6.QtCore import Qt, pyqtSignal, QTimer, QEvent, QObject, QPropertyAnimation
 
 from ui.popups import menu_qss
@@ -113,6 +114,10 @@ class SlideCard(QFrame):
         self._index = index
         self._selected = False
         self.setFrameShape(QFrame.Shape.NoFrame)
+        # Click focus sits on the card itself, so the Double Click
+        # hotkey (F1) acts on the selected card exactly as after a
+        # real click on it, including after a ToC shortcut click.
+        self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         # Expand to fill the grid cell width; height follows content.
         from PyQt6.QtWidgets import QSizePolicy
@@ -378,6 +383,70 @@ class _FadeScrollBar(QObject):
             pass
 
 
+class SectionHeaderRow(QWidget):
+    """One section divider: thin line, centered section text, thin line.
+
+    Only the section text (muted, neat): no count, no dot, no accent
+    bar. Follows panel resizing: long text elides with a tooltip and
+    a short line remains on each side. Empty text is one unbroken
+    line. This replaces the old break-spacer plus accent-bar label.
+    """
+
+    _MIN_LINE_PX = 24
+
+    def __init__(self, text: str, parent=None):
+        super().__init__(parent)
+        self.full_text = text or ""
+        self.setObjectName("sectionHeader")
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(2, 6, 2, 6)
+        layout.setSpacing(10)
+        self.left_line = QFrame()
+        self.left_line.setFixedHeight(1)
+        self.left_line.setStyleSheet(
+            f"background: {BORDER_LIGHT}; border: none;")
+        self.left_line.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.label = QLabel(self.full_text)
+        self.label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.label.setStyleSheet(
+            f"color: {SLATE_400}; font-size: {STRIP_SECTION_SIZE}px; "
+            f"font-weight: 600; background: transparent; border: none;")
+        self.right_line = QFrame()
+        self.right_line.setFixedHeight(1)
+        self.right_line.setStyleSheet(
+            f"background: {BORDER_LIGHT}; border: none;")
+        self.right_line.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        if self.full_text:
+            layout.addWidget(self.left_line, 1)
+            layout.addWidget(self.label, 0)
+            layout.addWidget(self.right_line, 1)
+        else:
+            self.label.setVisible(False)
+            layout.addWidget(self.left_line, 1)
+            layout.addWidget(self.right_line, 0)
+            self.right_line.setVisible(False)
+        self._elide()
+
+    def _elide(self) -> None:
+        if not self.full_text:
+            return
+        margins = 4
+        spacing = 20
+        avail = self.width() - margins - spacing - 2 * self._MIN_LINE_PX
+        metrics = QFontMetrics(self.label.font())
+        shown = metrics.elidedText(
+            self.full_text, Qt.TextElideMode.ElideRight, max(0, avail))
+        self.label.setText(shown)
+        self.label.setToolTip(
+            self.full_text if shown != self.full_text else "")
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._elide()
+
+
 class SlideGridPanel(QWidget):
     """Scrollable grid of SlideCards for the current deck."""
 
@@ -530,14 +599,10 @@ class SlideGridPanel(QWidget):
             run = list(range(i, j))
 
             if section is not None:
-                if not first_group:
-                    row = self._add_section_break(row)
-                self._add_section_header(row, section, len(run))
+                self._add_section_header(row, section)
                 row += 1
-            elif not first_group:
-                # Section-less run after a section (defensive; the parser
-                # keeps sections sticky, so this is rare) — break, no header.
-                row = self._add_section_break(row)
+            # Section-less runs get no header row and no separator:
+            # the header row itself carries the dividing line.
 
             for k, idx in enumerate(run):
                 jobs.append((row + k // cols, k % cols, idx))
@@ -623,28 +688,10 @@ class SlideGridPanel(QWidget):
                and self._build_jobs[self._build_pos][2] <= index):
             self._build_cards(1)
 
-    def _add_section_break(self, row: int) -> int:
-        """Thick horizontal break (spacer + rule) spanning both columns."""
-        spacer = QWidget()
-        spacer.setFixedHeight(6)
-        spacer.setStyleSheet("background: transparent; border: none;")
-        self._grid.addWidget(spacer, row, 0, 1, self._columns)
-        row += 1
-        line = QWidget()
-        line.setFixedHeight(2)
-        line.setStyleSheet(f"background: {BORDER_LIGHT}; border: none;")
-        self._grid.addWidget(line, row, 0, 1, self._columns)
-        return row + 1
-
-    def _add_section_header(self, row: int, section: str, count: int):
-        """Section label row spanning both columns."""
-        header = QLabel(f"{section.upper()} · {count}")
-        header.setStyleSheet(
-            f"color: {BLUE_400}; font-size: {STRIP_SECTION_SIZE}px; font-weight: 700; "
-            f"border-left: 3px solid {BLUE_500}; padding-left: 8px; "
-            f"background: transparent; margin-top: 4px;"
-        )
-        self._grid.addWidget(header, row, 0, 1, self._columns)
+    def _add_section_header(self, row: int, section: str):
+        """Section divider row spanning both columns (SectionHeaderRow)."""
+        self._grid.addWidget(
+            SectionHeaderRow(section), row, 0, 1, self._columns)
 
     def set_selected_index(self, index: int | None):
         # Complete the build through the target first: with incremental
